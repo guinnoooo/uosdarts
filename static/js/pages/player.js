@@ -170,7 +170,7 @@ async function run() {
         ${d.linked ? `<p class="small muted">Account: ${esc(d.linked.name)} · ${esc(d.linked.email ?? '')}</p>` : ''}
       </div>
     </section>
-    <section class="panel"><h2>Stats</h2>${statsHtml(d)}<p class="small muted">Averages are from every match scored on the site. Counts are this season plus earlier ones.</p></section>
+    <section class="panel"><h2>Season Stats</h2>${statsHtml(d)}</section>
     ${oomChart ? `<section class="panel"><h2>Order of merit points</h2>${oomChart}</section>` : ''}
     ${chartHtml(d.events, d.career?.avg) ? `<section class="panel"><h2>Average by event</h2>${chartHtml(d.events, d.career?.avg)}</section>` : ''}
     <section class="panel"><h2>Events</h2>${eventsHtml(d.events)}</section>
