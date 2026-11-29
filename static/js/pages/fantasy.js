@@ -219,7 +219,7 @@ const scoringHtml = () => `<dialog id="fx-scoring" class="fx-dialog">
   </ul>
   <h3>Rules</h3>
   <ul class="small fx-rules">
-    <li>Teams lock when the week's first PC or major starts.</li>
+    <li>Teams lock at midday on Monday each week (earlier if a PC or major starts before then). Picking for the next week opens straight after.</li>
     <li>One free change a week, then ${S.team?.hit ?? 8} points per change.</li>
     <li>Prices move a little each week with form.</li>
   </ul>
