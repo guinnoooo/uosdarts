@@ -74,6 +74,7 @@ function modalHtml(p) {
     </div>
     <div class="player-modal-bottom">
       <div class="player-modal-stats">
+        <p class="player-modal-stats-title">Season stats</p>
         <div class="player-modal-stats-row">
           ${stat('pc_best', 'PC Best')}${stat('pc_wins', 'PC Wins')}${stat('major_best', 'Major Best')}${stat('major_wins', 'Major Wins')}
         </div>
