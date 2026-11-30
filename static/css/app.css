@@ -1558,3 +1558,9 @@ tr.mu-first td { border-top: 2px solid var(--line-strong); }
 .betcard-was { margin-right: .4rem; }
 .betcard-odds .betcard-was { color: rgba(23, 21, 12, .55); }
 .ob-boost .slip { margin-top: .6rem; }
+
+.outright-admin { width: 100%; border-collapse: collapse; }
+.outright-admin td { padding: .4rem 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.outright-admin td .small { display: block; }
+.outright-admin td.r { text-align: right; }
+.outright-admin button { min-width: 4rem; }

@@ -51,7 +51,7 @@ async function loadInner() {
     sb.from('player_seeds').select('player_id, rating'),
     rpc('super_future_categories'),
     rpc('super_boosts'),
-    sb.from('tournaments').select('id, name, starts_at, status').is('deleted_at', null).eq('is_friendly', false)
+    sb.from('tournaments').select('id, name, starts_at, status, kind, outright_odds').is('deleted_at', null).eq('is_friendly', false)
       .neq('status', 'complete').order('starts_at', { ascending: true, nullsFirst: false }).limit(40),
   ]);
   S.players = check(players);
@@ -494,6 +494,24 @@ function boostsPanel() {
   </section>`;
 }
 
+// Tournament winner markets: on or off per event, any time. Off hides the
+// odds on the tournament page and takes no new bets; placed bets still settle.
+function outrightPanel() {
+  // Team matches never have a winner market.
+  const list = (S.comps ?? []).filter(t => !t.kind);
+  const off = list.filter(t => t.outright_odds === false).length;
+  return `<section class="panel">
+    <h2>Tournament winner markets${off ? ` <span class="fut-pending">${off} off</span>` : ''}</h2>
+    <p class="muted small">Off hides the odds to win on the tournament page and stops new bets. Bets already placed still settle.</p>
+    ${list.length ? `<table class="outright-admin"><tbody>${list.map(t => `<tr>
+      <td><a href="/tournament/?id=${t.id}">${esc(t.name)}</a>
+        <span class="muted small">${t.starts_at ? new Date(t.starts_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''}${t.status === 'live' ? ' · live' : ''}</span></td>
+      <td class="r"><button data-outright="${t.id}" data-on="${t.outright_odds === false ? '1' : '0'}"
+        class="${t.outright_odds === false ? '' : 'good'}">${t.outright_odds === false ? 'Off' : 'On'}</button></td></tr>`).join('')}</tbody></table>`
+      : '<p class="muted">No upcoming or live tournaments.</p>'}
+  </section>`;
+}
+
 // Futures and specials, grouped by category. Categories are the headings
 // on the Futures page: add, rename, reorder or delete them here, and move
 // markets between them or up and down within one.
@@ -685,7 +703,7 @@ function render() {
       <h1>Super admin</h1>
       <a href="/admin/" class="muted small">Tournament admin</a>
     </div>
-    ${playersPanel()}${playerPanel()}${reviewPanel()}${accountsPanel()}${allBetsPanel()}${boostsPanel()}${futuresPanel()}${fantasyTeamsPanel()}${fantasyPanel()}${fantasyScoringPanel()}${friendlyPanel()}${hubPanel()}${chatPanel()}${adminsPanel()}`;
+    ${playersPanel()}${playerPanel()}${reviewPanel()}${accountsPanel()}${allBetsPanel()}${boostsPanel()}${outrightPanel()}${futuresPanel()}${fantasyTeamsPanel()}${fantasyPanel()}${fantasyScoringPanel()}${friendlyPanel()}${hubPanel()}${chatPanel()}${adminsPanel()}`;
   applyFolds();
   const f = app.querySelector('#p-filter');
   if (f && S.filter) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
@@ -796,6 +814,13 @@ app.addEventListener('click', async e => {
       S.accBetsFor = u;
     } catch (err) { toast(err.message); }
     render();
+    return;
+  }
+  if (el.dataset.outright) {
+    const on = el.dataset.on === '1';
+    const t = S.comps.find(x => x.id === el.dataset.outright);
+    if (!confirm(`${on ? 'Turn on' : 'Turn off'} the tournament winner market for ${t?.name ?? 'this event'}?`)) return;
+    await run(async () => check(await sb.rpc('super_set_outright', { p_tournament: el.dataset.outright, p_on: on })), on ? 'Market on' : 'Market off');
     return;
   }
   if (await boostsClick(el)) return;
