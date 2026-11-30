@@ -1336,7 +1336,6 @@ button.chat-who:hover { text-decoration: underline; }
 .pp-dot.pp-none { fill: var(--surface); stroke: var(--text-3); stroke-width: 1.5; }
 .pp-week { stroke-dasharray: 2 4; opacity: .6; }
 .pp-hit { fill: transparent; cursor: pointer; }
-.pp-win { fill: none; stroke: var(--accent); stroke-width: 2; opacity: .8; pointer-events: none; }
 .pp-pt.on .pp-dot, .pp-pt:hover .pp-dot { r: 6.5; }
 .pp-pt:focus { outline: none; }
 .pp-tip { margin-top: .4rem; min-height: 1.3em; }
