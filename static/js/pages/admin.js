@@ -578,6 +578,8 @@ function lateEntryBlock() {
 // their opponent as a walkover (or to whoever arrives, if that isn't known
 // yet), bets on it are void, accas carry on without that leg, and bets on
 // them to win are void. The rounds they did play still count for points.
+const voidAllNote = who => `\n\nEvery other bet on ${who} in this tournament is voided too, including settled ones: winnings are taken back and stakes returned. Someone who's spent their winnings can go below zero.`;
+
 function withdrawBlock() {
   const t = S.sel;
   if (!t || t.status === 'complete' || !S.matches.length) return '';
@@ -596,6 +598,7 @@ function withdrawBlock() {
         <datalist id="replace-options">${S.players.filter(p => !S.entrants.some(e => e.player_id === p.id)).map(p => `<option value="${esc(p.name)}"></option>`).join('')}</datalist>
         <button data-act="replace">Replace</button>
       </div>
+      <label class="check"><input type="checkbox" id="withdraw-void-all"> Also void every bet on them in this tournament, including ones already paid out</label>
       <p class="muted small">Withdraw: their opponent gets a walkover. Replace: the new player takes their place in the matches they have left, as long as their match hasn't started.
         Either way, bets on those matches are void, betslips with them carry on without that selection, and bets on them to win are refunded.</p>
       ${gone.length ? `<p class="muted small">Withdrawn: ${gone.map(e => esc(name(e.player_id))).join(', ')}</p>` : ''}
@@ -1171,9 +1174,10 @@ app.addEventListener('click', async e => {
       const pl = S.players.find(p => p.name.toLowerCase() === typed);
       if (!pl) { toast(typed ? 'No player with that name. Only players who already have a profile can come in.' : 'Type who\'s coming in'); break; }
       const who = S.players.find(p => p.id === pid)?.name ?? 'them';
-      if (!confirm(`Replace ${who} with ${pl.name} in ${t.name}? Bets on ${who}'s remaining matches are void.`)) break;
+      const all = !!app.querySelector('#withdraw-void-all')?.checked;
+      if (!confirm(`Replace ${who} with ${pl.name} in ${t.name}? Bets on ${who}'s remaining matches are void.${all ? voidAllNote(who) : ''}`)) break;
       await run(async () => {
-        check(await sb.rpc('admin_replace_player', { p_tournament: t.id, p_old: pid, p_new: pl.id }));
+        check(await sb.rpc('admin_replace_player', { p_tournament: t.id, p_old: pid, p_new: pl.id, p_void_all: all }));
         await refreshSelection(t);
       }, `${pl.name} is in for ${who}`);
       break;
@@ -1182,9 +1186,10 @@ app.addEventListener('click', async e => {
       const pid = app.querySelector('#withdraw-player')?.value;
       if (!pid) { toast('Pick a player first'); break; }
       const who = S.players.find(p => p.id === pid)?.name ?? 'them';
-      if (!confirm(`Withdraw ${who} from ${t.name}? Their opponent gets a walkover and bets on that match are void. This can't be undone here.`)) break;
+      const all = !!app.querySelector('#withdraw-void-all')?.checked;
+      if (!confirm(`Withdraw ${who} from ${t.name}? Their opponent gets a walkover and bets on that match are void.${all ? voidAllNote(who) : ''} This can't be undone here.`)) break;
       await run(async () => {
-        check(await sb.rpc('admin_withdraw_player', { p_tournament: t.id, p_player: pid }));
+        check(await sb.rpc('admin_withdraw_player', { p_tournament: t.id, p_player: pid, p_void_all: all }));
         await refreshSelection(t);
       }, `${who} withdrawn`);
       break;
