@@ -123,9 +123,15 @@ function scheduleOdds() {
   oddsTimer = setTimeout(() => { oddsTimer = null; refreshOdds(); }, Math.max(0, 10000 - (Date.now() - (S.oddsAt ?? 0))));
 }
 
-// Outright bets: open until the first match of the tournament starts.
+// Outright bets: open while the tournament is played, until the final starts
+// (or the first match, for an event that's just a league table). The server
+// has the last word on all of this; these only decide what can be tapped.
+const inPlay = m => m.status === 'live' || (m.status === 'pending' && !!m.started_at);
 const outrightOpen = () => !S.t.is_friendly && S.t.outright_odds !== false && S.t.status !== 'complete' && S.matches.length > 0
-  && !S.matches.some(m => m.status === 'live' || (m.status === 'complete' && m.player1_id && m.player2_id));
+  && !S.matches.some(m => m.stage === 'knockout' && !m.next_match_id && (m.status === 'complete' || inPlay(m)))
+  && !(S.t.format === 'groups' && S.matches.some(m => inPlay(m) || (m.status === 'complete' && m.player1_id && m.player2_id)));
+// Someone in a match that's under way can't be backed until it finishes.
+const playingNow = id => S.matches.some(m => inPlay(m) && (m.player1_id === id || m.player2_id === id));
 
 function oddsSection() {
   // Shortest price first. A capped price can be shorter than the chance
@@ -136,8 +142,10 @@ function oddsSection() {
   const shown = S.oddsAll ? list : list.slice(0, 5);
   const thin = shown.some(x => x.thin);
   const bet = outrightOpen();
-  if (!bet) S.slip = null;
-  const price = x => bet
+  if (!bet || (S.slip && playingNow(S.slip.player_id))) S.slip = null;
+  const price = x => bet && playingNow(x.id)
+    ? `<span class="muted small">Playing</span> <b>${outrightPrice(x.p, x.cap)}</b>`
+    : bet
     ? `<button class="odds-pick small-pick${S.slip?.player_id === x.id ? ' on' : ''}" data-obet="${x.id}"><b>${outrightPrice(x.p, x.cap)}</b></button>`
     : `<b>${outrightPrice(x.p, x.cap)}</b>`;
   return `<section class="outright"><h2>${bet ? 'Odds' : 'Live odds'} to win the tournament${thin ? '<sup class="odds-star">*</sup>' : ''}</h2>
