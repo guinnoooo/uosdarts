@@ -1,5 +1,5 @@
-// Token betting: the signed-in account and the bet slip, shared by the match
-// and tournament pages.
+// Token betting: the signed-in account and the bet slip, shared by the match,
+// tournament, odds and futures pages.
 //
 // Bets go through the place-bet edge function, which prices them again on the
 // server with the same model. The page sends the price it showed; if the
@@ -47,36 +47,52 @@ const slipReturns = s => (s.kind === 'sels' ? Math.floor((Number(s.stake) || 0) 
 
 const loginLink = () => `/account/?next=${encodeURIComponent(location.pathname + location.search)}`;
 
-// The slip under a market. slip: { kind, match_id | tournament_id | future_id, side | player_id,
-// selection, price, stake, note }.
-export function slipHtml(slip) {
-  if (!slip) return '';
+// What goes under the pick on an open slip: stake, returns and the buttons,
+// or why this person can't bet. slip: { kind, match_id | tournament_id |
+// future_id | boost_id, side | player_id, selection, title, price, stake, note }.
+function slipBody(slip) {
   const a = ACCOUNT;
-  let body;
-  if (a === undefined) body = '<p class="muted small">Loading…</p>';
-  else if (!a) {
-    body = `<p class="small"><a href="${loginLink()}">Log in</a> to bet.</p>`;
-  } else if (a.banned) {
-    body = '<p class="small">Blocked from betting.</p>';
-  } else if (a.can_bet === false) {
-    body = '<p class="small">Admins can\'t bet.</p>';
-  } else {
-    body = `<div class="slip-row">
-        <label>Stake <input type="number" inputmode="numeric" min="10" step="10" data-slip-stake value="${esc(slip.stake ?? '')}" placeholder="Tokens"></label>
-        <span class="slip-returns">Returns <b data-slip-ret>${fmtTokens(slipReturns(slip))}</b></span>
-      </div>
-      ${slip.note ? `<p class="small slip-note">${esc(slip.note)}</p>` : ''}
-      <div class="row">
-        <button class="primary" data-slip="place">${slip.note ? 'Place at the new price' : 'Place bet'}</button>
-        ${slip.accaable ? `<button data-slip="acca">${accaHas(slip.sels[0]) ? 'In your acca' : 'Add to acca'}</button>` : ''}
-        <button data-slip="cancel">Cancel</button>
-        <span class="muted small">You have ${fmtTokens(a.tokens)} tokens</span>
-      </div>`;
+  if (a === undefined) return '<p class="muted small">Loading…</p>';
+  if (!a) return `<p class="small"><a href="${loginLink()}">Log in</a> to bet.</p>`;
+  if (a.banned) return '<p class="small">Blocked from betting.</p>';
+  if (a.can_bet === false) return '<p class="small">Admins can\'t bet.</p>';
+  return `<div class="slip-row">
+      <label>Stake <input type="number" inputmode="numeric" min="10" step="10" data-slip-stake value="${esc(slip.stake ?? '')}" placeholder="Tokens"></label>
+      <span class="slip-returns">Returns <b data-slip-ret>${fmtTokens(slipReturns(slip))}</b></span>
+    </div>
+    ${slip.note ? `<p class="small slip-note">${esc(slip.note)}</p>` : ''}
+    <div class="row">
+      <button class="primary" data-slip="place">${slip.note ? 'Place at the new price' : 'Place bet'}</button>
+      ${slip.accaable ? `<button data-slip="acca">${accaHas(slip.sels[0]) ? 'In your acca' : 'Add to acca'}</button>` : ''}
+      <span class="muted small">You have ${fmtTokens(a.tokens)} tokens</span>
+    </div>`;
+}
+
+// The bet slip lives at the bottom of the page, like the acca: a bar showing
+// the pick, which opens up to take the stake. A new pick starts folded.
+let SLIP_UI = { slip: null, open: false };
+function slipBarHtml(slip) {
+  if (!slip) return '';
+  if (SLIP_UI.slip !== slip) SLIP_UI = { slip, open: false };
+  if (!SLIP_UI.open) {
+    return `<button class="acca-open slip-open" data-slipbar="open">
+      <span>Bet slip · ${esc(slip.selection)}</span><b>${esc(slip.price)}</b></button>`;
   }
-  return `<div class="slip">
-    <p class="slip-head">Backing <b>${esc(slip.selection)}</b> at <b>${esc(slip.price)}</b></p>
-    ${body}
-  </div>`;
+  const sub = slip.title ?? slip.sels?.[0]?.title ?? '';
+  return `<div class="acca-panel slip-panel">
+      <div class="acca-head"><h3>Bet slip</h3><button class="link" data-slipbar="close">Hide</button></div>
+      <ul class="acca-list"><li>
+        <div><b>${esc(slip.selection)}</b>${sub ? `<span class="muted small">${esc(sub)}</span>` : ''}</div>
+        <span class="acca-price">${esc(slip.price)}</span>
+        <button class="link" data-slip="cancel" aria-label="Remove">✕</button></li></ul>
+      ${slipBody(slip)}
+    </div>`;
+}
+
+// Everything docked at the bottom: the single bet slip, then the acca.
+export function betBarHtml(slip = null) {
+  const inner = slipBarHtml(slip) + accaInnerHtml();
+  return inner ? `<div class="acca-bar">${inner}</div>` : '';
 }
 
 // The signed-in user's bets on one match (or one tournament's outright).
@@ -261,8 +277,15 @@ export async function slipEvent(e, ctx) {
     const s = ctx.slip();
     if (!s) return true;
     s.stake = stakeBox.value;
-    const ret = stakeBox.closest('.slip')?.querySelector('[data-slip-ret]');
+    const ret = document.querySelector('[data-slip-ret]');
     if (ret) ret.textContent = fmtTokens(slipReturns(s));
+    return true;
+  }
+  const bar = e.target.closest?.('[data-slipbar]');
+  if (bar && e.type === 'click') {
+    SLIP_UI.open = bar.dataset.slipbar === 'open';
+    if (SLIP_UI.open) { ACCA_UI.open = false; loadAccount().then(ctx.render, ctx.render); }
+    ctx.render();
     return true;
   }
   if (await accaEvent(e, ctx)) return true;
@@ -354,19 +377,19 @@ export function accaToggle(sel) {
 }
 function accaRemove(i) { ACCA = ACCA.filter((_, j) => j !== i); saveAcca(); }
 
-// The bar along the bottom of the page, and the acca slip when it's opened.
-export function accaBarHtml() {
+// The acca's bar along the bottom of the page, and its slip when it's opened.
+export const accaBarHtml = () => betBarHtml(null);
+function accaInnerHtml() {
   if (!ACCA.length) return '';
   const odds = accaOdds(ACCA);
   const dec = odds.decimal;
   const a = ACCOUNT;
   if (!ACCA_UI.open) {
-    return `<div class="acca-bar"><button class="acca-open" data-acca="open">
-      <span>Acca · ${ACCA.length} pick${ACCA.length === 1 ? '' : 's'}</span><b>${esc(odds.text)}</b></button></div>`;
+    return `<button class="acca-open" data-acca="open">
+      <span>Acca · ${ACCA.length} pick${ACCA.length === 1 ? '' : 's'}</span><b>${esc(odds.text)}</b></button>`;
   }
   const can = a && !a.banned && a.can_bet !== false;
-  return `<div class="acca-bar acca-bar-open">
-    <div class="acca-panel">
+  return `<div class="acca-panel">
       <div class="acca-head"><h3>Your acca</h3><button class="link" data-acca="close">Hide</button></div>
       <ul class="acca-list">${ACCA.map((x, i) => `<li>
         <div><b>${esc(x.label)}</b><span class="muted small">${esc(x.title)}</span></div>
@@ -386,7 +409,7 @@ export function accaBarHtml() {
             <button data-acca="clear">Clear</button>
             <span class="muted small">You have ${fmtTokens(a.tokens)} tokens</span>
           </div>`}
-    </div></div>`;
+    </div>`;
 }
 
 async function accaEvent(e, ctx) {
@@ -402,6 +425,7 @@ async function accaEvent(e, ctx) {
   const act = btn.dataset.acca;
   if (act === 'open') {
     ACCA_UI.open = true;
+    SLIP_UI.open = false;
     ctx.render();
     loadAccount().then(ctx.render, ctx.render);
     // Fresh prices as it opens, so a stale pick shows up before Place.
