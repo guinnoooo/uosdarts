@@ -465,12 +465,11 @@ function boostForm(b) {
   return `<div class="fut-market boost-admin" data-bx="${id}">
     ${b ? `<h3>${esc(b.title)}${settled ? ` <span class="muted small">settled ${esc(b.result)}</span>` : ''}</h3>` : ''}
     <div class="new-player-grid">
-      <label>Comp <select data-bx-comp><option value="">None (own heading)</option>${comps.map(c => `<option value="${c.id}"${c.id === b?.tournament_id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+      <label>Tournament <select data-bx-comp><option value=""${b?.tournament_id ? '' : ' selected'} disabled>Pick one</option>${comps.map(c => `<option value="${c.id}"${c.id === b?.tournament_id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
       <label>Was <input type="text" data-bx-was value="${esc(b?.was_price ?? '')}" placeholder="e.g. 4/1"></label>
       <label>Now <input type="text" data-bx-price value="${esc(b?.price ?? '')}" placeholder="e.g. 6/1"></label>
       <label>Max stake <input type="number" min="10" step="10" data-bx-max value="${b?.max_stake ?? ''}" placeholder="No limit"></label>
       <label>Status <select data-bx-status${settled ? ' disabled' : ''}>${Object.entries(BOOST_STATUS).map(([k, v]) => `<option value="${k}"${(b?.status ?? 'draft') === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
-      <label>Betting closes <input type="datetime-local" data-bx-closes value="${localInput(b?.closes_at)}"></label>
     </div>
     <label>What it is <input type="text" data-bx-title value="${esc(b?.title ?? '')}" placeholder="e.g. Mikey Guinness to win PC 10 and hit a 180"></label>
     <label>Small print <input type="text" data-bx-detail value="${esc(b?.detail ?? '')}" placeholder="Optional, e.g. Both must happen"></label>
@@ -490,7 +489,7 @@ function boostsPanel() {
   return `<section class="panel futures-admin">
     <h2>Superboosts${list.filter(b => b.status === 'open').length ? ` <span class="fut-pending">${list.filter(b => b.status === 'open').length} open</span>` : ''}</h2>
     <p class="muted small">Shown first in their comp on the Odds page, the old price struck through. Single bets only, not in accas.
-      Drafts are hidden. One linked to a tournament closes when its first match starts. Settle with won, lost or void.</p>
+      Drafts are hidden. Betting closes when the tournament's first match starts. Settle with won, lost or void.</p>
     <h3>New superboost</h3>
     ${boostForm(null)}
     ${list.map(boostForm).join('')}
@@ -1100,12 +1099,11 @@ async function boostsClick(el) {
   if (el.dataset.bxsave != null) {
     const status = q('[data-bx-status]').value;
     if (status === 'open' && b?.status !== 'open' && !confirm('Open this superboost for betting?')) return true;
-    const closes = q('[data-bx-closes]').value;
     const max = q('[data-bx-max]').value.trim();
     await run(async () => check(await sb.rpc('super_boost_save', {
       p_id: id, p_tournament: q('[data-bx-comp]').value || null, p_title: q('[data-bx-title]').value, p_detail: q('[data-bx-detail]').value,
       p_was: q('[data-bx-was]').value, p_price: q('[data-bx-price]').value, p_max: max ? Number(max) : null,
-      p_status: status, p_closes_at: closes ? new Date(closes).toISOString() : null,
+      p_status: status,
     })), id ? 'Superboost saved' : 'Superboost added');
     return true;
   }
