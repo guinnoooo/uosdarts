@@ -3,7 +3,7 @@
 // on the super admin page, and a bet keeps the price it was placed at.
 
 import { sb, esc } from '../db.js';
-import { loadAccount, account, slipHtml, slipEvent, betCard } from '../betting.js';
+import { loadAccount, account, betBarHtml, slipEvent, betCard } from '../betting.js';
 
 const app = document.getElementById('app');
 const S = { markets: [], bets: [], slip: null, all: new Set(), open: new Set(), betsOpen: new Set() };
@@ -58,7 +58,6 @@ function marketHtml(m) {
   const mine = S.bets.filter(b => b.future_market === m.id);
   const list = m.selections;
   const shown = S.all.has(m.id) ? list : list.slice(0, SHOW);
-  const slipHere = S.slip?.market === m.id;
   const state = m.open ? (m.closes_at ? `Closes ${when(m.closes_at)}` : '')
     : m.status === 'suspended' ? 'Suspended' : m.status === 'settled' ? 'Settled' : 'Closed';
   const cell = s => {
@@ -69,7 +68,7 @@ function marketHtml(m) {
       : `<b>${esc(s.price)}</b>`);
   };
   // Markets start folded. The header shows how many bets you have on it.
-  const isOpen = S.open.has(m.id) || slipHere;
+  const isOpen = S.open.has(m.id);
   const head = `<button class="fut-head" data-fopen="${m.id}" aria-expanded="${isOpen}">
       <span class="fut-title">${esc(m.title)}</span>
       <span class="fut-sum small muted">${[
@@ -82,7 +81,6 @@ function marketHtml(m) {
     ${head}
     ${m.rules ? `<p class="muted small">${esc(m.rules)}</p>` : ''}
     ${state ? `<p class="small">${esc(state)}</p>` : ''}
-    ${slipHere ? slipHtml(S.slip) : ''}
     ${mine.length ? `<details class="my-bets fut-mybets" data-fbets="${m.id}"${S.betsOpen.has(m.id) ? ' open' : ''}>
       <summary><h3>Your bets <span class="muted">${mine.length}</span></h3></summary>
       <div class="betcards">${mine.map(b => betCard(b)).join('')}</div></details>` : ''}
@@ -108,7 +106,7 @@ function render() {
     if (groups.at(-1)?.name !== name) groups.push({ name, list: [] });
     groups.at(-1).list.push(m);
   }
-  app.innerHTML = groups.map(g => `${groups.length > 1 ? `<h2 class="futures-group">${esc(g.name)}</h2>` : ''}${g.list.map(marketHtml).join('')}`).join('');
+  app.innerHTML = groups.map(g => `${groups.length > 1 ? `<h2 class="futures-group">${esc(g.name)}</h2>` : ''}${g.list.map(marketHtml).join('')}`).join('') + betBarHtml(S.slip);
 }
 
 const ctx = {
@@ -131,7 +129,7 @@ app.addEventListener('click', async e => {
   const fold = e.target.closest('[data-fopen]');
   if (fold) {
     const id = Number(fold.dataset.fopen);
-    if (S.open.has(id)) { S.open.delete(id); if (S.slip?.market === id) S.slip = null; } else S.open.add(id);
+    if (S.open.has(id)) S.open.delete(id); else S.open.add(id);
     render();
     return;
   }
@@ -150,7 +148,10 @@ app.addEventListener('click', async e => {
     if (!s?.price) return;
     // In a matchup the slip says who they're up against, as the bet will.
     const opp = s.pair != null ? m.selections.find(x => x.pair === s.pair && x.id !== s.id) : null;
-    S.slip = { kind: 'future', future_id: id, market: m.id, selection: opp ? `${s.name} (v ${opp.name})` : s.name, price: s.price, stake: S.slip?.stake ?? 100 };
+    // Tapping the same price again takes it off the slip.
+    S.slip = S.slip?.future_id === id ? null
+      : { kind: 'future', future_id: id, market: m.id, title: m.title, selection: opp ? `${s.name} (v ${opp.name})` : s.name, price: s.price, stake: S.slip?.stake ?? 100 };
+    loadAccount().then(render, render);
     render();
     return;
   }

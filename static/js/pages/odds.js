@@ -7,7 +7,7 @@ import { sb, esc, matchLabel } from '../db.js';
 import { oomScores, matchChance, isThin } from '../winprob.js';
 import { bookPrices } from '../prices.js';
 import { matchMarkets, pickLabel, legTitle } from '../markets.js';
-import { loadAccount, slipEvent, slipHtml, accaBarHtml, accaHas, accaToggle, accaPicks } from '../betting.js';
+import { loadAccount, slipEvent, betBarHtml, accaHas, accaToggle, accaPicks } from '../betting.js';
 
 const app = document.getElementById('app');
 const S = { matches: [], oom: [], boosts: [], slip: null, open: new Set(), more: new Set(), markets: new Map(), loaded: false, error: null };
@@ -55,7 +55,6 @@ function boostsHtml(g) {
         <button class="odds-pick ob-boost-pick${S.slip?.boost_id === b.id ? ' on' : ''}" data-boost="${b.id}">
           ${b.was ? `<s class="ob-was">${esc(b.was)}</s>` : ''}<b>${esc(b.price)}</b></button>
       </div>
-      ${S.slip?.boost_id === b.id ? slipHtml(S.slip) : ''}
     </div>`).join('')}</div>`;
 }
 
@@ -119,7 +118,7 @@ function refreshPicks(matchId) {
   const meta = g && app.querySelector(`[data-group="${g.id}"] .ob-group-meta`);
   if (meta) meta.innerHTML = groupMeta(g);
   const bar = app.querySelector('.acca-bar');
-  const html = accaBarHtml();
+  const html = betBarHtml(S.slip);
   if (bar) { if (html) bar.outerHTML = html; else bar.remove(); } else if (html) app.insertAdjacentHTML('beforeend', html);
 }
 
@@ -143,7 +142,7 @@ function render() {
       </details>`;
     }).join('') : '<div class="card empty"><p>No matches to bet on right now.</p></div>'}
     ${thin ? '<p class="muted small odds-note">* Little data on a player, so these odds are rough</p>' : ''}
-    ${accaBarHtml()}`;
+    ${betBarHtml(S.slip)}`;
 }
 
 // Opening and closing events and markets, kept across redraws.
@@ -171,7 +170,7 @@ app.addEventListener('click', async e => {
     const boost = S.boosts.find(x => x.id === Number(bb.dataset.boost));
     if (!boost) return;
     S.slip = S.slip?.boost_id === boost.id ? null
-      : { kind: 'boost', boost_id: boost.id, selection: boost.title, price: boost.price, stake: S.slip?.stake ?? Math.min(100, boost.max_stake ?? 100) };
+      : { kind: 'boost', boost_id: boost.id, selection: boost.title, title: 'Superboost', price: boost.price, stake: S.slip?.stake ?? Math.min(100, boost.max_stake ?? 100) };
     render();
     return;
   }
