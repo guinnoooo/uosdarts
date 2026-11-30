@@ -174,15 +174,27 @@ function historyHtml() {
   return `<section class="panel"><h2>Your weeks</h2>${h.map(teamWeekHtml).join('')}</section>`;
 }
 
+// One week of a team: a row per player with their role, name and points.
+// Tapping a row opens how they scored. A dash is a player who didn't play.
+function teamRowsHtml(w) {
+  const tc = w.chip === 'triple_captain';
+  const row = (id, slug, name, role, roleNo, pts, captainTc) => `<li><button class="fx-row" data-fxp="${id}" data-name="${esc(name)}" data-gw="${w.gw}" data-role="${roleNo}"${captainTc ? ' data-tc="1"' : ''}>
+      ${photo(slug, name, 'fx-thumb')}
+      <span class="fx-row-text"><span class="fx-row-role">${esc(role)}</span><span class="fx-row-name">${esc(name)}</span></span>
+      <span class="fx-row-pts">${pts}</span></button></li>`;
+  const benchRole = w.bench_came_on ? ROLES.findIndex(r => r.name === w.bench_role) + 1 : 0;
+  return `<ul class="fx-rows">
+    ${w.starters.map(s => row(s.player_id, s.slug, s.name, s.role, s.slot, s.played ? s.points : '–', s.slot === 1 && tc)).join('')}
+    ${w.bench_name ? row(w.bench_player_id, w.bench_slug, w.bench_name,
+        w.bench_came_on ? `Bench, on as ${w.bench_role}` : w.bench_boost ? 'Bench Boost' : 'Bench', benchRole,
+        w.bench_came_on ? w.bench_points : w.bench_boost ? w.bench_boost : '–', w.bench_came_on && w.bench_role === 'Captain' && tc) : ''}
+  </ul>
+  ${w.chip || w.hits ? `<p class="muted small fx-rows-note">${w.chip ? `<span class="fx-chip-tag">${esc(CHIP_NAME[w.chip] ?? w.chip)}</span>` : ''}${w.hits ? ` −${w.hits} for changes` : ''}</p>` : ''}`;
+}
+
+// Your own weeks fold away under a heading each.
 function teamWeekHtml(w) {
-  const det = d => d ? Object.entries(d).filter(([, v]) => v).map(([k, v]) => `${v} ${k}`).join(', ') : '';
-  return `<details class="fx-week"><summary><b>${gwLabel(w.gw)}</b> · ${w.total} points${w.hits ? ` (−${w.hits} for changes)` : ''}${w.chip ? ` · <span class="fx-chip-tag">${esc(CHIP_NAME[w.chip] ?? w.chip)}</span>` : ''}</summary>
-    <ul class="fx-week-list">${w.starters.map(s => `<li>${photo(s.slug, s.name, 'fx-thumb')}
-      <span><span class="muted small">${esc(s.role)}</span> ${ptsBtn(s.player_id, s.name, w.gw, s.slot, s.slot === 1 && w.chip === 'triple_captain')}: <b>${s.points}</b>
-      <span class="muted small" style="display:block">${s.played ? esc(det(s.detail)) : 'didn\'t play'}${s.europa ? ` · Europa: ${s.europa} (${esc(det(s.europa_detail))})` : ''}</span></span></li>`).join('')}
-      ${w.bench_name ? `<li class="muted">${photo(w.bench_slug, w.bench_name, 'fx-thumb')}<span>Bench: ${ptsBtn(w.bench_player_id, w.bench_name, w.gw, w.bench_came_on ? ROLES.findIndex(r => r.name === w.bench_role) + 1 : 0, w.bench_came_on && w.bench_role === 'Captain' && w.chip === 'triple_captain')},
-        ${w.bench_came_on ? `came on as ${esc(w.bench_role)}, <b>${w.bench_points}</b>` : w.bench_boost ? `Bench Boost, <b>${w.bench_boost}</b>` : 'not needed'}</span></li>` : ''}</ul>
-  </details>`;
+  return `<details class="fx-week"><summary><b>${gwLabel(w.gw)}</b> · ${w.total} points</summary>${teamRowsHtml(w)}</details>`;
 }
 
 function boardHtml() {
@@ -193,7 +205,7 @@ function boardHtml() {
         <td class="muted">${i + 1}</td>
         <td class="l"><button class="link" data-view="${r.user_id}">${esc(r.name)}</button><span class="muted small lb-play">${esc(r.manager)}</span></td>
         <td><b>${r.total}</b></td></tr>
-        ${S.open === r.user_id && S.view ? `<tr><td colspan="3">${teamWeekHtml(S.view)}</td></tr>` : ''}`).join('')}</tbody></table></div>`
+        ${S.open === r.user_id && S.view ? `<tr class="lb-team"><td colspan="3">${teamRowsHtml(S.view)}</td></tr>` : ''}`).join('')}</tbody></table></div>`
       : '<p class="muted">No teams yet.</p>'}
   </section>`;
 }
@@ -388,7 +400,7 @@ app.addEventListener('click', async e => {
   if (!b) return;
   if (b.dataset.fxp) {
     const role = Number(b.dataset.role), d = app.querySelector('#fx-player');
-    d.querySelector('.fx-bd-name').textContent = b.textContent;
+    d.querySelector('.fx-bd-name').textContent = b.dataset.name ?? b.textContent;
     d.querySelector('.fx-bd-sub').textContent = `${gwLabel(b.dataset.gw)}${role ? ` · ${ROLES[role - 1].name}` : ''}`;
     d.querySelector('.fx-bd-body').innerHTML = '<p class="muted">Loading…</p>';
     d.showModal();
