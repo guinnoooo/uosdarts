@@ -48,6 +48,20 @@ async function loadInner() {
   if (S.match.tournament?.kind && S.match.status === 'pending' && !S.oomPlayers) {
     S.oomPlayers = (await sb.from('players').select('id,name').order('name')).data ?? [];
   }
+  // A finished match's win probability chart uses what the model knew when
+  // the match started, saved as it went live, so it never changes afterwards.
+  if (S.match.status === 'complete' && S.preview === undefined) {
+    const [ms, ps] = await Promise.all([
+      sb.from('model_snapshots').select('features').eq('match_id', id).maybeSingle(),
+      sb.from('preview_snapshots').select('names, oom').eq('match_id', id).maybeSingle(),
+    ]);
+    if (ms.data?.features) S.preview = ms.data.features;
+    else if (ps.data?.names) {
+      S.names = ps.data.names;
+      S.preview = teamPreview(ps.data.names, ps.data.oom ?? []);
+      if (S.preview && !S.preview.unavailable) S.preview.h2h = ps.data.names?.h2h ?? [];
+    }
+  }
   // Upcoming matches use it for the preview, finished ones for the win probability chart.
   if (S.match.status !== 'live' && S.match.player1_id && S.match.player2_id && S.preview === undefined) {
     S.preview = null;   // so a second load doesn't fetch it again
