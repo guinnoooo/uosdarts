@@ -490,7 +490,7 @@ function boostsPanel() {
   return `<section class="panel futures-admin">
     <h2>Superboosts${list.filter(b => b.status === 'open').length ? ` <span class="fut-pending">${list.filter(b => b.status === 'open').length} open</span>` : ''}</h2>
     <p class="muted small">Shown first in their comp on the Odds page, the old price struck through. Single bets only, not in accas.
-      Drafts are hidden. Settle with won, lost or void.</p>
+      Drafts are hidden. One linked to a tournament closes when its first match starts. Settle with won, lost or void.</p>
     <h3>New superboost</h3>
     ${boostForm(null)}
     ${list.map(boostForm).join('')}
