@@ -50,7 +50,7 @@ export function fixtureCard(t, sc) {
   return `<a class="t-card fixture-card ${t.status}" href="/fixture/?id=${t.id}">
     <div class="t-name">${esc(t.home_team)} ${t.status === 'upcoming' ? '<span class="muted">v</span>' : `<b class="fx-score">${home}–${away}</b>`} ${esc(t.away_team)}</div>
     <div class="t-meta">${fmtDate(t.starts_at ?? t.created_at)} · ${what}${t.venue ? ` · ${esc(t.venue)}` : ''}</div>
-    <div class="${t.status === 'complete' ? 't-champ' : 't-meta'}">${state}</div>
+    <div class="${t.status === 'complete' ? `t-champ${home === away ? ' draw' : ''}` : 't-meta'}">${state}</div>
     ${liveBadge(t)}
   </a>`;
 }

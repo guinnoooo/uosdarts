@@ -159,6 +159,7 @@ dialog.player-modal::backdrop {
 }
 
 .player-modal-close:hover { color: var(--text); }
+.player-modal-close:focus:not(:focus-visible) { outline: none; }
 
 .player-modal-top {
   display: flex;
@@ -264,16 +265,19 @@ dialog.player-modal::backdrop {
 }
 
 .section-heading {
-  font-size: 1.15rem;
-  font-weight: 700;
-  margin: 0 0 16px;
-  color: var(--gold);
+  font-size: .75rem;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: .09em;
+  margin: 0 0 12px;
+  color: var(--accent-mid, var(--gold));
 }
 
 /* ---------- Bracket (PC OoM Top 16, provisional Round 1) ---------- */
 
 .bracket {
-  padding: 24px 0 8px;
+  padding-top: 24px;
+  padding-bottom: 8px;
 }
 
 .bracket-list {
@@ -285,7 +289,7 @@ dialog.player-modal::backdrop {
 .bracket-match {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 10px 16px;
@@ -293,6 +297,7 @@ dialog.player-modal::backdrop {
 
 .bracket-player {
   flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -312,6 +317,10 @@ dialog.player-modal::backdrop {
 
 .bracket-name {
   font-weight: 500;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .bracket-vs {
