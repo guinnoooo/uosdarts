@@ -98,7 +98,7 @@ function matchCard(m) {
 function groupMeta(g) {
   const inAcca = accaPicks().filter(x => g.list.some(m => m.id === x.match_id)).length;
   return [esc(day(g.starts)), g.boosts.length ? `${g.boosts.length} superboost${g.boosts.length === 1 ? '' : 's'}` : '',
-    g.list.length ? `${g.list.length} match${g.list.length === 1 ? '' : 'es'}` : '', inAcca ? `<b>${inAcca} in acca</b>` : ''].filter(Boolean).join(' · ');
+    g.list.length ? `${g.list.length} match${g.list.length === 1 ? '' : 'es'}` : '', inAcca ? `<b>${inAcca} in betslip</b>` : ''].filter(Boolean).join(' · ');
 }
 
 // A tap only changes one match's buttons, its event's count and the acca

@@ -4,7 +4,7 @@ import {
 import { mountChat } from '../chat.js';
 import { oomScores, matchChance, liveChance, pctPair, isThin, teamPreview } from '../winprob.js';
 import { bookPrices } from '../prices.js';
-import { loadAccount, slipEvent, myBetsOn, myBetsHtml, quoteSlip, betBarHtml, accaHas } from '../betting.js';
+import { loadAccount, slipEvent, myBetsOn, myBetsHtml, betBarHtml, accaHas, accaToggle } from '../betting.js';
 import { matchMarkets, marketsAllowed, pickLabel, legTitle } from '../markets.js';
 import { checkout, minDarts, isValidVisit, playerStats, QUICK_SCORES } from '../darts.js';
 
@@ -660,15 +660,13 @@ function oddsBlock(pv) {
 const refreshBets = async () => { S.myBets = await myBetsOn({ matchId: id }); };
 const betCtx = { slip: () => S.slip, set: v => { S.slip = v; }, render: () => render(), changed: refreshBets };
 
+// Tapping a price puts it in the betslip (or takes it out); one pick per match.
 function openSlip(side) {
   if (!S.prices) return;
-  if (S.slip?.kind === 'match' && S.slip.side === side) { S.slip = null; render(); return; }
   const price = S.prices[side - 1];
-  S.slip = { kind: 'match', match_id: id, side, selection: nameOf(side), price, stake: S.slip?.stake ?? 100,
-    accaable: true, sels: [{ match_id: id, market: 'win', pick: String(side), label: nameOf(side), title: `${nameOf(1)} v ${nameOf(2)}`, price }] };
+  accaToggle({ match_id: id, market: 'win', pick: String(side), label: nameOf(side), title: `${nameOf(1)} v ${nameOf(2)}`, price });
   loadAccount().then(render, render);
   render();
-  quoteSlip(S.slip, betCtx);
 }
 
 // The other markets (markets.js): correct score, handicap, legs, first leg,
@@ -702,13 +700,10 @@ function openMarketSlip(key, pick) {
   const mk = marketList().find(x => x.key === key);
   const o = mk?.outcomes.find(x => x.pick === pick);
   if (!o) return;
-  if (S.slip?.kind === 'sels' && S.slip.sels[0].market === key && S.slip.sels[0].pick === pick) { S.slip = null; render(); return; }
   const label = pickLabel(mk, o);
-  S.slip = { kind: 'sels', selection: label, price: o.price, stake: S.slip?.stake ?? 100, accaable: true,
-    sels: [{ match_id: id, market: key, pick, label, title: legTitle(`${nameOf(1)} v ${nameOf(2)}`, mk), price: o.price }] };
+  accaToggle({ match_id: id, market: key, pick, label, title: legTitle(`${nameOf(1)} v ${nameOf(2)}`, mk), price: o.price });
   loadAccount().then(render, render);
   render();
-  quoteSlip(S.slip, betCtx);
 }
 
 // Which markets are open, so a redraw doesn't fold them back up.
