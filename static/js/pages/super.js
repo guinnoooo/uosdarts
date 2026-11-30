@@ -2,7 +2,10 @@
 // Everything here is guarded in the database as well, so a plain admin who
 // finds this page can read it but cannot change anything.
 
-import { sb, showLoadError, esc, toast, toLoginEmail, toUsername } from '../db.js';
+import { sb, showLoadError, esc, toast, toLoginEmail, toUsername, MATCH_SELECT } from '../db.js';
+import { oomScore } from '../winprob.js';
+import { outrightOdds, outrightPrice } from '../outright.js';
+import { decimalOf } from '../prices.js';
 
 const app = document.getElementById('app');
 const SEASON = '2026/27';
@@ -496,6 +499,8 @@ function boostsPanel() {
 
 // Tournament winner markets: on or off per event, any time. Off hides the
 // odds on the tournament page and takes no new bets; placed bets still settle.
+// Each one can be opened to see the prices it would offer right now, worked
+// out the same way as on the tournament page, whether it's on or off.
 function outrightPanel() {
   // Team matches never have a winner market.
   const list = (S.comps ?? []).filter(t => !t.kind);
@@ -506,10 +511,54 @@ function outrightPanel() {
     ${list.length ? `<table class="outright-admin"><tbody>${list.map(t => `<tr>
       <td><a href="/tournament/?id=${t.id}">${esc(t.name)}</a>
         <span class="muted small">${t.starts_at ? new Date(t.starts_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''}${t.status === 'live' ? ' · live' : ''}</span></td>
+      <td class="r"><button data-opreview="${t.id}" class="link">${S.oprev?.id === t.id ? 'Hide odds' : 'See odds'}</button></td>
       <td class="r"><button data-outright="${t.id}" data-on="${t.outright_odds === false ? '1' : '0'}"
-        class="${t.outright_odds === false ? '' : 'good'}">${t.outright_odds === false ? 'Off' : 'On'}</button></td></tr>`).join('')}</tbody></table>`
+        class="${t.outright_odds === false ? '' : 'good'}">${t.outright_odds === false ? 'Off' : 'On'}</button></td></tr>
+      ${S.oprev?.id === t.id ? `<tr class="oprev-row"><td colspan="3">${outrightPreview(S.oprev)}</td></tr>` : ''}`).join('')}</tbody></table>`
       : '<p class="muted">No upcoming or live tournaments.</p>'}
   </section>`;
+}
+
+function outrightPreview(v) {
+  if (v.loading) return '<p class="muted small">Working out the odds…</p>';
+  if (v.error) return `<p class="error small">${esc(v.error)}</p>`;
+  if (v.why) return `<p class="muted small">${esc(v.why)}</p>`;
+  const thin = v.odds.some(x => x.thin);
+  return `<table class="outright-list"><tbody>${v.odds.map((x, i) => `<tr>
+      <td class="muted">${i + 1}</td><td class="l">${esc(x.name)}${x.thin ? '<sup class="odds-star">*</sup>' : ''}</td>
+      <td><b>${outrightPrice(x.p, x.cap)}</b></td></tr>`).join('')}</tbody></table>
+    ${thin ? '<p class="muted small odds-note">* Little data on this player, so the price is rough</p>' : ''}`;
+}
+
+async function loadPreview(id) {
+  S.oprev = { id, loading: true };
+  render();
+  try {
+    const [t, e, m, fig, oom] = await Promise.all([
+      sb.from('tournaments').select('*').eq('id', id).single(),
+      sb.from('tournament_players').select('*, players(id,name)').eq('tournament_id', id),
+      sb.from('matches').select(MATCH_SELECT).eq('tournament_id', id).order('stage').order('round').order('slot'),
+      sb.rpc('tournament_odds_data', { p_tournament: id }),
+      sb.rpc('oom_table'),
+    ]);
+    const tt = check(t), entrants = check(e) ?? [], matches = check(m) ?? [];
+    const rows = check(oom) ?? [];
+    let v;
+    if (entrants.length < 2) v = { why: 'Not enough entrants yet, so there are no odds to show.' };
+    else if (!matches.length) v = { why: 'The draw hasn\'t been made yet. Odds appear once it has.' };
+    else {
+      const odds = outrightOdds({
+        figures: check(fig) ?? [], t: tt, entrants, matches,
+        oom: new Map(entrants.map(x => [x.player_id, oomScore(rows, x.players?.name)])),
+      });
+      const dec = x => decimalOf(outrightPrice(x.p, x.cap));
+      v = { odds: [...odds].sort((a, b) => dec(a) - dec(b) || b.p - a.p) };
+    }
+    if (S.oprev?.id === id) S.oprev = { id, ...v };
+  } catch (err) {
+    if (S.oprev?.id === id) S.oprev = { id, error: err.message };
+  }
+  render();
 }
 
 // Futures and specials, grouped by category. Categories are the headings
@@ -814,6 +863,11 @@ app.addEventListener('click', async e => {
       S.accBetsFor = u;
     } catch (err) { toast(err.message); }
     render();
+    return;
+  }
+  if (el.dataset.opreview) {
+    if (S.oprev?.id === el.dataset.opreview) { S.oprev = null; render(); return; }
+    await loadPreview(el.dataset.opreview);
     return;
   }
   if (el.dataset.outright) {
