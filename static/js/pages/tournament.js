@@ -4,7 +4,7 @@ import { matchCard, setWatching } from '../ui.js';
 import { oomScore } from '../winprob.js';
 import { outrightOdds, outrightPrice } from '../outright.js';
 import { decimalOf } from '../prices.js';
-import { loadAccount, slipHtml, slipEvent, myBetsOn, myBetsHtml, quoteSlip, accaBarHtml } from '../betting.js';
+import { loadAccount, slipEvent, myBetsOn, myBetsHtml, quoteSlip, betBarHtml } from '../betting.js';
 
 const app = document.getElementById('app');
 const id = qs('id');
@@ -141,7 +141,6 @@ function oddsSection() {
     ? `<button class="odds-pick small-pick${S.slip?.player_id === x.id ? ' on' : ''}" data-obet="${x.id}"><b>${outrightPrice(x.p, x.cap)}</b></button>`
     : `<b>${outrightPrice(x.p, x.cap)}</b>`;
   return `<section class="outright"><h2>${bet ? 'Odds' : 'Live odds'} to win the tournament${thin ? '<sup class="odds-star">*</sup>' : ''}</h2>
-    ${bet ? slipHtml(S.slip) : ''}
     ${myBetsHtml(S.myBets)}
     <table class="outright-list"><tbody>${shown.map((x, i) => `<tr>
       <td class="muted">${i + 1}</td><td class="l">${esc(x.name)}</td>
@@ -358,7 +357,7 @@ function render() {
     ${S.tab === 'matches' && (S.odds?.length ?? 0) >= 2 ? '' : myBetsHtml(S.myBets)}
     ${tabs()}
     <div class="tab-body">${body}</div>
-    ${accaBarHtml()}`;
+    ${betBarHtml(S.slip)}`;
   if (keepX) {
     const nb = app.querySelector('.ko-bracket');
     if (nb) nb.scrollLeft = keepX;
@@ -374,7 +373,8 @@ app.addEventListener('click', async e => {
   if (ob) {
     const x = (S.odds ?? []).find(o => o.id === ob.dataset.obet);
     if (!x) return;
-    S.slip = { kind: 'outright', tournament_id: id, player_id: x.id, selection: x.name, price: outrightPrice(x.p, x.cap), stake: S.slip?.stake ?? 100 };
+    if (S.slip?.player_id === x.id) { S.slip = null; render(); return; }
+    S.slip = { kind: 'outright', tournament_id: id, player_id: x.id, selection: x.name, title: `To win ${S.t.name}`, price: outrightPrice(x.p, x.cap), stake: S.slip?.stake ?? 100 };
     loadAccount().then(() => render(), () => render());
     render();
     quoteSlip(S.slip, slipCtx);
