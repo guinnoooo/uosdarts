@@ -200,7 +200,8 @@ export function outrightOdds({ figures, oom, t, entrants, matches }) {
   const alive = new Set();
   if (needGroups) entrants.forEach(e => alive.add(e.player_id));
   else {
-    for (const m of ko) for (const pid of [m.player1_id, m.player2_id]) if (pid) alive.add(pid);
+    const out = new Set(entrants.filter(e => e.withdrawn_at).map(e => e.player_id));
+    for (const m of ko) for (const pid of [m.player1_id, m.player2_id]) if (pid && !out.has(pid)) alive.add(pid);
     for (const m of ko) if (m.status === 'complete' && m.winner_id) {
       for (const pid of [m.player1_id, m.player2_id]) if (pid && pid !== m.winner_id) alive.delete(pid);
     }

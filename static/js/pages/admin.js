@@ -479,6 +479,8 @@ function manageSection() {
 
     ${lateEntryBlock()}
 
+    ${withdrawBlock()}
+
     ${boardsPanel(t)}
 
     ${hasFixtures ? boardCallsBlock(koRounds) : ''}
@@ -568,6 +570,29 @@ function lateEntryBlock() {
         : 'There are no byes, so a preliminary round is added: they play someone from a first-round match that hasn\'t started (picked at random unless you choose), the winner takes that person\'s place, and everyone else goes straight through.'}
         Only players who already have a profile can be added here.</p>`
       : '<p class="muted small">No space for a late entry: every first-round match, and every bye\'s next match, has already been called or started.</p>'}
+    </div>
+  </div>`;
+}
+
+// Taking someone out once the draw's made. Their unfinished match goes to
+// their opponent as a walkover (or to whoever arrives, if that isn't known
+// yet), bets on it are void, accas carry on without that leg, and bets on
+// them to win are void. The rounds they did play still count for points.
+function withdrawBlock() {
+  const t = S.sel;
+  if (!t || t.status === 'complete' || !S.matches.length) return '';
+  const name = id => S.players.find(p => p.id === id)?.name ?? 'Unknown';
+  const still = S.entrants.filter(e => !e.withdrawn_at).sort((a, b) => name(a.player_id).localeCompare(name(b.player_id)));
+  const gone = S.entrants.filter(e => e.withdrawn_at);
+  return `<div class="entrant-box withdraw">
+    <div class="entrant-head"><b>Withdraw a player</b></div>
+    <div class="entrant-body">
+      <div class="row">
+        <label>Player <select id="withdraw-player"><option value="">Pick one</option>${still.map(e => `<option value="${e.player_id}">${esc(name(e.player_id))}</option>`).join('')}</select></label>
+        <button data-act="withdraw" class="danger">Withdraw</button>
+      </div>
+      <p class="muted small">Their opponent gets a walkover. Bets on that match are void, betslips with it carry on without that selection, and bets on them to win are refunded.</p>
+      ${gone.length ? `<p class="muted small">Withdrawn: ${gone.map(e => esc(name(e.player_id))).join(', ')}</p>` : ''}
     </div>
   </div>`;
 }
@@ -1133,6 +1158,17 @@ app.addEventListener('click', async e => {
   }
 
   switch (el.dataset.act) {
+    case 'withdraw': {
+      const pid = app.querySelector('#withdraw-player')?.value;
+      if (!pid) { toast('Pick a player first'); break; }
+      const who = S.players.find(p => p.id === pid)?.name ?? 'them';
+      if (!confirm(`Withdraw ${who} from ${t.name}? Their opponent gets a walkover and bets on that match are void. This can't be undone here.`)) break;
+      await run(async () => {
+        check(await sb.rpc('admin_withdraw_player', { p_tournament: t.id, p_player: pid }));
+        await refreshSelection(t);
+      }, `${who} withdrawn`);
+      break;
+    }
     case 'late-add': {
       const typed = (app.querySelector('#late-player')?.value ?? '').trim().toLowerCase();
       const pl = S.players.find(p => p.name.toLowerCase() === typed);
