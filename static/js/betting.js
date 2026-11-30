@@ -429,6 +429,22 @@ function accaInnerHtml() {
     </div>`;
 }
 
+// Takes out any pick whose match has started (or can't be bet on any more),
+// so a slip built before a game began doesn't fail at Place. Returns a note
+// naming what went, or null.
+async function pruneAcca() {
+  if (!ACCA.length) return null;
+  const ids = [...new Set(ACCA.map(x => x.match_id))];
+  const blocked = new Set((await Promise.all(ids.map(async id => {
+    const { data } = await sb.rpc('match_bet_block', { p_match: id });
+    return data ? id : null;
+  }))).filter(Boolean));
+  if (!blocked.size) return null;
+  const gone = ACCA.filter(x => blocked.has(x.match_id));
+  ACCA = ACCA.filter(x => !blocked.has(x.match_id)); saveAcca();
+  return `Taken out, the match has started: ${gone.map(x => x.title ? `${x.label} (${x.title})` : x.label).join(', ')}.`;
+}
+
 async function accaEvent(e, ctx) {
   const box = e.target.closest?.('[data-acca-stake]');
   if (box && e.type === 'input') {
@@ -445,11 +461,15 @@ async function accaEvent(e, ctx) {
     SLIP_UI.open = false;
     ctx.render();
     loadAccount().then(ctx.render, ctx.render);
-    // Fresh prices as it opens, so a stale pick shows up before Place.
-    if (ACCA.length) invoke(selsBody(ACCA, { quote: true })).then(d => {
+    // As it opens: drop picks whose match has started, then fresh prices, so
+    // a stale slip shows up before Place.
+    pruneAcca().then(async gone => {
+      if (gone) { ACCA_UI.note = gone; if (!ACCA.length) toast(gone); ctx.render(); }
+      if (!ACCA.length) return;
+      const d = await invoke(selsBody(ACCA, { quote: true }));
       const note = applyPrices(ACCA, d?.prices);
-      if (note) { ACCA_UI.note = note; saveAcca(); ctx.render(); }
-    }, err => { ACCA_UI.note = err.message; ctx.render(); });
+      if (note) { ACCA_UI.note = [gone, note].filter(Boolean).join(' '); saveAcca(); ctx.render(); }
+    }).catch(err => { ACCA_UI.note = err.message; ctx.render(); });
   } else if (act === 'close') {
     ACCA_UI.open = false; ctx.render();
   } else if (act === 'remove') {
@@ -461,6 +481,15 @@ async function accaEvent(e, ctx) {
     if (!(stake >= 10)) { toast('The smallest bet is 10 tokens'); return true; }
     ACCA_UI.busy = true; ctx.render();
     try {
+      // A game in it may have started since it was built: take it out and
+      // show the new odds rather than placing something different.
+      const gone = await pruneAcca();
+      if (gone) {
+        ACCA_UI.note = `${gone} Check the odds and place again.`;
+        if (!ACCA.length) toast(gone);
+        ACCA_UI.busy = false; ctx.render();
+        return true;
+      }
       const r = await invoke(selsBody(ACCA, { stake }));
       if (r?.changed) {
         ACCA_UI.note = applyPrices(ACCA, r.prices) ?? 'Prices moved.';
