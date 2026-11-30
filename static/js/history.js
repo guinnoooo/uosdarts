@@ -85,7 +85,7 @@ export function honoursFor(H, slug) {
     for (const e of s.internal ?? []) if (people(e.winner).some(mine)) add(e.event, s.season);
     for (const t of s.trophies ?? []) if (t.kind === 'individual' && (t.winners ?? []).some(mine)) add(t.title, s.season);
     for (const a of s.awards ?? []) {
-      if (/player of the year|fresher|most improved/i.test(a.award) && !/least/i.test(a.award) && people(a.name).some(mine)) {
+      if (/player of the year|fresher|most improved|jobber of the year/i.test(a.award) && !/least/i.test(a.award) && people(a.name).some(mine)) {
         awards.push(`${a.award} ${s.season}`);
       }
     }
