@@ -585,13 +585,19 @@ function withdrawBlock() {
   const still = S.entrants.filter(e => !e.withdrawn_at).sort((a, b) => name(a.player_id).localeCompare(name(b.player_id)));
   const gone = S.entrants.filter(e => e.withdrawn_at);
   return `<div class="entrant-box withdraw">
-    <div class="entrant-head"><b>Withdraw a player</b></div>
+    <div class="entrant-head"><b>Withdraw or replace a player</b></div>
     <div class="entrant-body">
       <div class="row">
         <label>Player <select id="withdraw-player"><option value="">Pick one</option>${still.map(e => `<option value="${e.player_id}">${esc(name(e.player_id))}</option>`).join('')}</select></label>
         <button data-act="withdraw" class="danger">Withdraw</button>
       </div>
-      <p class="muted small">Their opponent gets a walkover. Bets on that match are void, betslips with it carry on without that selection, and bets on them to win are refunded.</p>
+      <div class="row">
+        <label>Replace with <input type="text" id="replace-player" list="replace-options" autocomplete="off" placeholder="Type a name"></label>
+        <datalist id="replace-options">${S.players.filter(p => !S.entrants.some(e => e.player_id === p.id)).map(p => `<option value="${esc(p.name)}"></option>`).join('')}</datalist>
+        <button data-act="replace">Replace</button>
+      </div>
+      <p class="muted small">Withdraw: their opponent gets a walkover. Replace: the new player takes their place in the matches they have left, as long as their match hasn't started.
+        Either way, bets on those matches are void, betslips with them carry on without that selection, and bets on them to win are refunded.</p>
       ${gone.length ? `<p class="muted small">Withdrawn: ${gone.map(e => esc(name(e.player_id))).join(', ')}</p>` : ''}
     </div>
   </div>`;
@@ -1158,6 +1164,20 @@ app.addEventListener('click', async e => {
   }
 
   switch (el.dataset.act) {
+    case 'replace': {
+      const pid = app.querySelector('#withdraw-player')?.value;
+      if (!pid) { toast('Pick who\'s going out first'); break; }
+      const typed = (app.querySelector('#replace-player')?.value ?? '').trim().toLowerCase();
+      const pl = S.players.find(p => p.name.toLowerCase() === typed);
+      if (!pl) { toast(typed ? 'No player with that name. Only players who already have a profile can come in.' : 'Type who\'s coming in'); break; }
+      const who = S.players.find(p => p.id === pid)?.name ?? 'them';
+      if (!confirm(`Replace ${who} with ${pl.name} in ${t.name}? Bets on ${who}'s remaining matches are void.`)) break;
+      await run(async () => {
+        check(await sb.rpc('admin_replace_player', { p_tournament: t.id, p_old: pid, p_new: pl.id }));
+        await refreshSelection(t);
+      }, `${pl.name} is in for ${who}`);
+      break;
+    }
     case 'withdraw': {
       const pid = app.querySelector('#withdraw-player')?.value;
       if (!pid) { toast('Pick a player first'); break; }
