@@ -73,7 +73,7 @@ function chartHtml(events, seasonAvg) {
 
 // Their order of merit points building up through the season, a week at a
 // time from the first OoM event, so a week with no points shows as a flat
-// step and a hollow dot. Weeks they won an event get a gold ring.
+// step and a hollow dot.
 const DAY = 86400000;
 const monday = d => { const t = new Date(`${String(d).slice(0, 10)}T12:00:00Z`); t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7)); return t.getTime(); };
 function oomWeeks(events, from, to) {
@@ -88,7 +88,7 @@ function oomWeeks(events, from, to) {
     const inWeek = dated.filter(e => monday(e.day) === w);
     const pts = inWeek.reduce((t, e) => t + Number(e.points), 0);
     total += pts;
-    weeks.push({ w, pts, total, names: inWeek.map(e => e.name), won: inWeek.some(e => e.reached === 'winner') });
+    weeks.push({ w, pts, total, names: inWeek.map(e => e.name), won: inWeek.filter(e => e.reached === 'winner').map(e => e.name) });
   }
   return weeks;
 }
@@ -113,13 +113,12 @@ function oomHtml(events, oom, from, to) {
       <path d="${line}" class="pp-line"/>
       ${wk.map((p, i) => `<g class="pp-pt" tabindex="0" data-i="${i}">
         <circle cx="${x(i)}" cy="${y(p.total)}" r="12" class="pp-hit"/>
-        ${p.won ? `<circle cx="${x(i)}" cy="${y(p.total)}" r="8" class="pp-win"/>` : ''}
         <circle cx="${x(i)}" cy="${y(p.total)}" r="4.5" class="${p.pts ? 'pp-dot' : 'pp-dot pp-none'}"/>
         <title>w/c ${label(i)}: ${p.pts ? `+${p.pts}` : 'no points'}</title></g>`).join('')}
       <text x="${x(0)}" y="${H - 6}" text-anchor="middle" class="pp-axis">${esc(label(0))}</text>
       <text x="${W - R}" y="${H - 6}" text-anchor="end" class="pp-axis">${esc(label(wk.length - 1))}</text>
     </svg>
-    <figcaption class="pp-tip small muted">${top.toLocaleString('en-GB')} points${oom ? ` · #${oom.rank} on the OoM` : ''}. One line per week; hollow dots are weeks with no points, gold rings are event wins.</figcaption>
+    <figcaption class="pp-tip small muted">${top.toLocaleString('en-GB')} points${oom ? ` · #${oom.rank} on the OoM` : ''}</figcaption>
   </figure>`;
 }
 
@@ -183,7 +182,7 @@ async function run() {
       const e = oomWeeks(d.events, d.oom_from, d.oom_to)[i];
       const wc = new Date(e.w).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
       return e.pts
-        ? `<b>${esc(e.names.join(', '))}</b> · w/c ${wc} · +${e.pts} points (${e.total.toLocaleString('en-GB')} total)${e.won ? ' · 🏆 won' : ''}`
+        ? `<b>${e.names.map(n => esc(n) + (e.won.includes(n) ? ' (won)' : '')).join(', ')}</b> · w/c ${wc} · +${e.pts.toLocaleString('en-GB')} points (${e.total.toLocaleString('en-GB')} total)`
         : `w/c ${wc} · <b>no points</b> (${e.total.toLocaleString('en-GB')} total)`;
     },
     avg: i => { const e = avgPts[i]; return `<b>${esc(e.name)}</b> · ${day(e.day)} · average <b>${Number(e.avg).toFixed(2)}</b>`; },
