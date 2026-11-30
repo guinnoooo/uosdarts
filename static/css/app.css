@@ -793,6 +793,14 @@ label.chk {
 .call-board { font-family: var(--mono); font-weight: 600; color: var(--accent); white-space: nowrap; min-width: 4.6rem; }
 .call-list li > span.call-name { flex: 1; }
 .call-list input.board { width: 4rem; }
+.board-calls h4 { margin: .6rem 0 .2rem; font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--text-2); }
+label.call-board { display: flex; flex-direction: row; align-items: center; gap: .3rem; flex: none; cursor: default; margin: 0; font-size: .85rem; letter-spacing: 0; text-transform: none; color: var(--accent); }
+label.call-board input.board { width: 2.8rem; min-height: 0; padding: .25rem .35rem; font-family: var(--mono); }
+.call-list label.call-board, .call-list label.ref-pick { flex: none; }
+@media (max-width: 600px) {
+  .board-calls .call-list li { flex-wrap: wrap; }
+  .board-calls .call-list li > span.call-name { flex: 1 1 50%; }
+}
 
 /* ---------------------------------------------------------------- tournament summary */
 

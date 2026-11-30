@@ -637,21 +637,30 @@ async function saveBoards(patch, msg) {
   await run(async () => check(await sb.from('tournaments').update(patch).eq('id', S.sel.id)), msg);
 }
 
+// Matches on a board now, started or not. The board, the marker and the
+// scorer's device can all be changed here if people end up on the wrong
+// board or someone else marks. Moving a match to a board another match is on
+// swaps the two.
 function boardCallsBlock(koRounds) {
   const ready = S.matches.filter(m => m.status === 'pending' && m.player1_id && m.player2_id);
-  if (!ready.length) return '';
-  const called = ready.filter(m => m.called_at)
-    .sort((a, b) => String(a.board ?? '').localeCompare(String(b.board ?? ''), undefined, { numeric: true }));
+  const playing = S.matches.filter(m => m.status === 'live');
+  if (!ready.length && !playing.length) return '';
+  const byBoard = (a, b) => String(a.board ?? '').localeCompare(String(b.board ?? ''), undefined, { numeric: true });
+  const called = ready.filter(m => m.called_at).sort(byBoard);
   const waiting = ready.filter(m => !m.called_at);
-  const name = m => `${esc(m.p1?.name ?? 'TBC')} v ${esc(m.p2?.name ?? 'TBC')}`;
-  return `<section class="panel board-calls">
-    <h3>Board calls</h3>
-    ${called.length ? `<ul class="call-list">${called.map(m => `<li>
-        <span class="call-board">Board ${esc(m.board ?? '?')}</span>
+  const name = m => `${esc(m.p1?.name ?? m.p1_name ?? 'TBC')} v ${esc(m.p2?.name ?? m.p2_name ?? 'TBC')}`;
+  const onBoard = m => `<li>
+        <label class="call-board">Board <input class="board" data-board="${m.id}" value="${esc(m.board ?? '')}" size="3" inputmode="numeric"></label>
         <span class="call-name">${name(m)}</span>
         ${refSelect(m)}
-        <button data-uncall="${m.id}">Uncall</button></li>`).join('')}</ul>`
-      : '<p class="muted small">Nothing called yet.</p>'}
+        ${m.scorer_id ? `<button data-release="${m.id}" title="Lets someone else score it on their phone">Release scorer</button>` : ''}
+        ${m.status === 'pending' ? `<button data-uncall="${m.id}">Uncall</button>` : ''}</li>`;
+  return `<section class="panel board-calls">
+    <h3>Board calls</h3>
+    ${playing.length ? `<h4>Playing now</h4><ul class="call-list">${playing.sort(byBoard).map(onBoard).join('')}</ul>` : ''}
+    ${playing.length && called.length ? '<h4>Called</h4>' : ''}
+    ${called.length ? `<ul class="call-list">${called.map(onBoard).join('')}</ul>`
+      : playing.length ? '' : '<p class="muted small">Nothing called yet.</p>'}
     ${waiting.length ? `<ul class="call-list pick">${waiting.map(m => `<li>
         <label><input type="checkbox" data-callpick="${m.id}">
           <span class="call-name">${name(m)}</span>
@@ -1054,8 +1063,7 @@ app.addEventListener('click', async e => {
     return;
   }
   if (el.dataset.uncall) {
-    await run(async () => check(await sb.from('matches')
-      .update({ called_at: null }).eq('id', el.dataset.uncall)), 'Call removed');
+    await run(async () => check(await sb.rpc('admin_uncall', { p_match: el.dataset.uncall })), 'Call removed');
     return;
   }
   if (el.dataset.act === 'call-boards') {
@@ -1350,8 +1358,13 @@ app.addEventListener('change', async e => {
     await run(async () => check(await sb.from('tournaments').update({ dart_limit: v }).eq('id', S.sel.id)),
       v ? `Dart limit set to ${v}` : 'Dart limit removed');
   } else if (e.target.matches('[data-board]')) {
-    await run(async () => check(await sb.from('matches')
-      .update({ board: e.target.value.trim() || null }).eq('id', e.target.dataset.board)));
+    const board = e.target.value.trim();
+    let msg = null;
+    await run(async () => {
+      const swapped = check(await sb.rpc('admin_set_board', { p_match: e.target.dataset.board, p_board: board || null }));
+      msg = swapped ? `Swapped boards with ${swapped}` : board ? `Moved to board ${board}` : 'Board cleared';
+    });
+    if (msg) toast(msg, false);
   }
 });
 
