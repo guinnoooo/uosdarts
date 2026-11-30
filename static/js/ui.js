@@ -27,7 +27,7 @@ export function matchCard(m, totalKoRounds) {
     const throwing = live && m.turn === n;
     return `<div class="mc-row${won ? ' win' : ''}${throwing ? ' throwing' : ''}">
       <span class="mc-name">${esc(playerName(m, n))}</span>
-      ${live ? `<span class="mc-rem">${n === 1 ? m.p1_rem : m.p2_rem}</span>` : ''}
+      ${live && (n === 1 ? m.p1_rem : m.p2_rem) != null ? `<span class="mc-rem">${n === 1 ? m.p1_rem : m.p2_rem}</span>` : ''}
       <span class="mc-legs">${m.status === 'pending' ? '' : m.sets_to_win
         ? `${n === 1 ? m.p1_sets : m.p2_sets}<small>${n === 1 ? m.p1_legs : m.p2_legs}</small>`
         : (n === 1 ? m.p1_legs : m.p2_legs)}</span>

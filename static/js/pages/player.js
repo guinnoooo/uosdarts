@@ -30,8 +30,8 @@ function statsHtml(d) {
     ${tile('First 9', num(c.first9))}
     ${tile('Doubles', num(c.dbl_pct))}
     ${tile('180s', plus('hit_180s'))}
-    ${tile('100+ checkouts', plus('checkouts_100_plus'))}
-    ${tile('High checkout', num(s.high_checkout))}
+    ${tile('100+ outs', plus('checkouts_100_plus'))}
+    ${tile('High out', num(s.high_checkout))}
     ${tile('Sheet legs', plus('sheet_legs'))}
     ${tile('PC wins', num(s.pc_wins ?? y.pc_wins), s.pc_best && s.pc_best !== 'Winner' ? `Best: ${esc(s.pc_best)}` : '')}
     ${tile('Major wins', num(s.major_wins ?? y.major_wins), s.major_best && s.major_best !== 'Winner' ? `Best: ${esc(s.major_best)}` : '')}
@@ -127,7 +127,7 @@ function eventsHtml(events) {
   return `<div class="pp-scroll"><table class="lb-table pp-events"><thead><tr>
       <th class="l">Event</th><th>Avg</th><th>W–L</th><th class="l">Reached</th></tr></thead>
     <tbody>${[...events].reverse().map(e => `<tr>
-      <td class="l">${esc(e.name)}<span class="muted small" style="display:block">${[KIND[e.kind], day(e.day)].filter(Boolean).join(' · ')}</span></td>
+      <td class="l">${esc(e.name)}<span class="muted small" style="display:block">${[e.kind === 'external' ? KIND.external : null, day(e.day)].filter(Boolean).join(' · ')}</span></td>
       <td>${e.avg != null ? Number(e.avg).toFixed(2) : '–'}</td>
       <td>${e.played != null ? `${e.won}–${e.played - e.won}` : '–'}</td>
       <td class="l">${esc(reached(e.reached))}${e.points ? `<span class="muted small" style="display:block">${Number(e.points)} pts</span>` : ''}</td></tr>`).join('')}</tbody></table></div>`;

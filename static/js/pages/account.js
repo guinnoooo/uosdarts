@@ -87,7 +87,7 @@ function staffHtml(role) {
 function accountHtml(a, email, role) {
   if (!a && role) {
     return `${staffHtml(role)}<section class="panel account-box">
-      <p class="muted small">${esc(email ?? '')} · <button class="link" data-act="logout">Log out</button></p>
+      <p class="muted small">${email ? `${esc(email)} · ` : ''}<button class="link" data-act="logout">Log out</button></p>
     </section>`;
   }
   if (!a) {
@@ -101,7 +101,7 @@ function accountHtml(a, email, role) {
     return `${backLink()}${staffHtml(role)}<section class="panel account-box">
       <h2>${esc(a.display_name)}</h2>
       <p class="muted">Admin account: chat only.</p>
-      <p class="muted small">${esc(a.email ?? '')} · <button class="link" data-act="logout">Log out</button></p>
+      <p class="muted small">${a.email ? `${esc(a.email)} · ` : ''}<button class="link" data-act="logout">Log out</button></p>
     </section>`;
   }
   return `${backLink()}${staffHtml(role)}<section class="panel account-box">
@@ -111,9 +111,9 @@ function accountHtml(a, email, role) {
         <div><span class="muted small">Tokens</span><b>${fmtTokens(a.tokens)}</b></div>
         <div><span class="muted small">In open bets</span><b>${fmtTokens(a.in_play)}</b></div>
       </div>
-      <p class="muted small">+250 on ${when(a.next_topup)}</p>
-      <p><a href="/my-bets/">Your bets are on GuinnessBet › My Bets</a></p>
-      <p class="muted small">${esc(a.email ?? '')} · <button class="link" data-act="logout">Log out</button></p>
+      ${a.next_topup ? `<p class="muted small">+250 on ${when(a.next_topup)}</p>` : ''}
+      <p><a href="/my-bets/">My bets ›</a></p>
+      <p class="muted small">${a.email ? `${esc(a.email)} · ` : ''}<button class="link" data-act="logout">Log out</button></p>
     </section>`;
 }
 

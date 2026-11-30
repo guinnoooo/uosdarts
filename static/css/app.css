@@ -151,6 +151,7 @@ label input, label select { text-transform: none; letter-spacing: normal; }
   margin-top: .5rem; padding-top: .5rem; border-top: 1px solid var(--line);
   font-size: .82rem; color: var(--accent-soft);
 }
+.t-champ.draw::before { content: "Result"; }
 .t-champ::before {
   content: "Winner"; display: block; font-size: .66rem; text-transform: uppercase;
   letter-spacing: .08em; color: var(--text-3); margin-bottom: .1rem;
@@ -1020,7 +1021,8 @@ a.back-link.plain { display: inline-block; margin-bottom: .6rem; font-size: .9re
 .hub-when .seg label { flex: 1; text-align: center; }
 .odds-star { color: var(--accent); margin-left: .1rem; }
 .odds-note { margin-top: .5rem; font-size: .8rem; }
-.fx-actions { display: flex; gap: 1.2rem; flex-wrap: wrap; }
+.fx-actions { display: flex; gap: 1.2rem; flex-wrap: wrap; align-items: center; }
+.fx-actions button.link.danger-link { margin: 0; display: inline; }
 .fx-edit { margin-top: 1rem; }
 
 /* Calendar: a month heading, then a row per day with the date down the side */
@@ -1161,7 +1163,8 @@ button.chat-who:hover { text-decoration: underline; }
 .folded > .fold-head { margin-bottom: 0; }
 .fx-market td:last-child { width: 1%; white-space: nowrap; }
 .fx-market .fx-name { min-width: 0; }
-.fx-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.fan-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .6rem; }
+.fan-head h2 { margin: 0; }
 .fx-dialog { max-width: 26rem; width: calc(100% - 2rem); border: 1px solid var(--line); border-radius: 12px; background: var(--bg, #111); color: var(--text); padding: 1rem 1.2rem; }
 .fx-dialog::backdrop { background: rgba(0, 0, 0, .6); }
 .fx-dialog-head { display: flex; justify-content: space-between; align-items: center; }
@@ -1343,6 +1346,8 @@ button.chat-who:hover { text-decoration: underline; }
 .pp-events th, .pp-events td:not(.l) { white-space: nowrap; }
 .pp-events { font-size: .9rem; }
 .pp-events th, .pp-events td { padding-left: .25rem; padding-right: .25rem; }
+.pp-events th:not(.l), .pp-events td:not(.l) { text-align: center; }
+.pp-events td.l .small { white-space: nowrap; }
 .pp-res { display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.6rem; border-radius: var(--r); font-weight: 700; font-size: .8rem; padding: .1rem 0; }
 .pp-res.pp-w { background: rgba(138, 211, 174, .15); color: var(--good); }
 .pp-res.pp-l { background: rgba(255, 90, 90, .12); color: var(--live); }
@@ -1585,3 +1590,6 @@ tr.mu-first td { border-top: 2px solid var(--line-strong); }
 .lb-team > td { padding: 0 0 .6rem; text-align: left; }
 .fx-week .fx-rows { margin: .3rem 0 .2rem; }
 .lb-table td.l button.link { text-align: left; }
+
+.account-box button.link { padding: 0; }
+@media (max-width: 420px) { .bracket-match { padding: 10px 12px; } .bracket-name { font-size: .92rem; } }
