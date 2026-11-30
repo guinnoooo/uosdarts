@@ -1564,3 +1564,8 @@ tr.mu-first td { border-top: 2px solid var(--line-strong); }
 .outright-admin td .small { display: block; }
 .outright-admin td.r { text-align: right; }
 .outright-admin button { min-width: 4rem; }
+
+.fx-pts-link { font: inherit; color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; padding: 0; }
+.fx-points th.r { text-align: right; }
+.fx-bd-total { text-align: right; margin: .4rem 0 0; }
+.fx-bd-total b { font-size: 1.2rem; }
