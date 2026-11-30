@@ -177,6 +177,8 @@ function historyHtml() {
 // One week of a team: a row per player with their role, name and points.
 // Tapping a row opens how they scored. A dash is a player who didn't play.
 function teamRowsHtml(w) {
+  // A team made after this week's deadline has nobody in it until next week.
+  if (!w.starters?.length) return '<p class="muted small fx-rows-note">No team this week. They joined after the deadline.</p>';
   const tc = w.chip === 'triple_captain';
   const row = (id, slug, name, role, roleNo, pts, captainTc) => `<li><button class="fx-row" data-fxp="${id}" data-name="${esc(name)}" data-gw="${w.gw}" data-role="${roleNo}"${captainTc ? ' data-tc="1"' : ''}>
       ${photo(slug, name, 'fx-thumb')}
