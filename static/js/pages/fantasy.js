@@ -161,7 +161,7 @@ function marketHtml() {
     <input id="fx-q" placeholder="Search players" value="${esc(S.q)}" autocomplete="off">
     ${S.market.length ? `<table class="lb-table fx-market"><thead><tr>${th('name', 'Player', 'l')}${th('price', 'Price')}${th('season', 'Pts')}${showPick ? th('picked', 'Pick', '', 'Share of teams that have them') : ''}<th></th></tr></thead>
     <tbody>${list.map(p => `<tr>
-      <td class="l"><span class="fx-name">${photo(p.slug, p.name, 'fx-thumb')}${esc(p.name)}</span></td><td>${money(p.price)}</td><td title="Season points (last week ${p.last})">${p.season}</td>${showPick ? `<td>${p.picked}%</td>` : ''}
+      <td class="l"><span class="fx-name">${photo(p.slug, p.name, 'fx-thumb')}${S.curGw ? ptsBtn(p.id, p.name, S.curGw, 0) : esc(p.name)}</span></td><td>${money(p.price)}</td><td title="Season points (last week ${p.last})">${p.season}</td>${showPick ? `<td>${p.picked}%</td>` : ''}
       <td>${S.account && S.team?.next_gw ? (inSquad.has(p.id) ? '<span class="muted small">In</span>'
         : `<button class="small-pick odds-pick" data-add="${p.id}"${full ? ' disabled' : ''}>Add</button>`) : ''}</td>
     </tr>`).join('')}</tbody></table>` : '<p class="muted">Prices aren\'t set yet.</p>'}
@@ -178,9 +178,9 @@ function teamWeekHtml(w) {
   const det = d => d ? Object.entries(d).filter(([, v]) => v).map(([k, v]) => `${v} ${k}`).join(', ') : '';
   return `<details class="fx-week"><summary><b>${gwLabel(w.gw)}</b> · ${w.total} points${w.hits ? ` (−${w.hits} for changes)` : ''}${w.chip ? ` · <span class="fx-chip-tag">${esc(CHIP_NAME[w.chip] ?? w.chip)}</span>` : ''}</summary>
     <ul class="fx-week-list">${w.starters.map(s => `<li>${photo(s.slug, s.name, 'fx-thumb')}
-      <span><span class="muted small">${esc(s.role)}</span> ${esc(s.name)}: <b>${s.points}</b>
+      <span><span class="muted small">${esc(s.role)}</span> ${ptsBtn(s.player_id, s.name, w.gw, s.slot, s.slot === 1 && w.chip === 'triple_captain')}: <b>${s.points}</b>
       <span class="muted small" style="display:block">${s.played ? esc(det(s.detail)) : 'didn\'t play'}${s.europa ? ` · Europa: ${s.europa} (${esc(det(s.europa_detail))})` : ''}</span></span></li>`).join('')}
-      ${w.bench_name ? `<li class="muted">${photo(w.bench_slug, w.bench_name, 'fx-thumb')}<span>Bench: ${esc(w.bench_name)},
+      ${w.bench_name ? `<li class="muted">${photo(w.bench_slug, w.bench_name, 'fx-thumb')}<span>Bench: ${ptsBtn(w.bench_player_id, w.bench_name, w.gw, w.bench_came_on ? ROLES.findIndex(r => r.name === w.bench_role) + 1 : 0, w.bench_came_on && w.bench_role === 'Captain' && w.chip === 'triple_captain')},
         ${w.bench_came_on ? `came on as ${esc(w.bench_role)}, <b>${w.bench_points}</b>` : w.bench_boost ? `Bench Boost, <b>${w.bench_boost}</b>` : 'not needed'}</span></li>` : ''}</ul>
   </details>`;
 }
@@ -199,6 +199,43 @@ function boardHtml() {
 }
 
 const scoringButton = '<button class="link" data-act="scoring">Explain the scoring</button>';
+
+// A player's name that opens their points for the week. role: the slot they
+// played in (1-5), or 0 for no role (the market list).
+const ptsBtn = (id, name, gw, role, tc = false) => id
+  ? `<button class="link fx-pts-link" data-fxp="${id}" data-gw="${gw}" data-role="${role}"${tc ? ' data-tc="1"' : ''}>${esc(name)}</button>`
+  : esc(name);
+
+// Which scoring line each count in a player's week belongs to.
+const DETAIL_KEY = { wins: 'win', legs: 'leg', '140+': 't140', '180s': 't180', '100+ outs': 'out100', titles: 'title',
+  '50+ avg': 'avg50', '60+ avg': 'avg60', '70+ avg': 'avg70', '80+ avg': 'avg80',
+  '19-21 darters': 'd21', '16-18 darters': 'd18', '15 or under': 'd15' };
+
+// How one player scored in a week: each line as count × points, then what
+// their role added. Built from the same counts the totals use.
+function breakdownHtml(w, role, tc) {
+  const countOf = (d, key) => Number(Object.entries(d ?? {}).find(([k]) => DETAIL_KEY[k] === key)?.[1] ?? 0);
+  // In the order the scoring table lists them.
+  const lines = (d) => S.points.map(v => [v, countOf(d, v.key)]).filter(([, n]) => n)
+    .map(([v, n]) => `<tr><td>${esc(v.label)}${n > 1 ? ` × ${n}` : ''}</td><td>${n * v.points}</td></tr>`).join('');
+  const m = w?.main, e = w?.europa;
+  const base = m?.points ?? 0;
+  const extra = [];
+  if (role === 1) extra.push([tc ? 'Captain, Triple Captain (×3)' : 'Captain (×2)', base * (tc ? 2 : 1)]);
+  if (role === 2) extra.push(['Power Scorer: 140+ and 180s triple', 2 * (m?.power ?? 0)]);
+  if (role === 3) extra.push(['Big Finisher: 100+ checkouts triple', 2 * (m?.finish ?? 0)]);
+  if (role === 4) extra.push([`Dark Horse: upset wins triple${m?.detail?.['upset wins'] ? ` (${m.detail['upset wins']})` : ''}`, 2 * (m?.dark ?? 0)]);
+  const europa = role === 5 || role === 0 ? e : null;
+  const total = base + extra.reduce((t, [, v]) => t + v, 0) + (role === 5 ? e?.points ?? 0 : 0);
+  if (!m && !europa) return '<p class="muted">No matches yet this week.</p>';
+  return `<table class="fx-points"><tbody>
+    ${m ? `${lines(m.detail) || '<tr><td class="muted">Nothing scored yet</td><td>0</td></tr>'}
+      ${extra.length || europa ? `<tr><th>PCs and majors</th><th class="r">${base}</th></tr>` : ''}` : ''}
+    ${extra.map(([l, v]) => `<tr><td>${esc(l)}</td><td>+${v}</td></tr>`).join('')}
+    ${europa ? `<tr><th colspan="2">Europa${role === 0 ? ' (counts for a Europa Specialist)' : ''}</th></tr>${lines(europa.detail) || '<tr><td class="muted">Nothing scored</td><td>0</td></tr>'}` : ''}
+    </tbody></table>
+    <p class="fx-bd-total">Total <b>${total}</b></p>`;
+}
 
 // What scores what, in a window over the page.
 // What scores what, in a window over the page. The values come from the
@@ -234,6 +271,11 @@ const scoringHtml = () => `<dialog id="fx-scoring" class="fx-dialog">
 
 function render() {
   app.innerHTML = `${squadHtml()}${historyHtml()}${boardHtml()}${marketHtml()}${scoringHtml()}
+    <dialog id="fx-player" class="fx-dialog">
+      <div class="fx-dialog-head"><h2 class="fx-bd-name"></h2><button class="link" data-act="close-scoring" aria-label="Close">✕</button></div>
+      <p class="muted small fx-bd-sub"></p>
+      <div class="fx-bd-body"></div>
+    </dialog>
     <dialog id="fx-picker" class="fx-dialog">
       <div class="fx-dialog-head"><h2 class="fx-pick-role"></h2><button class="link" data-act="close-scoring" aria-label="Close">✕</button></div>
       <input id="fx-pq" type="search" placeholder="Search players" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="search">
@@ -344,6 +386,16 @@ app.addEventListener('click', async e => {
     return;
   }
   if (!b) return;
+  if (b.dataset.fxp) {
+    const role = Number(b.dataset.role), d = app.querySelector('#fx-player');
+    d.querySelector('.fx-bd-name').textContent = b.textContent;
+    d.querySelector('.fx-bd-sub').textContent = `${gwLabel(b.dataset.gw)}${role ? ` · ${ROLES[role - 1].name}` : ''}`;
+    d.querySelector('.fx-bd-body').innerHTML = '<p class="muted">Loading…</p>';
+    d.showModal();
+    const { data, error } = await sb.rpc('fantasy_player_week', { p_player: b.dataset.fxp, p_gw: b.dataset.gw });
+    d.querySelector('.fx-bd-body').innerHTML = error ? `<p class="error">${esc(error.message)}</p>` : breakdownHtml(data, role, !!b.dataset.tc);
+    return;
+  }
   if (b.dataset.act === 'scoring') { app.querySelector('#fx-scoring')?.showModal(); return; }
   if (b.dataset.act === 'close-scoring') { b.closest('dialog')?.close(); return; }
   if (b.dataset.pickp) {
