@@ -4,7 +4,7 @@ import {
 import { mountChat } from '../chat.js';
 import { oomScores, matchChance, liveChance, pctPair, isThin, teamPreview } from '../winprob.js';
 import { bookPrices } from '../prices.js';
-import { loadAccount, slipHtml, slipEvent, myBetsOn, myBetsHtml, quoteSlip, accaBarHtml, accaHas } from '../betting.js';
+import { loadAccount, slipEvent, myBetsOn, myBetsHtml, quoteSlip, betBarHtml, accaHas } from '../betting.js';
 import { matchMarkets, marketsAllowed, pickLabel, legTitle } from '../markets.js';
 import { checkout, minDarts, isValidVisit, playerStats, QUICK_SCORES } from '../darts.js';
 
@@ -636,7 +636,6 @@ function oddsBlock(pv) {
   return `<div class="odds">
     <h3>GuinnessBet${thin ? '<sup class="odds-star">*</sup>' : ''}</h3>
     <div class="odds-row">${cell(1, a)}${cell(2, b)}</div>
-    ${bet && S.slip?.kind === 'match' ? slipHtml(S.slip) : ''}
     ${bet ? marketsHtml() : ''}
     ${myBetsHtml(S.myBets)}
     ${thin ? '<p class="muted small odds-note">* Little data on a player, so these odds are rough</p>' : ''}
@@ -649,6 +648,7 @@ const betCtx = { slip: () => S.slip, set: v => { S.slip = v; }, render: () => re
 
 function openSlip(side) {
   if (!S.prices) return;
+  if (S.slip?.kind === 'match' && S.slip.side === side) { S.slip = null; render(); return; }
   const price = S.prices[side - 1];
   S.slip = { kind: 'match', match_id: id, side, selection: nameOf(side), price, stake: S.slip?.stake ?? 100,
     accaable: true, sels: [{ match_id: id, market: 'win', pick: String(side), label: nameOf(side), title: `${nameOf(1)} v ${nameOf(2)}`, price }] };
@@ -680,7 +680,6 @@ function marketsHtml() {
       return `<button class="odds-pick small-pick mk-pick${on ? ' on' : ''}${inAcca ? ' in-acca' : ''}" data-mk="${mk.key}" data-mkpick="${esc(o.pick)}">
         <span class="odds-name">${esc(o.label)}</span><b>${esc(o.price)}</b></button>`;
     }).join('')}</div>
-    ${open === mk.key ? slipHtml(S.slip) : ''}
   </details>`;
   return `<div class="markets"><h4 class="mk-head">More markets</h4>${list.map(one).join('')}</div>`;
 }
@@ -689,6 +688,7 @@ function openMarketSlip(key, pick) {
   const mk = marketList().find(x => x.key === key);
   const o = mk?.outcomes.find(x => x.pick === pick);
   if (!o) return;
+  if (S.slip?.kind === 'sels' && S.slip.sels[0].market === key && S.slip.sels[0].pick === pick) { S.slip = null; render(); return; }
   const label = pickLabel(mk, o);
   S.slip = { kind: 'sels', selection: label, price: o.price, stake: S.slip?.stake ?? 100, accaable: true,
     sels: [{ match_id: id, market: key, pick, label, title: legTitle(`${nameOf(1)} v ${nameOf(2)}`, mk), price: o.price }] };
@@ -1011,7 +1011,7 @@ function render() {
     ${m.status === 'complete' ? winChart() : ''}
     ${scoring ? '' : allLegs(m.status !== 'complete')}
     ${S.pendingCheckout ? checkoutModal() : S.pendingDoubles ? doublesModal() : S.pendingBull && scoring ? bullModal() : ''}
-    ${m.status === 'live' ? '' : accaBarHtml()}`;
+    ${m.status === 'live' ? '' : betBarHtml(canBet() ? S.slip : null)}`;
   // Stops a fast double tap on the keypad zooming the page on phones.
   document.documentElement.classList.toggle('scoring', scoring);
   track();
