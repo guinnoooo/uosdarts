@@ -82,10 +82,25 @@ const REACH_LABELS = [
 
 const PC_SCHEDULE = { winner: 1000, final: 700, semi: 400, quarter: 300, last_16: 200, last_32: 0, last_64: 0, groups: 0 };
 
-// Order of merit points for one tournament, by how far a player got.
-function pointsPanel(t) {
+const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
+
+// Order of merit points for one tournament, by how far a player got. With a
+// group stage, anyone who doesn't qualify scores by where they finished in
+// their group; the qualifiers score by how far they get in the knockout.
+// players: how many are in it, to know how big the groups are.
+function pointsPanel(t, players = 0) {
   const sched = { ...PC_SCHEDULE, ...(t?.points_schedule ?? {}) };
   const isNew = !t;
+  const groups = t?.format === 'groups_knockout';
+  const biggest = groups ? Math.max(t.advance_per_group + 1, Math.ceil(players / Math.max(1, t.group_count))) : 0;
+  const rows = groups
+    ? REACH_LABELS.filter(([k]) => k !== 'groups').concat(
+        Array.from({ length: Math.max(0, biggest - t.advance_per_group) }, (_, i) => {
+          const pos = t.advance_per_group + 1 + i;
+          return [`group_${pos}`, `${ordinal(pos)} in group`];
+        }))
+    : REACH_LABELS;
+  for (const [k] of rows) if (k.startsWith('group_') && sched[k] == null) sched[k] = sched.groups ?? 0;
   return `<div class="oom-box">
     <label class="chk">
       <input type="checkbox" data-oom-counts ${isNew || t.counts_for_oom ? 'checked' : ''}>
@@ -98,7 +113,7 @@ function pointsPanel(t) {
     ${t?.is_pc ? `<p class="muted small">Weekly PC ${t.pc_number ?? ''}: also counts towards the PC order of merit.</p>` : ''}
     <table class="points-plan" ${isNew || t.counts_for_oom ? '' : 'hidden'}>
       <thead><tr><th>Reached</th><th>Points</th></tr></thead>
-      <tbody>${REACH_LABELS.map(([k, label]) => `<tr>
+      <tbody>${rows.map(([k, label]) => `<tr>
         <td>${label}</td>
         <td><input type="number" min="0" step="50" data-pts="${k}" value="${sched[k] ?? 0}"></td>
       </tr>`).join('')}</tbody>
@@ -438,7 +453,7 @@ function manageSection() {
           <span class="muted small">Once both players have thrown this many darts in a leg without a checkout, the scorer can settle it with a bull off. Leave blank for no limit.</span>
         </div>
         <hr>
-        ${pointsPanel(t)}
+        ${pointsPanel(t, picked.length)}
         ${hasFixtures ? '' : `<hr>${advBody({
           format: t.format,
           players: picked.length,
@@ -452,6 +467,8 @@ function manageSection() {
       </div>
       </details>
     </section>
+
+    ${formatBlock(t, picked.length, hasFixtures, koMatches.length > 0)}
 
     ${hasFixtures ? '' : `<div class="row">
       <span class="muted">${picked.length < 2 ? 'Add at least 2 players.' : `Ready to draw with ${picked.length} players.`}</span>
@@ -477,6 +494,33 @@ function manageSection() {
 
     <div class="row danger"><button data-act="delete">Delete tournament</button></div>
   </section>`;
+}
+
+// The format, until the knockout is drawn. Before any fixtures everything can
+// change, so a PC can be run as groups into a knockout; once the groups are
+// drawn only the number who qualify from each group can. Europas are always
+// a straight knockout.
+function formatBlock(t, players, hasFixtures, hasKo) {
+  if (t.parent_id || hasKo || t.status === 'complete') return '';
+  const groups = t.format === 'groups_knockout';
+  if (hasFixtures && !groups) return '';
+  const sizes = groups && players ? `${plural(t.group_count, 'group')} of ${Math.floor(players / t.group_count)}${players % t.group_count ? `–${Math.ceil(players / t.group_count)}` : ''}, ` : '';
+  // The group settings show as soon as groups is picked, before saving.
+  const g = groups ? '' : ' hidden';
+  return `<div class="entrant-box format-box">
+    <div class="entrant-head"><b>Format</b></div>
+    <div class="entrant-body"><div class="row">
+      ${hasFixtures ? '' : `<label>Format <select data-fmt="format">
+        <option value="knockout"${groups ? '' : ' selected'}>Straight knockout</option>
+        <option value="groups_knockout"${groups ? ' selected' : ''}>Groups into a knockout</option></select></label>`}
+      ${hasFixtures ? '' : `<label class="fmt-groups"${g}>Groups <input type="number" min="1" data-fmt="group_count" value="${t.group_count ?? 2}"></label>`}
+      <label class="fmt-groups"${g}>Qualify from each group <input type="number" min="1" data-fmt="advance_per_group" value="${t.advance_per_group ?? 2}"></label>
+      ${hasFixtures ? '' : `<label class="fmt-groups"${g}>Group legs to win <input type="number" min="1" data-fmt="group_legs_to_win" value="${t.group_legs_to_win ?? 2}"></label>`}
+      <button data-act="save-format" class="primary">Save format</button>
+    </div>
+    <p class="muted small fmt-groups"${g}>${groups ? `${sizes}${plural(t.group_count * t.advance_per_group, 'player')} reach the knockout.` : ''}${t.is_pc ? ' Anyone who doesn\'t get out of their group goes into the Europa.' : ''}</p>
+    </div>
+  </div>`;
 }
 
 // ---------------------------------------------------------------- late entries
@@ -881,6 +925,11 @@ async function drawKnockoutFromGroups() {
     S.entrants.filter(e => e.group_label === g).map(e => e.players),
     S.matches.filter(m => m.stage === 'group' && m.group_label === g),
   ));
+  // Everyone's place in their group, for group-stage points, and (for a PC)
+  // the Europa takes everyone who didn't qualify.
+  const places = tables.flatMap(tb => tb.map((row, i) => ({ player_id: row.id, pos: i + 1 })));
+  const toEuropa = check(await sb.rpc('admin_group_places', { p_tournament: t.id, p_places: places }));
+  if (toEuropa) toast(`${plural(toEuropa, 'player')} added to the Europa`, false);
   // Seed group winners first (A1, B1, ...), then runners-up, so groupmates avoid each other early
   const qualifiers = [];
   for (let pos = 0; pos < t.advance_per_group; pos++) {
@@ -1148,6 +1197,29 @@ app.addEventListener('click', async e => {
       });
       break;
     }
+    case 'save-format': {
+      const box = el.closest('.format-box');
+      const v = k => box.querySelector(`[data-fmt="${k}"]`);
+      const upd = {};
+      if (v('format')) upd.format = v('format').value;
+      for (const k of ['group_count', 'advance_per_group', 'group_legs_to_win']) {
+        if (!v(k) || v(k).closest('[hidden]')) continue;
+        const n = parseInt(v(k).value, 10);
+        if (!(n >= 1)) { toast('Use whole numbers of 1 or more'); return; }
+        upd[k] = n;
+      }
+      // Everyone can't qualify: each group needs at least one more player than goes through.
+      const fmt = upd.format ?? t.format, gc = upd.group_count ?? t.group_count, adv = upd.advance_per_group ?? t.advance_per_group;
+      const n = currentPicked().length || S.entrants.length;
+      if (fmt === 'groups_knockout' && n && adv >= Math.floor(n / gc)) {
+        toast(`With ${n} players in ${plural(gc, 'group')}, fewer than ${Math.floor(n / gc)} can qualify from each`);
+        return;
+      }
+      await run(async () => {
+        S.sel = check(await sb.from('tournaments').update(upd).eq('id', t.id).select().single());
+      }, 'Format saved');
+      break;
+    }
     case 'save-points': {
       const box = app.querySelector('#adv-manage .oom-box');
       const sched = {};
@@ -1189,7 +1261,7 @@ app.addEventListener('click', async e => {
       if (confirm('Delete every match and score in this tournament?')) {
         await run(async () => {
           check(await sb.from('matches').delete().eq('tournament_id', t.id));
-          check(await sb.from('tournament_players').update({ group_label: null }).eq('tournament_id', t.id));
+          check(await sb.from('tournament_players').update({ group_label: null, group_pos: null }).eq('tournament_id', t.id));
         }, 'Fixtures deleted');
       }
       break;
@@ -1237,6 +1309,11 @@ app.addEventListener('change', async e => {
   if (e.target.matches('[data-oom-counts]')) {
     const table = e.target.closest('.oom-box')?.querySelector('.points-plan');
     if (table) table.hidden = !e.target.checked;
+    return;
+  }
+  if (e.target.matches('[data-fmt="format"]')) {
+    const box = e.target.closest('.format-box');
+    box.querySelectorAll('.fmt-groups').forEach(el => { el.hidden = e.target.value !== 'groups_knockout'; });
     return;
   }
   if (e.target.matches('[name=format]')) {
