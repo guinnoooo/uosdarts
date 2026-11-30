@@ -94,8 +94,8 @@ function gain(id) {
 
 function squadHtml() {
   const t = S.team;
-  if (!S.account) return `<section class="panel"><div class="fx-head"><h2>Your team</h2>${scoringButton}</div><p><a href="/account/?next=/fantasy/">Log in</a> to pick a team.</p></section>`;
-  if (!t?.next_gw) return `<section class="panel"><div class="fx-head"><h2>Your team</h2>${scoringButton}</div><p class="muted">No PC or major coming up.</p></section>`;
+  if (!S.account) return `<section class="panel"><div class="fan-head"><h2>Your team</h2>${scoringButton}</div><p><a href="/account/?next=/fantasy/">Log in</a> to pick a team.</p></section>`;
+  if (!t?.next_gw) return `<section class="panel"><div class="fan-head"><h2>Your team</h2>${scoringButton}</div><p class="muted">No PC or major coming up.</p></section>`;
   const left = bank();
   const ch = changes();
   const chips = S.chips ?? {};
@@ -122,7 +122,7 @@ function squadHtml() {
       </span></li>`;
   };
   return `<section class="panel">
-    <div class="fx-head"><h2>Your team</h2>${scoringButton}</div>
+    <div class="fan-head"><h2>Your team</h2>${scoringButton}</div>
     <label>Team name <input id="fx-name" maxlength="30" value="${esc(S.name)}"></label>
     <p class="small muted">Locks ${when(t.locks_at)}</p>
     ${S.pick !== null && S.squad[S.pick] ? `<p class="small fx-hint">Tap a role to move ${esc(byId(S.squad[S.pick])?.name ?? 'them')}, or another player to swap them round.</p>` : ''}
@@ -249,7 +249,6 @@ function breakdownHtml(w, role, tc) {
     <p class="fx-bd-total">Total <b>${total}</b></p>`;
 }
 
-// What scores what, in a window over the page.
 // What scores what, in a window over the page. The values come from the
 // database, where a super admin sets them.
 const scoringHtml = () => `<dialog id="fx-scoring" class="fx-dialog">
@@ -262,22 +261,22 @@ const scoringHtml = () => `<dialog id="fx-scoring" class="fx-dialog">
     <li><b>Captain</b>: all their points double.</li>
     <li><b>Power Scorer</b>: 180s and 140+ score triple.</li>
     <li><b>Big Finisher</b>: 100+ checkouts score triple.</li>
-    <li><b>Dark Horse</b>: when they win a match as the underdog in the odds, the win and their legs in it score triple.</li>
+    <li><b>Dark Horse</b>: wins as the underdog score triple, legs included.</li>
     <li><b>Europa Specialist</b>: also scores for their Europa matches.</li>
     <li><b>Bench</b>: plays the role of the first starter who doesn't play that week.</li>
   </ul>
   <h3>Rules</h3>
   <ul class="small fx-rules">
-    <li>Teams lock at midday on Monday each week (earlier if a PC or major starts before then). Picking for the next week opens straight after.</li>
+    <li>Teams lock at midday Monday, or earlier if a PC or major starts first. Next week opens straight after.</li>
     <li>One free change a week, then ${S.team?.hit ?? 8} points per change.</li>
     <li>Prices move a little each week with form.</li>
   </ul>
   <h3>Chips</h3>
   <ul class="small fx-rules">
     <li><b>Triple Captain</b>: your captain scores x3 instead of x2.</li>
-    <li><b>Bench Boost</b>: your bench player's points count as well, if all five starters play.</li>
-    <li><b>Wildcard</b>: make as many changes as you like that week without losing points.</li>
-    <li>Each chip can be used once a season, and only one a week. You can cancel a chip until the deadline.</li>
+    <li><b>Bench Boost</b>: your bench player scores too, if all five starters play.</li>
+    <li><b>Wildcard</b>: unlimited free changes that week.</li>
+    <li>Each chip once a season, one a week. Cancel any time before the deadline.</li>
   </ul>
 </dialog>`;
 
