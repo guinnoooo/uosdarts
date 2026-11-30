@@ -89,9 +89,24 @@ function slipBarHtml(slip) {
     </div>`;
 }
 
-// Everything docked at the bottom: the single bet slip, then the acca.
+// Once a bet is placed it's confirmed in the same spot, and stays until closed.
+// { picks: [{ label, sub, price }], price, stake, returns }
+let CONFIRMED = null;
+function confirmedHtml() {
+  const c = CONFIRMED;
+  if (!c) return '';
+  return `<div class="acca-panel bet-confirmed">
+      <div class="acca-head"><h3>✓ Bet confirmed</h3><button class="link" data-confirmed="close">Close</button></div>
+      <ul class="acca-list">${c.picks.map(x => `<li>
+        <div><b>${esc(x.label)}</b>${x.sub ? `<span class="muted small">${esc(x.sub)}</span>` : ''}</div>
+        <span class="acca-price">${esc(x.price)}</span></li>`).join('')}</ul>
+      <p class="bet-confirmed-sum">${c.picks.length > 1 ? `Odds <b>${esc(c.price)}</b> · ` : ''}Stake <b>${fmtTokens(c.stake)}</b> · Returns <b>${fmtTokens(c.returns)}</b></p>
+    </div>`;
+}
+
+// Everything docked at the bottom: a confirmed bet, the single bet slip, then the acca.
 export function betBarHtml(slip = null) {
-  const inner = slipBarHtml(slip) + accaInnerHtml();
+  const inner = confirmedHtml() + slipBarHtml(slip) + accaInnerHtml();
   return inner ? `<div class="acca-bar">${inner}</div>` : '';
 }
 
@@ -281,6 +296,7 @@ export async function slipEvent(e, ctx) {
     if (ret) ret.textContent = fmtTokens(slipReturns(s));
     return true;
   }
+  if (e.target.closest?.('[data-confirmed]') && e.type === 'click') { CONFIRMED = null; ctx.render(); return true; }
   const bar = e.target.closest?.('[data-slipbar]');
   if (bar && e.type === 'click') {
     SLIP_UI.open = bar.dataset.slipbar === 'open';
@@ -333,7 +349,8 @@ export async function slipEvent(e, ctx) {
       ctx.render();
       return true;
     }
-    toast(`Bet placed: ${fmtTokens(stake)} on ${s.selection} at ${s.price}. Returns ${fmtTokens(slipReturns({ ...s, stake }))}.`, false);
+    CONFIRMED = { picks: [{ label: s.selection, sub: s.title ?? s.sels?.[0]?.title ?? '', price: s.price }],
+      price: s.price, stake, returns: slipReturns({ ...s, stake }) };
     ctx.set(null);
     // The reply carries the new balance, so only the bet list needs fetching.
     if (ACCOUNT && r?.tokens != null) ACCOUNT.tokens = r.tokens;
@@ -450,7 +467,8 @@ async function accaEvent(e, ctx) {
         saveAcca();
       } else {
         const o = accaOdds(ACCA);
-        toast(`Acca placed: ${fmtTokens(stake)} at ${r.price ?? o.text}. Returns ${fmtTokens(Math.floor(stake * Number(r.decimal ?? o.decimal)))}.`, false);
+        CONFIRMED = { picks: ACCA.map(x => ({ label: x.label, sub: x.title, price: x.price })),
+          price: r.price ?? o.text, stake, returns: Math.floor(stake * Number(r.decimal ?? o.decimal)) };
         if (ACCOUNT && r?.tokens != null) ACCOUNT.tokens = r.tokens;
         ACCA = []; saveAcca();
         ACCA_UI = { open: false, stake, note: null, busy: false };
