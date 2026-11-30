@@ -1576,6 +1576,9 @@ tr.mu-first td { border-top: 2px solid var(--line-strong); }
 .outright-admin td .small { display: block; }
 .outright-admin td.r { text-align: right; }
 .outright-admin button { min-width: 4rem; }
+.outright-admin button.link { min-width: 0; white-space: nowrap; padding-right: .8rem; }
+.outright-admin tr.oprev-row td { padding: .2rem 0 .8rem; }
+.oprev-row .outright-list tr:last-child td { border-bottom: 0; }
 
 .fx-pts-link { font: inherit; color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; padding: 0; }
 .fx-points th.r { text-align: right; }
