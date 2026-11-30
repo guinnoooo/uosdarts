@@ -70,7 +70,7 @@ async function loadInner() {
 // worked out here in the browser and refreshed as results come in.
 async function loadOdds() {
   S.odds = null;
-  if (S.t.status === 'complete' || S.t.is_friendly || !S.matches.length) return;
+  if (S.t.status === 'complete' || S.t.is_friendly || S.t.outright_odds === false || !S.matches.length) return;
   const [fig, oom] = await Promise.all([
     sb.rpc('tournament_odds_data', { p_tournament: id }),
     sb.rpc('oom_table'),
@@ -124,7 +124,7 @@ function scheduleOdds() {
 }
 
 // Outright bets: open until the first match of the tournament starts.
-const outrightOpen = () => !S.t.is_friendly && S.t.status !== 'complete' && S.matches.length > 0
+const outrightOpen = () => !S.t.is_friendly && S.t.outright_odds !== false && S.t.status !== 'complete' && S.matches.length > 0
   && !S.matches.some(m => m.status === 'live' || (m.status === 'complete' && m.player1_id && m.player2_id));
 
 function oddsSection() {
