@@ -10,10 +10,10 @@
 // (tools/markets-eval.mjs).
 
 import { legChance, legFor, careerOf, ability } from './winprob.js';
-import { LADDER, ladderValue, decimalOf } from './prices.js';
+import { LADDER, ladderValue, decimalOf, fewDarts } from './prices.js';
 
 export const MK = {
-  version: 1,
+  version: 2,
   newAvg: 39.5,        // expected average of someone with no record at all
   avgLift: 1.2,        // players with a record have thrown a little above their expected average
   visitsA: 1.1,        // visits each player throws per leg:
@@ -27,7 +27,14 @@ export const MK = {
   nightSpread: 0.7,      // how much a player's leg chance varies from night to night (logit scale)
   avgSpread: 7,         // how far a match average strays from the expected one, beyond luck
   visitSd: 27.4,       // spread of a single visit when a player's own isn't known
+  // Where the average line goes, against the expected average above, by
+  // match length (first to 1, 2, 3 or more). From every player-match on the
+  // site to 30 Nov (472): the middle result fell this far from the expected
+  // average, so lines set here split the overs and unders about evenly.
+  // Short matches come in lowest.
+  avgLine: { 1: -1.9, 2: -1.1, 3: -0.6 },
   book2: 1.09,         // margin on two-way markets (the winner market has 1.045)
+  bookAvg: 1.15,       // margin on the player average markets
   bookMulti: 0.2,      // total margin on correct score, spread over the scores
 };
 
@@ -126,9 +133,11 @@ function halfLine(cdf, lo, hi) {
 
 // All the chances, before margins. m is the match row, figs is
 // market_figures ({ p1: { v, tons, m180 }, p2: {...} }), names the players'.
-export function marketChances(pv, m, figs, names) {
+// Players with too few darts on the site get no side markets (allowFew is
+// only for checking the markets against past matches).
+export function marketChances(pv, m, figs, names, { allowFew = false } = {}) {
   const ok = marketsAllowed(m);
-  if (!pv || (!ok.legs && !ok.stats)) return [];
+  if (!pv || (!ok.legs && !ok.stats) || (!allowFew && fewDarts(pv))) return [];
   const L = Math.max(1, Number(m.legs_to_win) || 1);
   const dist = scoreDist(pv, L);
   const [n1, n2] = names;
@@ -178,8 +187,9 @@ export function marketChances(pv, m, figs, names) {
     }
     for (const n of [1, 2]) {
       const sdv = num(pv[`p${n}_sd`], MK.visitSd);
-      const line = Math.round(mu[n - 1] * 2) / 2 + (Number.isInteger(Math.round(mu[n - 1] * 2) / 2) ? 0.5 : 0);
-      const pOver = mix(k => 1 - normCdf((line - mu[n - 1]) / Math.sqrt(MK.avgSpread ** 2 + sdv * sdv / (perLeg * k))));
+      const c = mu[n - 1] + MK.avgLine[Math.min(3, L)];
+      const line = Math.floor(c) + 0.5;   // the nearest x.5
+      const pOver = mix(k => 1 - normCdf((line - c) / Math.sqrt(MK.avgSpread ** 2 + sdv * sdv / (perLeg * k))));
       two(`avg${n}`, `${names[n - 1]} match average`, `Over ${line.toFixed(1)}`, `Under ${line.toFixed(1)}`, pOver, line);
     }
     const p180 = 1 - mix(k => Math.exp(-(mr[0] + mr[1]) * perLeg * k));
@@ -197,7 +207,8 @@ export function marketPrices(mk) {
     return mk.outcomes.map(o => priceFor(Math.min(0.97, (o.p / total) * (1 + MK.bookMulti)), LONG_LADDER));
   }
   const [pa, pb] = mk.outcomes.map(o => o.p);
-  const withMargin = q => q + (MK.book2 - 1) * 2 * q * (1 - q);
+  const book = /^avg/.test(mk.key) ? MK.bookAvg : MK.book2;
+  const withMargin = q => q + (book - 1) * 2 * q * (1 - q);
   const fa = pa >= pb;
   const pf = Math.max(pa, pb);
   const favPrice = priceFor(Math.min(0.97, withMargin(pf)), LONG_LADDER);
