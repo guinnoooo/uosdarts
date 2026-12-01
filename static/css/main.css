@@ -132,18 +132,9 @@ dialog.player-modal {
 }
 
 /* PC order of merit explainer, reusing the player popup's frame. */
-.how-btn {
-  margin-top: 12px;
-  background: none;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text);
-  font: inherit;
-  font-size: 0.85rem;
-  padding: 6px 14px;
-  cursor: pointer;
-}
-.how-btn:hover { border-color: var(--gold); }
+/* Grey link like the fantasy "Explain the scoring" one, lined up with the
+   text above it. */
+.how-link { margin: 6px 0 0 -0.3rem; }
 dialog.how-modal { padding-top: 24px; line-height: 1.5; }
 .how-modal h3 { margin: 18px 0 6px; color: var(--gold); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 .how-modal h3:first-of-type { margin-top: 0; }
