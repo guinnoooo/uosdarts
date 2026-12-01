@@ -488,8 +488,7 @@ function boostsPanel() {
   const list = S.boosts ?? [];
   return `<section class="panel futures-admin">
     <h2>Superboosts${list.filter(b => b.status === 'open').length ? ` <span class="fut-pending">${list.filter(b => b.status === 'open').length} open</span>` : ''}</h2>
-    <p class="muted small">Shown first in their comp on the Odds page, the old price struck through. Single bets only, not in accas.
-      Drafts are hidden. Betting closes when the tournament's first match starts. Settle with won, lost or void.</p>
+    <p class="muted small">Singles only. Closes when the tournament's first match starts.</p>
     <h3>New superboost</h3>
     ${boostForm(null)}
     ${list.map(boostForm).join('')}
@@ -506,7 +505,6 @@ function outrightPanel() {
   const off = list.filter(t => t.outright_odds === false).length;
   return `<section class="panel">
     <h2>Tournament winner markets${off ? ` <span class="fut-pending">${off} off</span>` : ''}</h2>
-    <p class="muted small">Off hides the odds to win on the tournament page and stops new bets. Bets already placed still settle.</p>
     ${list.length ? `<table class="outright-admin"><tbody>${list.map(t => `<tr>
       <td><a href="/tournament/?id=${t.id}">${esc(t.name)}</a>
         <span class="muted small">${t.starts_at ? new Date(t.starts_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''}${t.status === 'live' ? ' · live' : ''}</span></td>
