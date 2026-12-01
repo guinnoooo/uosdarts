@@ -282,7 +282,13 @@ const scoringHtml = () => `<dialog id="fx-scoring" class="fx-dialog">
   </ul>
 </dialog>`;
 
+// Redrawing the page swaps all its HTML, which would jump back to the top,
+// scroll the leaderboard box back to first place and close any open weeks.
+// Note all three first and put them back after.
 function render() {
+  const y = window.scrollY;
+  const boardTop = app.querySelector('.fx-board-scroll')?.scrollTop ?? 0;
+  const openWeeks = [...app.querySelectorAll('details')].map(d => d.open);
   app.innerHTML = `${squadHtml()}${historyHtml()}${boardHtml()}${marketHtml()}${scoringHtml()}
     <dialog id="fx-player" class="fx-dialog">
       <div class="fx-dialog-head"><h2 class="fx-bd-name"></h2><button class="link" data-act="close-scoring" aria-label="Close">✕</button></div>
@@ -295,6 +301,10 @@ function render() {
       <div class="fx-pick-list"></div>
     </dialog>`;
   fitBoard();
+  app.querySelectorAll('details').forEach((d, i) => { if (openWeeks[i]) d.open = true; });
+  const board = app.querySelector('.fx-board-scroll');
+  if (board) board.scrollTop = boardTop;
+  window.scrollTo(0, y);
 }
 
 // The leaderboard box is exactly as tall as the top ten; the rest scroll.
