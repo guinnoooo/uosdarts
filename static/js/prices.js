@@ -17,6 +17,19 @@ export const LADDER = ['1/100', '1/66', '1/50', '1/40', '1/33', '1/25', '1/20', 
 export const ladderValue = f => (f === 'Evens' ? 1 : f.split('/').reduce((a, b) => a / b));
 const implied = f => 1 / (ladderValue(f) + 1);
 const BOOK = 1.045;  // about 4.5% margin, so two even players are 10/11 each
+const BOOK_FEW = 1.09;  // margin when a player has too few darts on the site to price well
+// Outsiders carry extra margin: below a 40% chance their chance is scaled
+// up, by as much as half again for the longest prices, so they come in
+// shorter. Punters back the outsiders the model has got wrong (on 30 Nov,
+// picks over 3/1 won 34% of the time against 18% priced).
+const DOG_FROM = 0.4, DOG_EXTRA = 0.5;
+const dogShade = q => 1 + DOG_EXTRA * Math.max(0, DOG_FROM - q) / DOG_FROM;
+
+// Players need this many darts thrown on the site before there are side
+// markets on their matches, and before the winner price gets the normal
+// margin. A provisional average doesn't count: it's real darts only.
+export const MIN_DARTS = 200;
+export const fewDarts = pv => [1, 2].some(n => !(Number(pv?.[`p${n}`]?.darts) >= MIN_DARTS));
 
 // What a winning bet returns per token staked, stake included (6/4 -> 2.5).
 export const decimalOf = f => Math.round((ladderValue(f) + 1) * 10000) / 10000;
@@ -28,17 +41,18 @@ function priceFor(prob) {
   return best;
 }
 
-export function bookPrices(p1) {
+export function bookPrices(p1, { few = false } = {}) {
+  const book = few ? BOOK_FEW : BOOK;
   const fav = p1 >= 0.5 ? 1 : 2;
   const pf = Math.max(p1, 1 - p1);
   // Favourite first, rounded shorter.
   // The margin is shared the way bookmakers do it: most of it on prices
   // near evens, very little on a heavy favourite.
-  const withMargin = q => q + (BOOK - 1) * 2 * q * (1 - q);
+  const withMargin = q => q + (book - 1) * 2 * q * (1 - q);
   const favPrice = priceFor(Math.min(0.99, withMargin(pf)));
   // Then the outsider, rounded shorter, and short enough that the book
   // stays over 100% even when the favourite had to be rounded a lot.
-  const dogPrice = priceFor(Math.max(withMargin(1 - pf), 1.03 - implied(favPrice)));
+  const dogPrice = priceFor(Math.min(0.99, Math.max(withMargin(1 - pf) * dogShade(1 - pf), 1.03 - implied(favPrice))));
   return fav === 1 ? [favPrice, dogPrice] : [dogPrice, favPrice];
 }
 
@@ -58,4 +72,4 @@ export function previewFor(m, { preview, names, oomRows, name1, name2 }) {
   return { ...pv, h2h: names?.h2h ?? [] };
 }
 
-export const matchPrices = (pv, m) => bookPrices(matchChance(pv, m));
+export const matchPrices = (pv, m) => bookPrices(matchChance(pv, m), { few: fewDarts(pv) });
