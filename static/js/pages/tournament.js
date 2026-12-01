@@ -354,7 +354,7 @@ function render() {
   const keepX = kb ? kb.scrollLeft : null;
   const body = S.tab === 'summary' ? summaryTab() : S.tab === 'groups' ? groupsTab() : S.tab === 'bracket' ? bracketTab() : matchesTab();
   app.innerHTML = `
-    ${t.champion ? `<div class="champ-banner">🏆 <b>${esc(t.champion.name)}</b> wins ${esc(t.name)}</div>` : ''}
+    ${t.champion ? `<div class="champ-banner"><b>${esc(t.champion.name)}</b> wins ${esc(t.name)}</div>` : ''}
     <div class="t-head">
       <h1>${esc(t.name)}</h1>
       <p class="muted">${fmtDate(t.starts_at)} · ${S.entrants.length} players · ${t.start_score}
