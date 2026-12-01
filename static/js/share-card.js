@@ -16,11 +16,11 @@ async function fontsReady() {
   } catch { /* draw with whatever is there */ }
 }
 
-function canvas() {
+function canvas(h = H) {
   const c = document.createElement('canvas');
-  c.width = W; c.height = H;
+  c.width = W; c.height = h;
   const g = c.getContext('2d');
-  g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
+  g.fillStyle = C.bg; g.fillRect(0, 0, W, h);
   return [c, g];
 }
 
@@ -49,10 +49,10 @@ function header(g, kicker, title) {
   if (title) text(g, title, 80, 262, { size: 64, weight: 800, max: W - 160 });
 }
 
-function footer(g, note) {
-  g.fillStyle = C.line; g.fillRect(80, H - 150, W - 160, 2);
-  text(g, note ?? '', 80, H - 90, { size: 30, color: C.dim, max: W - 420 });
-  text(g, 'uosdarts.com', W - 80, H - 90, { size: 32, weight: 700, color: C.gold, align: 'right' });
+function footer(g, note, h = H) {
+  g.fillStyle = C.line; g.fillRect(80, h - 150, W - 160, 2);
+  text(g, note ?? '', 80, h - 90, { size: 30, color: C.dim, max: W - 420 });
+  text(g, 'uosdarts.com', W - 80, h - 90, { size: 32, weight: 700, color: C.gold, align: 'right' });
 }
 
 function box(g, x, y, w, h, r = 18, fill = C.panel, stroke = C.line) {
@@ -150,25 +150,29 @@ export async function betWinCard(b) {
 // the biggest wins and losses, and the games with most riding on them.
 export async function bettingSummaryCard(s) {
   await fontsReady();
-  const [c, g] = canvas();
+  const SH = 1740;   // taller than the other cards, for the extra lists
+  const [c, g] = canvas(SH);
   const tok = n => Math.round(Number(n ?? 0)).toLocaleString('en-GB');
   const signed = n => `${n >= 0 ? '+' : '−'}${tok(Math.abs(n))}`;
   const day = new Date(`${s.day}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   header(g, `GuinnessBet · ${day}`, 'Betting summary');
 
-  // Totals: in, out, and how the book did.
-  const book = Number(s.staked) - Number(s.paid);
-  const tiles = [['Staked', tok(s.staked), C.text], ['Paid out', tok(s.paid), C.text],
-    [book >= 0 ? 'Book won' : 'Book lost', tok(Math.abs(book)), book >= 0 ? C.good : C.live]];
   const tw = (W - 160 - 2 * 24) / 3;
-  tiles.forEach(([label, val, color], i) => {
+  const tiles = (top, h, list, big) => list.forEach(([label, val, color], i) => {
     const x = 80 + i * (tw + 24);
-    box(g, x, 290, tw, 120, 18);
-    text(g, label.toUpperCase(), x + tw / 2, 333, { size: 22, weight: 600, color: C.faint, align: 'center', spacing: 3 });
-    text(g, val, x + tw / 2, 388, { size: 48, weight: 800, color, align: 'center', max: tw - 30 });
+    box(g, x, top, tw, h, 18);
+    text(g, label.toUpperCase(), x + tw / 2, top + (big ? 43 : 36), { size: big ? 22 : 20, weight: 600, color: C.faint, align: 'center', spacing: 3, max: tw - 20 });
+    text(g, val, x + tw / 2, top + (big ? 98 : 80), { size: big ? 48 : 38, weight: 800, color: color ?? C.text, align: 'center', max: tw - 30 });
   });
+  // Money in and out, and how the book did.
+  const book = Number(s.staked) - Number(s.paid);
+  tiles(290, 120, [['Staked', tok(s.staked)], ['Paid out', tok(s.paid)],
+    [book >= 0 ? 'Book won' : 'Book lost', tok(Math.abs(book)), book >= 0 ? C.good : C.live]], true);
+  const pct = (a, b) => (Number(b) ? `${Math.round((100 * Number(a)) / Number(b))}%` : '–');
+  tiles(430, 100, [['Bets won', pct(s.won_n, s.bets)], ['Accas won', `${tok(s.slips_won)}/${tok(s.slips)}`],
+    ['Average stake', Number(s.bets) ? tok(Number(s.staked) / Number(s.bets)) : '–']]);
 
-  // Three short lists, three rows each: who, what, and the number.
+  // Lists, three rows each: who, what, and the number.
   const section = (top, title, rows, line) => {
     text(g, title.toUpperCase(), 80, top + 28, { size: 24, weight: 700, color: C.gold, spacing: 4 });
     if (!rows.length) { text(g, 'None', 80, top + 80, { size: 30, color: C.faint }); return; }
@@ -181,12 +185,18 @@ export async function bettingSummaryCard(s) {
       text(g, val, W - 80, y + 38, { size: 38, weight: 800, color, align: 'right', max: 300 });
     });
   };
-  section(445, 'Biggest wins', s.wins ?? [], r => [r.who, `${r.what} · ${r.price}`, signed(Number(r.profit)), C.good]);
-  section(693, 'Biggest losses', s.losses ?? [], r => [r.who, `${r.what} · ${r.price}`, signed(-Number(r.stake)), C.live]);
-  section(941, 'Most staked games', s.games ?? [], r => [r.game,
+  const highlights = [
+    s.top_punter && [s.top_punter.who, 'Best punter of the night', signed(Number(s.top_punter.net)), C.good],
+    s.longest && [s.longest.who, `Longest odds landed · ${s.longest.what}`, s.longest.price, C.gold],
+    s.most_backed && [s.most_backed.who, 'Most backed to win a match', `${tok(s.most_backed.n)} bets`, C.text],
+  ].filter(Boolean);
+  section(560, 'Highlights', highlights, r => r);
+  section(808, 'Biggest wins', s.wins ?? [], r => [r.who, `${r.what} · ${r.price}`, signed(Number(r.profit)), C.good]);
+  section(1056, 'Biggest losses', s.losses ?? [], r => [r.who, `${r.what} · ${r.price}`, signed(-Number(r.stake)), C.live]);
+  section(1304, 'Most staked games', s.games ?? [], r => [r.game,
     `${r.event} · punters ${signed(Number(r.punters_net))}`, tok(r.staked), C.text]);
 
-  footer(g, `${tok(s.bets)} bets · ${tok(s.punters)} punters · tokens only`);
+  footer(g, `${tok(s.bets)} bets · ${tok(s.punters)} punters`, SH);
   return c;
 }
 
