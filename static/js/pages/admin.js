@@ -200,7 +200,6 @@ function bettingSummarySection() {
   if (uk.getHours() < 12) uk.setDate(uk.getDate() - 1);
   const def = `${uk.getFullYear()}-${String(uk.getMonth() + 1).padStart(2, '0')}-${String(uk.getDate()).padStart(2, '0')}`;
   return `<section class="panel"><h2>Betting summary</h2>
-    <p class="muted small">A picture of one night's betting to share. Bets placed from 6am that day to 6am the next.</p>
     <div class="row">
       <label>Night of <input type="date" id="bet-sum-day" value="${S.betSumDay ?? def}"></label>
       <button data-act="bet-summary" class="primary">Make image</button>
@@ -594,7 +593,7 @@ function lateEntryBlock() {
 // their opponent as a walkover (or to whoever arrives, if that isn't known
 // yet), bets on it are void, accas carry on without that leg, and bets on
 // them to win are void. The rounds they did play still count for points.
-const voidAllNote = who => `\n\nEvery other bet on ${who} in this tournament is voided too, including settled ones: winnings are taken back and stakes returned. Someone who's spent their winnings can go below zero.`;
+const voidAllNote = who => ` All bets on ${who} this tournament are voided too, even paid ones.`;
 
 function withdrawBlock() {
   const t = S.sel;
@@ -614,9 +613,8 @@ function withdrawBlock() {
         <datalist id="replace-options">${S.players.filter(p => !S.entrants.some(e => e.player_id === p.id)).map(p => `<option value="${esc(p.name)}"></option>`).join('')}</datalist>
         <button data-act="replace">Replace</button>
       </div>
-      <label class="check"><input type="checkbox" id="withdraw-void-all"> Also void every bet on them in this tournament, including ones already paid out</label>
-      <p class="muted small">Withdraw: their opponent gets a walkover. Replace: the new player takes their place in the matches they have left, as long as their match hasn't started.
-        Either way, bets on those matches are void, betslips with them carry on without that selection, and bets on them to win are refunded.</p>
+      <label class="check"><input type="checkbox" id="withdraw-void-all"> Void all their bets, even paid ones</label>
+      <p class="muted small">Withdraw gives their opponent a walkover. Bets on affected matches are void.</p>
       ${gone.length ? `<p class="muted small">Withdrawn: ${gone.map(e => esc(name(e.player_id))).join(', ')}</p>` : ''}
     </div>
   </div>`;
@@ -703,7 +701,7 @@ function boardCallsBlock(koRounds) {
         <label class="call-board">Board <input class="board" data-board="${m.id}" value="${esc(m.board ?? '')}" size="3" inputmode="numeric"></label>
         <span class="call-name">${name(m)}</span>
         ${refSelect(m)}
-        ${m.scorer_id ? `<button data-release="${m.id}" title="Lets someone else score it on their phone">Release scorer</button>` : ''}
+        ${m.scorer_id ? `<button data-release="${m.id}">Release scorer</button>` : ''}
         ${m.status === 'pending' ? `<button data-uncall="${m.id}">Uncall</button>` : ''}</li>`;
   return `<section class="panel board-calls">
     <h3>Board calls</h3>
@@ -717,7 +715,7 @@ function boardCallsBlock(koRounds) {
           <span class="muted small">${esc(matchLabel(m, koRounds))}</span></label>
         <input class="board" data-callboard="${m.id}" value="${esc(m.board ?? '')}" size="3" placeholder="Board" inputmode="numeric">
       </li>`).join('')}</ul>
-      <div class="row"><span class="muted small">Tick the matches going on now and give each a board.</span>
+      <div class="row"><span class="muted small">Tick matches and give each a board.</span>
         <button data-act="call-boards" class="primary">Call to boards</button></div>` : ''}
   </section>`;
 }
@@ -1188,10 +1186,10 @@ app.addEventListener('click', async e => {
       if (!pid) { toast('Pick who\'s going out first'); break; }
       const typed = (app.querySelector('#replace-player')?.value ?? '').trim().toLowerCase();
       const pl = S.players.find(p => p.name.toLowerCase() === typed);
-      if (!pl) { toast(typed ? 'No player with that name. Only players who already have a profile can come in.' : 'Type who\'s coming in'); break; }
+      if (!pl) { toast(typed ? 'No player with that name' : 'Type who\'s coming in'); break; }
       const who = S.players.find(p => p.id === pid)?.name ?? 'them';
       const all = !!app.querySelector('#withdraw-void-all')?.checked;
-      if (!confirm(`Replace ${who} with ${pl.name} in ${t.name}? Bets on ${who}'s remaining matches are void.${all ? voidAllNote(who) : ''}`)) break;
+      if (!confirm(`Replace ${who} with ${pl.name} in ${t.name}? ${all ? voidAllNote(who) : ''}`)) break;
       await run(async () => {
         check(await sb.rpc('admin_replace_player', { p_tournament: t.id, p_old: pid, p_new: pl.id, p_void_all: all }));
         await refreshSelection(t);
@@ -1203,7 +1201,7 @@ app.addEventListener('click', async e => {
       if (!pid) { toast('Pick a player first'); break; }
       const who = S.players.find(p => p.id === pid)?.name ?? 'them';
       const all = !!app.querySelector('#withdraw-void-all')?.checked;
-      if (!confirm(`Withdraw ${who} from ${t.name}? Their opponent gets a walkover and bets on that match are void.${all ? voidAllNote(who) : ''} This can't be undone here.`)) break;
+      if (!confirm(`Withdraw ${who} from ${t.name}? ${all ? voidAllNote(who) : ''}`)) break;
       await run(async () => {
         check(await sb.rpc('admin_withdraw_player', { p_tournament: t.id, p_player: pid, p_void_all: all }));
         await refreshSelection(t);
