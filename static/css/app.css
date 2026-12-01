@@ -50,8 +50,11 @@ a { color: var(--text); text-decoration: none; }
 a:hover { color: var(--accent-soft); }
 
 h1 { font-size: 1.35rem; font-weight: 650; letter-spacing: -0.01em; margin: 0 0 .2rem; }
+/* Small capitals headings use whole pixels for size and letter spacing.
+   At fractional sizes (.75rem is 11.25px) each letter lands on a slightly
+   different part of a pixel, which made them look wobbly on some screens. */
 h2 {
-  font-size: .75rem; font-weight: 650; text-transform: uppercase; letter-spacing: .09em;
+  font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;
   color: var(--accent-mid); margin: 1.6rem 0 .6rem;
 }
 h3 { font-size: .95rem; font-weight: 600; color: var(--accent-soft); margin: .9rem 0 .5rem; }
@@ -971,7 +974,7 @@ button.link.danger-link { color: var(--live); display: block; margin: .3rem auto
 /* ---------------------------------------------------------------- hubs, team matches and the archive */
 
 .hub-group { margin-bottom: 1rem; }
-.hub-group h3 { margin: .2rem 0 .5rem; font-size: .85rem; color: var(--text-2); text-transform: uppercase; letter-spacing: .06em; }
+.hub-group h3 { margin: .2rem 0 .5rem; font-size: 13px; color: var(--text-2); text-transform: uppercase; letter-spacing: 1px; }
 .hub-buttons { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: .7rem; }
 .hub-button {
   display: flex; flex-direction: column; gap: .15rem; padding: .9rem 1rem;
