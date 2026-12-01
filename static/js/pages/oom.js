@@ -103,7 +103,9 @@ function fillModals(rows) {
 }
 
 // The provisional PC Finals draw: anyone who has won a PC qualifies, the rest
-// of the 16 places go on ranking, then it's 1 v 16, 2 v 15 and so on.
+// of the 16 places go on ranking, then they're seeded into four groups of
+// four. Seeds 1 to 4 head groups A to D and each pot of four snakes back, so
+// A has 1, 8, 9 and 16 and D has 4, 5, 12 and 13.
 //
 // Who has won a PC comes from two places. The yaml files (baked into the page
 // at build time) hold wins from before live scoring; the database knows about
@@ -136,21 +138,14 @@ function rebuildBracket(rows, stats) {
   const qualified = won.concat(rest.slice(0, Math.max(0, 16 - won.length)))
     .sort((a, b) => a.rank - b.rank);
 
-  const cell = (p, seed, right) => {
-    const name = p ? esc(p.player_name) : '&ndash;';
-    return right
-      ? `<span class="bracket-name">${name}</span><span class="bracket-seed">${seed}</span>`
-      : `<span class="bracket-seed">${seed}</span><span class="bracket-name">${name}</span>`;
-  };
-
-  box.innerHTML = Array.from({ length: 8 }, (_, i) => {
-    const j = 15 - i;
-    return `<div class="bracket-match">
-      <div class="bracket-player">${cell(qualified[i], i + 1, false)}</div>
-      <span class="bracket-vs">vs</span>
-      <div class="bracket-player">${cell(qualified[j], j + 1, true)}</div>
-    </div>`;
-  }).join('');
+  const groups = [[0, 7, 8, 15], [1, 6, 9, 14], [2, 5, 10, 13], [3, 4, 11, 12]];
+  box.innerHTML = groups.map((seeds, g) => `<div class="group-box">
+      <h3 class="group-title">Group ${'ABCD'[g]}</h3>
+      ${seeds.map(i => `<div class="group-row">
+        <span class="bracket-seed">${i + 1}</span>
+        <span class="bracket-name">${qualified[i] ? esc(qualified[i].player_name) : '&ndash;'}</span>
+      </div>`).join('')}
+    </div>`).join('');
 }
 
 // Profile stats come from matches actually scored on the site. The values
