@@ -4,10 +4,12 @@
 --   picks, how often they won against the chance the price implied, and for
 --   single bets what was staked and what punters made (negative = book won).
 -- Overs and unders are the 'a' and 'b' picks on the average and 100+ markets.
+-- Only bets from 1 Dec 2026, when the current lines and margins (markets
+-- version 2) went live; earlier bets were struck at the old ones.
 with sel as (
   select s.market, s.pick, s.decimal_odds d, s.status, b.kind, b.stake, b.status bst, b.payout
     from bet_selections s join bets b on b.id = s.bet_id
-   where b.placed_at >= now() - interval '28 days' and b.status != 'cancelled' and s.status in ('won', 'lost'))
+   where b.placed_at >= greatest(now() - interval '28 days', '2026-12-01'::timestamptz) and b.status != 'cancelled' and s.status in ('won', 'lost'))
 select market,
        case when market = 'win' then case when d < 1.8 then 'fav (shorter than 4/5)' when d < 4 then '4/5 to 3/1' else 'over 3/1' end
             when market like 'avg%' or market like 'tons%' then case pick when 'a' then 'over' else 'under' end
