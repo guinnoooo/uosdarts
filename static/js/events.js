@@ -21,7 +21,7 @@ export function tournamentCard(t) {
   return `<a class="t-card ${t.status}" href="/tournament/?id=${t.id}">
     <div class="t-name">${esc(t.name)}</div>
     <div class="t-meta">${fmtDate(t.starts_at)} · ${FORMAT[t.format] ?? ''} · ${t.start_score}</div>
-    ${t.champion ? `<div class="t-champ">🏆 ${esc(t.champion.name)}</div>` : ''}
+    ${t.champion ? `<div class="t-champ">${esc(t.champion.name)}</div>` : ''}
     ${liveBadge(t)}
   </a>`;
 }
@@ -35,7 +35,7 @@ export function friendlyCard(t, m) {
   return `<a class="t-card ${t.status}" href="/match/?id=${m.id}">
     <div class="t-name">${esc(m.p1_name)} v ${esc(m.p2_name)}</div>
     <div class="t-meta">${t.status === 'complete' ? `${fmtDate(t.created_at)} · ` : ''}Friendly · ${score} · ${length} · ${t.start_score}</div>
-    ${winner ? `<div class="t-champ">🏆 ${esc(winner)}</div>` : ''}
+    ${winner ? `<div class="t-champ">${esc(winner)}</div>` : ''}
     ${liveBadge(t)}
   </a>`;
 }
@@ -45,7 +45,7 @@ export function fixtureCard(t, sc) {
   const home = sc?.home_won ?? 0, away = sc?.away_won ?? 0;
   const played = sc?.finished ?? 0, games = sc?.games ?? 0;
   const what = `${HUBS[t.kind]?.name ?? ''}${t.competition ? ` ${t.competition}` : ''}`;
-  const state = t.status === 'complete' ? (home === away ? 'Draw' : `🏆 ${esc(home > away ? t.home_team : t.away_team)}`)
+  const state = t.status === 'complete' ? (home === away ? 'Draw' : esc(home > away ? t.home_team : t.away_team))
     : t.status === 'live' ? `${played} of ${games} games played` : 'Not started';
   return `<a class="t-card fixture-card ${t.status}" href="/fixture/?id=${t.id}">
     <div class="t-name">${esc(t.home_team)} ${t.status === 'upcoming' ? '<span class="muted">v</span>' : `<b class="fx-score">${home}–${away}</b>`} ${esc(t.away_team)}</div>
