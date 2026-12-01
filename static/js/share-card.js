@@ -8,11 +8,11 @@ const C = {
   bg: '#0e0e0e', panel: '#171717', line: '#2b2b2b', text: '#f2f2f2', dim: '#9a9a9a', faint: '#5e5e5e',
   gold: '#c9a961', good: '#8ad3ae', live: '#ff5a5a',
 };
-const F = '"D-DIN PRO", "Bahnschrift", system-ui, sans-serif';
+const F = '"UoS DIN", "Bahnschrift", system-ui, sans-serif';
 
 async function fontsReady() {
   try {
-    await Promise.all(['400', '600', '700', '800'].map(w => document.fonts.load(`${w} 40px "D-DIN PRO"`)));
+    await Promise.all(['400', '600', '700', '800'].map(w => document.fonts.load(`${w} 40px "UoS DIN"`)));
   } catch { /* draw with whatever is there */ }
 }
 
