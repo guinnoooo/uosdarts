@@ -192,6 +192,22 @@ function createFlags() {
 
 // The order of merit pages render a CSV at build time so the table is never
 // blank. These download a fresh copy of that fallback to commit to the repo.
+// A shareable picture of one night's betting: money in and out, the biggest
+// wins and losses, and the games with the most staked. A night runs from 6am
+// to 6am, so a Monday evening is still Monday after midnight.
+function bettingSummarySection() {
+  const uk = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/London' }));
+  if (uk.getHours() < 12) uk.setDate(uk.getDate() - 1);
+  const def = `${uk.getFullYear()}-${String(uk.getMonth() + 1).padStart(2, '0')}-${String(uk.getDate()).padStart(2, '0')}`;
+  return `<section class="panel"><h2>Betting summary</h2>
+    <p class="muted small">A picture of one night's betting to share. Bets placed from 6am that day to 6am the next.</p>
+    <div class="row">
+      <label>Night of <input type="date" id="bet-sum-day" value="${S.betSumDay ?? def}"></label>
+      <button data-act="bet-summary" class="primary">Make image</button>
+    </div>
+  </section>`;
+}
+
 function snapshotSection() {
   return `<section class="panel"><h2>Published fallback</h2>
     <p class="muted small">Backup standings, used if live points can't load. Download them, drop them in
@@ -793,7 +809,7 @@ function finishBlock() {
 function render() {
   app.innerHTML = `<div class="admin-head"><h1>Admin</h1>
     <span>${S.role === 'super' ? '<a href="/super/" class="muted small">Super admin</a> · ' : ''}<button data-act="signout" class="link">Sign out</button></span>
-    </div>${manageSection()}${tournamentsSection()}${newTournamentSection()}${accountsSection()}${snapshotSection()}`;
+    </div>${manageSection()}${tournamentsSection()}${newTournamentSection()}${accountsSection()}${bettingSummarySection()}${snapshotSection()}`;
   const form = app.querySelector('[data-form="tournament"]');
   if (form) syncFormatFields(form);
   if (S.newPlayer && Date.now() < S.focusNewPlayerUntil) {
@@ -1244,6 +1260,18 @@ app.addEventListener('click', async e => {
         })), 'Password removed');
       }
       break;
+    case 'bet-summary': {
+      const day = app.querySelector('#bet-sum-day')?.value;
+      if (!day) { toast('Pick a date'); break; }
+      S.betSumDay = day;
+      await run(async () => {
+        const data = check(await sb.rpc('admin_betting_summary', { p_day: day }));
+        if (!data) throw new Error('Admins only');
+        const { bettingSummaryCard, share } = await import('../share-card.js');
+        await share(await bettingSummaryCard(data), { filename: `betting-${day}.png`, title: 'GuinnessBet summary' });
+      });
+      break;
+    }
     case 'signout':
       await signOut();
       break;
