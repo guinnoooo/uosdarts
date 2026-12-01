@@ -122,24 +122,29 @@ function oomHtml(events, oom, from, to) {
   </figure>`;
 }
 
+// Events and matches show the latest five, with a link to show the rest.
+const SHOW = 5;
+const more = (i) => i >= SHOW ? ' class="pp-more"' : '';
+const moreBtn = n => n > SHOW ? `<button class="link" data-act="pp-more" data-n="${n}">Show all ${n}</button>` : '';
+
 function eventsHtml(events) {
   if (!events.length) return '<p class="muted">No events this season yet.</p>';
-  return `<div class="pp-scroll"><table class="lb-table pp-events"><thead><tr>
+  return `<div class="pp-list"><div class="pp-scroll"><table class="lb-table pp-events"><thead><tr>
       <th class="l">Event</th><th>Avg</th><th>W–L</th><th class="l">Reached</th></tr></thead>
-    <tbody>${[...events].reverse().map(e => `<tr>
+    <tbody>${[...events].reverse().map((e, i) => `<tr${more(i)}>
       <td class="l">${esc(e.name)}<span class="muted small" style="display:block">${[e.kind === 'external' ? KIND.external : null, day(e.day)].filter(Boolean).join(' · ')}</span></td>
       <td>${e.avg != null ? Number(e.avg).toFixed(2) : '–'}</td>
       <td>${e.played != null ? `${e.won}–${e.played - e.won}` : '–'}</td>
-      <td class="l">${esc(reached(e.reached))}${e.points ? `<span class="muted small" style="display:block">${Number(e.points)} pts</span>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+      <td class="l">${esc(reached(e.reached))}${e.points ? `<span class="muted small" style="display:block">${Number(e.points)} pts</span>` : ''}</td></tr>`).join('')}</tbody></table></div>${moreBtn(events.length)}</div>`;
 }
 
 function matchesHtml(list) {
   if (!list.length) return '<p class="muted">No matches on the site yet.</p>';
-  return `<table class="lb-table pp-matches"><tbody>${list.map(m => `<tr>
+  return `<div class="pp-list"><table class="lb-table pp-matches"><tbody>${list.map((m, i) => `<tr${more(i)}>
       <td><span class="pp-res ${m.won ? 'pp-w' : 'pp-l'}">${m.won ? 'W' : 'L'}</span></td>
       <td class="l">v ${esc(m.opponent ?? '?')}<span class="muted small" style="display:block">${esc(m.event)} · <span style="white-space:nowrap">${day(m.at)}</span></span></td>
       <td class="pp-score"><b>${m.legs_for ?? 0}–${m.legs_against ?? 0}</b></td>
-      <td class="muted small">${m.avg != null ? Number(m.avg).toFixed(2) : ''}</td></tr>`).join('')}</tbody></table>`;
+      <td class="muted small">${m.avg != null ? Number(m.avg).toFixed(2) : ''}</td></tr>`).join('')}</tbody></table>${moreBtn(list.length)}</div>`;
 }
 
 async function run() {
@@ -175,6 +180,10 @@ async function run() {
     <section class="panel"><h2>Events</h2>${eventsHtml(d.events)}</section>
     <section class="panel"><h2>Recent matches</h2>${matchesHtml(d.matches)}</section>
     ${honours ? `<section class="panel">${honours}</section>` : ''}`;
+  app.querySelectorAll('[data-act="pp-more"]').forEach(b => b.addEventListener('click', () => {
+    const open = b.closest('.pp-list').classList.toggle('open');
+    b.textContent = open ? 'Show fewer' : `Show all ${b.dataset.n}`;
+  }));
   // Tap or hover a point to see what it was. Each chart has its own caption.
   const avgPts = d.events.filter(e => e.avg != null && e.day);
   const tips = {
