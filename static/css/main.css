@@ -131,6 +131,26 @@ dialog.player-modal {
   font-family: var(--font);
 }
 
+/* PC order of merit explainer, reusing the player popup's frame. */
+.how-btn {
+  margin-top: 12px;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 6px 14px;
+  cursor: pointer;
+}
+.how-btn:hover { border-color: var(--gold); }
+dialog.how-modal { padding-top: 24px; line-height: 1.5; }
+.how-modal h3 { margin: 18px 0 6px; color: var(--gold); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.how-modal h3:first-of-type { margin-top: 0; }
+.how-modal p, .how-modal ol { margin: 0 0 8px; font-size: 0.92rem; }
+.how-modal ol { padding-left: 20px; }
+.how-modal .how-note { margin-top: 14px; color: var(--text-dim); font-size: 0.82rem; }
+
 dialog.player-modal::backdrop {
   background: rgba(0, 0, 0, 0.6);
 }
