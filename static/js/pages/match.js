@@ -395,6 +395,7 @@ function keypad(d) {
       ${limitReached(d) ? '<button data-act="bulloff" class="primary">Bull off</button>' : ''}
       <button data-act="undo">Undo</button>
     </div>
+    ${!d.legVisits.length && !isRemote() ? `<button data-act="swap-first" class="link">Wrong person throwing first? Swap to ${esc(nameOf(3 - d.leg.starter))}</button>` : ''}
     <button data-act="release" class="link">Stop scoring this match</button>
   </div>`;
 }
@@ -1156,6 +1157,9 @@ app.addEventListener('click', async e => {
   } else if (act === 'undo') {
     S.entry = '';
     await rpc('undo_visit', { p_match: id });
+  } else if (act === 'swap-first') {
+    S.entry = '';
+    await rpc('swap_leg_starter', { p_match: id });
   } else if (act === 'claim') {
     S.joinSeat = el.dataset.seat ? Number(el.dataset.seat) : null;
     await startClaim();
