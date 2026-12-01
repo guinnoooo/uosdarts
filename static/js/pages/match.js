@@ -395,7 +395,7 @@ function keypad(d) {
       ${limitReached(d) ? '<button data-act="bulloff" class="primary">Bull off</button>' : ''}
       <button data-act="undo">Undo</button>
     </div>
-    ${!d.legVisits.length && !isRemote() ? `<button data-act="swap-first" class="link">Wrong person throwing first? Swap to ${esc(nameOf(3 - d.leg.starter))}</button>` : ''}
+    ${!d.legVisits.length && !isRemote() ? `<button data-act="swap-first" class="link">Swap thrower</button>` : ''}
     <button data-act="release" class="link">Stop scoring this match</button>
   </div>`;
 }
