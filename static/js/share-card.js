@@ -146,6 +146,50 @@ export async function betWinCard(b) {
   return c;
 }
 
+// One night of GuinnessBet, from admin_betting_summary: money in and out,
+// the biggest wins and losses, and the games with most riding on them.
+export async function bettingSummaryCard(s) {
+  await fontsReady();
+  const [c, g] = canvas();
+  const tok = n => Math.round(Number(n ?? 0)).toLocaleString('en-GB');
+  const signed = n => `${n >= 0 ? '+' : '−'}${tok(Math.abs(n))}`;
+  const day = new Date(`${s.day}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  header(g, `GuinnessBet · ${day}`, 'Betting summary');
+
+  // Totals: in, out, and how the book did.
+  const book = Number(s.staked) - Number(s.paid);
+  const tiles = [['Staked', tok(s.staked), C.text], ['Paid out', tok(s.paid), C.text],
+    [book >= 0 ? 'Book won' : 'Book lost', tok(Math.abs(book)), book >= 0 ? C.good : C.live]];
+  const tw = (W - 160 - 2 * 24) / 3;
+  tiles.forEach(([label, val, color], i) => {
+    const x = 80 + i * (tw + 24);
+    box(g, x, 290, tw, 120, 18);
+    text(g, label.toUpperCase(), x + tw / 2, 333, { size: 22, weight: 600, color: C.faint, align: 'center', spacing: 3 });
+    text(g, val, x + tw / 2, 388, { size: 48, weight: 800, color, align: 'center', max: tw - 30 });
+  });
+
+  // Three short lists, three rows each: who, what, and the number.
+  const section = (top, title, rows, line) => {
+    text(g, title.toUpperCase(), 80, top + 28, { size: 24, weight: 700, color: C.gold, spacing: 4 });
+    if (!rows.length) { text(g, 'None', 80, top + 80, { size: 30, color: C.faint }); return; }
+    rows.forEach((r, i) => {
+      const y = top + 46 + i * 64;
+      if (i) { g.fillStyle = '#1e1e1e'; g.fillRect(80, y - 4, W - 160, 2); }
+      const [name, sub, val, color] = line(r);
+      text(g, name, 80, y + 28, { size: 32, weight: 700, max: W - 420 });
+      text(g, sub, 80, y + 54, { size: 20, color: C.dim, max: W - 420 });
+      text(g, val, W - 80, y + 38, { size: 38, weight: 800, color, align: 'right', max: 300 });
+    });
+  };
+  section(445, 'Biggest wins', s.wins ?? [], r => [r.who, `${r.what} · ${r.price}`, signed(Number(r.profit)), C.good]);
+  section(693, 'Biggest losses', s.losses ?? [], r => [r.who, `${r.what} · ${r.price}`, signed(-Number(r.stake)), C.live]);
+  section(941, 'Most staked games', s.games ?? [], r => [r.game,
+    `${r.event} · punters ${signed(Number(r.punters_net))}`, tok(r.staked), C.text]);
+
+  footer(g, `${tok(s.bets)} bets · ${tok(s.punters)} punters · tokens only`);
+  return c;
+}
+
 // ------------------------------------------------------------ sharing
 
 // Opens a preview of the picture in a pop-up. From there it can be saved,
