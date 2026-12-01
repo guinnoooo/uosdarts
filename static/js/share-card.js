@@ -169,7 +169,7 @@ export async function bettingSummaryCard(s) {
   tiles(290, 120, [['Staked', tok(s.staked)], ['Paid out', tok(s.paid)],
     [book >= 0 ? 'Book won' : 'Book lost', tok(Math.abs(book)), book >= 0 ? C.good : C.live]], true);
   const pct = (a, b) => (Number(b) ? `${Math.round((100 * Number(a)) / Number(b))}%` : '–');
-  tiles(430, 100, [['Bets won', pct(s.won_n, s.bets)], ['Betslips won', `${tok(s.slips_won)}/${tok(s.slips)}`],
+  tiles(430, 100, [['Bets won', pct(s.won_n, s.bets)], ['Accas won', `${tok(s.slips_won)}/${tok(s.slips)}`],
     ['Average stake', Number(s.bets) ? tok(Number(s.staked) / Number(s.bets)) : '–']]);
 
   // Lists, three rows each: who, what, and the number.
