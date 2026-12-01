@@ -13,7 +13,7 @@ returns jsonb language sql stable security definer set search_path = public as $
       from bets b join accounts a on a.user_id = b.user_id, bounds
      where b.placed_at >= bounds.t0 and b.placed_at < bounds.t1
   ), named as (
-    select b.*, case when b.kind = 'acca' then b.picks || '-pick betslip' else b.selection end as what from b
+    select b.*, case when b.kind = 'acca' then b.picks || '-fold acca' else b.selection end as what from b
   ), g as (
     select s.match_id, b.kind, b.stake, b.status, b.payout
       from bet_selections s join b on b.id = s.bet_id
