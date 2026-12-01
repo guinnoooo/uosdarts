@@ -28,7 +28,7 @@ const dogShade = q => 1 + DOG_EXTRA * Math.max(0, DOG_FROM - q) / DOG_FROM;
 // Players need this many darts thrown on the site before there are side
 // markets on their matches, and before the winner price gets the normal
 // margin. A provisional average doesn't count: it's real darts only.
-export const MIN_DARTS = 300;
+export const MIN_DARTS = 200;
 export const fewDarts = pv => [1, 2].some(n => !(Number(pv?.[`p${n}`]?.darts) >= MIN_DARTS));
 
 // What a winning bet returns per token staked, stake included (6/4 -> 2.5).
