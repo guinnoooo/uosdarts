@@ -907,11 +907,21 @@ button.link.danger-link { color: var(--live); display: block; margin: .3rem auto
   overflow-y: auto; padding: .4rem .6rem;
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg);
 }
-.chat-msg { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .45rem; padding: .3rem 0; border-bottom: 1px solid var(--line); }
+/* Name line on top, message under it, and the 😆 button in its own column on
+   the right so it stays in the same place on every message. The real name
+   sits on the name line and is cut short rather than wrapping, so showing it
+   doesn't move anything else. */
+.chat-msg {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: .6rem; align-items: start;
+  padding: .3rem 0; border-bottom: 1px solid var(--line);
+}
 .chat-msg:last-child { border-bottom: none; }
-.chat-who { font-weight: 600; color: var(--accent-soft); font-size: .88rem; }
-.chat-body { flex: 1 1 60%; font-size: .9rem; overflow-wrap: anywhere; }
-.chat-time { font-size: .7rem; color: var(--text-3); margin-left: auto; }
+.chat-main { min-width: 0; }
+.chat-head { display: flex; align-items: baseline; gap: .4rem; min-width: 0; white-space: nowrap; }
+.chat-who { font-weight: 600; color: var(--accent-soft); font-size: .88rem; flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
+.chat-body { display: block; font-size: .9rem; overflow-wrap: anywhere; }
+.chat-time { font-size: .7rem; color: var(--text-3); margin-left: auto; flex: none; }
+.chat-side { display: flex; align-items: center; gap: .2rem; }
 .chat-del { color: var(--live); font-size: .8rem; padding: 0 .2rem; }
 .chat-form { display: flex; flex-direction: column; gap: .45rem; margin-top: .5rem; }
 .chat-name { max-width: 14rem; }
@@ -1107,12 +1117,13 @@ button.danger:hover { border-color: var(--live); color: #e8a79e; }
 /* chat names you can tap, and 😆 reactions */
 button.chat-who { padding: 0; font: inherit; font-weight: 600; color: var(--accent-soft); font-size: .88rem; background: none; border: none; cursor: pointer; }
 button.chat-who:hover { text-decoration: underline; }
-.chat-real { font-size: .78rem; color: var(--text-2); }
+.chat-real { font-size: .78rem; color: var(--text-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chat-react {
-  order: 10; flex-basis: auto; margin: .15rem 0 0; padding: .05rem .45rem; font-size: .8rem; line-height: 1.4;
+  width: 3.6rem; margin: 0; padding: .05rem .3rem; font-size: .8rem; line-height: 1.4; text-align: center;
   background: none; border: 1px solid var(--line); border-radius: 999px; color: var(--text-2);
 }
 .chat-react b { font-weight: 600; color: var(--text); }
+.pp-list:not(.open) .pp-more { display: none; }
 .chat-react.on { border-color: var(--accent-dim); background: rgba(201, 169, 97, .1); }
 .chat-form .chat-name { margin-bottom: .4rem; }
 .my-bets ul { list-style: none; padding: 0; margin: .3rem 0 .6rem; }
