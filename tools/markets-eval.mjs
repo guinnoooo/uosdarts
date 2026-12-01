@@ -43,8 +43,8 @@ for (let i = 0; i < data.length; i++) {
   if (d.taken_at !== s.t) throw new Error(`Line ${i + 1} is ${s.t} but the match is ${d.taken_at}`);
   if (!s.act[0] || !s.act[1]) continue;
   const m = { player1_id: 1, player2_id: 2, legs_to_win: s.L, sets_to_win: s.S || null, start_score: s.start };
-  const mks = marketChances(d.features, m, s.figs, ['P1', 'P2']);
-  const naive = Object.fromEntries(marketChances(naivePv, m, {}, ['P1', 'P2']).map(x => [x.key, x]));
+  const mks = marketChances(d.features, m, s.figs, ['P1', 'P2'], { allowFew: true });
+  const naive = Object.fromEntries(marketChances(naivePv, m, {}, ['P1', 'P2'], { allowFew: true }).map(x => [x.key, x]));
   const first = s.first ?? d.legs?.[0]?.winner ?? null;
   const r = { l1: s.l1, l2: s.l2, tons: [s.act[0].tons, s.act[1].tons], m180: [s.act[0].m180, s.act[1].m180], avg: [s.act[0].avg, s.act[1].avg], first };
   for (const mk of mks) {
