@@ -36,23 +36,20 @@
 {{ $qualified := sort ($winners | append (first $slotsLeft $nonWinners)) "rank" "asc" }}
 
 <section class="bracket wrap">
-  <h2 class="section-heading">PC Finals Provisional Matches</h2>
-  <div class="bracket-list" id="pc-bracket">
-    {{ range $i := seq 0 7 }}
-      {{ $j := sub 15 $i }}
-      {{ $a := "" }}{{ $b := "" }}
-      {{ if lt $i (len $qualified) }}{{ $a = (index $qualified $i).name }}{{ end }}
-      {{ if lt $j (len $qualified) }}{{ $b = (index $qualified $j).name }}{{ end }}
-      <div class="bracket-match">
-        <div class="bracket-player">
-          <span class="bracket-seed">{{ add $i 1 }}</span>
-          <span class="bracket-name">{{ if $a }}{{ $a }}{{ else }}&ndash;{{ end }}</span>
-        </div>
-        <span class="bracket-vs">vs</span>
-        <div class="bracket-player">
-          <span class="bracket-name">{{ if $b }}{{ $b }}{{ else }}&ndash;{{ end }}</span>
-          <span class="bracket-seed">{{ add $j 1 }}</span>
-        </div>
+  <h2 class="section-heading">PC Finals Provisional Groups</h2>
+  {{/* Four seeded groups of four. Seeds 1 to 4 head groups A to D, then each
+       pot of four snakes back: A gets 1, 8, 9 and 16, D gets 4, 5, 12 and 13. */}}
+  <div class="group-grid" id="pc-bracket">
+    {{ $order := slice (slice 0 7 8 15) (slice 1 6 9 14) (slice 2 5 10 13) (slice 3 4 11 12) }}
+    {{ range $g, $seeds := $order }}
+      <div class="group-box">
+        <h3 class="group-title">Group {{ index (slice "A" "B" "C" "D") $g }}</h3>
+        {{ range $seeds }}
+          <div class="group-row">
+            <span class="bracket-seed">{{ add . 1 }}</span>
+            <span class="bracket-name">{{ if lt . (len $qualified) }}{{ (index $qualified .).name }}{{ else }}&ndash;{{ end }}</span>
+          </div>
+        {{ end }}
       </div>
     {{ end }}
   </div>
