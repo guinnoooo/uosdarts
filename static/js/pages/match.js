@@ -2,9 +2,9 @@ import {
   sb, showLoadError, showMissing, validId, qs, esc, debounce, toast, ensureSignedIn, currentUserId, matchLabel, hasPlayers, winnerSide, formatText, HUBS, MATCH_SELECT,
 } from '../db.js';
 import { mountChat } from '../chat.js';
-import { oomScores, matchChance, liveChance, pctPair, isThin, teamPreview } from '../winprob.js';
-import { bookPrices } from '../prices.js';
-import { loadAccount, slipEvent, myBetsOn, myBetsHtml, betBarHtml, accaHas, accaToggle } from '../betting.js';
+import { oomScores, liveChance, pctPair, isThin, teamPreview } from '../winprob.js';
+import { matchPrices, fewDarts } from '../prices.js';
+import { loadAccount, account, slipEvent, myBetsOn, myBetsHtml, betBarHtml, accaHas, accaToggle } from '../betting.js';
 import { matchMarkets, marketsAllowed, pickLabel, legTitle } from '../markets.js';
 import { checkout, minDarts, isValidVisit, playerStats, QUICK_SCORES } from '../darts.js';
 
@@ -639,12 +639,18 @@ app.addEventListener('pointerout', e => {
 // place-bet edge function, so bets are struck at the price shown here).
 // Token bets can be placed on a match until it starts. Not on friendlies.
 const canBet = () => S.match.status === 'pending' && !isFriendly() && hasPlayers(S.match);
+// Players can't bet on their own match, in any market.
+const myMatch = () => {
+  const me = account()?.player_id;
+  return !!me && [S.match.player1_id ?? S.match.counted_p1_id, S.match.player2_id ?? S.match.counted_p2_id].includes(me);
+};
 
 function oddsBlock(pv) {
-  const [a, b] = bookPrices(matchChance(pv, S.match));
+  const [a, b] = matchPrices(pv, S.match);
   S.prices = [a, b];
   const thin = isThin(pv);
-  const bet = canBet();
+  const mine = canBet() && myMatch();
+  const bet = canBet() && !mine;
   const cell = (n, price) => bet
     ? `<button class="odds-pick${S.slip?.kind === 'match' && S.slip?.side === n ? ' on' : ''}${accaHas({ match_id: id, market: 'win', pick: String(n) }) ? ' in-acca' : ''}" data-bet="${n}"><span class="odds-name">${esc(nameOf(n))}</span><b>${price}</b></button>`
     : `<div><span class="odds-name">${esc(nameOf(n))}</span><b>${price}</b></div>`;
@@ -652,6 +658,7 @@ function oddsBlock(pv) {
     <h3>GuinnessBet${thin ? '<sup class="odds-star">*</sup>' : ''}</h3>
     <div class="odds-row">${cell(1, a)}${cell(2, b)}</div>
     ${bet ? marketsHtml() : ''}
+    ${mine ? '<p class="muted small odds-note">You can\'t bet on your own match.</p>' : ''}
     ${myBetsHtml(S.myBets)}
     ${thin ? '<p class="muted small odds-note">* Little data on a player, so these odds are rough</p>' : ''}
   </div>`;
@@ -683,7 +690,11 @@ function marketList() {
 
 function marketsHtml() {
   const list = marketList();
-  if (!list.length) return '';
+  if (!list.length) {
+    const ok = marketsAllowed(S.match);
+    return S.preview && fewDarts(S.preview) && (ok.legs || ok.stats)
+      ? '<p class="muted small odds-note">Not enough data for extra markets yet.</p>' : '';
+  }
   const open = S.slip?.kind === 'sels' ? S.slip.sels[0].market : null;
   const one = mk => `<details class="mk"${open === mk.key || S.mkOpen?.has(mk.key) ? ' open' : ''} data-mkd="${mk.key}">
     <summary>${esc(mk.title)}</summary>

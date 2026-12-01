@@ -4,10 +4,10 @@
 // are only worked out when its "More markets" is opened.
 
 import { sb, esc, matchLabel } from '../db.js';
-import { oomScores, matchChance, isThin } from '../winprob.js';
-import { bookPrices } from '../prices.js';
+import { oomScores, isThin } from '../winprob.js';
+import { matchPrices, fewDarts } from '../prices.js';
 import { matchMarkets, pickLabel, legTitle } from '../markets.js';
-import { loadAccount, slipEvent, betBarHtml, accaHas, accaToggle, accaPicks } from '../betting.js';
+import { loadAccount, account, slipEvent, betBarHtml, accaHas, accaToggle, accaPicks } from '../betting.js';
 
 const app = document.getElementById('app');
 const S = { matches: [], oom: [], boosts: [], slip: null, open: new Set(), more: new Set(), markets: new Map(), loaded: false, error: null };
@@ -21,7 +21,7 @@ async function load() {
   S.oom = board.data?.oom ?? [];
   S.matches = (board.data?.matches ?? []).map(m => {
     const pv = { ...m.preview, oom: oomScores(S.oom, m.name1, m.name2) };
-    return { ...m, pv, prices: bookPrices(matchChance(pv, m)), thin: isThin(pv) };
+    return { ...m, pv, prices: matchPrices(pv, m), thin: isThin(pv) };
   });
   // The first event starts open; the rest are folded up.
   const gs = groups();
@@ -71,8 +71,17 @@ function pickBtn(sel, name, price, extra = '') {
     <span class="odds-name">${esc(name)}</span><b>${esc(price)}</b></button>`;
 }
 
+// Players can't bet on their own match, in any market.
+const myMatch = m => {
+  const me = account()?.player_id;
+  return !!me && [m.player1_id ?? m.counted_p1_id, m.player2_id ?? m.counted_p2_id].includes(me);
+};
+
 function matchCard(m) {
-  const win = n => pickBtn({ match_id: m.id, market: 'win', pick: String(n), label: n === 1 ? m.name1 : m.name2, title: title(m), price: m.prices[n - 1] },
+  const mine = myMatch(m);
+  const win = n => mine
+    ? `<div><span class="odds-name">${esc(n === 1 ? m.name1 : m.name2)}</span><b>${esc(m.prices[n - 1])}</b></div>`
+    : pickBtn({ match_id: m.id, market: 'win', pick: String(n), label: n === 1 ? m.name1 : m.name2, title: title(m), price: m.prices[n - 1] },
     n === 1 ? m.name1 : m.name2, m.prices[n - 1]);
   const open = S.more.has(m.id);
   const more = open ? marketsFor(m) : null;
@@ -83,15 +92,15 @@ function matchCard(m) {
       <a class="ob-link" href="/match/?id=${m.id}">Match page ›</a>
     </div>
     <div class="odds-row">${win(1)}${win(2)}</div>
-    <details class="ob-more" data-more="${m.id}"${open ? ' open' : ''}>
+    ${mine ? '<p class="muted small">You can\'t bet on your own match.</p>' : `<details class="ob-more" data-more="${m.id}"${open ? ' open' : ''}>
       <summary>More markets</summary>
       ${more ? (more.length ? more.map(mk => `<div class="ob-mk">
           <span class="ob-mk-title">${esc(mk.title)}</span>
           <div class="mk-picks${mk.multi ? ' mk-multi' : ''}">${mk.outcomes.map(o =>
             pickBtn({ match_id: m.id, market: mk.key, pick: o.pick, label: pickLabel(mk, o), title: legTitle(title(m), mk), price: o.price },
               o.label, o.price, ' small-pick mk-pick')).join('')}</div>
-        </div>`).join('') : '<p class="muted small">No other markets for this match.</p>') : ''}
-    </details>
+        </div>`).join('') : `<p class="muted small">${fewDarts(m.pv) ? 'Not enough data for extra markets yet.' : 'No other markets for this match.'}</p>`) : ''}
+    </details>`}
   </div>`;
 }
 
