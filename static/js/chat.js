@@ -55,12 +55,18 @@ async function openChat(host, matchId, acc) {
       ? C.msgs.map(m => {
           const r = C.reacts[m.id];
           return `<div class="chat-msg" data-id="${m.id}">
-          <button class="link chat-who" data-who="${m.id}" title="See who this is">${esc(m.author)}</button>
-          ${C.real[m.id] ? `<span class="chat-real">(${esc(C.real[m.id])})</span>` : ''}
-          <span class="chat-body">${esc(m.body)}</span>
-          <span class="chat-time">${time(m.created_at)}</span>
-          <button class="chat-react${r?.mine ? ' on' : ''}" data-react="${m.id}" aria-label="React with laughing face">😆${r?.n ? ` <b>${r.n}</b>` : ''}</button>
-          ${C.admin ? `<button class="link chat-del" data-chatdel="${m.id}" aria-label="Delete message">✕</button>` : ''}
+          <div class="chat-main">
+            <div class="chat-head">
+              <button class="link chat-who" data-who="${m.id}" title="See who this is">${esc(m.author)}</button>
+              ${C.real[m.id] ? `<span class="chat-real" title="${esc(C.real[m.id])}">(${esc(C.real[m.id])})</span>` : ''}
+              <span class="chat-time">${time(m.created_at)}</span>
+            </div>
+            <span class="chat-body">${esc(m.body)}</span>
+          </div>
+          <div class="chat-side">
+            <button class="chat-react${r?.mine ? ' on' : ''}" data-react="${m.id}" aria-label="React with laughing face">😆${r?.n ? ` <b>${r.n}</b>` : ''}</button>
+            ${C.admin ? `<button class="link chat-del" data-chatdel="${m.id}" aria-label="Delete message">✕</button>` : ''}
+          </div>
         </div>`;
         }).join('')
       : '<p class="muted small">No messages yet.</p>';
