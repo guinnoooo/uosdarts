@@ -559,6 +559,27 @@ details.archive-box > summary .count, details.players-box > summary .count {
 }
 .archive-body .t-row { opacity: .72; }
 
+/* Admin boxes that stay closed until needed. In a panel of their own the
+   heading looks like any other panel heading. */
+details.fold-box { border-top: 1px solid var(--line); margin-top: .7rem; }
+details.fold-box > summary {
+  cursor: pointer; list-style: none; padding: .7rem 0 .4rem;
+  font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em;
+  color: var(--accent); display: flex; align-items: center; gap: .5rem;
+}
+details.fold-box > summary::-webkit-details-marker { display: none; }
+details.fold-box > summary:hover { color: var(--accent-mid); }
+details.fold-box > summary::after { content: "\25BE"; margin-left: auto; font-size: .8rem; color: var(--text-3); }
+details.fold-box[open] > summary::after { content: "\25B4"; }
+details.fold-box > summary .count {
+  font-family: var(--mono); font-size: .7rem; font-weight: 400; letter-spacing: 0; color: var(--text-2);
+  border: 1px solid var(--line-strong); border-radius: 3px; padding: 0 5px; text-transform: none;
+}
+.fold-body { padding: .3rem 0 .4rem; }
+.fold-panel > details.fold-box { border-top: none; margin-top: 0; }
+.fold-panel > details.fold-box > summary { padding: 0; }
+.fold-panel > details.fold-box[open] > summary { margin-bottom: .8rem; }
+
 /* All players, at the foot of the manage panel. */
 details.players-box { margin-top: 1.4rem; }
 .players-body { padding: .6rem 0 .2rem; }
