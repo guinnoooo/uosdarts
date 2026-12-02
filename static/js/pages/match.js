@@ -241,7 +241,7 @@ function playerPanel(n, d) {
   // Side by side, so the score each player has left can be as big as possible.
   return `<div class="pp${d.turn === n ? ' on' : ''}${winnerSide(m) === n ? ' won' : ''}">
     <div class="pp-top">
-      <span class="pp-name">${d.leg?.starter === n && m.status === 'live' ? '<span class="dot" title="Threw first this leg"></span>' : ''}${seedTag(n === 1 ? m.player1_id : m.player2_id)}${esc(nameOf(n))}</span>
+      <span class="pp-name">${d.leg?.starter === n && m.status === 'live' ? '<span class="dot" title="Threw first this leg"></span>' : ''}${esc(nameOf(n))}${seedTag(n === 1 ? m.player1_id : m.player2_id)}</span>
       ${m.sets_to_win ? `<span class="pp-sets" title="Sets won">${n === 1 ? m.p1_sets : m.p2_sets}</span>` : ''}
       <span class="pp-legs" title="${m.sets_to_win ? 'Legs won in this set' : 'Legs won'}">${n === 1 ? m.p1_legs : m.p2_legs}</span>
     </div>
@@ -259,7 +259,7 @@ function finalBoard() {
   const side = n => {
     const st = playerStats(S.visits, S.legs, n);
     return `<div class="fb-side${w === n ? ' won' : ''}">
-      <span class="fb-name">${seedTag(n === 1 ? m.player1_id : m.player2_id)}${esc(nameOf(n))}</span>
+      <span class="fb-name">${esc(nameOf(n))}${seedTag(n === 1 ? m.player1_id : m.player2_id)}</span>
       <span class="fb-stats">Avg ${st.avg ? st.avg.toFixed(1) : '–'}</span>
     </div>`;
   };

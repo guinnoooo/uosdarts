@@ -175,17 +175,18 @@ label input, label select { text-transform: none; letter-spacing: normal; }
 }
 .mc-row {
   display: grid; grid-template-columns: 1fr auto auto; align-items: baseline; gap: .7rem;
-  padding: .2rem 0; border-top: 1px solid transparent;
+  padding: .2rem 0; border-top: 1px solid transparent; position: relative;
 }
 .mc-name { font-size: .92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Order of merit seed in front of a name (top 32 only). */
-.seed { display: inline-block; min-width: 1.3em; margin-right: .3rem; font-size: .78em; font-weight: 700; color: var(--text-2); font-variant-numeric: tabular-nums; }
+/* Order of merit seed after a name (top 32 only), so names stay lined up. */
+.seed { font-size: .8em; font-weight: 500; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .mc-row.win .mc-name { font-weight: 600; }
 .mc-row.win .mc-legs { color: var(--accent); }
 .mc-row.throwing .mc-name { color: var(--text); }
-.mc-row.throwing .mc-name::before {
-  content: ""; display: inline-block; width: 4px; height: 4px; border-radius: 50%;
-  background: var(--live); margin-right: .45rem; vertical-align: middle;
+.mc-row.throwing::before {
+  /* Out in the card's margin, so the thrower's name doesn't shift over. */
+  content: ""; position: absolute; left: -.55rem; top: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%;
+  background: var(--live);
 }
 .mc-rem { font-family: var(--mono); font-size: .85rem; color: var(--text-2); min-width: 3ch; text-align: right; }
 .mc-legs { font-family: var(--mono); font-weight: 600; min-width: 1.2ch; text-align: right; }
