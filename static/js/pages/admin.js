@@ -2,7 +2,11 @@ import { sb, showLoadError, esc, toast, fmtDate, matchLabel, toUsername, MATCH_S
 import { roundRobin, allocateGroups, buildBracket, standings, bracketPlan } from '../fixtures.js';
 
 const app = document.getElementById('app');
-const S = { role: null, players: [], tournaments: [], sel: null, entrants: [], matches: [], entrantsOpen: false, advOpen: { create: false, manage: false }, picked: null, archiveOpen: false, allPlayersOpen: false, playerFilter: '', pcsAll: false, editMatch: null,
+// Which collapsible boxes are open is remembered on this device.
+const KEPT_KEY = 'uosdarts:adminFolds';
+let kept = new Map();
+try { kept = new Map(Object.entries(JSON.parse(localStorage.getItem(KEPT_KEY) || '{}'))); } catch { /* private mode */ }
+const S = { kept, role: null, players: [], tournaments: [], sel: null, entrants: [], matches: [], entrantsOpen: false, advOpen: { create: false, manage: false }, picked: null, archiveOpen: false, allPlayersOpen: false, playerFilter: '', pcsAll: false, editMatch: null,
   editLegs: null };                   // advanced settings on the manage panel
 
 // The new-player profile form, while it's open: { name } prefilled from the
@@ -40,24 +44,41 @@ async function signOut() {
 
 // ---------------------------------------------------------------- data
 
+// Everything is fetched at once rather than one request after another, so an
+// action on a phone isn't kept waiting on six round trips in a row. The
+// purge of anything deleted over 24 hours ago runs first, so the list
+// doesn't show what it's about to clear.
 async function refresh() {
-  S.players = check(await sb.from('players').select('*').order('name'));
-  const acc = await sb.rpc('admin_list_accounts');
+  await sb.rpc('admin_purge_expired');
+  const selId = S.sel?.id;
+  const [players, acc, tournaments, entrants, matches] = await Promise.all([
+    sb.from('players').select('*').order('name'),
+    sb.rpc('admin_list_accounts'),
+    sb.from('tournaments')
+      .select('*, champion:players!tournaments_champion_id_fkey(id,name)')
+      .order('starts_at', { ascending: false, nullsFirst: false })
+      .order('created_at', { ascending: false }),
+    selId ? sb.from('tournament_players').select('*, players(id,name)').eq('tournament_id', selId) : null,
+    selId ? sb.from('matches').select(MATCH_SELECT).eq('tournament_id', selId)
+      .order('stage').order('round').order('slot') : null,
+  ]);
+  S.players = check(players);
   S.accounts = acc.error ? null : acc.data ?? [];
-  await sb.rpc('admin_purge_expired');   // clears anything past its 24 hours
-  S.tournaments = check(await sb.from('tournaments')
-    .select('*, champion:players!tournaments_champion_id_fkey(id,name)')
-    .order('starts_at', { ascending: false, nullsFirst: false })
-    .order('created_at', { ascending: false }));
+  S.tournaments = check(tournaments);
+  S.sel = selId ? S.tournaments.find(t => t.id === selId) ?? null : null;
   if (S.sel) {
-    S.sel = S.tournaments.find(t => t.id === S.sel.id) ?? null;
-  }
-  if (S.sel) {
-    S.entrants = check(await sb.from('tournament_players').select('*, players(id,name)').eq('tournament_id', S.sel.id));
-    S.matches = check(await sb.from('matches').select(MATCH_SELECT).eq('tournament_id', S.sel.id)
-      .order('stage').order('round').order('slot'));
+    S.entrants = check(entrants);
+    S.matches = check(matches);
   }
   render();
+}
+
+// A box that's closed until you need it, and stays how you left it when the
+// page redraws.
+function fold(key, title, body, { open = false, force = false } = {}) {
+  const isOpen = force || (S.kept.has(key) ? S.kept.get(key) : open);
+  return `<details class="adv-box" data-keep="${key}"${isOpen ? ' open' : ''}><summary>${title}</summary>
+    <div class="adv-body">${body}</div></details>`;
 }
 
 // ---------------------------------------------------------------- advanced settings
@@ -199,22 +220,22 @@ function bettingSummarySection() {
   const uk = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/London' }));
   if (uk.getHours() < 12) uk.setDate(uk.getDate() - 1);
   const def = `${uk.getFullYear()}-${String(uk.getMonth() + 1).padStart(2, '0')}-${String(uk.getDate()).padStart(2, '0')}`;
-  return `<section class="panel"><h2>Betting summary</h2>
+  return `<section class="panel">${fold('bet-summary', 'Betting summary', `
     <div class="row">
       <label>Night of <input type="date" id="bet-sum-day" value="${S.betSumDay ?? def}"></label>
       <button data-act="bet-summary" class="primary">Make image</button>
-    </div>
+    </div>`)}
   </section>`;
 }
 
 function snapshotSection() {
-  return `<section class="panel"><h2>Published fallback</h2>
+  return `<section class="panel">${fold('fallback', 'Published fallback', `
     <p class="muted small">Backup standings, used if live points can't load. Download them, drop them in
       <code>assets/data/</code> and push.</p>
     <div class="row">
       <button data-act="snap-main">Download rankings.csv</button>
       <button data-act="snap-pc">Download pc-rankings.csv</button>
-    </div>
+    </div>`)}
   </section>`;
 }
 
@@ -233,7 +254,7 @@ async function downloadSnapshot(pcOnly) {
 }
 
 function newTournamentSection() {
-  return `<section class="panel"><h2>New tournament</h2>
+  return `<section class="panel">${fold('new-t', 'New tournament', `
     <form data-form="tournament" class="grid-form">
       <label>Name <input name="name" required></label>
       <label>Start <input name="starts_at" type="datetime-local"></label>
@@ -258,7 +279,7 @@ function newTournamentSection() {
         </details>
       </section>
       <button class="primary">Create</button>
-    </form>
+    </form>`)}
   </section>`;
 }
 
@@ -500,10 +521,7 @@ function manageSection() {
 
     ${hasFixtures ? boardCallsBlock(koRounds) : ''}
 
-    ${hasFixtures ? `<h3>Matches</h3>
-      <table class="admin-matches"><thead><tr><th>Match</th><th>Players</th><th>Legs</th><th>Status</th><th>Board</th><th>Scorer</th><th>Result</th></tr></thead>
-      <tbody>${S.matches.map(m => matchRow(m, koRounds)).join('')}</tbody></table>
-      <div class="row danger"><button data-act="reset">Delete all fixtures</button></div>` : ''}
+    ${hasFixtures ? matchesBlock(koRounds) : ''}
 
     ${finishBlock()}
 
@@ -570,9 +588,7 @@ function lateEntryBlock() {
   const opts = lateOptions();
   const name = id => S.players.find(p => p.id === id)?.name ?? 'Unknown';
   const inIt = new Set(S.entrants.map(e => e.player_id));
-  return `<div class="entrant-box late-entry">
-    <div class="entrant-head"><b>Add a player late</b></div>
-    <div class="entrant-body">
+  return fold('late', 'Add a player late', `
     ${opts.length ? `
       <div class="row">
         <label>Player <input type="text" id="late-player" list="late-options" autocomplete="off" placeholder="Type a name"></label>
@@ -584,9 +600,7 @@ function lateEntryBlock() {
         ? 'They play a preliminary match against someone who had a bye, picked at random unless you choose. The winner goes through to that player\'s next match.'
         : 'There are no byes, so a preliminary round is added: they play someone from a first-round match that hasn\'t started (picked at random unless you choose), the winner takes that person\'s place, and everyone else goes straight through.'}
         Only players who already have a profile can be added here.</p>`
-      : '<p class="muted small">No space for a late entry: every first-round match, and every bye\'s next match, has already been called or started.</p>'}
-    </div>
-  </div>`;
+      : '<p class="muted small">No space for a late entry: every first-round match, and every bye\'s next match, has already been called or started.</p>'}`);
 }
 
 // Taking someone out once the draw's made. Their unfinished match goes to
@@ -601,9 +615,7 @@ function withdrawBlock() {
   const name = id => S.players.find(p => p.id === id)?.name ?? 'Unknown';
   const still = S.entrants.filter(e => !e.withdrawn_at).sort((a, b) => name(a.player_id).localeCompare(name(b.player_id)));
   const gone = S.entrants.filter(e => e.withdrawn_at);
-  return `<div class="entrant-box withdraw">
-    <div class="entrant-head"><b>Withdraw or replace a player</b></div>
-    <div class="entrant-body">
+  return fold('withdraw', `Withdraw or replace a player${gone.length ? ` <span class="muted small">(${gone.length} withdrawn)</span>` : ''}`, `
       <div class="row">
         <label>Player <select id="withdraw-player"><option value="">Pick one</option>${still.map(e => `<option value="${e.player_id}">${esc(name(e.player_id))}</option>`).join('')}</select></label>
         <button data-act="withdraw" class="danger">Withdraw</button>
@@ -615,9 +627,7 @@ function withdrawBlock() {
       </div>
       <label class="check"><input type="checkbox" id="withdraw-void-all"> Void all their bets, even paid ones</label>
       <p class="muted small">Withdraw gives their opponent a walkover. Bets on affected matches are void.</p>
-      ${gone.length ? `<p class="muted small">Withdrawn: ${gone.map(e => esc(name(e.player_id))).join(', ')}</p>` : ''}
-    </div>
-  </div>`;
+      ${gone.length ? `<p class="muted small">Withdrawn: ${gone.map(e => esc(name(e.player_id))).join(', ')}</p>` : ''}`);
 }
 
 // Everyone with a profile, closed by default and below the working parts of
@@ -705,7 +715,7 @@ function boardCallsBlock(koRounds) {
         ${m.status === 'pending' ? `<button data-uncall="${m.id}">Uncall</button>` : ''}</li>`;
   return `<section class="panel board-calls">
     <h3>Board calls</h3>
-    ${playing.length ? `<h4>Playing now</h4><ul class="call-list">${playing.sort(byBoard).map(onBoard).join('')}</ul>` : ''}
+    ${playing.length ? fold('calls-playing', `Playing now <span class="muted small">(${playing.length})</span>`, `<ul class="call-list">${playing.sort(byBoard).map(onBoard).join('')}</ul>`, { open: true }) : ''}
     ${playing.length && called.length ? '<h4>Called</h4>' : ''}
     ${called.length ? `<ul class="call-list">${called.map(onBoard).join('')}</ul>`
       : playing.length ? '' : '<p class="muted small">Nothing called yet.</p>'}
@@ -718,6 +728,25 @@ function boardCallsBlock(koRounds) {
       <div class="row"><span class="muted small">Tick matches and give each a board.</span>
         <button data-act="call-boards" class="primary">Call to boards</button></div>` : ''}
   </section>`;
+}
+
+// Every match, split three ways. Live and ready ones are closed by default
+// because board calls above already covers them on the night; open it to
+// set a result. Finished ones and later rounds still waiting on players
+// have their own boxes, so a big draw isn't a wall of TBC rows.
+function matchesBlock(koRounds) {
+  const table = list => `<table class="admin-matches"><thead><tr><th>Match</th><th>Players</th><th>Legs</th><th>Status</th><th>Board</th><th>Scorer</th><th>Result</th></tr></thead>
+    <tbody>${list.map(m => matchRow(m, koRounds)).join('')}</tbody></table>`;
+  const done = S.matches.filter(m => m.status === 'complete');
+  const later = S.matches.filter(m => m.status !== 'complete' && m.status !== 'live' && !(m.player1_id && m.player2_id));
+  const now = S.matches.filter(m => !done.includes(m) && !later.includes(m));
+  // A match being edited stays visible wherever it is.
+  const editing = S.editMatch ? S.matches.find(m => m.id === S.editMatch) : null;
+  return `<h3>Matches</h3>
+    ${now.length ? fold('m-now', `Live and ready <span class="muted small">(${now.length})</span>`, table(now), { force: now.includes(editing) }) : '<p class="muted small">Nothing live or ready to play.</p>'}
+    ${done.length ? fold('m-done', `Finished <span class="muted small">(${done.length})</span>`, table(done), { force: done.includes(editing) }) : ''}
+    ${later.length ? fold('m-later', `Later rounds <span class="muted small">(${later.length} waiting on players)</span>`, table(later), { force: later.includes(editing) }) : ''}
+    <div class="row danger"><button data-act="reset">Delete all fixtures</button></div>`;
 }
 
 function matchRow(m, koRounds) {
@@ -807,12 +836,22 @@ function finishBlock() {
 function render() {
   app.innerHTML = `<div class="admin-head"><h1>Admin</h1>
     <span>${S.role === 'super' ? '<a href="/super/" class="muted small">Super admin</a> · ' : ''}<button data-act="signout" class="link">Sign out</button></span>
-    </div>${manageSection()}${tournamentsSection()}${newTournamentSection()}${accountsSection()}${bettingSummarySection()}${snapshotSection()}`;
+    </div>${switcher()}${manageSection()}<div id="t-lists">${tournamentsSection()}</div>${newTournamentSection()}${accountsSection()}${bettingSummarySection()}${snapshotSection()}`;
   const form = app.querySelector('[data-form="tournament"]');
   if (form) syncFormatFields(form);
   if (S.newPlayer && Date.now() < S.focusNewPlayerUntil) {
     app.querySelector('.new-player [name="nickname"]')?.focus();
   }
+}
+
+// While managing a tournament, everything running now is one tap away at the
+// top, rather than below the whole management panel.
+function switcher() {
+  if (!S.sel) return '';
+  const live = S.tournaments.filter(t => !t.deleted_at && !t.is_friendly && !t.kind && t.status === 'live');
+  const list = live.some(t => t.id === S.sel.id) ? live : [S.sel, ...live];
+  return `<nav class="t-switch">${list.map(t => `<button data-manage="${t.id}"${t.id === S.sel.id ? ' class="on"' : ''}>${esc(t.name)}</button>`).join('')}
+    <a href="#t-lists" class="small">All tournaments</a></nav>`;
 }
 
 // ---------------------------------------------------------------- accounts
@@ -1100,6 +1139,7 @@ app.addEventListener('click', async e => {
     S.sel = S.tournaments.find(x => x.id === el.dataset.manage);
     S.picked = null;   // rebuilt from whatever that tournament already has
     await refresh();
+    window.scrollTo(0, 0);
     return;
   }
   if (el.dataset.boardmove) {
@@ -1384,6 +1424,10 @@ app.addEventListener('click', async e => {
 });
 
 app.addEventListener('toggle', e => {
+  if (e.target.dataset?.keep) {
+    S.kept.set(e.target.dataset.keep, e.target.open);
+    try { localStorage.setItem(KEPT_KEY, JSON.stringify(Object.fromEntries(S.kept))); } catch { /* private mode */ }
+  }
   if (e.target.matches('details.entrant-box')) S.entrantsOpen = e.target.open;
   if (e.target.matches('details.accounts-section')) S.accOpen = e.target.open;
   if (e.target.matches('details.archive-box')) S.archiveOpen = e.target.open;

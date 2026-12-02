@@ -212,9 +212,17 @@ function matchesTab() {
   const next = ready.filter(m => !m.called_at);
   const done = S.matches.filter(m => m.status === 'complete' && hasPlayers(m))
     .sort((a, b) => new Date(b.finished_at) - new Date(a.finished_at));
-  const block = (title, list, empty) => `<section><h2>${title}</h2>
-    ${list.length ? `<div class="m-grid">${list.map(m => matchCard(m, kr)).join('')}</div>`
+  // On a big night each list can run to dozens of cards, so each shows the
+  // first few with a link for the rest.
+  const SHOW = 6;
+  // Board calls always show in full, so players can find their board.
+  const block = (title, list, empty) => {
+    const all = title === 'Board calls' || S.showAll?.has(title);
+    return `<section><h2>${title}${list.length > SHOW ? ` <span class="muted small">(${list.length})</span>` : ''}</h2>
+    ${list.length ? `<div class="m-grid">${(all ? list : list.slice(0, SHOW)).map(m => matchCard(m, kr)).join('')}</div>
+      ${list.length > SHOW && title !== 'Board calls' ? `<button class="link" data-showall="${title}">${all ? 'Show fewer' : `Show all ${list.length}`}</button>` : ''}`
       : `<p class="muted">${empty}</p>`}</section>`;
+  };
   if (!S.matches.length) return '<p class="muted">Fixtures haven\'t been drawn yet.</p>';
   return block('Live now', live, 'No matches in progress.') +
     (called.length ? block('Board calls', called, '') : '') +
@@ -378,6 +386,14 @@ const slipCtx = { slip: () => S.slip, set: v => { S.slip = v; }, render: () => r
 app.addEventListener('input', e => { slipEvent(e, slipCtx); });
 app.addEventListener('click', async e => {
   if (e.target.closest('[data-act="odds-toggle"]')) { S.oddsAll = !S.oddsAll; render(); return; }
+  const sa = e.target.closest('[data-showall]');
+  if (sa) {
+    S.showAll ??= new Set();
+    const k = sa.dataset.showall;
+    S.showAll.has(k) ? S.showAll.delete(k) : S.showAll.add(k);
+    render();
+    return;
+  }
   const ob = e.target.closest('[data-obet]');
   if (ob) {
     const x = (S.odds ?? []).find(o => o.id === ob.dataset.obet);
