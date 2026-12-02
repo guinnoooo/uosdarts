@@ -1,6 +1,6 @@
 import { sb, esc, matchLabel, hasPlayers, winnerSide } from './db.js';
 
-// Order of merit seeds (top 32 on the main order of merit), shown next to
+// Order of merit seeds (top 32 on the main order of merit), shown after
 // names on match cards, brackets and the match page. Fetched once per page.
 let seeds = new Map();
 let seedsLoading = null;
@@ -12,7 +12,7 @@ export function loadSeeds() {
 }
 export function seedTag(playerId) {
   const n = seeds.get(playerId);
-  return n ? `<span class="seed" title="#${n} on the order of merit">${n}</span>` : '';
+  return n ? ` <span class="seed" title="#${n} on the order of merit">(${n})</span>` : '';
 }
 
 function playerName(m, n) {
@@ -41,7 +41,7 @@ export function matchCard(m, totalKoRounds) {
     const won = winnerSide(m) === n;
     const throwing = live && m.turn === n;
     return `<div class="mc-row${won ? ' win' : ''}${throwing ? ' throwing' : ''}">
-      <span class="mc-name">${seedTag(n === 1 ? m.player1_id : m.player2_id)}${esc(playerName(m, n))}</span>
+      <span class="mc-name">${esc(playerName(m, n))}${seedTag(n === 1 ? m.player1_id : m.player2_id)}</span>
       ${live && (n === 1 ? m.p1_rem : m.p2_rem) != null ? `<span class="mc-rem">${n === 1 ? m.p1_rem : m.p2_rem}</span>` : ''}
       <span class="mc-legs">${m.status === 'pending' ? '' : m.sets_to_win
         ? `${n === 1 ? m.p1_sets : m.p2_sets}<small>${n === 1 ? m.p1_legs : m.p2_legs}</small>`
