@@ -1,6 +1,6 @@
 import { sb, showLoadError, showMissing, validId, qs, esc, fmtDate, debounce, roundName, hasPlayers, MATCH_SELECT } from '../db.js';
 import { standings } from '../fixtures.js';
-import { matchCard, setWatching } from '../ui.js';
+import { matchCard, setWatching, loadSeeds } from '../ui.js';
 import { oomScore } from '../winprob.js';
 import { outrightOdds, outrightPrice } from '../outright.js';
 import { decimalOf } from '../prices.js';
@@ -22,6 +22,7 @@ async function loadInner() {
     sb.from('matches').select(MATCH_SELECT).eq('tournament_id', id)
       .order('stage').order('round').order('slot'),
     sb.from('tournaments').select('id,name,status').eq('parent_id', id),
+    loadSeeds(),
   ]);
   const err = t.error || e.error || m.error;
   if (err) {

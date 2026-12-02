@@ -2,6 +2,7 @@ import {
   sb, showLoadError, showMissing, validId, qs, esc, debounce, toast, ensureSignedIn, currentUserId, matchLabel, hasPlayers, winnerSide, formatText, HUBS, MATCH_SELECT,
 } from '../db.js';
 import { mountChat } from '../chat.js';
+import { loadSeeds, seedTag } from '../ui.js';
 import { oomScores, liveChance, pctPair, isThin, teamPreview } from '../winprob.js';
 import { matchPrices, fewDarts } from '../prices.js';
 import { loadAccount, account, slipEvent, myBetsOn, myBetsHtml, betBarHtml, accaHas, accaToggle } from '../betting.js';
@@ -26,6 +27,7 @@ async function loadInner() {
     sb.from('matches').select(`${MATCH_SELECT}, tournament:tournaments(*)`).eq('id', id).single(),
     sb.from('legs').select('*').eq('match_id', id).order('leg_no'),
     sb.from('visits').select('*').eq('match_id', id).order('id'),
+    loadSeeds(),
   ]);
   const err = m.error || l.error || v.error;
   if (err) {
@@ -239,7 +241,7 @@ function playerPanel(n, d) {
   // Side by side, so the score each player has left can be as big as possible.
   return `<div class="pp${d.turn === n ? ' on' : ''}${winnerSide(m) === n ? ' won' : ''}">
     <div class="pp-top">
-      <span class="pp-name">${d.leg?.starter === n && m.status === 'live' ? '<span class="dot" title="Threw first this leg"></span>' : ''}${esc(nameOf(n))}</span>
+      <span class="pp-name">${d.leg?.starter === n && m.status === 'live' ? '<span class="dot" title="Threw first this leg"></span>' : ''}${esc(nameOf(n))}${seedTag(n === 1 ? m.player1_id : m.player2_id)}</span>
       ${m.sets_to_win ? `<span class="pp-sets" title="Sets won">${n === 1 ? m.p1_sets : m.p2_sets}</span>` : ''}
       <span class="pp-legs" title="${m.sets_to_win ? 'Legs won in this set' : 'Legs won'}">${n === 1 ? m.p1_legs : m.p2_legs}</span>
     </div>
@@ -257,7 +259,7 @@ function finalBoard() {
   const side = n => {
     const st = playerStats(S.visits, S.legs, n);
     return `<div class="fb-side${w === n ? ' won' : ''}">
-      <span class="fb-name">${esc(nameOf(n))}</span>
+      <span class="fb-name">${esc(nameOf(n))}${seedTag(n === 1 ? m.player1_id : m.player2_id)}</span>
       <span class="fb-stats">Avg ${st.avg ? st.avg.toFixed(1) : '–'}</span>
     </div>`;
   };
