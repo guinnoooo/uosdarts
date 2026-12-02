@@ -49,7 +49,7 @@ async function loadInner() {
     rpc('super_fantasy_prices'),
     rpc('fantasy_scoring_list'),
     rpc('super_fantasy_teams'),
-    rpc('super_all_bets', { p_limit: 500 }),
+    rpc('super_all_bets', { p_limit: 5000 }),
     S.accBetsFor ? rpc('super_account_bets', { p_user: S.accBetsFor }) : Promise.resolve({ data: null }),
     sb.from('player_seeds').select('player_id, rating'),
     rpc('super_future_categories'),
@@ -355,16 +355,20 @@ function allBetsPanel() {
   const q = (S.betQ ?? '').toLowerCase();
   const shown = q ? list.filter(b => `${b.account} ${b.selection} ${b.market} ${b.event ?? ''} ${b.match ?? ''}`.toLowerCase().includes(q)) : list;
   const open = shown.filter(b => b.status === 'open');
+  // Drawing hundreds of rows is slow on a phone, so show the newest 100 and
+  // more on request. The totals above still cover every bet that matches.
+  const limit = S.betShow ?? 100;
   return `<section class="panel">
-    <h2>All bets (${list.length})</h2>
+    <h2 data-fold="All bets">All bets (${list.length})</h2>
     ${list.length ? `<input id="bet-q" placeholder="Search account, player or market" value="${esc(S.betQ ?? '')}">
     <p class="small">${open.length} open · ${fmtN(open.reduce((t, b) => t + Number(b.stake), 0))} staked · ${fmtN(open.reduce((t, b) => t + Number(b.returns), 0))} to pay if all win</p>
-    <table class="bets-list"><tbody>${shown.map(b => `<tr>
+    <table class="bets-list"><tbody>${shown.slice(0, limit).map(b => `<tr>
       <td class="l"><b>${esc(b.account)}</b>: ${esc(b.selection)} at ${esc(b.price)}
         <span class="muted small">${betWhat(b)} · ${shortWhen(b.placed_at)}</span></td>
       <td>${fmtN(b.stake)}</td>
       <td class="bet-${b.status}">${BET_STATUS[b.status] ?? b.status}${b.status === 'won' || b.status === 'cashed_out' ? ` +${fmtN(b.payout)}` : b.status === 'open' ? ` · to win ${fmtN(b.returns)}` : ''}${voidBtn(b)}</td>
-    </tr>`).join('') || '<tr><td class="muted">No bets match.</td></tr>'}</tbody></table>` : '<p class="muted">No bets yet.</p>'}
+    </tr>`).join('') || '<tr><td class="muted">No bets match.</td></tr>'}</tbody></table>
+    ${shown.length > limit ? `<button class="link" data-betmore="1">Show ${Math.min(100, shown.length - limit)} more (${shown.length - limit} left)</button>` : ''}` : '<p class="muted">No bets yet.</p>'}
   </section>`;
 }
 
@@ -574,7 +578,7 @@ function futuresPanel() {
       Refresh suggestions works out moves for player markets from form and the betting so far. The weekly model run does it too.</p>
     <div class="row"><button data-futsuggest="1">Refresh suggestions</button></div>
 
-    <h3>Categories</h3>
+    <details class="adv-box" data-keep="fut-cats"${keep('fut-cats')}><summary>Categories (${cats.length})</summary><div class="adv-body">
     <p class="muted small">The headings on the Futures page, in this order.</p>
     <table class="points-list fut-cats"><tbody>${cats.map((c, i) => `<tr>
       <td class="l"><input type="text" data-fc-name="${c.id}" value="${esc(c.name)}"></td>
@@ -584,8 +588,9 @@ function futuresPanel() {
     </tr>`).join('')}</tbody></table>
     <div class="row"><input type="text" id="fc-new" placeholder="New category, e.g. Ham Cup specials" style="flex:1">
       <button data-act="fc-create">Add category</button></div>
+    </div></details>
 
-    <h3>New market</h3>
+    <details class="adv-box" data-keep="fut-new"${keep('fut-new')}><summary>New market</summary><div class="adv-body">
     <p class="muted small">Starts as a draft, hidden until you open it.</p>
     <div class="row"><input type="text" id="fm-new-title" placeholder="e.g. Will anyone hit a 9-darter this season?" style="flex:1"></div>
     <div class="row">
@@ -593,6 +598,7 @@ function futuresPanel() {
       <select id="fm-new-cat">${catOpts(cats.at(-1)?.id)}</select>
       <button class="primary" data-act="fm-create">Create</button>
     </div>
+    </div></details>
 
     ${groups.map(g => `<div class="fut-cat-group"><h3 class="fut-cat-head">${esc(g.c.name)}</h3>
       ${g.markets.length ? g.markets.map((m, i) => futureMarketHtml(m, { first: !i, last: i === g.markets.length - 1, catOpts })).join('') : '<p class="muted small">No markets yet.</p>'}</div>`).join('')}
@@ -624,7 +630,7 @@ function futureMarketHtml(m, { first = true, last = true, catOpts = null } = {})
   const staked = m.selections.reduce((t, s) => t + Number(s.staked), 0);
   const liability = m.selections.reduce((t, s) => t + Number(s.liability), 0);
   return `<div class="fut-market" data-fm="${m.id}">
-    <h3 class="fut-market-head" data-fold="${esc(m.title)}">${esc(m.title)}
+    <h3 class="fut-market-head" data-fold="${esc(m.title)}">${esc(m.title)}${m.selections.some(x => x.proposed) ? ` <span class="tab-count" title="Suggested moves to approve">${m.selections.filter(x => x.proposed).length}</span>` : ''}
       <span class="fut-move"><button data-fmmove="${m.id}" data-dir="-1"${first ? ' disabled' : ''} title="Up">↑</button><button data-fmmove="${m.id}" data-dir="1"${last ? ' disabled' : ''} title="Down">↓</button></span></h3>
     <div class="new-player-grid">
       ${catOpts ? `<label>Category <select data-fm-cat>${catOpts(m.category_id)}</select></label>` : ''}
@@ -743,13 +749,42 @@ function adminsPanel() {
   </section>`;
 }
 
+// The panels are split into tabs, and only the open tab is drawn. The tab
+// you were on is remembered on this device. A tab shows a count when
+// something in it is waiting on you.
+const TAB_KEY = 'uosdarts:superTab';
+// Collapsible boxes inside a panel stay open across redraws.
+const KEPT = new Set();
+const keep = k => KEPT.has(k) ? ' open' : '';
+app.addEventListener('toggle', e => {
+  const k = e.target.dataset?.keep;
+  if (k) e.target.open ? KEPT.add(k) : KEPT.delete(k);
+}, true);
+const TABS = [
+  { key: 'players', label: 'Players', panels: () => [playersPanel, playerPanel, accountsPanel, adminsPanel] },
+  { key: 'betting', label: 'Betting', panels: () => [futuresPanel, boostsPanel, outrightPanel, allBetsPanel],
+    todo: () => (S.futures ?? []).reduce((t, m) => t + m.selections.filter(x => x.proposed).length, 0) },
+  { key: 'fantasy', label: 'Fantasy', panels: () => [fantasyTeamsPanel, fantasyPanel, fantasyScoringPanel] },
+  { key: 'friendlies', label: 'Friendlies', panels: () => [reviewPanel, friendlyPanel, hubPanel],
+    todo: () => (S.friendlies ?? []).filter(f => f.counted === null).length },
+  { key: 'chat', label: 'Chat', panels: () => [chatPanel] },
+];
+let TAB = 'players';
+try { TAB = localStorage.getItem(TAB_KEY) || TAB; } catch { /* private mode */ }
+if (!TABS.some(t => t.key === TAB)) TAB = 'players';
+
 function render() {
   if (S.role !== 'super') return;
+  const tab = TABS.find(t => t.key === TAB);
   app.innerHTML = `<div class="admin-head">
       <h1>Super admin</h1>
       <a href="/admin/" class="muted small">Tournament admin</a>
     </div>
-    ${playersPanel()}${playerPanel()}${reviewPanel()}${accountsPanel()}${allBetsPanel()}${boostsPanel()}${outrightPanel()}${futuresPanel()}${fantasyTeamsPanel()}${fantasyPanel()}${fantasyScoringPanel()}${friendlyPanel()}${hubPanel()}${chatPanel()}${adminsPanel()}`;
+    <nav class="tabs super-tabs">${TABS.map(t => {
+      const n = t.todo?.() ?? 0;
+      return `<button data-tab="${t.key}"${t.key === TAB ? ' class="active"' : ''}>${t.label}${n ? ` <span class="tab-count">${n}</span>` : ''}</button>`;
+    }).join('')}</nav>
+    ${tab.panels().map(p => p()).join('')}`;
   applyFolds();
   const f = app.querySelector('#p-filter');
   if (f && S.filter) { f.focus({ preventScroll: true }); f.setSelectionRange(f.value.length, f.value.length); }
@@ -759,11 +794,11 @@ function render() {
 
 // Every panel can be folded away by tapping its heading, and each futures
 // market inside the Futures panel too. What's open is remembered on this
-// device. Out of the box only the everyday panels are open. Headings with a
+// device. Out of the box every panel is open, since the tabs keep the page
+// short; futures markets start folded. Headings with a
 // count badge that changes (like "3 to approve") have a fixed data-fold name,
 // so they don't fold shut when the count changes.
 const FOLD_KEY = 'uosdarts:superFolds';
-const OPEN_BY_DEFAULT = new Set(['Players', 'Friendlies to check']);
 let FOLDS = {};
 try { FOLDS = JSON.parse(localStorage.getItem(FOLD_KEY) || '{}') ?? {}; } catch { FOLDS = {}; }
 const foldKey = h => (h.tagName === 'H3' ? 'market:' : '') + (h.dataset.fold ?? h.textContent.replace(/\s*\(\d+\)\s*$/, '').trim());
@@ -771,7 +806,7 @@ const foldKey = h => (h.tagName === 'H3' ? 'market:' : '') + (h.dataset.fold ?? 
 function applyFolds() {
   app.querySelectorAll('section.panel > h2, .fut-market > h3').forEach(h => {
     const key = foldKey(h);
-    const open = key in FOLDS ? FOLDS[key] : (h.tagName === 'H2' && OPEN_BY_DEFAULT.has(key));
+    const open = key in FOLDS ? FOLDS[key] : h.tagName === 'H2';
     h.classList.add('fold-head');
     h.setAttribute('role', 'button');
     h.setAttribute('aria-expanded', String(open));
@@ -848,6 +883,19 @@ app.addEventListener('click', async e => {
   if (!el) return;
   lastBtn = el;
 
+  if (el.dataset.tab) {
+    TAB = el.dataset.tab;
+    try { localStorage.setItem(TAB_KEY, TAB); } catch { /* private mode */ }
+    render();
+    window.scrollTo(0, 0);
+    return;
+  }
+
+  if (el.dataset.betmore) {
+    S.betShow = (S.betShow ?? 100) + 100;
+    redraw(el, allBetsPanel);
+    return;
+  }
   if (el.dataset.pick) {
     S.sel = S.players.find(p => p.id === el.dataset.pick) ?? null;
     if (S.sel) await loadPlayer(S.sel.id);
@@ -1300,7 +1348,7 @@ app.addEventListener('input', e => {
     return;
   }
   if (e.target.id === 'p-filter') { S.filter = e.target.value; redraw(e.target, playersPanel); }
-  if (e.target.id === 'bet-q') { S.betQ = e.target.value; redraw(e.target, allBetsPanel); }
+  if (e.target.id === 'bet-q') { S.betQ = e.target.value; S.betShow = 100; redraw(e.target, allBetsPanel); }
   if (e.target.id === 'acc-q') { S.accQ = e.target.value; redraw(e.target, accountsPanel); }
 });
 
@@ -1314,6 +1362,7 @@ function redraw(input, panel) {
   const fresh = tmp.firstElementChild;
   section.replaceWith(fresh);
   applyFolds();
+  if (!id) return;
   const box = app.querySelector(`#${id}`);
   box?.focus();
   box?.setSelectionRange(box.value.length, box.value.length);
