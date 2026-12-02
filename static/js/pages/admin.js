@@ -77,8 +77,8 @@ async function refresh() {
 // page redraws.
 function fold(key, title, body, { open = false, force = false } = {}) {
   const isOpen = force || (S.kept.has(key) ? S.kept.get(key) : open);
-  return `<details class="adv-box" data-keep="${key}"${isOpen ? ' open' : ''}><summary>${title}</summary>
-    <div class="adv-body">${body}</div></details>`;
+  return `<details class="fold-box" data-keep="${key}"${isOpen ? ' open' : ''}><summary>${title}</summary>
+    <div class="fold-body">${body}</div></details>`;
 }
 
 // ---------------------------------------------------------------- advanced settings
@@ -220,7 +220,7 @@ function bettingSummarySection() {
   const uk = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/London' }));
   if (uk.getHours() < 12) uk.setDate(uk.getDate() - 1);
   const def = `${uk.getFullYear()}-${String(uk.getMonth() + 1).padStart(2, '0')}-${String(uk.getDate()).padStart(2, '0')}`;
-  return `<section class="panel">${fold('bet-summary', 'Betting summary', `
+  return `<section class="panel fold-panel">${fold('bet-summary', 'Betting summary', `
     <div class="row">
       <label>Night of <input type="date" id="bet-sum-day" value="${S.betSumDay ?? def}"></label>
       <button data-act="bet-summary" class="primary">Make image</button>
@@ -229,7 +229,7 @@ function bettingSummarySection() {
 }
 
 function snapshotSection() {
-  return `<section class="panel">${fold('fallback', 'Published fallback', `
+  return `<section class="panel fold-panel">${fold('fallback', 'Published fallback', `
     <p class="muted small">Backup standings, used if live points can't load. Download them, drop them in
       <code>assets/data/</code> and push.</p>
     <div class="row">
@@ -254,7 +254,7 @@ async function downloadSnapshot(pcOnly) {
 }
 
 function newTournamentSection() {
-  return `<section class="panel">${fold('new-t', 'New tournament', `
+  return `<section class="panel fold-panel">${fold('new-t', 'New tournament', `
     <form data-form="tournament" class="grid-form">
       <label>Name <input name="name" required></label>
       <label>Start <input name="starts_at" type="datetime-local"></label>
@@ -615,7 +615,7 @@ function withdrawBlock() {
   const name = id => S.players.find(p => p.id === id)?.name ?? 'Unknown';
   const still = S.entrants.filter(e => !e.withdrawn_at).sort((a, b) => name(a.player_id).localeCompare(name(b.player_id)));
   const gone = S.entrants.filter(e => e.withdrawn_at);
-  return fold('withdraw', `Withdraw or replace a player${gone.length ? ` <span class="muted small">(${gone.length} withdrawn)</span>` : ''}`, `
+  return fold('withdraw', `Withdraw or replace a player${gone.length ? ` <span class="count">${gone.length} out</span>` : ''}`, `
       <div class="row">
         <label>Player <select id="withdraw-player"><option value="">Pick one</option>${still.map(e => `<option value="${e.player_id}">${esc(name(e.player_id))}</option>`).join('')}</select></label>
         <button data-act="withdraw" class="danger">Withdraw</button>
@@ -715,7 +715,7 @@ function boardCallsBlock(koRounds) {
         ${m.status === 'pending' ? `<button data-uncall="${m.id}">Uncall</button>` : ''}</li>`;
   return `<section class="panel board-calls">
     <h3>Board calls</h3>
-    ${playing.length ? fold('calls-playing', `Playing now <span class="muted small">(${playing.length})</span>`, `<ul class="call-list">${playing.sort(byBoard).map(onBoard).join('')}</ul>`, { open: true }) : ''}
+    ${playing.length ? fold('calls-playing', `Playing now <span class="count">${playing.length}</span>`, `<ul class="call-list">${playing.sort(byBoard).map(onBoard).join('')}</ul>`, { open: true }) : ''}
     ${playing.length && called.length ? '<h4>Called</h4>' : ''}
     ${called.length ? `<ul class="call-list">${called.map(onBoard).join('')}</ul>`
       : playing.length ? '' : '<p class="muted small">Nothing called yet.</p>'}
@@ -743,9 +743,9 @@ function matchesBlock(koRounds) {
   // A match being edited stays visible wherever it is.
   const editing = S.editMatch ? S.matches.find(m => m.id === S.editMatch) : null;
   return `<h3>Matches</h3>
-    ${now.length ? fold('m-now', `Live and ready <span class="muted small">(${now.length})</span>`, table(now), { force: now.includes(editing) }) : '<p class="muted small">Nothing live or ready to play.</p>'}
-    ${done.length ? fold('m-done', `Finished <span class="muted small">(${done.length})</span>`, table(done), { force: done.includes(editing) }) : ''}
-    ${later.length ? fold('m-later', `Later rounds <span class="muted small">(${later.length} waiting on players)</span>`, table(later), { force: later.includes(editing) }) : ''}
+    ${now.length ? fold('m-now', `Live and ready <span class="count">${now.length}</span>`, table(now), { force: now.includes(editing) }) : '<p class="muted small">Nothing live or ready to play.</p>'}
+    ${done.length ? fold('m-done', `Finished <span class="count">${done.length}</span>`, table(done), { force: done.includes(editing) }) : ''}
+    ${later.length ? fold('m-later', `Later rounds, waiting on players <span class="count">${later.length}</span>`, table(later), { force: later.includes(editing) }) : ''}
     <div class="row danger"><button data-act="reset">Delete all fixtures</button></div>`;
 }
 
