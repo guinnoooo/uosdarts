@@ -205,6 +205,10 @@ label input, label select { text-transform: none; letter-spacing: normal; }
 }
 .tabs button:hover { background: none; color: var(--text); }
 .tabs button.active { color: var(--text); border-bottom-color: var(--accent); }
+/* Super admin tabs: scroll sideways on a narrow phone rather than wrap. */
+.super-tabs { gap: .85rem; margin: .8rem 0 1rem; overflow-x: auto; scrollbar-width: none; }
+.super-tabs button { flex: none; white-space: nowrap; }
+.tab-count { display: inline-block; min-width: 1.3em; margin-left: .25rem; padding: 0 .3rem; border-radius: 999px; background: var(--accent); color: #111; font-size: .7rem; font-weight: 700; text-align: center; }
 
 /* ---------------------------------------------------------------- tables */
 
