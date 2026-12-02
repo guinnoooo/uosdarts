@@ -1624,3 +1624,9 @@ tr.mu-first td { border-top: 2px solid var(--line-strong); }
 .entrant-box.withdraw label.check { display: flex; flex-direction: row; align-items: center; gap: .5rem; margin: .2rem 0 .6rem;
   text-transform: none; letter-spacing: 0; font-size: .9rem; color: inherit; cursor: pointer; }
 .entrant-box.withdraw label.check input { width: auto; flex: none; }
+
+/* Admin: running tournaments to switch between, above the one you're managing. */
+.t-switch { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: .6rem 0 .9rem; }
+.t-switch button { padding: .3rem .7rem; font-size: .82rem; }
+.t-switch button.on { border-color: var(--accent); color: var(--accent); }
+.t-switch a { margin-left: auto; }
