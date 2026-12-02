@@ -178,6 +178,8 @@ label input, label select { text-transform: none; letter-spacing: normal; }
   padding: .2rem 0; border-top: 1px solid transparent;
 }
 .mc-name { font-size: .92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Order of merit seed in front of a name (top 32 only). */
+.seed { display: inline-block; min-width: 1.3em; margin-right: .3rem; font-size: .78em; font-weight: 700; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .mc-row.win .mc-name { font-weight: 600; }
 .mc-row.win .mc-legs { color: var(--accent); }
 .mc-row.throwing .mc-name { color: var(--text); }

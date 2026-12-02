@@ -1,5 +1,5 @@
 import { sb, showLoadError, showMissing, validId, qs, esc, fmtDate, debounce, toast, currentUserId, ensureSignedIn, HUBS, MATCH_SELECT } from '../db.js';
-import { matchCard, setWatching } from '../ui.js';
+import { matchCard, setWatching, loadSeeds } from '../ui.js';
 import { venuePicker, bindVenue, readVenue } from '../events.js';
 import { teamPreview, matchChance, legChance, chanceFromScore, pctPair } from '../winprob.js';
 
@@ -303,6 +303,7 @@ async function loadInner() {
   const [t, g] = await Promise.all([
     sb.from('tournaments').select('*').eq('id', id).maybeSingle(),
     sb.from('matches').select(MATCH_SELECT).eq('tournament_id', id).order('slot'),
+    loadSeeds(),
   ]);
   if (t.error) throw t.error;
   if (g.error) throw g.error;
