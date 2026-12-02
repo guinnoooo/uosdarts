@@ -487,7 +487,7 @@ function boostForm(b) {
 function boostsPanel() {
   const list = S.boosts ?? [];
   return `<section class="panel futures-admin">
-    <h2>Superboosts${list.filter(b => b.status === 'open').length ? ` <span class="fut-pending">${list.filter(b => b.status === 'open').length} open</span>` : ''}</h2>
+    <h2 data-fold="Superboosts">Superboosts${list.filter(b => b.status === 'open').length ? ` <span class="fut-pending">${list.filter(b => b.status === 'open').length} open</span>` : ''}</h2>
     <p class="muted small">Singles only. Closes when the tournament's first match starts.</p>
     <h3>New superboost</h3>
     ${boostForm(null)}
@@ -504,7 +504,7 @@ function outrightPanel() {
   const list = (S.comps ?? []).filter(t => !t.kind);
   const off = list.filter(t => t.outright_odds === false).length;
   return `<section class="panel">
-    <h2>Tournament winner markets${off ? ` <span class="fut-pending">${off} off</span>` : ''}</h2>
+    <h2 data-fold="Tournament winner markets">Tournament winner markets${off ? ` <span class="fut-pending">${off} off</span>` : ''}</h2>
     ${list.length ? `<table class="outright-admin"><tbody>${list.map(t => `<tr>
       <td><a href="/tournament/?id=${t.id}">${esc(t.name)}</a>
         <span class="muted small">${t.starts_at ? new Date(t.starts_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''}${t.status === 'live' ? ' · live' : ''}</span></td>
@@ -569,7 +569,7 @@ function futuresPanel() {
   const groups = cats.map(c => ({ c, markets: list.filter(m => m.category_id === c.id) }));
   const loose = list.filter(m => !cats.some(c => c.id === m.category_id));
   return `<section class="panel futures-admin">
-    <h2>Futures and specials${pending ? ` <span class="fut-pending">${pending} to approve</span>` : ''}</h2>
+    <h2 data-fold="Futures and specials">Futures and specials${pending ? ` <span class="fut-pending">${pending} to approve</span>` : ''}</h2>
     <p class="muted small">Drafts are hidden. A blank price isn't shown. Prices only change when you approve them.
       Refresh suggestions works out moves for player markets from form and the betting so far. The weekly model run does it too.</p>
     <div class="row"><button data-futsuggest="1">Refresh suggestions</button></div>
@@ -752,14 +752,16 @@ function render() {
     ${playersPanel()}${playerPanel()}${reviewPanel()}${accountsPanel()}${allBetsPanel()}${boostsPanel()}${outrightPanel()}${futuresPanel()}${fantasyTeamsPanel()}${fantasyPanel()}${fantasyScoringPanel()}${friendlyPanel()}${hubPanel()}${chatPanel()}${adminsPanel()}`;
   applyFolds();
   const f = app.querySelector('#p-filter');
-  if (f && S.filter) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
+  if (f && S.filter) { f.focus({ preventScroll: true }); f.setSelectionRange(f.value.length, f.value.length); }
 }
 
 // ---------------------------------------------------------------- folding
 
 // Every panel can be folded away by tapping its heading, and each futures
 // market inside the Futures panel too. What's open is remembered on this
-// device. Out of the box only the everyday panels are open.
+// device. Out of the box only the everyday panels are open. Headings with a
+// count badge that changes (like "3 to approve") have a fixed data-fold name,
+// so they don't fold shut when the count changes.
 const FOLD_KEY = 'uosdarts:superFolds';
 const OPEN_BY_DEFAULT = new Set(['Players', 'Friendlies to check']);
 let FOLDS = {};
@@ -798,7 +800,33 @@ app.addEventListener('keydown', e => {
 
 // ---------------------------------------------------------------- actions
 
+// Every action redraws the whole page, which can leave you somewhere else on
+// it. Before the redraw, note where the thing you clicked was on screen (its
+// futures row, or else its market), then scroll so it's back in the same spot.
+let lastBtn = null;
+function anchorOf(el) {
+  if (!el?.isConnected) return [];
+  const row = el.closest('tr');
+  // A suggestion row goes once it's dealt with, so use the price row above it.
+  const priceRow = row?.classList.contains('fut-sugg-row') ? row.previousElementSibling : row;
+  const finds = [];
+  const price = priceRow?.querySelector('[data-fs-price]');
+  if (price) finds.push(() => app.querySelector(`[data-fs-price="${price.dataset.fsPrice}"]`));
+  const box = el.closest('[data-fm], [data-bx]');
+  if (box) finds.push(() => app.querySelector(box.dataset.fm ? `[data-fm="${box.dataset.fm}"]` : `[data-bx="${box.dataset.bx}"]`));
+  const head = el.closest('section.panel')?.querySelector('h2')?.textContent;
+  if (head) finds.push(() => [...app.querySelectorAll('section.panel > h2')].find(h => h.textContent === head));
+  return finds.map(find => ({ find, top: find()?.getBoundingClientRect().top }));
+}
+function restoreAnchor(spots) {
+  for (const { find, top } of spots) {
+    const n = find();
+    if (n && top != null) { window.scrollBy(0, n.getBoundingClientRect().top - top); return; }
+  }
+}
+
 async function run(fn, okMsg) {
+  const spots = anchorOf(lastBtn);
   try {
     await fn();
     if (okMsg) toast(okMsg, false);
@@ -806,6 +834,7 @@ async function run(fn, okMsg) {
     toast(e.message);
   }
   await load();
+  restoreAnchor(spots);
 }
 
 const val = id => app.querySelector(id)?.value.trim() ?? '';
@@ -817,6 +846,7 @@ try { YAML = new Set(JSON.parse(document.getElementById('yaml-profiles')?.textCo
 app.addEventListener('click', async e => {
   const el = e.target.closest('button');
   if (!el) return;
+  lastBtn = el;
 
   if (el.dataset.pick) {
     S.sel = S.players.find(p => p.id === el.dataset.pick) ?? null;
