@@ -151,15 +151,16 @@ function doubleSpread(pct) {
   return (lo + hi) / 2;
 }
 
-// Checkout rates on the site (players with 40+ darts at a double): the
-// middle player hits about 12-14%, and only one in ten is under 7.5%.
-// A player's own rate is trusted as far as their record goes: with 40 darts
-// at a double it counts for half, pulled the rest of the way towards the
-// typical rate. No bot goes below the floor, so a few early misses can't
-// leave one stuck on a double all night.
-const TYPICAL_DOUBLE = 0.13;
+// Checkout rates on the site follow averages closely: across players with
+// 40+ darts at a double, the rate is about 0.54 x average - 10.7 (in %), so
+// a 45 average hits about 13% and a 60 average about 22%. A player's own
+// rate is trusted as far as their record goes: with 40 darts at a double it
+// counts for half, pulled the rest of the way to what their average would
+// suggest. No bot goes below the floor (only one in ten regular players is
+// under 7.5%), so a few early misses can't leave one stuck on a double.
 const DOUBLE_FLOOR = 0.08;
 const DOUBLE_PRIOR = 40;
+const expectedDouble = avg => Math.min(0.35, Math.max(DOUBLE_FLOOR, (0.54 * avg - 10.7) / 100));
 
 // The figures a bot plays to, from a player's career on the site and any
 // provisional average. `career` is model_cache's { avg, first9, dbl_pct, darts };
@@ -167,10 +168,11 @@ const DOUBLE_PRIOR = 40;
 export function botLevel(career, prov, dblDarts = 0) {
   const c = careerOf({ p1: career, p1_prov: prov }, 1);
   const avg = Number(c?.avg) || 45;
+  const typical = expectedDouble(avg);
   const real = parseFloat(career?.dbl_pct);
   const n = Number(dblDarts) || 0;
   const w = n / (n + DOUBLE_PRIOR);
-  const dbl = Number.isFinite(real) ? TYPICAL_DOUBLE + w * (real / 100 - TYPICAL_DOUBLE) : TYPICAL_DOUBLE;
+  const dbl = Number.isFinite(real) ? typical + w * (real / 100 - typical) : typical;
   return { avg: Math.round(avg * 100) / 100, dbl: Math.max(DOUBLE_FLOOR, dbl) };
 }
 
