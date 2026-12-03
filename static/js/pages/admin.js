@@ -86,9 +86,17 @@ function fold(key, title, body, { open = false, force = false } = {}) {
 // How many players reach the knockout. For groups that's the qualifiers,
 // not the whole entry list.
 function koFieldSize(format, players, groupCount, advancePerGroup) {
+  if (format === 'groups') return 0;
   if (format === 'groups_knockout') return Math.max(0, groupCount * advancePerGroup);
   return players;
 }
+
+// What each format means, shown under the format picker.
+const FORMAT_HELP = {
+  knockout: 'Lose and you\'re out. The last player standing wins.',
+  groups_knockout: 'Players are split into groups and play everyone in their group. The top of each group go into a knockout.',
+  groups: 'Round robin: everyone plays everyone in their group (use 1 group for the whole field). No knockout: the top of the table wins.',
+};
 
 const PLURALS = { match: 'matches' };
 function plural(n, word) {
@@ -113,8 +121,13 @@ function pointsPanel(t, players = 0) {
   const sched = { ...PC_SCHEDULE, ...(t?.points_schedule ?? {}) };
   const isNew = !t;
   const groups = t?.format === 'groups_knockout';
-  const biggest = groups ? Math.max(t.advance_per_group + 1, Math.ceil(players / Math.max(1, t.group_count))) : 0;
-  const rows = groups
+  const rr = t?.format === 'groups';
+  const biggest = groups ? Math.max(t.advance_per_group + 1, Math.ceil(players / Math.max(1, t.group_count)))
+    : rr ? Math.max(2, Math.ceil(players / Math.max(1, t.group_count))) : 0;
+  // Round robin: points by finishing position in the table.
+  const rows = rr
+    ? Array.from({ length: biggest }, (_, i) => [`group_${i + 1}`, `${ordinal(i + 1)}${t.group_count > 1 ? ' in group' : ''}`])
+    : groups
     ? REACH_LABELS.filter(([k]) => k !== 'groups').concat(
         Array.from({ length: Math.max(0, biggest - t.advance_per_group) }, (_, i) => {
           const pos = t.advance_per_group + 1 + i;
@@ -153,11 +166,15 @@ function advBody(opts) {
   const size = koFieldSize(format, players, groupCount, advancePerGroup);
   const plan = bracketPlan(size);
 
-  const groupRow = format === 'groups_knockout'
-    ? `<tr><td>Group matches</td><td class="muted">${plural(groupCount, 'group')}, ${plural(advancePerGroup, 'qualifier')} each</td>
+  const groupRow = format === 'groups_knockout' || format === 'groups'
+    ? `<tr><td>Group matches</td><td class="muted">${plural(groupCount, 'group')}${format === 'groups' ? '' : `, ${plural(advancePerGroup, 'qualifier')} each`}</td>
          <td><input type="number" min="1" data-legs="group" value="${legs.group ?? groupDefault}"></td></tr>`
     : '';
 
+  if (format === 'groups') {
+    return `<p class="muted">${countLabel}. Round robin, so there are no knockout rounds.</p>
+      <table class="legs-plan"><tbody>${groupRow}</tbody></table>`;
+  }
   if (!plan.length) {
     return `<p class="muted">${countLabel}. Add at least 2 players to see the rounds.</p>
       <table class="legs-plan"><tbody>${groupRow}</tbody></table>`;
@@ -262,12 +279,14 @@ function newTournamentSection() {
         <select name="format">
           <option value="knockout">Straight knockout</option>
           <option value="groups_knockout">Groups into a knockout</option>
+          <option value="groups">Round robin</option>
         </select></label>
+      <p class="muted small fmt-help" style="grid-column:1/-1">${FORMAT_HELP.knockout}</p>
       <label>Starting score <input name="start_score" type="number" value="501" min="101" step="100"></label>
       <label class="groups-only" hidden>Number of groups <input name="group_count" type="number" value="2" min="1"></label>
-      <label class="groups-only" hidden>Qualifiers per group <input name="advance_per_group" type="number" value="2" min="1"></label>
+      <label class="groups-only ko-groups" hidden>Qualifiers per group <input name="advance_per_group" type="number" value="2" min="1"></label>
       <label class="groups-only" hidden>Group legs to win <input name="group_legs_to_win" type="number" value="2" min="1"></label>
-      <label>Knockout legs to win <input name="knockout_legs_to_win" type="number" value="3" min="1"></label>
+      <label class="ko-only">Knockout legs to win <input name="knockout_legs_to_win" type="number" value="3" min="1"></label>
       <label>Scoring password <input name="scoring_password" type="text" autocomplete="off" placeholder="Leave blank for none"></label>
       <section class="panel settings-block" style="display:block;grid-column:1/-1">
         <details class="adv-fold" style="display:block" ${S.advOpen.create ? 'open' : ''}>
@@ -538,22 +557,26 @@ function manageSection() {
 function formatBlock(t, players, hasFixtures, hasKo) {
   if (t.parent_id || hasKo || t.status === 'complete') return '';
   const groups = t.format === 'groups_knockout';
+  const rr = t.format === 'groups';
   if (hasFixtures && !groups) return '';
   const sizes = groups && players ? `${plural(t.group_count, 'group')} of ${Math.floor(players / t.group_count)}${players % t.group_count ? `–${Math.ceil(players / t.group_count)}` : ''}, ` : '';
   // The group settings show as soon as groups is picked, before saving.
-  const g = groups ? '' : ' hidden';
+  const g = groups || rr ? '' : ' hidden';
+  const q = groups ? '' : ' hidden';
   return `<div class="entrant-box format-box">
     <div class="entrant-head"><b>Format</b></div>
     <div class="entrant-body"><div class="row">
       ${hasFixtures ? '' : `<label>Format <select data-fmt="format">
         <option value="knockout"${groups ? '' : ' selected'}>Straight knockout</option>
-        <option value="groups_knockout"${groups ? ' selected' : ''}>Groups into a knockout</option></select></label>`}
+        <option value="groups_knockout"${groups ? ' selected' : ''}>Groups into a knockout</option>
+        <option value="groups"${rr ? ' selected' : ''}>Round robin</option></select></label>`}
       ${hasFixtures ? '' : `<label class="fmt-groups"${g}>Groups <input type="number" min="1" data-fmt="group_count" value="${t.group_count ?? 2}"></label>`}
-      <label class="fmt-groups"${g}>Qualify from each group <input type="number" min="1" data-fmt="advance_per_group" value="${t.advance_per_group ?? 2}"></label>
+      <label class="fmt-groups fmt-ko-groups"${q}>Qualify from each group <input type="number" min="1" data-fmt="advance_per_group" value="${t.advance_per_group ?? 2}"></label>
       ${hasFixtures ? '' : `<label class="fmt-groups"${g}>Group legs to win <input type="number" min="1" data-fmt="group_legs_to_win" value="${t.group_legs_to_win ?? 2}"></label>`}
       <button data-act="save-format" class="primary">Save format</button>
     </div>
-    <p class="muted small fmt-groups"${g}>${groups ? `${sizes}${plural(t.group_count * t.advance_per_group, 'player')} reach the knockout.` : ''}${t.is_pc ? ' Anyone who doesn\'t get out of their group goes into the Europa.' : ''}</p>
+    <p class="muted small fmt-help">${FORMAT_HELP[t.format] ?? ''}</p>
+    <p class="muted small fmt-groups fmt-ko-groups"${q}>${groups ? `${sizes}${plural(t.group_count * t.advance_per_group, 'player')} reach the knockout.` : ''}${t.is_pc ? ' Anyone who doesn\'t get out of their group goes into the Europa.' : ''}</p>
     </div>
   </div>`;
 }
@@ -1384,9 +1407,19 @@ app.addEventListener('click', async e => {
       const left = S.matches.filter(m => m.status !== 'complete' && m.player1_id && m.player2_id).length;
       if (left && !confirm(`${left} match(es) are still unfinished. Close the tournament anyway?`)) break;
       if (!champ && !confirm('No winner selected. Close it without recording one?')) break;
-      await run(async () => check(await sb.rpc('admin_finish_tournament', {
-        p_tournament: t.id, p_champion: champ,
-      })), 'Tournament finished');
+      await run(async () => {
+        // Round robin: record where everyone finished in their table, which
+        // decides their order of merit points.
+        if (t.format === 'groups') {
+          const labels = [...new Set(S.entrants.map(e => e.group_label).filter(Boolean))];
+          const places = labels.flatMap(g => standings(
+            S.entrants.filter(e => e.group_label === g).map(e => e.players),
+            S.matches.filter(m => m.stage === 'group' && m.group_label === g),
+          ).map((row, i) => ({ player_id: row.id, pos: i + 1 })));
+          check(await sb.rpc('admin_group_places', { p_tournament: t.id, p_places: places }));
+        }
+        check(await sb.rpc('admin_finish_tournament', { p_tournament: t.id, p_champion: champ }));
+      }, 'Tournament finished');
       break;
     }
     case 'unfinish':
@@ -1438,8 +1471,15 @@ app.addEventListener('toggle', e => {
 }, true);
 
 function syncFormatFields(form) {
-  const groups = form.querySelector('[name=format]').value === 'groups_knockout';
-  form.querySelectorAll('.groups-only').forEach(el => { el.hidden = !groups; });
+  const fmt = form.querySelector('[name=format]').value;
+  form.querySelectorAll('.groups-only').forEach(el => { el.hidden = fmt === 'knockout'; });
+  form.querySelectorAll('.ko-groups').forEach(el => { el.hidden = fmt !== 'groups_knockout'; });
+  form.querySelectorAll('.ko-only').forEach(el => { el.hidden = fmt === 'groups'; });
+  const help = form.querySelector('.fmt-help');
+  if (help) help.textContent = FORMAT_HELP[fmt];
+  // A round robin is usually one table of everyone.
+  const gc = form.querySelector('[name=group_count]');
+  if (fmt === 'groups' && gc && gc.value === '2' && !gc.dataset.touched) gc.value = '1';
 }
 
 app.addEventListener('change', async e => {
@@ -1452,9 +1492,13 @@ app.addEventListener('change', async e => {
   }
   if (e.target.matches('[data-fmt="format"]')) {
     const box = e.target.closest('.format-box');
-    box.querySelectorAll('.fmt-groups').forEach(el => { el.hidden = e.target.value !== 'groups_knockout'; });
+    box.querySelectorAll('.fmt-groups').forEach(el => { el.hidden = e.target.value === 'knockout'; });
+    box.querySelectorAll('.fmt-ko-groups').forEach(el => { el.hidden = e.target.value !== 'groups_knockout'; });
+    const help = box.querySelector('.fmt-help');
+    if (help) help.textContent = FORMAT_HELP[e.target.value];
     return;
   }
+  if (e.target.matches('[name=group_count]')) e.target.dataset.touched = '1';
   if (e.target.matches('[name=format]')) {
     syncFormatFields(e.target.closest('form'));
   } else if (e.target.matches('#adv-manage [data-legs]')) {
