@@ -32,7 +32,7 @@ async function init() {
   if (list.error) throw list.error;
   if (!enabled) {
     app.innerHTML = `<section class="panel narrow"><h1>DartBot</h1>
-      <p class="muted">Friendlies and DartBot are switched off at the moment.</p>
+      <p class="muted">DartBot is switched off.</p>
       <a href="/">Back to the match hub</a></section>`;
     return;
   }
@@ -49,7 +49,6 @@ async function init() {
 
 function pickerHtml() {
   const suggested = SUGGESTED.map(n => S.players.find(p => p.name === n)).filter(Boolean);
-  const want = S.pairs ? 2 : 1;
   const chosen = S.bots.map(b => S.byId.get(b)).filter(Boolean);
   return `<h2>${S.pairs ? 'Select two opponents' : 'Select opponent'}</h2>
     <div class="db-grid">${suggested.map(p => {
@@ -69,7 +68,7 @@ function pickerHtml() {
       ? chosen.map(p => `<div class="db-pick">${photo(p)}<div><b>${esc(p.name)} Bot</b>
           <small>${avgText(p)} · ${dblText(p)}</small></div>
           <button type="button" class="link" data-unbot="${p.id}" aria-label="Remove">✕</button></div>`).join('')
-      : `<p class="muted small">Pick ${want === 2 ? 'two players' : 'a player'} to play against.</p>`}</div>`;
+      : ''}</div>`;
 }
 
 function draw() {
@@ -80,7 +79,7 @@ function draw() {
   const start = a?.start_score ?? 501;
   app.innerHTML = `<form class="panel narrow friendly-form dartbot-form" data-form="dartbot">
     <h1>${a ? 'Play again' : 'Play DartBot'}</h1>
-    <p class="muted small">Each bot throws like the real player, using their average and how often they hit their doubles on the site. DartBot games are friendlies, so they don't count for anything.</p>
+    <p class="muted small">Bots play at the real player's average and checkout rate. Doesn't count towards stats.</p>
     <div class="seg friendly-format" role="radiogroup" aria-label="Singles or pairs">
       <label><input type="radio" name="kind" value="singles" ${S.pairs ? '' : 'checked'}> Singles</label>
       <label><input type="radio" name="kind" value="pairs" ${S.pairs ? 'checked' : ''}> Pairs</label>
