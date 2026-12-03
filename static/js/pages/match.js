@@ -32,6 +32,14 @@ async function loadInner() {
     sb.from('visits').select('*').eq('match_id', id).order('id'),
     loadSeeds(),
   ]);
+  // Gone: deleted by whoever set it up, or a DartBot game left too long.
+  if (m.error?.code === 'PGRST116' || (!m.error && !m.data)) {
+    app.innerHTML = `<section class="panel narrow"><h1>Match not found</h1>
+      <p class="muted">This match doesn't exist any more. Friendlies can be deleted by whoever set them up, and DartBot games left unfinished for 10 minutes delete themselves.</p>
+      <p><a href="/">Back to the match hub</a> · <a href="/dartbot/">Play DartBot</a></p></section>`;
+    S.match = null;
+    return;
+  }
   const err = m.error || l.error || v.error;
   if (err) {
     app.innerHTML = `<p class="error">${esc(err.message)}</p>`;
@@ -1080,17 +1088,19 @@ function botPad(d) {
       <span class="muted small">${t?.done ? (t.bust ? 'Bust' : t.checkout ? 'Checked out' : `${t.score} scored`) : 'throwing…'}</span>
     </div>
     <div class="bot-darts">${[0, 1, 2].map(i => `<span class="${darts[i] ? (darts[i].v ? '' : 'miss') : 'wait'}">${darts[i] ? esc(darts[i].v ? darts[i].label : 'Miss') : '·'}</span>`).join('')}</div>
-    <div class="pad-actions"><button data-act="undo">Undo</button></div>
+    <div class="pad-actions">${S.visits.length ? '<button data-act="undo">Undo</button>' : '<button data-act="swap-first">Change throw</button>'}</div>
     <button data-act="release" class="link">Stop scoring this match</button>
   </div>`;
 }
 
 // A bust is sent as a score that busts. If the darts added up exactly to
 // what was left without a double, that total would read as a checkout, so
-// one either side is sent instead.
+// the nearest other score that still busts is sent instead.
 function bustScore(total, rem) {
   if (total !== rem && isValidVisit(total)) return total;
-  for (const s of [rem + 1, rem - 1, rem + 2]) if (s >= 0 && isValidVisit(s) && rem - s < 2) return s;
+  for (let s = rem - 1; s <= 180; s++) if (s !== rem && isValidVisit(s)) return s;
+  // Nothing left to bust with (180 thrown without a double from 180): a
+  // no score leaves them on the same total, which is all a bust does.
   return 0;
 }
 
@@ -1121,6 +1131,7 @@ async function botVisit() {
     const d = derive();
     const rem = d.rem[2];
     const visitsBefore = S.visits.length;
+    const lastId = S.visits[S.visits.length - 1]?.id ?? 0;
     const r = throwVisit(botUp(d).bot, rem);
     S.botThrow = { shown: [] };
     render();
@@ -1138,7 +1149,9 @@ async function botVisit() {
     const score = r.bust ? bustScore(r.score, rem) : r.score;
     S.botThrow = null;
     S.botBusy = false;
-    await rpc('record_visit', { p_match: id, p_score: score, p_darts: r.checkout ? r.used : 3, p_doubles: r.atDouble });
+    // Only saved if nothing has been saved since, so a second tab or device
+    // can't throw for the bot as well.
+    await rpc('record_bot_visit', { p_match: id, p_after: lastId, p_score: score, p_darts: r.checkout ? r.used : 3, p_doubles: r.atDouble });
   } finally {
     S.botThrow = null;
     S.botBusy = false;
@@ -1285,6 +1298,7 @@ app.addEventListener('click', async e => {
     await rpc('undo_visit', { p_match: id });
   } else if (act === 'swap-first') {
     S.entry = '';
+    S.botThrow = null;   // stops a bot visit that's being thrown
     await rpc('swap_leg_starter', { p_match: id });
   } else if (act === 'claim') {
     S.joinSeat = el.dataset.seat ? Number(el.dataset.seat) : null;
