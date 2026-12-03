@@ -55,7 +55,7 @@ async function loadInner() {
     const byId = new Map((data ?? []).map(p => [p.id, p]));
     S.bots = S.match.tournament.bot_ids.map(b => {
       const p = byId.get(b);
-      return { slug: p?.slug, bot: makeBot(botLevel(p?.career, p?.provisional_avg)) };
+      return { slug: p?.slug, bot: makeBot(botLevel(p?.career, p?.provisional_avg, p?.dbl_darts)) };
     });
   }
 
