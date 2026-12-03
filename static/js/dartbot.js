@@ -151,20 +151,27 @@ function doubleSpread(pct) {
   return (lo + hi) / 2;
 }
 
-// A double percentage for someone with a short record is pulled towards a
-// typical one, the same way their average is.
-const TYPICAL_DOUBLE = 0.18;
+// Checkout rates on the site (players with 40+ darts at a double): the
+// middle player hits about 12-14%, and only one in ten is under 7.5%.
+// A player's own rate is trusted as far as their record goes: with 40 darts
+// at a double it counts for half, pulled the rest of the way towards the
+// typical rate. No bot goes below the floor, so a few early misses can't
+// leave one stuck on a double all night.
+const TYPICAL_DOUBLE = 0.13;
+const DOUBLE_FLOOR = 0.08;
+const DOUBLE_PRIOR = 40;
 
 // The figures a bot plays to, from a player's career on the site and any
-// provisional average. `career` is model_cache's { avg, first9, dbl_pct, darts }.
-export function botLevel(career, prov) {
+// provisional average. `career` is model_cache's { avg, first9, dbl_pct, darts };
+// `dblDarts` is how many darts they've thrown at a double.
+export function botLevel(career, prov, dblDarts = 0) {
   const c = careerOf({ p1: career, p1_prov: prov }, 1);
   const avg = Number(c?.avg) || 45;
-  const darts = Number(career?.darts) || 0;
   const real = parseFloat(career?.dbl_pct);
-  const w = Math.min(1, darts / 300);
+  const n = Number(dblDarts) || 0;
+  const w = n / (n + DOUBLE_PRIOR);
   const dbl = Number.isFinite(real) ? TYPICAL_DOUBLE + w * (real / 100 - TYPICAL_DOUBLE) : TYPICAL_DOUBLE;
-  return { avg: Math.round(avg * 100) / 100, dbl };
+  return { avg: Math.round(avg * 100) / 100, dbl: Math.max(DOUBLE_FLOOR, dbl) };
 }
 
 // Builds a bot that plays at `avg` with `dbl` (0-1) on the doubles.

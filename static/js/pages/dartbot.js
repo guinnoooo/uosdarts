@@ -36,7 +36,7 @@ async function init() {
       <a href="/">Back to the match hub</a></section>`;
     return;
   }
-  S.players = (list.data ?? []).map(p => ({ ...p, level: botLevel(p.career, p.provisional_avg) }));
+  S.players = (list.data ?? []).map(p => ({ ...p, level: botLevel(p.career, p.provisional_avg, p.dbl_darts) }));
   S.byId = new Map(S.players.map(p => [p.id, p]));
   S.names = (names.data ?? []).map(p => p.name);
   S.again = prev?.data?.tournament?.bot_ids?.length ? prev.data : null;
