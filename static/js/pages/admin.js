@@ -162,11 +162,11 @@ function pointsPanel(t, players = 0) {
 
 // opts: { format, players, groupCount, advancePerGroup, legs, koDefault, groupDefault, idPrefix, countLabel }
 function advBody(opts) {
-  const { format, players, groupCount, advancePerGroup, legs, koDefault, groupDefault, countLabel } = opts;
+  const { format, players, groupCount, advancePerGroup, legs, koDefault, groupDefault, countLabel, koOnly } = opts;
   const size = koFieldSize(format, players, groupCount, advancePerGroup);
   const plan = bracketPlan(size);
 
-  const groupRow = format === 'groups_knockout' || format === 'groups'
+  const groupRow = !koOnly && (format === 'groups_knockout' || format === 'groups')
     ? `<tr><td>Group matches</td><td class="muted">${plural(groupCount, 'group')}${format === 'groups' ? '' : `, ${plural(advancePerGroup, 'qualifier')} each`}</td>
          <td><input type="number" min="1" data-legs="group" value="${legs.group ?? groupDefault}"></td></tr>`
     : '';
@@ -293,7 +293,7 @@ function newTournamentSection() {
         <summary>Advanced settings</summary>
         <div>
           ${pointsPanel(null)}
-          <p class="muted small">Legs per round are set when you draw the fixtures, once the players are in.</p>
+          <p class="muted small">Legs for each round are set once the players are in. With groups, the knockout rounds can be changed until the knockout is drawn.</p>
         </div>
         </details>
       </section>
@@ -509,7 +509,10 @@ function manageSection() {
         </div>
         <hr>
         ${pointsPanel(t, picked.length)}
-        ${hasFixtures ? '' : `<hr>${advBody({
+        ${hasFixtures && !(t.format === 'groups_knockout' && !koMatches.length) ? '' : `<hr>${advBody({
+          // Groups into a knockout: once the groups are drawn, the knockout
+          // rounds can still be set until the knockout is drawn.
+          koOnly: hasFixtures,
           format: t.format,
           players: picked.length,
           groupCount: t.group_count,
@@ -530,7 +533,7 @@ function manageSection() {
       <button data-act="draw" class="primary" ${picked.length < 2 ? 'disabled' : ''}>Draw fixtures</button>
     </div>`}
 
-    ${canDrawKo ? '<div class="row"><button data-act="draw-ko" class="primary">Group stage done: draw knockout</button></div>' : ''}
+    ${canDrawKo ? '<div class="row"><button data-act="draw-ko" class="primary">Group stage done: draw knockout</button><span class="muted small">Legs for each knockout round are in Advanced settings.</span></div>' : ''}
 
     ${lateEntryBlock()}
 
@@ -1304,7 +1307,14 @@ app.addEventListener('click', async e => {
       }
       break;
     case 'draw-ko':
-      await run(drawKnockoutFromGroups, 'Knockout drawn');
+      await run(async () => {
+        // Save the legs for each knockout round first, so the draw uses them.
+        const legs = S.editLegs ?? legsFrom('adv-manage');
+        const saved = { ...(t.round_legs ?? {}), ko: legs.ko ?? {} };
+        S.sel = check(await sb.from('tournaments').update({ round_legs: saved }).eq('id', t.id).select().single());
+        S.editLegs = null;
+        await drawKnockoutFromGroups();
+      }, 'Knockout drawn');
       break;
     case 'set-pw': {
       const v = app.querySelector('#pw-set')?.value.trim() ?? '';
