@@ -62,25 +62,75 @@ function normal(rand) {
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rand());
 }
 
-// Good doubles to leave, best first.
-const LEAVES = [40, 32, 16, 36, 24, 20, 8, 12, 28, 18, 10, 4];
 const isDoubleTarget = t => t === 'Bull' || t[0] === 'D';
+
+// Scoring and set-up darts. When the bot can't finish this visit it plans
+// the darts it has left, the way a decent player does: score heavily, but
+// not at the cost of leaving a number with no finish (169, 168, 166, 165,
+// 163, 162, 159), and set up a two or one dart finish when it can. The plan
+// is worked out once for a tidy thrower and used by every bot, so good bots
+// rarely leave a bogey number and weaker ones only do when their darts
+// stray.
+const PLAN_SPREAD = 11;
+const CANDIDATES = [
+  ...[20, 19, 18, 17, 16, 15].map(n => `T${n}`),
+  ...Array.from({ length: 20 }, (_, i) => String(20 - i)),
+  'Bull', '25',
+];
+const finishIn = (r, k) => r >= 2 && r <= 170 && !!checkout(r, k);
+// What being left on r at the end of a visit is worth, in points.
+function leaveValue(r) {
+  if (r > 170) return 0;
+  if (!finishIn(r, 3)) return -45;
+  return 10 + (finishIn(r, 2) ? 8 : 0) + (finishIn(r, 1) ? 4 : 0);
+}
+let PLAN = null;
+function buildPlan() {
+  const rand = rng(3);
+  // Where a dart aimed at each target lands, for the tidy thrower.
+  const dist = CANDIDATES.map(t => {
+    const [ax, ay] = aimPoint(t);
+    const seen = new Map();
+    for (let i = 0; i < 1500; i++) {
+      const h = scoreAt(ax + normal(rand) * PLAN_SPREAD, ay + normal(rand) * PLAN_SPREAD);
+      const k = h.label;
+      if (!seen.has(k)) seen.set(k, { ...h, p: 0 });
+      seen.get(k).p += 1 / 1500;
+    }
+    return [...seen.values()];
+  });
+  const MAX = 501;
+  const W = [Array.from({ length: MAX + 1 }, (_, r) => leaveValue(r))];
+  const best = [null];
+  for (let k = 1; k <= 3; k++) {
+    W[k] = new Array(MAX + 1).fill(0);
+    best[k] = new Array(MAX + 1).fill('T20');
+    for (let r = 2; r <= MAX; r++) {
+      if (finishIn(r, k)) { W[k][r] = r + 50; continue; }
+      let top = -Infinity;
+      CANDIDATES.forEach((t, i) => {
+        let v = 0;
+        for (const o of dist[i]) {
+          const after = r - o.v;
+          if (after === 0 && o.dbl) v += o.p * (r + 50);
+          else if (after < 2) v += o.p * -25;
+          else v += o.p * (o.v + W[k - 1][after]);
+        }
+        if (v > top + 1e-9) { top = v; best[k][r] = t; }
+      });
+      W[k][r] = top;
+    }
+  }
+  return best;
+}
 
 // What to aim the next dart at, with `rem` left and `left` darts in the visit.
 export function target(rem, left) {
   const route = checkout(rem, left);
   if (route) return route[0];
-  // Can't finish this visit. Under 100, set up a good double for next time.
-  if (rem <= 100) {
-    for (const leave of LEAVES) {
-      const need = rem - leave;
-      if (need >= 1 && need <= 20) return String(need);
-      if (need > 0 && need % 3 === 0 && need / 3 <= 20) return `T${need / 3}`;
-    }
-  }
-  if (rem - 60 >= 2) return 'T20';
-  if (rem - 20 >= 2) return '20';
-  return '1';
+  if (rem > 501) return 'T20';
+  PLAN ??= buildPlan();
+  return PLAN[left][rem];
 }
 
 // One visit: up to three darts from `rem`. Returns the darts thrown, what
@@ -183,10 +233,12 @@ export function makeBot({ avg, dbl }) {
   if (cache.has(key)) return cache.get(key);
   const sdDouble = doubleSpread(dbl);
   // Bigger spread, lower average: halve the range until legs come out right.
+  // 1,000 legs a step keeps the answer within about half a point; eleven
+  // steps narrow the spread to a fraction of a millimetre.
   let lo = 3, hi = 140;
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 11; i++) {
     const mid = (lo + hi) / 2;
-    if (averageOf({ sdScore: mid, sdDouble }, 120, 11) > avg) lo = mid; else hi = mid;
+    if (averageOf({ sdScore: mid, sdDouble }, 1000, 11) > avg) lo = mid; else hi = mid;
   }
   const bot = { avg, dbl, sdDouble, sdScore: (lo + hi) / 2 };
   cache.set(key, bot);
@@ -194,4 +246,4 @@ export function makeBot({ avg, dbl }) {
 }
 
 // For checking a bot: its average over `legs` legs from 501.
-export const testAverage = (bot, legs = 500) => averageOf(bot, legs, 99);
+export const testAverage = (bot, legs = 500, seed = 99) => averageOf(bot, legs, seed);
