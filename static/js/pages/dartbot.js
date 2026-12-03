@@ -3,7 +3,7 @@ import { botLevel } from '../dartbot.js';
 
 // Start a DartBot game: a friendly against a bot that throws like a real
 // UoS player. You pick who you are the same way as a friendly, then pick
-// your opponent: six suggested players with their photos, or anyone from
+// your opponent: nine suggested players with their photos, or anyone from
 // the list. Pairs is you and a partner against two bots.
 // ?again=<match id> comes from "Play again" and starts from that game's setup.
 const app = document.getElementById('app');
@@ -12,7 +12,7 @@ const PW_KEY = 'uosdarts:friendlypw';
 const savedPw = () => { try { return localStorage.getItem(PW_KEY) ?? ''; } catch { return ''; } };
 const rememberPw = v => { try { localStorage.setItem(PW_KEY, v); } catch { /* private mode */ } };
 
-const SUGGESTED = ['Oli Graham', 'Matt Watts', 'Mikey Guinness', 'Luke Egan', 'Dan Wells', 'Max Halder'];
+const SUGGESTED = ['Oli Graham', 'Matt Watts', 'Mikey Guinness', 'Luke Egan', 'Dan Wells', 'Max Halder', 'Aidan Wood', 'Jack Warby', 'Sam Tookey'];
 
 const S = { players: [], byId: new Map(), pairs: false, bots: [], again: null };
 
@@ -54,19 +54,19 @@ function pickerHtml() {
     <div class="db-grid">${suggested.map(p => {
       const on = S.bots.indexOf(p.id);
       return `<button type="button" class="db-card${on >= 0 ? ' on' : ''}" data-bot="${p.id}">
-        ${photo(p)}<b>${esc(p.name)}</b><small>${avgText(p)}</small>
+        ${photo(p)}<b>${esc(p.bot_name)}</b><small>${esc(p.name)}<br>${avgText(p)}</small>
         ${on >= 0 && S.pairs ? `<i class="db-no">${on + 1}</i>` : ''}
       </button>`;
     }).join('')}</div>
     <label class="db-any">Or play anyone
       <select id="db-any">
         <option value="">Choose a player…</option>
-        ${S.players.map(p => `<option value="${p.id}">${esc(p.name)} (${p.level.avg.toFixed(1)})</option>`).join('')}
+        ${S.players.map(p => `<option value="${p.id}">${esc(p.bot_name === `${p.name} Bot` ? p.name : `${p.bot_name} (${p.name})`)} · ${p.level.avg.toFixed(1)}</option>`).join('')}
       </select>
     </label>
     <div class="db-chosen">${chosen.length
-      ? chosen.map(p => `<div class="db-pick">${photo(p)}<div><b>${esc(p.name)} Bot</b>
-          <small>${avgText(p)} · ${dblText(p)}</small></div>
+      ? chosen.map(p => `<div class="db-pick">${photo(p)}<div><b>${esc(p.bot_name)}</b>
+          <small>${esc(p.name)} · ${avgText(p)} · ${dblText(p)}</small></div>
           <button type="button" class="link" data-unbot="${p.id}" aria-label="Remove">✕</button></div>`).join('')
       : ''}</div>`;
 }
