@@ -1045,7 +1045,8 @@ function render() {
   // under the chat, out of the way of the scoring buttons.
   const canDelete = isFriendly() && m.status !== 'complete' && (isRemote() ? mySeat() === 1 : isScorer());
   app.querySelector('#m-bottom').innerHTML = `
-    ${canDelete ? '<p class="center delete-friendly"><button data-act="delete-friendly" class="link danger-link">Delete this friendly</button></p>' : ''}
+    ${canDelete ? `<p class="center delete-friendly"><button data-act="delete-friendly" class="link danger-link">${isBotGame() ? 'Delete this game' : 'Delete this friendly'}</button>
+      ${isBotGame() ? '<br><span class="muted small">Leave it unfinished for 10 minutes and it deletes itself.</span>' : ''}</p>` : ''}
     ${scoring || m.status === 'complete' ? '' : legTable(d.leg)}
     ${scoring ? '' : statsTable()}
     ${m.status === 'complete' ? winChart() : ''}
@@ -1057,6 +1058,7 @@ function render() {
   track();
   if (S.askPw) app.querySelector('#pw-input')?.focus();
   if (isScorer() && m.status === 'live' && botTurn(d)) kickBot();
+  if (!S.pinged) { S.pinged = true; botPing(); }
 }
 
 // ---------------------------------------------------------------- DartBot
@@ -1093,6 +1095,15 @@ function bustScore(total, rem) {
 }
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
+
+// While the scorer has an unfinished DartBot game open, their phone checks
+// in every minute. Left for 10 minutes without one, the game deletes itself.
+function botPing() {
+  if (isBotGame() && isScorer() && S.match.status !== 'complete') {
+    sb.rpc('dartbot_ping', { p_match: id }).then(() => {}, () => {});
+  }
+}
+setInterval(botPing, 60 * 1000);
 
 // Starts the bot's visit if it's the bot's turn, once anything being saved
 // has finished.
@@ -1306,7 +1317,7 @@ app.addEventListener('click', async e => {
       else { await navigator.clipboard.writeText(url); toast('Link copied', false); }
     } catch { /* share sheet closed */ }
   } else if (act === 'delete-friendly') {
-    if (!confirm('Delete this friendly and its scores?')) return;
+    if (!confirm(isBotGame() ? 'Delete this DartBot game?' : 'Delete this friendly and its scores?')) return;
     try {
       const { error } = await sb.rpc('delete_friendly', { p_match: id });
       if (error) throw error;
@@ -1382,7 +1393,7 @@ setInterval(() => {
 
 // Phones drop websocket connections when the screen locks; catch up on return.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') reload();
+  if (document.visibilityState === 'visible') { reload(); if (S.match) botPing(); }
 });
 
 // Entry point: never leaves the page sitting on "Loading…".
