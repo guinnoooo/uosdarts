@@ -66,15 +66,15 @@ async function loadInner() {
           <h3>${groupTitle[k]}</h3>
           <div class="t-grid">${list.map(t => anyCard(t, extra)).join('')}</div>
         </div>`).join('')
-        : '<p class="muted">No friendlies or team matches on at the moment.</p>'}
+        : '<p class="muted">Nothing on right now.</p>'}
     </section>` +
     section('Upcoming', upcoming.slice(0, 3).map(t => anyCard(t, extra)), 'Nothing scheduled yet.') +
     (upcoming.length > 3 ? '<p><a class="button-link" href="/calendar/">View more</a></p>' : '') +
     `<section class="hub-links"><h2>Friendlies &amp; DartBot</h2>
       ${friendlyOn.data ? `<div class="hub-buttons">
-        <a class="hub-button" href="/friendly/"><b>Start a friendly</b><span>A one-off match against anyone</span></a>
-        <a class="hub-button" href="/dartbot/"><b>Play DartBot</b><span>Take on a bot that throws like a UoS player</span></a>
-      </div>` : '<p class="muted small">Friendlies and DartBot are switched off at the moment.</p>'}
+        <a class="hub-button" href="/friendly/"><b>Start a friendly</b><span>Singles or pairs</span></a>
+        <a class="hub-button" href="/dartbot/"><b>Play DartBot</b><span>Play a bot of a UoS player</span></a>
+      </div>` : '<p class="muted small">Friendlies are switched off.</p>'}
     </section>` +
     `<section class="hub-links"><h2>Hubs</h2>
       <div class="hub-buttons">

@@ -35,7 +35,7 @@ async function loadInner() {
   // Gone: deleted by whoever set it up, or a DartBot game left too long.
   if (m.error?.code === 'PGRST116' || (!m.error && !m.data)) {
     app.innerHTML = `<section class="panel narrow"><h1>Match not found</h1>
-      <p class="muted">This match doesn't exist any more. Friendlies can be deleted by whoever set them up, and DartBot games left unfinished for 10 minutes delete themselves.</p>
+      <p class="muted">This match has been deleted.</p>
       <p><a href="/">Back to the match hub</a> · <a href="/dartbot/">Play DartBot</a></p></section>`;
     S.match = null;
     return;
@@ -1055,7 +1055,7 @@ function render() {
   const canDelete = isFriendly() && m.status !== 'complete' && (isRemote() ? mySeat() === 1 : isScorer());
   app.querySelector('#m-bottom').innerHTML = `
     ${canDelete ? `<p class="center delete-friendly"><button data-act="delete-friendly" class="link danger-link">${isBotGame() ? 'Delete this game' : 'Delete this friendly'}</button>
-      ${isBotGame() ? '<br><span class="muted small">Leave it unfinished for 10 minutes and it deletes itself.</span>' : ''}</p>` : ''}
+      ${isBotGame() ? '<br><span class="muted small">Deletes itself after 10 minutes away.</span>' : ''}</p>` : ''}
     ${scoring || m.status === 'complete' ? '' : legTable(d.leg)}
     ${scoring ? '' : statsTable()}
     ${m.status === 'complete' ? winChart() : ''}
