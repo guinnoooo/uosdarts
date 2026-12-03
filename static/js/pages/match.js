@@ -8,6 +8,7 @@ import { matchPrices, fewDarts } from '../prices.js';
 import { loadAccount, account, slipEvent, myBetsOn, myBetsHtml, betBarHtml, accaHas, accaToggle } from '../betting.js';
 import { matchMarkets, marketsAllowed, pickLabel, legTitle } from '../markets.js';
 import { checkout, minDarts, isValidVisit, playerStats, QUICK_SCORES } from '../darts.js';
+import { makeBot, botLevel, throwVisit } from '../dartbot.js';
 
 const app = document.getElementById('app');
 const id = qs('id');
@@ -18,6 +19,8 @@ const S = {
   shotTimer: null, preview: undefined, watchers: 0, watch: null, trackedAs: null,
   // Picking players for a UDUK or Franny game.
   editPlayers: false, pick: null, oomPlayers: null,
+  // DartBot: the bots on side 2, and the visit being thrown.
+  bots: null, botThrow: null, botBusy: false,
 };
 
 // ---------------------------------------------------------------- data
@@ -38,6 +41,15 @@ async function loadInner() {
   S.legs = l.data;
   S.visits = v.data;
   S.uid = await currentUserId();
+  // A DartBot game: build the bots once, from the players they copy.
+  if (isBotGame() && !S.bots) {
+    const { data } = await sb.rpc('dartbot_players');
+    const byId = new Map((data ?? []).map(p => [p.id, p]));
+    S.bots = S.match.tournament.bot_ids.map(b => {
+      const p = byId.get(b);
+      return { slug: p?.slug, bot: makeBot(botLevel(p?.career, p?.provisional_avg)) };
+    });
+  }
 
   if (S.match.stage === 'knockout' && !S.koRounds) {
     const r = await sb.from('matches').select('round').eq('tournament_id', S.match.tournament_id)
@@ -206,6 +218,9 @@ function derive() {
 
 const nameOf = n => (n === 1 ? S.match.p1?.name ?? S.match.p1_name : S.match.p2?.name ?? S.match.p2_name) ?? 'TBC';
 const isFriendly = () => !!S.match.tournament?.is_friendly;
+// DartBot games: side 2 is the bot (or two bots in pairs).
+const isBotGame = () => !!S.match?.tournament?.bot_ids?.length;
+const botTurn = d => isBotGame() && d.turn === 2;
 const hubKind = () => S.match.tournament?.kind ?? null;   // 'uduk' or 'franny' for a team match game
 // A remote friendly has two scorers, one per player, each on their own phone.
 const isRemote = () => !!S.match.tournament?.is_remote;
@@ -949,7 +964,8 @@ function actionZone(d) {
 
   // The final board above already shows the score and who won.
   if (m.status === 'complete') {
-    return isScorer() ? '<div class="center"><button data-act="undo">Undo last visit</button></div>' : '';
+    const again = isBotGame() ? `<a class="button-link primary" href="/dartbot/?again=${id}">Play again</a>` : '';
+    return isScorer() || again ? `<div class="center modal-btns">${again}${isScorer() ? '<button data-act="undo">Undo last visit</button>' : ''}</div>` : '';
   }
   if (isRemote()) {
     const z = remoteZone(d);
@@ -972,6 +988,7 @@ function actionZone(d) {
       <button data-act="release" class="link">Cancel, I'm not scoring</button>
 </div>`;
   }
+  if (isScorer() && m.status === 'live' && botTurn(d)) return botPad(d);
   if (isScorer() && m.status === 'live') return keypad(d);
   if (!m.scorer_id && ready) {
     if (S.askPw) {
@@ -1028,7 +1045,8 @@ function render() {
   // under the chat, out of the way of the scoring buttons.
   const canDelete = isFriendly() && m.status !== 'complete' && (isRemote() ? mySeat() === 1 : isScorer());
   app.querySelector('#m-bottom').innerHTML = `
-    ${canDelete ? '<p class="center delete-friendly"><button data-act="delete-friendly" class="link danger-link">Delete this friendly</button></p>' : ''}
+    ${canDelete ? `<p class="center delete-friendly"><button data-act="delete-friendly" class="link danger-link">${isBotGame() ? 'Delete this game' : 'Delete this friendly'}</button>
+      ${isBotGame() ? '<br><span class="muted small">Leave it unfinished for 10 minutes and it deletes itself.</span>' : ''}</p>` : ''}
     ${scoring || m.status === 'complete' ? '' : legTable(d.leg)}
     ${scoring ? '' : statsTable()}
     ${m.status === 'complete' ? winChart() : ''}
@@ -1039,6 +1057,93 @@ function render() {
   document.documentElement.classList.toggle('scoring', scoring);
   track();
   if (S.askPw) app.querySelector('#pw-input')?.focus();
+  if (isScorer() && m.status === 'live' && botTurn(d)) kickBot();
+  if (!S.pinged) { S.pinged = true; botPing(); }
+}
+
+// ---------------------------------------------------------------- DartBot
+
+// Which bot is up: in pairs the two take turns through each leg.
+function botUp(d) {
+  const n = d.legVisits.filter(v => v.player === 2).length;
+  return { ...S.bots[n % S.bots.length], name: nameOf(2).split(' & ')[n % S.bots.length] ?? nameOf(2) };
+}
+
+function botPad(d) {
+  const up = botUp(d);
+  const t = S.botThrow;
+  const darts = t?.shown ?? [];
+  return `<div class="pad bot-pad">
+    <div class="bot-head">
+      <img src="/images/players/${esc(up.slug ?? '')}.jpg" alt="" onerror="this.remove()">
+      <b>${esc(up.name)}</b>
+      <span class="muted small">${t?.done ? (t.bust ? 'Bust' : t.checkout ? 'Checked out' : `${t.score} scored`) : 'throwing…'}</span>
+    </div>
+    <div class="bot-darts">${[0, 1, 2].map(i => `<span class="${darts[i] ? (darts[i].v ? '' : 'miss') : 'wait'}">${darts[i] ? esc(darts[i].v ? darts[i].label : 'Miss') : '·'}</span>`).join('')}</div>
+    <div class="pad-actions"><button data-act="undo">Undo</button></div>
+    <button data-act="release" class="link">Stop scoring this match</button>
+  </div>`;
+}
+
+// A bust is sent as a score that busts. If the darts added up exactly to
+// what was left without a double, that total would read as a checkout, so
+// one either side is sent instead.
+function bustScore(total, rem) {
+  if (total !== rem && isValidVisit(total)) return total;
+  for (const s of [rem + 1, rem - 1, rem + 2]) if (s >= 0 && isValidVisit(s) && rem - s < 2) return s;
+  return 0;
+}
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+// While the scorer has an unfinished DartBot game open, their phone checks
+// in every minute. Left for 10 minutes without one, the game deletes itself.
+function botPing() {
+  if (isBotGame() && isScorer() && S.match.status !== 'complete') {
+    sb.rpc('dartbot_ping', { p_match: id }).then(() => {}, () => {});
+  }
+}
+setInterval(botPing, 60 * 1000);
+
+// Starts the bot's visit if it's the bot's turn, once anything being saved
+// has finished.
+function kickBot() {
+  if (S.botBusy) return;
+  if (S.busy) { setTimeout(kickBot, 200); return; }
+  if (isScorer() && S.match.status === 'live' && botTurn(derive())) botVisit();
+}
+
+// The bot throws its visit a dart at a time, then it's recorded like any
+// other. Only the scorer's phone does this.
+async function botVisit() {
+  S.botBusy = true;
+  try {
+    const d = derive();
+    const rem = d.rem[2];
+    const visitsBefore = S.visits.length;
+    const r = throwVisit(botUp(d).bot, rem);
+    S.botThrow = { shown: [] };
+    render();
+    for (const dart of r.darts) {
+      await wait(650);
+      if (!S.botThrow) return;
+      S.botThrow.shown.push(dart);
+      render();
+    }
+    S.botThrow = { ...S.botThrow, done: true, ...r };
+    render();
+    await wait(900);
+    // Something changed while it threw (an undo, or the match was left).
+    if (!S.botThrow || S.visits.length !== visitsBefore || !isScorer() || S.match.status !== 'live') return;
+    const score = r.bust ? bustScore(r.score, rem) : r.score;
+    S.botThrow = null;
+    S.botBusy = false;
+    await rpc('record_visit', { p_match: id, p_score: score, p_darts: r.checkout ? r.used : 3, p_doubles: r.atDouble });
+  } finally {
+    S.botThrow = null;
+    S.botBusy = false;
+    setTimeout(kickBot, 0);
+  }
 }
 
 // ---------------------------------------------------------------- actions
@@ -1169,6 +1274,14 @@ app.addEventListener('click', async e => {
     await submit(d.rem[d.turn]);
   } else if (act === 'undo') {
     S.entry = '';
+    // Against DartBot, undo goes back to your own last visit: the bot's
+    // reply to it goes too, or the bot would just throw again.
+    S.botThrow = null;
+    const last = S.visits[S.visits.length - 1];
+    if (isBotGame() && last?.player === 2 && S.visits.length > 1) {
+      const { error } = await sb.rpc('undo_visit', { p_match: id });
+      if (error) { toast(error.message); return; }
+    }
     await rpc('undo_visit', { p_match: id });
   } else if (act === 'swap-first') {
     S.entry = '';
@@ -1204,7 +1317,7 @@ app.addEventListener('click', async e => {
       else { await navigator.clipboard.writeText(url); toast('Link copied', false); }
     } catch { /* share sheet closed */ }
   } else if (act === 'delete-friendly') {
-    if (!confirm('Delete this friendly and its scores?')) return;
+    if (!confirm(isBotGame() ? 'Delete this DartBot game?' : 'Delete this friendly and its scores?')) return;
     try {
       const { error } = await sb.rpc('delete_friendly', { p_match: id });
       if (error) throw error;
@@ -1280,7 +1393,7 @@ setInterval(() => {
 
 // Phones drop websocket connections when the screen locks; catch up on return.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') reload();
+  if (document.visibilityState === 'visible') { reload(); if (S.match) botPing(); }
 });
 
 // Entry point: never leaves the page sitting on "Loading…".
