@@ -1694,3 +1694,20 @@ tr.mu-first td { border-top: 2px solid var(--line-strong); }
 }
 .bot-darts span.wait { color: var(--text-3); }
 .bot-darts span.miss { color: var(--text-3); font-size: 1rem; }
+
+/* The Villain: playing Ruben Parker's bot turns the match page dark red. */
+body.theme-villain {
+  --bg: #0c0505; --surface: #160909; --surface-2: #1e0c0c;
+  --line: #3a1515; --line-strong: #4d1c1c;
+  --accent: #b3261e; --accent-soft: #e0605a; --accent-mid: #a33a33; --accent-dim: #4a1512;
+  --live: #ff3b30;
+  --black: #0c0505; --panel: #160909; --border: #3a1515; --gold: #c0352c; --gold-soft: #a33a33;
+  background: radial-gradient(ellipse at top, #2a0707 0%, #0c0505 60%) fixed;
+}
+body.theme-villain .site-header { border-bottom-color: #5a1a17; }
+body.theme-villain .bot-pad .bot-head b { color: #ff5a4f; letter-spacing: .04em; text-transform: uppercase; }
+body.theme-villain .bot-darts span { border-color: #5a1a17; box-shadow: 0 0 12px rgba(179, 38, 30, .25) inset; }
+.db-card.theme-villain { border-color: #5a1a17; background: linear-gradient(180deg, #2a0909, #160707); }
+.db-card.theme-villain b { color: #e0605a; }
+.db-card.theme-villain.on { border-color: #b3261e; box-shadow: 0 0 0 1px #b3261e inset, 0 0 14px rgba(179, 38, 30, .35); }
+body.theme-villain button.primary, body.theme-villain .button-link.primary { color: #fff; }
