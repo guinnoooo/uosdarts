@@ -1,5 +1,5 @@
 import { sb, showLoadError, esc, toast, fmtDate, matchLabel, toUsername, MATCH_SELECT } from '../db.js';
-import { roundRobin, allocateGroups, buildBracket, standings, bracketPlan } from '../fixtures.js';
+import { roundRobin, allocateGroups, buildBracket, standings, bracketPlan, roundName } from '../fixtures.js';
 
 const app = document.getElementById('app');
 // Which collapsible boxes are open is remembered on this device.
@@ -543,6 +543,7 @@ function manageSection() {
 
     ${hasFixtures ? boardCallsBlock(koRounds) : ''}
 
+    ${hasFixtures && t.status !== 'complete' ? roundLegsBlock(koRounds) : ''}
     ${hasFixtures ? matchesBlock(koRounds) : ''}
 
     ${finishBlock()}
@@ -760,6 +761,33 @@ function boardCallsBlock(koRounds) {
 // because board calls above already covers them on the night; open it to
 // set a result. Finished ones and later rounds still waiting on players
 // have their own boxes, so a big draw isn't a wall of TBC rows.
+// Legs to win for rounds still to come, once fixtures are out. Only matches
+// that haven't started change.
+function roundLegsBlock(koRounds) {
+  const rows = [];
+  const group = S.matches.filter(m => m.stage === 'group');
+  if (group.length) rows.push({ stage: 'group', round: 0, name: 'Group matches', list: group });
+  for (let r = 1; r <= koRounds; r++) {
+    rows.push({ stage: 'knockout', round: r, name: roundName(r, koRounds), list: S.matches.filter(m => m.stage === 'knockout' && m.round === r) });
+  }
+  const open = rows.filter(r => r.list.some(m => m.status === 'pending' && !m.started_at));
+  if (!open.length) return '';
+  const legsOf = list => {
+    const todo = list.filter(m => m.status === 'pending' && !m.started_at);
+    return (todo[0] ?? list[0]).legs_to_win;
+  };
+  return fold('round-legs', 'Legs per round', `
+    <table class="legs-plan"><thead><tr><th>Round</th><th>To play</th><th>Legs to win</th><th></th></tr></thead><tbody>
+    ${open.map(r => {
+      const todo = r.list.filter(m => m.status === 'pending' && !m.started_at).length;
+      return `<tr><td>${esc(r.name)}</td><td class="muted">${todo} of ${r.list.length}</td>
+        <td><input type="number" min="1" max="15" value="${legsOf(r.list)}" data-rlegs="${r.stage}:${r.round}"></td>
+        <td><button data-act="round-legs" data-rl="${r.stage}:${r.round}">Save</button></td></tr>`;
+    }).join('')}
+    </tbody></table>
+    <p class="muted small">Only changes matches that haven't started. Bets on those matches are voided and refunded.</p>`);
+}
+
 function matchesBlock(koRounds) {
   const table = list => `<table class="admin-matches"><thead><tr><th>Match</th><th>Players</th><th>Legs</th><th>Status</th><th>Board</th><th>Scorer</th><th>Result</th></tr></thead>
     <tbody>${list.map(m => matchRow(m, koRounds)).join('')}</tbody></table>`;
@@ -1306,6 +1334,16 @@ app.addEventListener('click', async e => {
         }, 'Fixtures drawn');
       }
       break;
+    case 'round-legs': {
+      const [stage, round] = el.dataset.rl.split(':');
+      const v = parseInt(app.querySelector(`[data-rlegs="${el.dataset.rl}"]`)?.value, 10);
+      if (!(v >= 1 && v <= 15)) { toast('Legs to win must be between 1 and 15'); break; }
+      await run(async () => {
+        const n = check(await sb.rpc('admin_set_round_legs', { p_tournament: t.id, p_stage: stage, p_round: Number(round), p_legs: v }));
+        toast(n ? `${n} match${n === 1 ? '' : 'es'} now first to ${v}` : `Saved: first to ${v}`, false);
+      });
+      break;
+    }
     case 'draw-ko':
       await run(async () => {
         // Save the legs for each knockout round first, so the draw uses them.
