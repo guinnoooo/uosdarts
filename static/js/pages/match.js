@@ -988,7 +988,8 @@ function actionZone(d) {
       <button data-act="release" class="link">Cancel, I'm not scoring</button></div>`;
   }
   if (isScorer() && m.status === 'pending') {
-    return `<div class="panel center"><h3>Who won the bull?</h3>
+    // There's no bull off against DartBot: you just pick who throws first.
+    return `<div class="panel center"><h3>${isBotGame() ? 'Who throws first?' : 'Who won the bull?'}</h3>
       <div class="modal-btns">
         <button data-first="1" class="primary">${esc(nameOf(1))}</button>
         <button data-first="2" class="primary">${esc(nameOf(2))}</button>
