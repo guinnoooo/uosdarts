@@ -1,8 +1,9 @@
 import { sb, showLoadError, esc, debounce, jittered, HUBS } from '../db.js';
 import { kindOf, tournamentCard, anyCard, cardData, section, europaVisible } from '../events.js';
 
-// The Match Hub: what's on now, what's coming up, ways in to the UDUK and
-// Franny hubs and friendlies, and the latest results.
+// The Match Hub: live tournaments, live friendlies and team matches, what's
+// coming up, ways in to friendlies, DartBot and the UDUK and Franny hubs,
+// and the latest results.
 const app = document.getElementById('app');
 
 const SELECT = '*, champion:players!tournaments_champion_id_fkey(id,name)';
@@ -50,30 +51,35 @@ async function loadInner() {
   }
   const extra = await cardData([...onNow, ...upcoming.slice(0, 3).filter(isTeamMatch), ...Object.values(recent).flat()]);
 
-  const onGroups = ['uduk', 'franny', 'friendly']
+  const onGroups = ['friendly', 'uduk', 'franny']
     .map(k => [k, onNow.filter(t => kindOf(t) === k)])
     .filter(([, list]) => list.length);
-  const groupTitle = { uduk: 'UDUK', franny: 'Franny', friendly: 'Friendlies' };
+  const groupTitle = { uduk: 'UDUK', franny: 'Franny', friendly: 'Friendlies and DartBot' };
 
   const resultGroups = [['tournament', 'Tournaments'], ['uduk', 'UDUK'], ['franny', 'Franny'], ['friendly', 'Friendlies']]
     .filter(([k]) => recent[k]?.length);
 
   app.innerHTML =
     section('Live tournaments', liveTours.map(tournamentCard), 'No tournaments live right now.') +
-    `<section id="live-matches"><h2>Live matches</h2>
+    `<section id="live-matches"><h2>Live friendlies</h2>
       ${onGroups.length ? onGroups.map(([k, list]) => `<div class="hub-group" id="${k === 'friendly' ? 'friendlies' : k}">
           <h3>${groupTitle[k]}</h3>
           <div class="t-grid">${list.map(t => anyCard(t, extra)).join('')}</div>
         </div>`).join('')
-        : '<p class="muted">No UDUK, Franny or friendly matches on at the moment.</p>'}
+        : '<p class="muted">No friendlies or team matches on at the moment.</p>'}
     </section>` +
     section('Upcoming', upcoming.slice(0, 3).map(t => anyCard(t, extra)), 'Nothing scheduled yet.') +
     (upcoming.length > 3 ? '<p><a class="button-link" href="/calendar/">View more</a></p>' : '') +
+    `<section class="hub-links"><h2>Friendlies &amp; DartBot</h2>
+      ${friendlyOn.data ? `<div class="hub-buttons">
+        <a class="hub-button" href="/friendly/"><b>Start a friendly</b><span>A one-off match against anyone</span></a>
+        <a class="hub-button" href="/dartbot/"><b>Play DartBot</b><span>Take on a bot that throws like a UoS player</span></a>
+      </div>` : '<p class="muted small">Friendlies and DartBot are switched off at the moment.</p>'}
+    </section>` +
     `<section class="hub-links"><h2>Hubs</h2>
       <div class="hub-buttons">
         <a class="hub-button" href="/uduk/"><b>UDUK</b><span>${esc(HUBS.uduk.blurb)}</span></a>
         <a class="hub-button" href="/franny/"><b>Franny</b><span>${esc(HUBS.franny.blurb)}</span></a>
-        ${friendlyOn.data ? '<a class="hub-button" href="/friendly/"><b>Start a friendly</b><span>A one-off 1v1</span></a>' : ''}
       </div>
       ${hubsOn.data === false ? '<p class="muted small">Starting UDUK and Franny matches is switched off at the moment.</p>' : ''}
     </section>` +
