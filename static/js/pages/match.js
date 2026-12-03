@@ -55,8 +55,14 @@ async function loadInner() {
     const byId = new Map((data ?? []).map(p => [p.id, p]));
     S.bots = S.match.tournament.bot_ids.map(b => {
       const p = byId.get(b);
-      return { slug: p?.slug, bot: makeBot(botLevel(p?.career, p?.provisional_avg, p?.dbl_darts)) };
+      return {
+        id: b, slug: p?.slug, taunt: p?.bot_taunt ?? null, pace: Number(p?.bot_pace) || 1, theme: p?.bot_theme ?? null,
+        bot: makeBot(botLevel(p?.career, p?.provisional_avg, p?.dbl_darts)),
+      };
     });
+    // Some bots bring their own look to the page (The Villain: dark red).
+    const theme = S.bots.find(x => x.theme)?.theme;
+    if (theme) document.body.classList.add(`theme-${theme}`);
   }
 
   if (S.match.stage === 'knockout' && !S.koRounds) {
@@ -1133,18 +1139,20 @@ async function botVisit() {
     const rem = d.rem[2];
     const visitsBefore = S.visits.length;
     const lastId = S.visits[S.visits.length - 1]?.id ?? 0;
-    const r = throwVisit(botUp(d).bot, rem);
+    const up = botUp(d);
+    const r = throwVisit(up.bot, rem);
     S.botThrow = { shown: [] };
     render();
+    // A bot's pace: The Villain takes his time.
     for (const dart of r.darts) {
-      await wait(650);
+      await wait(650 * up.pace);
       if (!S.botThrow) return;
       S.botThrow.shown.push(dart);
       render();
     }
     S.botThrow = { ...S.botThrow, done: true, ...r };
     render();
-    await wait(900);
+    await wait(900 * up.pace);
     // Something changed while it threw (an undo, or the match was left).
     if (!S.botThrow || S.visits.length !== visitsBefore || !isScorer() || S.match.status !== 'live') return;
     const score = r.bust ? bustScore(r.score, rem) : r.score;
@@ -1152,7 +1160,12 @@ async function botVisit() {
     S.botBusy = false;
     // Only saved if nothing has been saved since, so a second tab or device
     // can't throw for the bot as well.
-    await rpc('record_bot_visit', { p_match: id, p_after: lastId, p_score: score, p_darts: r.checkout ? r.used : 3, p_doubles: r.atDouble });
+    const saved = await rpc('record_bot_visit', { p_match: id, p_after: lastId, p_score: score, p_darts: r.checkout ? r.used : 3, p_doubles: r.atDouble });
+    // A bot with something to say posts it in the chat after its visit.
+    const mine = S.visits[S.visits.length - 1];
+    if (saved && up.taunt && mine?.player === 2 && mine.id !== lastId) {
+      sb.rpc('dartbot_taunt', { p_match: id, p_visit: mine.id, p_bot: up.id }).then(() => {}, () => {});
+    }
   } finally {
     S.botThrow = null;
     S.botBusy = false;

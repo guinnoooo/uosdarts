@@ -12,7 +12,7 @@ const PW_KEY = 'uosdarts:friendlypw';
 const savedPw = () => { try { return localStorage.getItem(PW_KEY) ?? ''; } catch { return ''; } };
 const rememberPw = v => { try { localStorage.setItem(PW_KEY, v); } catch { /* private mode */ } };
 
-const SUGGESTED = ['Oli Graham', 'Matt Watts', 'Mikey Guinness', 'Luke Egan', 'Dan Wells', 'Max Halder', 'Aidan Wood', 'Jack Warby', 'Sam Tookey'];
+const SUGGESTED = ['Oli Graham', 'Matt Watts', 'Mikey Guinness', 'Ruben Parker', 'Dan Wells', 'Max Halder', 'Aidan Wood', 'Jack Warby', 'Sam Tookey'];
 
 const S = { players: [], byId: new Map(), pairs: false, bots: [], again: null };
 
@@ -53,7 +53,7 @@ function pickerHtml() {
   return `<h2>${S.pairs ? 'Select two opponents' : 'Select opponent'}</h2>
     <div class="db-grid">${suggested.map(p => {
       const on = S.bots.indexOf(p.id);
-      return `<button type="button" class="db-card${on >= 0 ? ' on' : ''}" data-bot="${p.id}">
+      return `<button type="button" class="db-card${on >= 0 ? ' on' : ''}${p.bot_theme ? ` theme-${p.bot_theme}` : ''}" data-bot="${p.id}">
         ${photo(p)}<b>${esc(p.bot_name)}</b><small>${esc(p.name)}<br>${avgText(p)}</small>
         ${on >= 0 && S.pairs ? `<i class="db-no">${on + 1}</i>` : ''}
       </button>`;
