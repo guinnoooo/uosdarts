@@ -65,6 +65,10 @@ function draw() {
   app.querySelector('[data-reset]').addEventListener('click', reset);
 }
 
+// Which one of a player's Stage Winner or Moments cards this is.
+const which = c => (c.kind === 'stage-winner' ? (c.info || {}).event : c.kind === 'moments' ? (c.info || {}).title : '') || '';
+const label = c => esc(KIND_LABEL[c.kind]) + (which(c) ? ` · ${esc(which(c))}` : '');
+
 const numbers = c => (c.serials || []).map(n => `#${String(n).padStart(2, '0')}`).join(', ');
 
 function slot(c, s) {
@@ -75,13 +79,13 @@ function slot(c, s) {
       <button class="tc-reset" data-view="${esc(c.id)}" aria-label="Look at ${esc(c.name)}, ${esc(KIND_LABEL[c.kind])}">
         ${cardHTML(card, ctx, s)}${c.copies > 1 ? `<span class="tc-count">×${c.copies}</span>` : ''}
       </button>
-      <div class="tc-meta"><b>${esc(c.name)}</b><br>${esc(KIND_LABEL[c.kind])}${c.print_run > 1 ? ` · ${numbers(c)} of ${c.print_run}` : ''}</div>
+      <div class="tc-meta"><b>${esc(c.name)}</b><br>${label(c)}${c.print_run > 1 ? ` · ${numbers(c)} of ${c.print_run}` : ''}</div>
     </div>`;
   }
   const soldOut = c.print_run && c.pulled_total >= c.print_run;
   const w = (land ? 420 : 300) * s, h = (land ? 300 : 420) * s;
   return `<div class="tc-slot${land ? ' wide' : ''}">
-    <div class="tc-missing" style="--s: ${s}; width: ${w}px; height: ${h}px"><strong>${esc(KIND_LABEL[c.kind])}</strong>${CHASE.includes(c.kind) && c.print_run ? `<span>${c.print_run === 1 ? 'Only one exists' : `${c.print_run} exist`}</span>` : ''}${soldOut ? '<span>All pulled</span>' : ''}</div>
+    <div class="tc-missing" style="--s: ${s}; width: ${w}px; height: ${h}px"><strong>${esc(KIND_LABEL[c.kind])}</strong>${which(c) ? `<span>${esc(which(c))}</span>` : ''}${CHASE.includes(c.kind) && c.print_run ? `<span>${c.print_run === 1 ? 'Only one exists' : `${c.print_run} exist`}</span>` : ''}${soldOut ? '<span>All pulled</span>' : ''}</div>
     <div class="tc-meta"><b>${esc(c.name)}</b><br>Not collected</div>
   </div>`;
 }
@@ -106,7 +110,7 @@ function view(c) {
       </div>
     </div>
     <div class="tc-viewer-info"><h2>${esc(c.name)}</h2>
-      ${esc(KIND_LABEL[c.kind])}${c.print_run > 1 ? ` · numbered to ${c.print_run}<br>Your ${c.serials.length === 1 ? 'number' : 'numbers'}: ${numbers(c)}` : ''}
+      ${label(c)}${c.print_run > 1 ? ` · numbered to ${c.print_run}<br>Your ${c.serials.length === 1 ? 'number' : 'numbers'}: ${numbers(c)}` : ''}
       <br>${c.copies === 1 ? 'You have 1' : `You have ${c.copies}`}${first ? ` · first pulled ${esc(first)}` : ''}
       <br><span style="color: #8f8f8f; font-size: .85rem">Drag the card to tilt it</span></div>`;
   document.body.appendChild(root);
