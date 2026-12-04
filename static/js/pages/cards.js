@@ -28,12 +28,23 @@ async function loadInner() {
   drawShop();
 }
 
+let tab = 'packs';
+
 function drawShop() {
   app.innerHTML = `${FILTER_DEFS}<div class="tc-page tc-scope">
     <div class="tc-banner"><span><b>Trial</b> · Super admins only. Every pack is free and you can open as many as you like.</span>
       <a href="/collection/">My collection</a></div>
-    <div class="tc-head"><h1>Packs</h1><a class="tc-btn small" href="/collection/">View collection</a></div>
-    <div class="tc-shop">${Object.keys(PACKS).map(k => `
+    <div class="tc-head"><h1>Trading cards</h1><a class="tc-btn small" href="/collection/">View collection</a></div>
+    <div class="tc-tabs" role="tablist">
+      <button role="tab" data-tab="packs" class="${tab === 'packs' ? 'on' : ''}" aria-selected="${tab === 'packs'}">Packs</button>
+      <button role="tab" data-tab="odds" class="${tab === 'odds' ? 'on' : ''}" aria-selected="${tab === 'odds'}">Drop rates</button>
+    </div>
+    <div data-panel></div>
+  </div>`;
+  app.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; drawShop(); }));
+  const panel = app.querySelector('[data-panel]');
+  if (tab === 'odds') { drawOdds(panel); return; }
+  panel.innerHTML = `<div class="tc-shop">${Object.keys(PACKS).map(k => `
       <div class="tc-shop-item">
         <button class="tc-reset" data-open="${k}" aria-label="Open a ${esc(PACKS[k].label)} pack">
           <div class="tc-pack-wrap"><div class="tc-bob" style="transform: scale(0.8)">${packHTML(k)}</div></div>
@@ -43,9 +54,86 @@ function drawShop() {
         <p>${esc(PACKS[k].blurb)}</p>
         <button class="tc-btn gold" data-open="${k}">Open · Free</button>
       </div>`).join('')}
-    </div>
-  </div>`;
-  app.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => openPack(b.dataset.open)));
+    </div>`;
+  panel.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => openPack(b.dataset.open)));
+}
+
+// ------------------------------------------------------------ drop rates
+
+const GROUPS = {
+  std: ['Normal cards', 'Every card in a Standard pack, and the first four in a Premium pack.'],
+  hi: ['Holo or better', 'The last card of a Premium pack, and the first two of a Mythical pack.'],
+  chase: ['Rare cards', 'Once a rare card is drawn, which kind it is. Each kind\'s share is split evenly between its cards that are still available, so one Tribute drops as often as one 1 of 1.'],
+};
+
+async function drawOdds(panel) {
+  panel.innerHTML = '<p class="muted">Loading…</p>';
+  const { data, error } = await sb.rpc('card_get_odds');
+  if (error) { panel.innerHTML = `<p class="error">${esc(error.message)}</p>`; return; }
+  const odds = data.odds || [];
+  const counts = data.counts || {};
+  const val = {};
+  odds.forEach(o => { val[o.key] = Number(o.value); });
+
+  const pct = n => `${n >= 10 ? n.toFixed(1) : n >= 1 ? n.toFixed(2) : n.toFixed(3)}%`;
+  const share = (grp, key) => {
+    const total = odds.filter(o => o.grp === grp).reduce((t, o) => t + Math.max(0, val[o.key] || 0), 0);
+    return total > 0 ? Math.max(0, val[key] || 0) / total : 0;
+  };
+
+  const render = () => {
+    panel.innerHTML = `<div class="tc-odds">${Object.keys(GROUPS).map(g => `
+      <section><h3>${GROUPS[g][0]}</h3><p>${GROUPS[g][1]}</p>
+        <table><tbody>${odds.filter(o => o.grp === g).map(o => {
+          const kind = o.key.replace(/^chase_/, '');
+          const n = g === 'chase' ? counts[kind] || 0 : 0;
+          const each = g === 'chase' && n ? `${pct(100 * share(g, o.key) / n)} each of ${n}` : g === 'chase' ? 'none left' : '';
+          return `<tr><td>${esc(o.label)}</td>
+            <td><input type="number" min="0" step="any" inputmode="decimal" data-key="${esc(o.key)}" value="${val[o.key]}" aria-label="${esc(GROUPS[g][0])}: ${esc(o.label)} weight"></td>
+            <td data-pct="${esc(o.key)}">${pct(100 * share(g, o.key))}</td><td>${each}</td></tr>`;
+        }).join('')}</tbody></table>
+      </section>`).join('')}</div>
+      <div class="tc-odds-summary" data-summary></div>
+      <div class="tc-odds-actions">
+        <button class="tc-btn gold" data-save>Save drop rates</button>
+        <button class="tc-btn" data-defaults>Back to the defaults</button>
+      </div>
+      <p class="muted small" style="margin-top: 12px">The numbers are weights, shared out within each box, so they don't need to add up to 100. Changes apply to the next pack anyone opens.</p>`;
+    summary();
+    panel.querySelectorAll('[data-key]').forEach(inp => inp.addEventListener('input', () => {
+      const v = Number(inp.value);
+      val[inp.dataset.key] = Number.isFinite(v) && v >= 0 ? v : 0;
+      odds.forEach(o => { panel.querySelector(`[data-pct="${o.key}"]`).textContent = pct(100 * share(o.grp, o.key)); });
+      summary();
+    }));
+    panel.querySelector('[data-save]').addEventListener('click', save);
+    panel.querySelector('[data-defaults]').addEventListener('click', () => {
+      odds.forEach(o => { val[o.key] = Number(o.default_value); });
+      render();
+    });
+  };
+
+  // The chance of at least one rare card in each pack.
+  const summary = () => {
+    const s = share('std', 'std_chase'), h = share('hi', 'hi_chase');
+    const std = 1 - (1 - s) ** 5, prem = 1 - (1 - s) ** 4 * (1 - h);
+    panel.querySelector('[data-summary]').innerHTML = `<span>Chance of a rare card: Standard <b>${pct(100 * std)}</b></span>
+      <span>Premium <b>${pct(100 * prem)}</b></span><span>Mythical <b>100%</b></span>`;
+  };
+
+  const save = async () => {
+    for (const g of Object.keys(GROUPS)) {
+      if (!odds.some(o => o.grp === g && val[o.key] > 0)) { toast(`${GROUPS[g][0]} needs at least one weight above zero`); return; }
+    }
+    const btn = panel.querySelector('[data-save]');
+    btn.disabled = true;
+    const { error: e } = await sb.rpc('card_set_odds', { p_odds: val });
+    btn.disabled = false;
+    if (e) { toast(e.message); return; }
+    toast('Drop rates saved', false);
+  };
+
+  render();
 }
 
 // ------------------------------------------------------------ the opening
@@ -143,8 +231,13 @@ function openPack(kind) {
     line: $('[data-torn] polyline'), strip: $('[data-strip]'), segs: [...root.querySelectorAll('[data-seg]')],
     tearhint: $('[data-tearhint]'), pile: $('[data-pile]'), cardsBox: $('[data-cards]'), results: $('[data-results]'), actions: $('[data-actions]'),
   };
-  O.els.tear.addEventListener('click', tear);
-  O.els.pile.addEventListener('click', next);
+  // Clicking anywhere tears the pack or turns the next card. The pack and
+  // pile buttons are there for keyboards, and their clicks land here too.
+  root.addEventListener('click', e => {
+    if (!O || e.target.closest('.tc-open-top, [data-results], [data-actions]')) return;
+    if (O.phase === 'sealed') tear();
+    else if (O.phase === 'stack') next();
+  });
   $('[data-skip]').addEventListener('click', () => showResults());
   $('[data-close]').addEventListener('click', closeOpening);
   $('[data-again]').addEventListener('click', () => openPack(kind));
