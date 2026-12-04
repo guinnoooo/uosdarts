@@ -10,6 +10,8 @@
 @font-face { font-family: "Barlow"; font-weight: 400; font-display: swap; src: url("../fonts/cards/barlow-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "Barlow"; font-weight: 500; font-display: swap; src: url("../fonts/cards/barlow-latin-500-normal.woff2") format("woff2"); }
 @font-face { font-family: "Barlow"; font-weight: 600; font-display: swap; src: url("../fonts/cards/barlow-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-weight: 600; font-display: swap; src: url("../fonts/cards/cormorant-garamond-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-weight: 500; font-style: italic; font-display: swap; src: url("../fonts/cards/cormorant-garamond-latin-500-italic.woff2") format("woff2"); }
 @font-face { font-family: "Herr Von Muellerhoff"; font-weight: 400; font-display: swap; src: url("../fonts/cards/herr-von-muellerhoff-latin-400-normal.woff2") format("woff2"); }
 
 @keyframes tc-drift { 0% { background-position: 0% 50%; } 100% { background-position: 200% 50%; } }
@@ -83,8 +85,14 @@
 .tc-pack-small { position: absolute; left: 20px; right: 20px; top: 322px; font-size: 8px; line-height: 1.4; }
 .tc-pack-tear { position: absolute; left: 14px; top: 34px; display: flex; align-items: center; gap: 4px; font-size: 8px; letter-spacing: 2px; }
 .tc-bob { animation: tc-bob 3.6s ease-in-out infinite; }
-.tc-reset { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; display: block; }
-.tc-reset:disabled { cursor: default; }
+/* The site's own button styles (app.css) would paint a dark box over the
+   cards on hover and fade disabled ones, so these buttons opt out. */
+.tc-reset, .tc-reset:hover, .tc-reset:active, .tc-reset:disabled, .tc-reset:disabled:hover { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; display: block; opacity: 1; border-radius: 0; box-shadow: none; }
+.tc-reset:disabled { cursor: default; pointer-events: none; }
+.tc-filter:hover { background: #1c1c1c; border-color: #555; }
+.tc-filter.on:hover { background: rgba(201, 169, 97, .2); border-color: var(--gold); }
+.tc-btn:hover { background: rgba(255, 255, 255, .04); }
+.tc-btn.gold:hover { background: linear-gradient(180deg, #f6d273, #d4a535); }
 .tc-reset:focus-visible { outline: 2px solid #f0c75e; outline-offset: 6px; border-radius: 12px; }
 
 /* ------------------------------------------------------------ the pages */
@@ -96,6 +104,8 @@
 .tc-head h1 { margin: 0; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 2rem; letter-spacing: .5px; text-transform: uppercase; }
 .tc-btn { font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 17px; letter-spacing: 2px; text-transform: uppercase; padding: 10px 20px; border-radius: 8px; cursor: pointer; min-height: 44px; border: 1px solid #6b6556; background: transparent; color: #e9e6df; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
 .tc-btn:hover { border-color: #a89c7c; color: #fff; }
+.tc-open { cursor: pointer; }
+.tc-open-top, .tc-results, .tc-results-actions { cursor: default; }
 .tc-btn.gold { background: linear-gradient(180deg, #f0c75e, #c99a2e); border: 0; color: #1a1205; box-shadow: 0 2px 0 #7d6020; }
 .tc-btn.gold:hover { color: #000; }
 .tc-btn:disabled { opacity: .5; cursor: default; }
@@ -160,3 +170,22 @@
 @media (prefers-reduced-motion: reduce) {
   .tc-bob, .tc-holo-move, .tc-foil-move, .tc-glint, .tc-aura, .tc-seal-spin, .tc-sheen, .tc-halo, .tc-tearhint { animation: none; }
 }
+
+/* drop rates */
+.tc-tabs { display: flex; gap: 4px; margin: 0 0 18px; border-bottom: 1px solid var(--border, #2b2b2b); }
+.tc-tabs button, .tc-tabs button:hover { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 8px 14px; color: #a7a39a; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 1.05rem; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; }
+.tc-tabs button:hover { color: #fff; }
+.tc-tabs button.on { color: #fff; border-bottom-color: var(--gold); }
+.tc-odds { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+.tc-odds section { border: 1px solid var(--border, #2b2b2b); border-radius: 10px; padding: 14px 16px; background: #121212; }
+.tc-odds h3 { margin: 0 0 2px; font-family: "Barlow Condensed", sans-serif; font-size: 1.2rem; text-transform: uppercase; letter-spacing: 1px; }
+.tc-odds p { margin: 0 0 10px; color: #8f8f8f; font-size: .85rem; line-height: 1.4; }
+.tc-odds table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.tc-odds td { padding: 5px 0; border-top: 1px solid #1f1f1f; }
+.tc-odds td:nth-child(2) { width: 90px; }
+.tc-odds td:nth-child(3), .tc-odds td:nth-child(4) { text-align: right; color: #c9c3b6; font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 10px; }
+.tc-odds td:nth-child(4) { color: #8f8f8f; font-size: .8rem; }
+.tc-odds input { width: 80px; box-sizing: border-box; }
+.tc-odds-summary { margin: 18px 0 0; display: flex; flex-wrap: wrap; gap: 8px 22px; color: #c9c3b6; font-size: .9rem; }
+.tc-odds-summary b { color: #fff; }
+.tc-odds-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
