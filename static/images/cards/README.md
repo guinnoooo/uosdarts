@@ -8,7 +8,6 @@ name their main photo has in `static/images/players/`.
 
 | Folder | Card | Best picture |
 |---|---|---|
-| `shiny/` | Shiny | Portrait, 600 × 840 |
 | `legend/` | Legend | Cut-out PNG with a see-through background, roughly square |
 | `moments/` | Moments | Landscape, 840 × 600 |
 | `stage-winner/` | Stage Winner | Portrait, 600 × 840, ideally on stage |
@@ -18,7 +17,7 @@ name their main photo has in `static/images/players/`.
 
 ## Naming
 
-- `shiny/mikey-guinness.jpg` is Mikey's Shiny card picture.
+- `signature/mikey-guinness.jpg` is Mikey's Signature card picture.
 - Moments and Stage Winner cards can have more than one per player. Add a key
   after two dashes: `stage-winner/mikey-guinness--dartsity-2026.jpg`,
   `moments/matt-watts--170-pc7.jpg`. The key is whatever the card is set up
