@@ -1,7 +1,9 @@
-// Card images: every card type can have its own picture of a player. Drop it
-// into static/images/cards/<type>/<player-slug>.jpg (or .png / .webp) and it
-// is used from the next build. When a type has no picture for a player, the
-// card falls back to their main photo in static/images/players/, and when
+// Card images: Base, Foil and Holo cards always use the player's main photo
+// (the one on the Order of Merit), from static/images/players/. Every other
+// card type can have its own picture: drop it into
+// static/images/cards/<type>/<player-slug>.jpg (or .png / .webp) and it is
+// used from the next build. When a type has no picture for a player, the card
+// falls back to their main photo, and when
 // there is no main photo either, cardImage gives null so the card can draw its
 // own blank. Hugo lists the files at build time
 // (layouts/partials/card-images-json.html), so the page never asks the server
@@ -14,7 +16,10 @@
 
 export const CARD_TYPES = ['base', 'foil', 'holo', 'shiny', 'legend', 'moments', 'stage-winner', 'signature', 'one-of-one', 'tribute'];
 
-const EMPTY = { types: CARD_TYPES, cards: {}, players: {} };
+// The types that never have their own picture.
+export const MAIN_PHOTO_TYPES = ['base', 'foil', 'holo'];
+
+const EMPTY = { cards: {}, players: {} };
 let manifest = null;
 let loading = null;
 
@@ -32,12 +37,12 @@ export function loadCardImages() {
 // it has finished this only knows nothing and gives null.
 export function cardImage(slug, type, key = '') {
   const m = manifest || EMPTY;
-  const own = m.cards[type] || {};
+  const own = (!MAIN_PHOTO_TYPES.includes(type) && m.cards[type]) || {};
   return (key && own[`${slug}--${key}`]) || own[slug] || m.players[slug] || null;
 }
 
 // Whether the picture is one made for this card type, rather than the fallback.
 export function hasOwnCardImage(slug, type, key = '') {
-  const own = (manifest || EMPTY).cards[type] || {};
+  const own = (!MAIN_PHOTO_TYPES.includes(type) && (manifest || EMPTY).cards[type]) || {};
   return !!((key && own[`${slug}--${key}`]) || own[slug]);
 }

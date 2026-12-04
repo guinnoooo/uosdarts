@@ -1,5 +1,7 @@
 {{/* Publishes the list of trading card pictures as one JSON file and returns
-     its URL. Each card type has a folder under static/images/cards/, with one
+     its URL. Base, Foil and Holo cards always use the player's main photo, so
+     they have no folder. Every other card type has a folder under
+     static/images/cards/, with one
      file per player named by their slug (mikey-guinness.jpg). Types a player
      can have more than one of add a key after two dashes
      (stage-winner/mikey-guinness--dartsity-2026.jpg). The players' main photos
@@ -8,7 +10,7 @@
      cut-out beats a plain photo) and a JPG wins in the players folder (as the
      rest of the site uses). The file name carries a hash, so browsers fetch it
      again only when a picture is added or removed. */}}
-{{ $types := slice "base" "foil" "holo" "shiny" "legend" "moments" "stage-winner" "signature" "one-of-one" "tribute" }}
+{{ $types := slice "shiny" "legend" "moments" "stage-winner" "signature" "one-of-one" "tribute" }}
 {{ $cardRank := dict "png" 0 "webp" 1 "jpg" 2 "jpeg" 3 }}
 {{ $playerRank := dict "jpg" 0 "jpeg" 1 "png" 2 "webp" 3 }}
 
