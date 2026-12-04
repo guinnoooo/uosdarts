@@ -10,12 +10,12 @@ export const LOGO = '/images/trading-cards/logo.png';
 const PACK_PHOTO = '/images/players/oli-graham.jpg';
 
 // Order for sorting and for revealing a pack, commonest first.
-export const KINDS = ['base', 'foil', 'holo', 'stage-winner', 'moments', 'legend', 'signature', 'one-of-one'];
+export const KINDS = ['base', 'foil', 'holo', 'stage-winner', 'moments', 'legend', 'signature', 'one-of-one', 'tribute'];
 export const KIND_LABEL = {
   base: 'Base', foil: 'Foil', holo: 'Holo', legend: 'Legend', moments: 'Moments',
-  'stage-winner': 'Stage Winner', signature: 'Signature', 'one-of-one': '1 of 1',
+  'stage-winner': 'Stage Winner', signature: 'Signature', 'one-of-one': '1 of 1', tribute: 'Tribute',
 };
-export const CHASE = ['legend', 'moments', 'stage-winner', 'signature', 'one-of-one'];
+export const CHASE = ['legend', 'moments', 'stage-winner', 'signature', 'one-of-one', 'tribute'];
 export const rank = kind => KINDS.indexOf(kind);
 
 // ------------------------------------------------------------ stats
@@ -47,6 +47,7 @@ const INITIALS_BG = {
   legend: 'linear-gradient(160deg, #f2efe8, #d9d4c8)',
   moments: 'linear-gradient(160deg, #26344a, #0b0f16)',
   'stage-winner': 'linear-gradient(160deg, #3a2a63, #0c0814)',
+  tribute: 'linear-gradient(180deg, #34373e, #1f2126)',
 };
 
 // The card's picture, or the player's initials when there isn't one.
@@ -120,16 +121,27 @@ function signatureFace(c) {
   </div>`;
 }
 
+// White and gold, with the name struck in gold. Long names get smaller so
+// they stay on one line above the Legend plate.
 function legendFace(c) {
-  return `<div class="tc-face" style="background: #ffffff">
-    <div aria-hidden="true" style="position: absolute; inset: 10px; border-radius: 10px; box-shadow: inset 0 0 0 1px #c9b98a"></div>
-    <div class="tc-cond" style="position: absolute; left: 0; right: 0; top: 22px; text-align: center; font-weight: 600; font-size: 12px; letter-spacing: 6px; color: #9c8a5c">UoS DARTS · LEGENDS</div>
-    <div style="position: absolute; left: 20px; right: 20px; top: 44px; height: 256px; -webkit-mask-image: linear-gradient(180deg, #000 80%, rgba(0,0,0,0) 100%); mask-image: linear-gradient(180deg, #000 80%, rgba(0,0,0,0) 100%)">
-      ${photo(c, 'legend', { style: 'object-fit: contain; object-position: 50% 100%; filter: grayscale(1) contrast(1.1) drop-shadow(0 6px 10px rgba(0,0,0,0.18))' })}
-    </div>
-    <div class="tc-cond" style="position: absolute; left: 20px; right: 20px; top: 318px; text-align: center; font-weight: 800; font-size: 34px; letter-spacing: 3px; text-transform: uppercase; color: #1b1a17; line-height: 1">${esc(c.name)}</div>
-    <div style="position: absolute; left: 0; right: 0; bottom: 22px; display: flex; justify-content: center">
-      <span class="tc-gold tc-cond" style="font-weight: 800; font-size: 15px; letter-spacing: 8px; padding: 3px 8px 3px 16px; border: 1px solid #c9b98a; border-radius: 2px">LEGEND</span>
+  const len = String(c.name).length;
+  const size = len > 15 ? 24 : len > 13 ? 27 : len > 11 ? 30 : 34;
+  const gold = 'background: linear-gradient(100deg, #6b4c10 0%, #c99b3c 28%, #7a5714 48%, #ddb75c 64%, #6b4c10 100%); -webkit-background-clip: text; background-clip: text; color: transparent;';
+  const emboss = 'filter: drop-shadow(0 1px 0 rgba(255,255,255,0.95)) drop-shadow(0 -1px 0 rgba(95,66,12,0.55)) drop-shadow(0 2px 2px rgba(120,88,24,0.3));';
+  return `<div class="tc-face" style="padding: 5px; background: linear-gradient(135deg, #8a6a22 0%, #f6e3a1 22%, #b8892c 44%, #fff4cf 60%, #9c7424 80%, #e9cf86 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,0.7), inset 0 -2px 0 rgba(80,55,10,0.5)">
+    <div style="position: relative; width: 100%; height: 100%; border-radius: 12px; overflow: hidden; background: radial-gradient(ellipse at 50% 32%, #ffffff 0%, #faf7ef 62%, #eee6d2 100%)">
+      <div aria-hidden="true" style="position: absolute; inset: 7px; border-radius: 8px; box-shadow: inset 0 0 0 1px #c9a24a, inset 0 0 0 3px #fffaf0, inset 0 0 0 4px rgba(201,162,74,0.55)"></div>
+      <div class="tc-cond" style="position: absolute; left: 0; right: 0; top: 19px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; font-size: 11px; letter-spacing: 5px; color: #9c7a2e">
+        <span aria-hidden="true">★</span><span>UoS DARTS · LEGENDS</span><span aria-hidden="true">★</span>
+      </div>
+      <div style="position: absolute; left: 18px; right: 18px; top: 38px; height: 252px; -webkit-mask-image: linear-gradient(180deg, #000 80%, rgba(0,0,0,0) 100%); mask-image: linear-gradient(180deg, #000 80%, rgba(0,0,0,0) 100%)">
+        ${photo(c, 'legend', { style: 'object-fit: contain; object-position: 50% 100%; filter: grayscale(1) contrast(1.1) drop-shadow(0 6px 10px rgba(0,0,0,0.18))' })}
+      </div>
+      <div aria-hidden="true" style="position: absolute; left: 40px; right: 40px; top: 298px; height: 1px; background: linear-gradient(90deg, rgba(201,162,74,0), #c9a24a, rgba(201,162,74,0))"></div>
+      <div class="tc-cond" style="position: absolute; left: 12px; right: 12px; top: 306px; height: 40px; display: flex; align-items: center; justify-content: center; white-space: nowrap; font-weight: 800; font-size: ${size}px; letter-spacing: 2px; text-transform: uppercase; line-height: 1; ${gold} ${emboss}">${esc(c.name)}</div>
+      <div style="position: absolute; left: 0; right: 0; bottom: 20px; display: flex; justify-content: center">
+        <span class="tc-cond" style="font-weight: 800; font-size: 14px; letter-spacing: 7px; padding: 4px 9px 4px 16px; border-radius: 3px; color: #3a2a08; background: linear-gradient(180deg, #f8e7b0 0%, #d9b45a 45%, #b8892c 100%); box-shadow: 0 1px 0 rgba(255,255,255,0.8) inset, 0 -1px 0 rgba(80,55,10,0.5) inset, 0 2px 4px rgba(120,88,24,0.35); text-shadow: 0 1px 0 rgba(255,245,210,0.7)">LEGEND</span>
+      </div>
     </div>
   </div>`;
 }
@@ -209,6 +221,30 @@ function oneOfOneFace(c, ctx) {
   </div>`;
 }
 
+// Matte black with a silver edge, in memory of a member.
+function tributeFace(c) {
+  const url = cardImage(c.player_slug, 'tribute');
+  const pic = url
+    ? `<img class="tc-photo" src="${esc(url)}" alt="${esc(c.name)}" style="filter: grayscale(1) contrast(1.05)">`
+    : `<div aria-hidden="true" style="position: absolute; left: 50%; top: 52px; width: 78px; height: 78px; margin-left: -39px; border-radius: 50%; background: #4a4e57"></div>
+       <div aria-hidden="true" style="position: absolute; left: 50%; top: 138px; width: 150px; height: 110px; margin-left: -75px; border-radius: 75px 75px 0 0; background: #4a4e57"></div>`;
+  return `<div class="tc-face tc-foil-move" style="padding: 4px; background: linear-gradient(100deg, #6a6f79, #e9ecf1, #8e939c, #ffffff, #6a6f79, #d5d9e0, #6a6f79); background-size: 300% 100%">
+    <div style="position: relative; width: 100%; height: 100%; border-radius: 13px; overflow: hidden; background: radial-gradient(ellipse at 50% 30%, #1d1f24 0%, #0c0d10 75%)">
+      <div aria-hidden="true" style="position: absolute; inset: 9px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(213,217,224,0.4)"></div>
+      <div class="tc-cond" style="position: absolute; left: 0; right: 0; top: 24px; text-align: center; font-weight: 600; font-size: 12px; letter-spacing: 7px; color: #b7bcc5">IN MEMORY OF</div>
+      <div style="position: absolute; left: 50%; top: 46px; width: 188px; height: 202px; margin-left: -94px; border-radius: 94px 94px 4px 4px; overflow: hidden; background: linear-gradient(180deg, #34373e, #1f2126); box-shadow: 0 0 0 4px #0c0d10, 0 0 0 5px rgba(213,217,224,0.55)">${pic}</div>
+      <div style="position: absolute; left: 16px; right: 16px; top: 264px; text-align: center">
+        <div class="tc-silver" style="font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: 30px; line-height: 1.05">${esc(c.name)}</div>
+        <div style="margin-top: 10px; font-family: 'Cormorant Garamond', serif; font-style: italic; font-weight: 500; font-size: 16px; color: #d5d9e0">Gone but never forgotten</div>
+      </div>
+      <div style="position: absolute; left: 28px; right: 28px; bottom: 18px; display: flex; justify-content: space-between; align-items: center">
+        <img src="${LOGO}" alt="UoS Darts" style="width: 26px; filter: grayscale(1) brightness(1.6) contrast(0.9)">
+        <span class="tc-silver tc-cond" style="font-weight: 700; font-size: 14px; letter-spacing: 3px">TRIBUTE · 1 / 1</span>
+      </div>
+    </div>
+  </div>`;
+}
+
 const NO_STATS = { avg: '–', f9: '–', co: '–' };
 
 // The face of a card: its markup, and whether it lies on its side.
@@ -223,6 +259,7 @@ export function cardFace(c, ctx = {}) {
     case 'stage-winner': return { html: stageFace(c), land: false };
     case 'moments': return { html: momentsFace(c), land: true };
     case 'one-of-one': return { html: oneOfOneFace(c, ctx), land: false };
+    case 'tribute': return { html: tributeFace(c), land: false };
     default: return { html: baseFace(c, st), land: false };
   }
 }
@@ -269,7 +306,7 @@ export const PACKS = {
     small: 'Contains 5 collectible cards of UoS Darts players.', smallInk: '#9d93c2', seal: '#1e1638', crumple: 0.75, glint: 0.32,
   },
   mythical: {
-    label: 'Mythical', count: 3, blurb: 'Three cards, one of them a Legend, Moments, Stage Winner, Signature or 1 of 1.',
+    label: 'Mythical', count: 3, blurb: 'Three cards, one of them a Legend, Moments, Stage Winner, Signature, 1 of 1 or Tribute.',
     bg: 'radial-gradient(ellipse at 60% 35%, #2a2214 0%, #0c0a07 60%, #050403 100%)',
     stripe: '', stripeMove: false,
     title: 'tc-gold', sub: '#bfae80', chip: 'border: 1px solid rgba(232,208,140,0.8); color: #e8d08c', line: 'One chase card in every pack', lineInk: '#d9cfb4',
