@@ -1,13 +1,13 @@
 # Trading card pictures
 
-One folder per card type. Name each file after the player's slug, the same
+Base, Foil and Holo cards always use the player's Order of Merit photo from
+`static/images/players/`, so they have no folder here.
+
+Every other card type has one folder. Name each file after the player's slug, the same
 name their main photo has in `static/images/players/`.
 
 | Folder | Card | Best picture |
 |---|---|---|
-| `base/` | Base | Portrait, 600 × 840 |
-| `foil/` | Foil | Portrait, 600 × 840 |
-| `holo/` | Holo | Portrait, 600 × 840 |
 | `shiny/` | Shiny | Portrait, 600 × 840 |
 | `legend/` | Legend | Cut-out PNG with a see-through background, roughly square |
 | `moments/` | Moments | Landscape, 840 × 600 |
@@ -18,7 +18,7 @@ name their main photo has in `static/images/players/`.
 
 ## Naming
 
-- `base/mikey-guinness.jpg` is Mikey's Base card picture.
+- `shiny/mikey-guinness.jpg` is Mikey's Shiny card picture.
 - Moments and Stage Winner cards can have more than one per player. Add a key
   after two dashes: `stage-winner/mikey-guinness--dartsity-2026.jpg`,
   `moments/matt-watts--170-pc7.jpg`. The key is whatever the card is set up
