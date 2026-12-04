@@ -1,0 +1,10 @@
+{{ define "main" }}
+<link rel="stylesheet" href="{{ "css/cards.css" | relURL }}?v={{ now.Unix }}">
+<div class="wrap app-wrap">
+  <div id="app"><p class="muted">Loading…</p></div>
+</div>
+{{ end }}
+
+{{ define "scripts" }}
+<script type="module" src="{{ "js/pages/collection.js" | relURL }}?v={{ now.Unix }}"></script>
+{{ end }}
