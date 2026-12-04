@@ -1,0 +1,56 @@
+{{/* Publishes the list of trading card pictures as one JSON file and returns
+     its URL. Base, Foil and Holo cards always use the player's main photo, so
+     they have no folder. Every other card type has a folder under
+     static/images/cards/, with one
+     file per player named by their slug (mikey-guinness.jpg). Types a player
+     can have more than one of add a key after two dashes
+     (stage-winner/mikey-guinness--dartsity-2026.jpg). The players' main photos
+     in static/images/players/ are listed too, as the fallback. Where a name
+     exists in more than one format, a PNG wins in the card folders (so a
+     cut-out beats a plain photo) and a JPG wins in the players folder (as the
+     rest of the site uses). The file name carries a hash, so browsers fetch it
+     again only when a picture is added or removed. */}}
+{{ $types := slice "legend" "moments" "stage-winner" "signature" "one-of-one" "tribute" }}
+{{ $cardRank := dict "png" 0 "webp" 1 "jpg" 2 "jpeg" 3 }}
+{{ $playerRank := dict "jpg" 0 "jpeg" 1 "png" 2 "webp" 3 }}
+
+{{ $cards := dict }}
+{{ range $types }}
+  {{ $type := . }}
+  {{ $dir := printf "static/images/cards/%s" $type }}
+  {{ $found := dict }}
+  {{ if os.FileExists $dir }}
+    {{ range os.ReadDir $dir }}
+      {{ $ext := lower (strings.TrimPrefix "." (path.Ext .Name)) }}
+      {{ if and (not .IsDir) (isset $cardRank $ext) }}
+        {{ $name := strings.TrimSuffix (path.Ext .Name) .Name }}
+        {{ $rank := index $cardRank $ext }}
+        {{ $prev := index $found $name }}
+        {{ if or (not $prev) (lt $rank $prev.rank) }}
+          {{ $found = merge $found (dict $name (dict "url" (printf "/images/cards/%s/%s" $type .Name) "rank" $rank)) }}
+        {{ end }}
+      {{ end }}
+    {{ end }}
+  {{ end }}
+  {{ $urls := dict }}
+  {{ range $name, $f := $found }}{{ $urls = merge $urls (dict $name $f.url) }}{{ end }}
+  {{ $cards = merge $cards (dict $type $urls) }}
+{{ end }}
+
+{{ $found := dict }}
+{{ range os.ReadDir "static/images/players" }}
+  {{ $ext := lower (strings.TrimPrefix "." (path.Ext .Name)) }}
+  {{ if and (not .IsDir) (isset $playerRank $ext) }}
+    {{ $name := strings.TrimSuffix (path.Ext .Name) .Name }}
+    {{ $rank := index $playerRank $ext }}
+    {{ $prev := index $found $name }}
+    {{ if or (not $prev) (lt $rank $prev.rank) }}
+      {{ $found = merge $found (dict $name (dict "url" (printf "/images/players/%s" .Name) "rank" $rank)) }}
+    {{ end }}
+  {{ end }}
+{{ end }}
+{{ $players := dict }}
+{{ range $name, $f := $found }}{{ $players = merge $players (dict $name $f.url) }}{{ end }}
+
+{{ $r := resources.FromString "data/card-images.json" (jsonify (dict "types" $types "cards" $cards "players" $players)) | fingerprint }}
+{{ return $r.RelPermalink }}
