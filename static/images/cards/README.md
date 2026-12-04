@@ -9,7 +9,7 @@ name their main photo has in `static/images/players/`.
 | Folder | Card | Best picture |
 |---|---|---|
 | `legend/` | Legend | Cut-out PNG with a see-through background, roughly square |
-| `moments/` | Moments | Landscape, 840 × 600 |
+| `moments/` | Moments | Landscape, 840 × 600, subject in the middle with the bottom fifth kept clear for the words |
 | `stage-winner/` | Stage Winner | Portrait, 600 × 840, ideally on stage |
 | `signature/` | Signature | Portrait, 600 × 840 |
 | `one-of-one/` | 1 of 1 | Portrait, 600 × 840 |
