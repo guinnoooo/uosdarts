@@ -1,0 +1,334 @@
+// Trading cards: drawing the card faces, the card back and the packs.
+// Every card is drawn at 300 x 420 (Moments lies on its side at 420 x 300)
+// and scaled with --s, so the pack opening and the collection share one
+// set of designs. Styles are in css/cards.css.
+
+import { sb, esc } from './db.js';
+import { cardImage } from './card-images.js';
+
+export const LOGO = '/images/trading-cards/logo.png';
+const PACK_PHOTO = '/images/players/oli-graham.jpg';
+
+// Order for sorting and for revealing a pack, commonest first.
+export const KINDS = ['base', 'foil', 'holo', 'stage-winner', 'moments', 'legend', 'signature', 'one-of-one'];
+export const KIND_LABEL = {
+  base: 'Base', foil: 'Foil', holo: 'Holo', legend: 'Legend', moments: 'Moments',
+  'stage-winner': 'Stage Winner', signature: 'Signature', 'one-of-one': '1 of 1',
+};
+export const CHASE = ['legend', 'moments', 'stage-winner', 'signature', 'one-of-one'];
+export const rank = kind => KINDS.indexOf(kind);
+
+// ------------------------------------------------------------ stats
+
+// Career averages for the Base, Foil and Holo cards, by player slug.
+export async function loadStats() {
+  const { data, error } = await sb.rpc('player_averages');
+  if (error) return {};
+  const one = v => (v == null || v === '' || Number.isNaN(Number(v)) ? '–' : Number(v).toFixed(1));
+  return Object.fromEntries((data || []).map(r => [r.player_slug, {
+    avg: one(r.avg), f9: one(r.first9), co: r.dbl_pct || '–',
+  }]));
+}
+
+// ------------------------------------------------------------ pieces
+
+export function initials(name) {
+  const w = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (!w.length) return '?';
+  return ((w[0][0] || '') + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase();
+}
+
+const INITIALS_BG = {
+  base: 'linear-gradient(160deg, #3a414d, #1b1f26)',
+  foil: 'linear-gradient(160deg, #6b5420, #2a2010)',
+  holo: 'linear-gradient(160deg, #4b3d78, #1d2a44)',
+  signature: 'linear-gradient(160deg, #3d4048, #16171a)',
+  'one-of-one': 'linear-gradient(160deg, #4a3a14, #0c0a07)',
+  legend: 'linear-gradient(160deg, #f2efe8, #d9d4c8)',
+  moments: 'linear-gradient(160deg, #26344a, #0b0f16)',
+  'stage-winner': 'linear-gradient(160deg, #3a2a63, #0c0814)',
+};
+
+// The card's picture, or the player's initials when there isn't one.
+function photo(c, type, { style = '', size = 96, key = '' } = {}) {
+  const url = cardImage(c.player_slug, type, key);
+  if (url) return `<img class="tc-photo" src="${esc(url)}" alt="${esc(c.name)}" loading="lazy" decoding="async" style="${style}">`;
+  const ink = type === 'legend' ? 'color: #8a8478; text-shadow: none;' : '';
+  return `<div class="tc-initials" aria-label="${esc(c.name)}" style="font-size: ${size}px; background: ${INITIALS_BG[type] || INITIALS_BG.base}; ${ink}">${esc(initials(c.name))}</div>`;
+}
+
+const serialText = c => (c.serial && c.print_run ? `${String(c.serial).padStart(2, '0')} / ${c.print_run}` : c.print_run ? `/ ${c.print_run}` : '');
+
+function stats(st, { bg, label, value = '', border = '' }) {
+  const chip = (k, v) => `<div class="tc-chip" style="background: ${bg}; ${border}"><i style="color: ${label}">${k}</i><b style="${value}">${esc(v)}</b></div>`;
+  return `<div class="tc-stats" style="position: relative">${chip('AVG', st.avg)}${chip('F9', st.f9)}${chip('CHECKOUT', st.co)}</div>`;
+}
+
+// ------------------------------------------------------------ faces
+
+function baseFace(c, st) {
+  return `<div class="tc-face" style="border: 2px solid #d4a63a; background: linear-gradient(165deg, #1d222b 0%, #14171d 60%, #101217 100%)">
+    <div class="tc-col">
+      <div class="tc-name tc-emboss">${esc(c.name)}</div>
+      <div class="tc-pic" style="background: #22262e">${photo(c, 'base')}<div class="tc-recess" aria-hidden="true"></div></div>
+      ${stats(st, { bg: '#20252e', label: '#a7a39a' })}
+      <div class="tc-foot" style="color: #a7a39a"><span>UoS Darts · Series 1</span><span style="color: #d4a63a">BASE</span></div>
+    </div>
+  </div>`;
+}
+
+function foilFace(c, st) {
+  return `<div class="tc-face" style="padding: 5px; background: linear-gradient(135deg, #7a5a14 0%, #f6dc84 22%, #b8892c 42%, #fff3c4 58%, #a87a22 78%, #f2cf6b 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,0.6), inset 0 -2px 0 rgba(80,55,10,0.6)">
+    <div style="position: relative; width: 100%; height: 100%; border-radius: 12px; background: linear-gradient(160deg, #241c0c 0%, #15120b 55%, #2a2010 100%); padding: 8px; display: flex; flex-direction: column; gap: 8px; overflow: hidden; box-shadow: inset 0 3px 8px rgba(0,0,0,0.7)">
+      <div class="tc-glint" aria-hidden="true" style="position: absolute; top: -40%; left: 0; width: 70px; height: 180%; background: linear-gradient(90deg, rgba(255,243,196,0), rgba(255,243,196,0.35), rgba(255,243,196,0)); pointer-events: none"></div>
+      <div class="tc-name" style="position: relative; font-weight: 800; letter-spacing: 0.4px; color: #f6dc84; text-shadow: 0 1px 0 #fff3c4, 0 -1px 0 #3a2a0c, 0 2px 5px rgba(0,0,0,0.6)">${esc(c.name)}</div>
+      <div class="tc-pic" style="border: 1px solid #c9a24a; background: #22262e">${photo(c, 'foil', { style: 'filter: sepia(0.25) saturate(1.15) contrast(1.05)' })}<div class="tc-recess" aria-hidden="true"></div></div>
+      ${stats(st, { bg: 'linear-gradient(180deg, #3d2f12, #2a2010)', border: 'border: 1px solid #6e5520; padding: 5px 0;', label: '#d9c48a', value: 'color: #fff3c4' })}
+      <div class="tc-foot" style="position: relative; color: #d9c48a"><span>UoS Darts · Series 1</span><span style="color: #f6dc84; font-weight: 600">FOIL</span></div>
+    </div>
+  </div>`;
+}
+
+function holoFace(c, st) {
+  return `<div class="tc-face tc-holo-move" style="padding: 3px; background: linear-gradient(115deg, #ff6fd8, #7afcff, #fff57a, #8affa2, #b58cff, #ff6fd8); background-size: 200% 100%">
+    <div style="position: relative; width: 100%; height: 100%; border-radius: 13px; background: #14161d; padding: 9px; display: flex; flex-direction: column; gap: 8px; overflow: hidden">
+      <div class="tc-name tc-emboss">${esc(c.name)}</div>
+      <div class="tc-pic">${photo(c, 'holo')}
+        <div class="tc-holo-move" aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(115deg, rgba(255,111,216,0.55), rgba(122,252,255,0.5), rgba(255,245,122,0.5), rgba(138,255,162,0.5), rgba(181,140,255,0.55), rgba(255,111,216,0.55)); background-size: 200% 100%; mix-blend-mode: color-dodge; opacity: 0.55"></div>
+      </div>
+      ${stats(st, { bg: '#1f242c', label: '#b4b0c8' })}
+      <div class="tc-foot" style="color: #b4b0c8"><span>UoS Darts · Series 1</span><span style="color: #c9c4ff; font-weight: 600">HOLO</span></div>
+    </div>
+  </div>`;
+}
+
+function signatureFace(c) {
+  // The autograph shrinks for long names so it stays on the card.
+  const len = String(c.name).length;
+  const size = len > 16 ? 46 : len > 13 ? 54 : 62;
+  return `<div class="tc-face" style="background: #121316; padding: 20px 22px 18px; display: flex; flex-direction: column; box-shadow: inset 0 0 0 1px #555a63">
+    <div aria-hidden="true" style="position: absolute; inset: 0; background: repeating-radial-gradient(circle at 0% 100%, rgba(255,255,255,0.04) 0 1px, rgba(255,255,255,0) 1px 6px), repeating-radial-gradient(circle at 100% 0%, rgba(255,255,255,0.035) 0 1px, rgba(255,255,255,0) 1px 6px)"></div>
+    <div aria-hidden="true" style="position: absolute; inset: 9px; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(200,205,214,0.45)"></div>
+    <div style="position: relative; height: 192px; border-radius: 4px; overflow: hidden; flex: none">${photo(c, 'signature')}</div>
+    <div class="tc-silver" style="position: relative; height: 78px; flex: none; display: flex; align-items: center; justify-content: center; font-family: 'Herr Von Muellerhoff', cursive; font-size: ${size}px; line-height: 1; transform: rotate(-4deg); padding-left: 8px; white-space: nowrap">${esc(c.name)}</div>
+    <div aria-hidden="true" style="position: relative; flex: none; margin: 0 14px; border-top: 1px solid rgba(200,205,214,0.45)"></div>
+    <div class="tc-cond" style="position: relative; flex: none; margin-top: 12px; text-align: center; font-weight: 700; font-size: 18px; letter-spacing: 5px; color: #e6e9ee; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(c.name)}</div>
+    <div style="position: relative; flex: none; margin-top: auto; display: flex; justify-content: space-between; align-items: baseline">
+      <span style="font-size: 10px; letter-spacing: 2px; color: #9aa0aa; white-space: nowrap">AUTHENTIC SIGNATURE · SERIES 1</span>
+      <span class="tc-silver tc-cond" style="font-weight: 700; font-size: 17px; white-space: nowrap">${esc(serialText(c))}</span>
+    </div>
+  </div>`;
+}
+
+function legendFace(c) {
+  return `<div class="tc-face" style="background: #ffffff">
+    <div aria-hidden="true" style="position: absolute; inset: 10px; border-radius: 10px; box-shadow: inset 0 0 0 1px #c9b98a"></div>
+    <div class="tc-cond" style="position: absolute; left: 0; right: 0; top: 22px; text-align: center; font-weight: 600; font-size: 12px; letter-spacing: 6px; color: #9c8a5c">UoS DARTS · LEGENDS</div>
+    <div style="position: absolute; left: 20px; right: 20px; top: 44px; height: 256px; -webkit-mask-image: linear-gradient(180deg, #000 80%, rgba(0,0,0,0) 100%); mask-image: linear-gradient(180deg, #000 80%, rgba(0,0,0,0) 100%)">
+      ${photo(c, 'legend', { style: 'object-fit: contain; object-position: 50% 100%; filter: grayscale(1) contrast(1.1) drop-shadow(0 6px 10px rgba(0,0,0,0.18))' })}
+    </div>
+    <div class="tc-cond" style="position: absolute; left: 20px; right: 20px; top: 318px; text-align: center; font-weight: 800; font-size: 34px; letter-spacing: 3px; text-transform: uppercase; color: #1b1a17; line-height: 1">${esc(c.name)}</div>
+    <div style="position: absolute; left: 0; right: 0; bottom: 22px; display: flex; justify-content: center">
+      <span class="tc-gold tc-cond" style="font-weight: 800; font-size: 15px; letter-spacing: 8px; padding: 3px 8px 3px 16px; border: 1px solid #c9b98a; border-radius: 2px">LEGEND</span>
+    </div>
+  </div>`;
+}
+
+function stageFace(c) {
+  const i = c.info || {};
+  const star = '<svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z" fill="#a98af0"/></svg>';
+  return `<div class="tc-face" style="border: 2px solid #a98af0; background: #0c0814">
+    <div style="position: absolute; left: 0; right: 0; top: 0; height: 270px; overflow: hidden">
+      ${photo(c, 'stage-winner', { key: i.key || '', style: 'object-position: 50% 18%; filter: contrast(1.1) saturate(0.9)' })}
+      <div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(12,8,20,0.55) 0%, rgba(12,8,20,0) 30%, rgba(12,8,20,0) 55%, rgba(12,8,20,1) 100%)"></div>
+    </div>
+    <div style="position: absolute; left: 14px; right: 14px; top: 14px; display: flex; justify-content: space-between; align-items: center">
+      <span class="tc-sw" style="color: #ffffff; display: flex; align-items: center; gap: 6px">${star}STAGE WINNER</span>
+      <span class="tc-sw" style="color: #d9ccf5">${esc(String(i.event || '').toUpperCase())}</span>
+    </div>
+    <div class="tc-cond" style="position: absolute; left: 16px; right: 16px; top: 214px; font-weight: 800; font-size: 34px; line-height: 1; letter-spacing: 1px; text-transform: uppercase; text-shadow: 0 2px 8px rgba(0,0,0,0.8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(c.name)}</div>
+    <div style="position: absolute; left: 16px; right: 16px; top: 262px; display: flex; align-items: center; gap: 14px">
+      <div class="tc-cond" style="font-weight: 900; font-size: 64px; line-height: 1; color: #ffffff; text-shadow: 0 0 18px rgba(169,138,240,0.6)">${esc(i.score || '')}</div>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 11px; letter-spacing: 3px; color: #a98af0; font-weight: 600">BEAT</span>
+        <span class="tc-cond" style="font-weight: 700; font-size: 20px; line-height: 1.05">${esc(i.opponent || '')}</span>
+      </div>
+    </div>
+    <div style="position: absolute; left: 16px; right: 16px; bottom: 16px">
+      <div style="border-top: 1px solid rgba(169,138,240,0.35); padding-top: 10px; display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #b9aed0">
+        <span>${esc(i.event || '')}</span>
+        ${i.result ? `<span class="tc-cond" style="border: 1px solid rgba(169,138,240,0.6); border-radius: 3px; padding: 2px 7px; color: #e3d9fa; font-weight: 700; letter-spacing: 1px">${esc(String(i.result).toUpperCase().replace(/\bUOS\b/, 'UoS'))}</span>` : ''}
+      </div>
+    </div>
+  </div>`;
+}
+
+// Landscape, 420 x 300.
+function momentsFace(c) {
+  const i = c.info || {};
+  return `<div class="tc-face" style="border-radius: 14px; background: #0b0f16">
+    <div style="position: absolute; inset: 0">${photo(c, 'moments', { key: i.key || '', size: 120, style: 'filter: contrast(1.06) saturate(0.92)' })}</div>
+    <div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8,11,18,0.5) 0%, rgba(8,11,18,0) 24%, rgba(8,11,18,0) 48%, rgba(8,11,18,0.94) 100%)"></div>
+    <div aria-hidden="true" style="position: absolute; inset: 10px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.5)"></div>
+    <div class="tc-cond" style="position: absolute; left: 26px; top: 24px; font-weight: 600; font-size: 12px; letter-spacing: 6px; color: #ffffff">MOMENTS</div>
+    <div class="tc-cond" style="position: absolute; right: 26px; top: 22px; font-weight: 600; font-size: 15px; letter-spacing: 2px; color: #ffffff">${esc(serialText(c))}</div>
+    <div class="tc-cond" style="position: absolute; right: 26px; bottom: 26px; text-align: right; font-weight: 700; font-size: 18px; letter-spacing: 2px; text-transform: uppercase; color: #ffffff">${esc(c.name)}</div>
+    <div style="position: absolute; left: 26px; bottom: 24px; width: 240px; text-align: left">
+      <div class="tc-cond" style="font-weight: 800; font-size: 36px; line-height: 0.95; text-transform: uppercase; color: #ffffff">${esc(i.title || '')}</div>
+      ${i.sub ? `<div style="margin: 8px 0; width: 36px; border-top: 1px solid rgba(255,255,255,0.7)"></div><div style="font-size: 12px; color: #d3d9e3">${esc(i.sub)}</div>` : ''}
+    </div>
+  </div>`;
+}
+
+function oneOfOneFace(c, ctx) {
+  const corner = s => `<div class="tc-corner" aria-hidden="true" style="${s}"></div>`;
+  return `<div class="tc-face tc-foil-move" style="padding: 7px; background: linear-gradient(100deg, #6b5118, #f8e7b0, #a07c2c, #fff6dc, #7d6020, #f8e7b0, #6b5118); background-size: 300% 100%; box-shadow: inset 0 1px 0 rgba(255,255,255,0.8), inset 0 -2px 0 rgba(60,40,5,0.7)">
+    <div style="position: relative; width: 100%; height: 100%; border-radius: 10px; overflow: hidden; background: radial-gradient(ellipse at 50% 30%, #1c170e 0%, #070605 70%); box-shadow: inset 0 0 0 1px #3a2a08, inset 0 4px 12px rgba(0,0,0,0.9)">
+      ${corner('left: 10px; top: 10px; border-left-width: 2px; border-top-width: 2px')}
+      ${corner('right: 10px; top: 10px; border-right-width: 2px; border-top-width: 2px')}
+      ${corner('left: 10px; bottom: 10px; border-left-width: 2px; border-bottom-width: 2px')}
+      ${corner('right: 10px; bottom: 10px; border-right-width: 2px; border-bottom-width: 2px')}
+      <div style="position: absolute; left: 0; right: 0; top: 10px; display: flex; justify-content: center">
+        <img src="${LOGO}" alt="UoS Darts" style="width: 28px; filter: sepia(0.4) saturate(1.2) drop-shadow(0 1px 1px rgba(0,0,0,0.8))">
+      </div>
+      <div style="position: absolute; left: 22px; right: 22px; top: 52px; height: 186px; border-radius: 4px; overflow: hidden; box-shadow: 0 0 0 1px #e9cf86, 0 0 0 4px #070605, 0 0 0 5px rgba(233,207,134,0.6)">
+        ${photo(c, 'one-of-one', { style: 'filter: contrast(1.08) saturate(0.95)' })}
+      </div>
+      <div class="tc-gold tc-cond" style="position: absolute; left: 10px; right: 10px; top: 254px; text-align: center; font-weight: 800; font-size: 28px; letter-spacing: 4px; text-transform: uppercase; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(c.name)}</div>
+      <div style="position: absolute; left: 0; right: 0; top: 290px; display: flex; align-items: center; justify-content: center; gap: 12px">
+        <span style="width: 40px; border-top: 1px solid rgba(233,207,134,0.6)"></span>
+        <span class="tc-gold tc-cond" style="font-weight: 900; font-size: 46px; line-height: 1; letter-spacing: 2px">1/1</span>
+        <span style="width: 40px; border-top: 1px solid rgba(233,207,134,0.6)"></span>
+      </div>
+      <div class="tc-cond" style="position: absolute; left: 0; right: 0; top: 342px; text-align: center; font-weight: 600; font-size: 12px; letter-spacing: 9px; color: #cdb578">ONE OF ONE</div>
+      <div style="position: absolute; left: 38px; right: 38px; bottom: 16px; display: flex; justify-content: space-between; align-items: center">
+        <div class="tc-seal-spin" aria-hidden="true" style="width: 22px; height: 22px; border-radius: 50%; background: conic-gradient(#ff8ad8, #8afcff, #fff38a, #9dffb0, #b99bff, #ff8ad8); box-shadow: 0 0 0 1px rgba(255,255,255,0.6), 0 1px 3px rgba(0,0,0,0.8)"></div>
+        <span style="font-size: 11px; letter-spacing: 1px; color: #bfa35a">${ctx.owner ? `Pulled by ${esc(ctx.owner)}` : 'Series 1'}</span>
+      </div>
+    </div>
+  </div>`;
+}
+
+const NO_STATS = { avg: '–', f9: '–', co: '–' };
+
+// The face of a card: its markup, and whether it lies on its side.
+// ctx: { stats: { slug: {avg, f9, co} }, owner: 'username' }
+export function cardFace(c, ctx = {}) {
+  const st = (ctx.stats || {})[c.player_slug] || NO_STATS;
+  switch (c.kind) {
+    case 'foil': return { html: foilFace(c, st), land: false };
+    case 'holo': return { html: holoFace(c, st), land: false };
+    case 'signature': return { html: signatureFace(c), land: false };
+    case 'legend': return { html: legendFace(c), land: false };
+    case 'stage-winner': return { html: stageFace(c), land: false };
+    case 'moments': return { html: momentsFace(c), land: true };
+    case 'one-of-one': return { html: oneOfOneFace(c, ctx), land: false };
+    default: return { html: baseFace(c, st), land: false };
+  }
+}
+
+// A whole card at scale s.
+export function cardHTML(c, ctx, s = 1) {
+  const f = cardFace(c, ctx);
+  return `<div class="tc-card${f.land ? ' land' : ''}" style="--s: ${s}"><div class="tc-design">${f.html}</div></div>`;
+}
+
+// The face fitted into a 300 x 420 portrait box, with Moments turned on its
+// side, for the pile in the pack opening.
+export function portraitFace(c, ctx) {
+  const f = cardFace(c, ctx);
+  if (!f.land) return f.html;
+  return `<div style="position: absolute; left: 0; top: 0; width: 420px; height: 300px; transform: translateY(420px) rotate(-90deg); transform-origin: 0 0">${f.html}</div>`;
+}
+
+export function cardBack() {
+  return `<div class="tc-back"><div class="tc-back-in" aria-hidden="true">
+    <div style="position: absolute; inset: 0; background: repeating-linear-gradient(104deg, rgba(255,255,255,0) 0 22px, rgba(255,255,255,0.03) 23px, rgba(255,255,255,0) 26px)"></div>
+    <div style="position: absolute; left: -60px; top: 128px; width: 360px; height: 10px; transform: rotate(-16deg); background: linear-gradient(90deg, #9c7a2e, #f8e7b0, #b8892c, #fff3d0, #a07c2c); opacity: 0.85"></div>
+    <img src="${LOGO}" alt="" style="position: absolute; left: 50%; top: 92px; width: 104px; margin-left: -52px">
+    <div class="tc-cond" style="position: absolute; left: 0; right: 0; bottom: 22px; text-align: center; font-weight: 700; font-size: 11px; letter-spacing: 4px; color: #e8d08c">TRADING CARDS · SERIES 1</div>
+    <div style="position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0) 14%, rgba(255,255,255,0.06) 32%, rgba(0,0,0,0) 55%, rgba(0,0,0,0) 86%, rgba(0,0,0,0.35) 100%)"></div>
+  </div></div>`;
+}
+
+// ------------------------------------------------------------ packs
+
+export const PACKS = {
+  standard: {
+    label: 'Standard', count: 5, blurb: 'Five cards. Mostly Base, with the odd Foil or Holo.',
+    bg: 'linear-gradient(165deg, #4a505a 0%, #22262d 48%, #353a42 100%)',
+    stripe: 'linear-gradient(90deg, #9c7a2e, #f8e7b0, #b8892c, #fff3d0, #a07c2c)', stripeMove: false,
+    title: 'tc-gold', sub: '#c3c7cf', chip: 'border: 1px solid rgba(232,208,140,0.8); color: #e8d08c', line: 'Every player, every finish', lineInk: '#d4d7dd',
+    small: 'Contains 5 collectible cards of UoS Darts players.', smallInk: '#9aa0aa', seal: '#2c3037', crumple: 0.8, glint: 0.38,
+  },
+  premium: {
+    label: 'Premium', count: 5, blurb: 'Five cards, with a Holo or better in every pack.',
+    bg: 'linear-gradient(165deg, #2c2150 0%, #150e2a 48%, #241944 100%)',
+    stripe: 'linear-gradient(90deg, #ff6fd8, #7afcff, #fff57a, #8affa2, #b58cff, #ff6fd8)', stripeMove: true,
+    title: 'tc-foil tc-holo-move', sub: '#c9c0e8', chip: 'border: 1px solid rgba(255,255,255,0.7); color: #ffffff', line: 'Holo or better in every pack', lineInk: '#ddd6f5',
+    small: 'Contains 5 collectible cards of UoS Darts players.', smallInk: '#9d93c2', seal: '#1e1638', crumple: 0.75, glint: 0.32,
+  },
+  mythical: {
+    label: 'Mythical', count: 3, blurb: 'Three cards, one of them a Legend, Moments, Stage Winner, Signature or 1 of 1.',
+    bg: 'radial-gradient(ellipse at 60% 35%, #2a2214 0%, #0c0a07 60%, #050403 100%)',
+    stripe: '', stripeMove: false,
+    title: 'tc-gold', sub: '#bfae80', chip: 'border: 1px solid rgba(232,208,140,0.8); color: #e8d08c', line: 'One chase card in every pack', lineInk: '#d9cfb4',
+    small: 'Legend, Moments, Stage Winner, Signature or 1 of 1 guaranteed.', smallInk: '#8c7a4f', seal: '#17120a', crumple: 0.7, glint: 0.26,
+  },
+};
+
+// Shared SVG filters for the foil wrappers. Put once on the page.
+export const FILTER_DEFS = `<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs>
+  <filter id="tc-crumple" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.006 0.02" numOctaves="4" seed="7" result="t"></feTurbulence><feDiffuseLighting in="t" surfaceScale="4" diffuseConstant="1" lighting-color="#ffffff"><feDistantLight azimuth="225" elevation="48"></feDistantLight></feDiffuseLighting></filter>
+  <filter id="tc-glint" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.006 0.02" numOctaves="4" seed="7" result="t"></feTurbulence><feSpecularLighting in="t" surfaceScale="5" specularConstant="1.1" specularExponent="18" lighting-color="#ffffff"><feDistantLight azimuth="225" elevation="40"></feDistantLight></feSpecularLighting></filter>
+  <filter id="tc-spark" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.004 0.016" numOctaves="3" seed="11" result="t"></feTurbulence><feSpecularLighting in="t" surfaceScale="9" specularConstant="1.5" specularExponent="38" lighting-color="#ffffff"><feDistantLight azimuth="210" elevation="30"></feDistantLight></feSpecularLighting></filter>
+  <filter id="tc-grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3"></feTurbulence><feColorMatrix type="saturate" values="0"></feColorMatrix></filter>
+</defs></svg>`;
+
+function overlays(p) {
+  const ov = (filter, blend, op) => `<svg class="tc-ov" width="260" height="390" aria-hidden="true" style="mix-blend-mode: ${blend}; opacity: ${op}"><rect width="260" height="390" filter="url(#${filter})"></rect></svg>`;
+  return ov('tc-crumple', 'soft-light', p.crumple) + ov('tc-glint', 'screen', p.glint) + ov('tc-spark', 'screen', 0.55)
+    + '<div class="tc-reflect" aria-hidden="true"></div>' + ov('tc-grain', 'soft-light', 0.18);
+}
+
+const arrow = ink => `<svg width="10" height="8" viewBox="0 0 10 8" aria-hidden="true"><path d="M9 4H1M4 1L1 4l3 3" fill="none" stroke="${ink}" stroke-width="1.2"></path></svg>`;
+
+// The printed wrapper, 260 x 390. The top 32px is the crimped seal that
+// tears off.
+export function packArt(kind, { sheen = true } = {}) {
+  const p = PACKS[kind];
+  return `<div class="tc-art" style="background: ${p.bg}">
+    <img src="${PACK_PHOTO}" alt="" style="position: absolute; left: 50px; top: 48px; width: 220px; height: 280px; object-fit: cover; filter: grayscale(1) contrast(1.25) brightness(1.05); mix-blend-mode: luminosity; opacity: 0.7; -webkit-mask-image: linear-gradient(90deg, rgba(0,0,0,0) 0%, #000 35%), linear-gradient(180deg, #000 60%, rgba(0,0,0,0) 100%); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, rgba(0,0,0,0) 0%, #000 35%), linear-gradient(180deg, #000 60%, rgba(0,0,0,0) 100%); mask-composite: intersect">
+    ${p.stripe ? `<div class="${p.stripeMove ? 'tc-holo-move' : ''}" aria-hidden="true" style="position: absolute; left: -40px; top: 166px; width: 360px; height: ${p.stripeMove ? 14 : 8}px; transform: rotate(-16deg); background: ${p.stripe}; background-size: 200% 100%; opacity: ${p.stripeMove ? 0.55 : 0.8}"></div>` : ''}
+    <img class="tc-pack-logo" src="${LOGO}" alt="UoS Darts">
+    <div class="tc-pack-sub" style="color: ${p.sub}">TRADING CARDS · SERIES 1</div>
+    <div class="tc-pack-title ${p.title}">${p.label.toUpperCase()}</div>
+    <div class="tc-pack-info"><b style="${p.chip}">${p.count} CARDS</b><span style="font-size: 11px; color: ${p.lineInk}">${p.line}</span></div>
+    <div class="tc-pack-small" style="color: ${p.smallInk}">${p.small}</div>
+    <div class="tc-seal top" style="background-color: ${p.seal}"></div>
+    <div class="tc-seal bot" style="background-color: ${p.seal}"></div>
+    <div class="tc-pack-tear" style="color: ${p.sub}">${arrow(p.sub)}TEAR HERE</div>
+    <div class="tc-pillow" aria-hidden="true"></div>
+    ${overlays(p)}
+    ${sheen ? '<div class="tc-sheen" aria-hidden="true"></div>' : ''}
+  </div>`;
+}
+
+// The crimped outline of a sealed pack.
+export function packClip(w = 260, h = 390) {
+  const top = [], bot = [];
+  for (let x = 0; x <= w; x += 5) top.push(`${x}px ${(x / 5) % 2 ? 0 : 4}px`);
+  for (let x = w; x >= 0; x -= 5) bot.push(`${x}px ${h - ((x / 5) % 2 ? 0 : 4)}px`);
+  return `polygon(${top.concat(bot).join(', ')})`;
+}
+
+// A sealed pack with depth, for the shop.
+export function packHTML(kind) {
+  const clip = packClip();
+  const back = PACKS[kind].seal;
+  return `<div class="tc-pack" style="filter: drop-shadow(0 22px 22px rgba(0,0,0,0.6))">
+    <div style="position: absolute; inset: 0; clip-path: ${clip}; background: #000; transform: translate(3px, 4px)"></div>
+    <div style="position: absolute; inset: 0; clip-path: ${clip}; background: ${back}; transform: translate(1.5px, 2px)"></div>
+    <div style="position: absolute; inset: 0; clip-path: ${clip}">${packArt(kind)}</div>
+  </div>`;
+}
