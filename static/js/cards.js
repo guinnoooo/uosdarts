@@ -140,7 +140,7 @@ function legendFace(c) {
       <div aria-hidden="true" style="position: absolute; left: 40px; right: 40px; top: 298px; height: 1px; background: linear-gradient(90deg, rgba(201,162,74,0), #c9a24a, rgba(201,162,74,0))"></div>
       <div class="tc-cond" style="position: absolute; left: 12px; right: 12px; top: 306px; height: 40px; display: flex; align-items: center; justify-content: center; white-space: nowrap; font-weight: 800; font-size: ${size}px; letter-spacing: 2px; text-transform: uppercase; line-height: 1; ${gold} ${emboss}">${esc(c.name)}</div>
       <div style="position: absolute; left: 0; right: 0; bottom: 20px; display: flex; justify-content: center">
-        <span class="tc-cond" style="font-weight: 800; font-size: 14px; letter-spacing: 7px; padding: 4px 9px 4px 16px; border-radius: 3px; color: #3a2a08; background: linear-gradient(180deg, #f8e7b0 0%, #d9b45a 45%, #b8892c 100%); box-shadow: 0 1px 0 rgba(255,255,255,0.8) inset, 0 -1px 0 rgba(80,55,10,0.5) inset, 0 2px 4px rgba(120,88,24,0.35); text-shadow: 0 1px 0 rgba(255,245,210,0.7)">LEGEND</span>
+        <span class="tc-gold tc-cond" style="font-weight: 800; font-size: 15px; letter-spacing: 8px; padding: 3px 8px 3px 16px; border: 1px solid #c9b98a; border-radius: 2px">LEGEND</span>
       </div>
     </div>
   </div>`;
