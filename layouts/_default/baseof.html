@@ -31,7 +31,8 @@
       "{{ "js/share-card.js" | relURL }}": "{{ "js/share-card.js" | relURL }}?v={{ now.Unix }}",
       "{{ "js/intro-card.js" | relURL }}": "{{ "js/intro-card.js" | relURL }}?v={{ now.Unix }}",
       "{{ "js/markets.js" | relURL }}": "{{ "js/markets.js" | relURL }}?v={{ now.Unix }}",
-      "{{ "js/dartbot.js" | relURL }}": "{{ "js/dartbot.js" | relURL }}?v={{ now.Unix }}"
+      "{{ "js/dartbot.js" | relURL }}": "{{ "js/dartbot.js" | relURL }}?v={{ now.Unix }}",
+      "{{ "js/card-images.js" | relURL }}": "{{ "js/card-images.js" | relURL }}?v={{ now.Unix }}"
     }
   }
   </script>
@@ -39,7 +40,7 @@
   <link rel="stylesheet" href="{{ "css/main.css" | relURL }}?v={{ now.Unix }}">
   <link rel="stylesheet" href="{{ "css/app.css" | relURL }}?v={{ now.Unix }}">
 </head>
-<body>
+<body data-card-images="{{ partialCached "card-images-json.html" . }}">
   {{ partial "header.html" . }}
   <main class="site-main">
     {{ block "main" . }}{{ end }}
