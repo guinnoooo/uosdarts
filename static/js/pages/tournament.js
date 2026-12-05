@@ -366,7 +366,7 @@ function render() {
     ${t.champion ? `<div class="champ-banner"><b>${esc(t.champion.name)}</b> wins ${esc(t.name)}</div>` : ''}
     <div class="t-head">
       <h1>${esc(t.name)}</h1>
-      <p class="muted">${fmtDate(t.starts_at)} · ${S.entrants.length} players · ${t.start_score}
+      <p class="muted">${fmtDate(t.starts_at)} · ${S.entrants.length} ${t.is_doubles ? 'teams' : 'players'} · ${t.start_score}
         ${t.status === 'live' ? '<span class="badge live">Live</span>' : ''}</p>
       ${S.parent ? `<p class="muted small">For players knocked out of <a href="/tournament/?id=${S.parent.id}">${esc(S.parent.name)}</a> before the last 16.</p>` : ''}
       ${S.europa && S.t.status !== 'upcoming' ? `<p class="muted small">Out before the last 16? You're in <a href="/tournament/?id=${S.europa.id}">${esc(S.europa.name)}</a>.</p>` : ''}
