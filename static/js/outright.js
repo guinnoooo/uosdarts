@@ -12,6 +12,11 @@ import { standings, buildBracket } from './fixtures.js';
 
 const RUNS = 3000;
 
+// Cautious prices for small samples (see the end of outrightOdds).
+const SURE_DARTS = 600;      // real darts on the site for a full-confidence price
+const UNSURE_STRETCH = 0.8;  // with no darts, the chance is raised by up to 80%
+const UNSURE_FLOOR = 0.008;  // and never priced longer than about 80/1
+
 // The run-throughs use a seeded random number generator, so the same
 // tournament state always gives the same prices: on the page and in the
 // place-bet edge function, which prices outright bets the same way.
@@ -208,11 +213,22 @@ export function outrightOdds({ figures, oom, t, entrants, matches }) {
   }
   for (const pid of alive) if (!wins.has(pid)) wins.set(pid, 0);
 
+  // Prices are cautious for anyone the site hasn't seen much of. Below
+  // SURE_DARTS real darts their chance is raised before pricing (up to
+  // UNSURE_STRETCH times at none) and given a floor (UNSURE_FLOOR at none),
+  // so an unknown player is never priced long. Anyone with no darts on the
+  // site and no provisional average isn't priced at all until they've played.
   return [...wins.entries()]
     .map(([id, w]) => {
       const f = fig.get(id);
-      const thin = (Number(f?.career?.darts) || 0) < MODEL.thinDarts && f?.prov == null;
-      return { id, name: players.get(id)?.name ?? f?.name ?? '?', p: w / RUNS, thin, cap: f?.cap ?? null };
+      const darts = Number(f?.career?.darts) || 0;
+      if (darts === 0 && f?.prov == null && !(Number(f?.played) > 0)) return null;
+      const thin = darts < MODEL.thinDarts && f?.prov == null;
+      const raw = w / RUNS;
+      const unsure = Math.max(0, 1 - darts / SURE_DARTS);
+      const p = Math.min(0.95, Math.max(raw * (1 + UNSURE_STRETCH * unsure), UNSURE_FLOOR * unsure));
+      return { id, name: players.get(id)?.name ?? f?.name ?? '?', p, raw, thin, cap: f?.cap ?? null };
     })
+    .filter(Boolean)
     .sort((a, b) => b.p - a.p);
 }
