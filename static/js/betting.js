@@ -168,13 +168,14 @@ export function betCard(b, { context = null } = {}) {
     : st === 'void' || st === 'cancelled' ? ['Returned', b.stake]
     : st === 'lost' ? ['Returns', 0]
     : ['To return', b.returns];
-  const boostWas = b.kind === 'boost' ? String(b.market ?? '').match(/\(was (.+)\)/)?.[1] ?? null : null;
-  const ctx = b.kind === 'acca' ? 'GuinnessBet acca' : b.kind === 'boost' ? 'GuinnessBet superboost' : context ?? ([b.market, b.tournament && !String(b.market ?? '').includes(b.tournament) ? b.tournament : null].filter(Boolean).join(' · ')
+  const wom = b.kind === 'boost' && String(b.market ?? '').startsWith('#WhatOddsMikey');
+  const boostWas = b.kind === 'boost' && !wom ? String(b.market ?? '').match(/\(was (.+)\)/)?.[1] ?? null : null;
+  const ctx = b.kind === 'acca' ? 'GuinnessBet acca' : wom ? 'GuinnessBet #WhatOddsMikey' : b.kind === 'boost' ? 'GuinnessBet superboost' : context ?? ([b.market, b.tournament && !String(b.market ?? '').includes(b.tournament) ? b.tournament : null].filter(Boolean).join(' · ')
     || document.title.split(' · ')[0].trim());
   const shareable = b.status === 'won' || b.status === 'cashed_out';
   const shareData = shareable ? esc(JSON.stringify({ selection: b.kind === 'acca' ? `${b.legs?.length ?? ''}-fold acca` : b.selection,
-    market: b.kind === 'acca' ? null : b.kind === 'boost' ? 'Superboost' : ctx, price: b.price, stake: b.stake, paid: b.payout,
-    boost: b.kind === 'boost', was: boostWas, cashedOut: b.status === 'cashed_out', legs: b.kind === 'acca' ? (b.legs ?? []).map(l => ({ label: l.label, title: l.title, price: l.price })) : null })) : '';
+    market: b.kind === 'acca' ? null : wom ? '#WhatOddsMikey' : b.kind === 'boost' ? 'Superboost' : ctx, price: b.price, stake: b.stake, paid: b.payout,
+    boost: b.kind === 'boost' && !wom, was: boostWas, cashedOut: b.status === 'cashed_out', legs: b.kind === 'acca' ? (b.legs ?? []).map(l => ({ label: l.label, title: l.title, price: l.price })) : null })) : '';
   const actions = [cancelButton(b), shareable ? `<button class="link" data-sharebet="${shareData}">Share</button>` : ''].filter(Boolean).join(' ');
   return `<article class="betcard betcard-${esc(st)}">
     <header class="betcard-top">
