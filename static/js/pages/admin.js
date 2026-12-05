@@ -453,6 +453,7 @@ function manageSection() {
           ${['upcoming', 'live', 'complete', 'cancelled'].map(x =>
             `<option ${t.status === x ? 'selected' : ''}>${x}</option>`).join('')}
         </select></label>
+      ${hasFixtures ? '' : `<label class="check"><input type="checkbox" data-doubles ${t.is_doubles ? 'checked' : ''}> Doubles</label>`}
       <a href="/tournament/?id=${t.id}" target="_blank">Open public page</a>
     </div>
 
@@ -1676,6 +1677,19 @@ app.addEventListener('change', async e => {
     syncFormatFields(e.target.closest('form'));
   } else if (e.target.matches('#adv-manage [data-legs]')) {
     S.editLegs = legsFrom('adv-manage');
+  } else if (e.target.matches('[data-doubles]')) {
+    // Only before the draw. Doubles can't count for the order of merit, and
+    // a doubles event's entrants are teams, so switching back clears them.
+    const t = S.sel, on = e.target.checked;
+    if (on && t.is_pc) { e.target.checked = false; toast('A PC can\'t be a doubles event'); return; }
+    if (on && (t.counts_for_oom || t.is_major) && !confirm('Doubles events don\'t count for the order of merit. Turn that off and make this doubles?')) { e.target.checked = false; return; }
+    if (!on && S.entrants.length && !confirm('Switch back to singles? The teams entered so far will be cleared.')) { e.target.checked = true; return; }
+    await run(async () => {
+      if (!on && S.entrants.length) check(await sb.from('tournament_players').delete().eq('tournament_id', t.id));
+      check(await sb.from('tournaments').update(on ? { is_doubles: true, counts_for_oom: false, is_major: false } : { is_doubles: false }).eq('id', t.id));
+      S.picked = null;
+      S.teams = null;
+    }, on ? 'Now a doubles event' : 'Now a singles event');
   } else if (e.target.matches('[data-status]')) {
     await run(async () => check(await sb.from('tournaments').update({ status: e.target.value }).eq('id', S.sel.id)));
   } else if (e.target.matches('[data-move]')) {
