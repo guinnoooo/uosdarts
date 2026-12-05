@@ -449,23 +449,26 @@ function fantasyScoringPanel() {
 // Superboosts: hand-priced bets at better odds, shown first in their comp on
 // the Odds page as "was 4/1, now 6/1". Optional max stake per person.
 const BOOST_STATUS = { draft: 'Draft (hidden)', open: 'Open', closed: 'Closed' };
-function boostForm(b) {
+// #WhatOddsMikey bets use the same form without the old price, and show on
+// the Odds page as ordinary bets.
+function boostForm(b, kind = b?.kind ?? 'boost') {
   const id = b?.id ?? 'new';
+  const wom = kind === 'request';
   const settled = b?.status === 'settled';
   const comps = (S.comps ?? []).concat(b?.tournament_id && !(S.comps ?? []).some(c => c.id === b.tournament_id) ? [{ id: b.tournament_id, name: b.tournament }] : []);
-  return `<div class="fut-market boost-admin" data-bx="${id}">
+  return `<div class="fut-market boost-admin" data-bx="${id}" data-bx-kind="${kind}">
     ${b ? `<h3>${esc(b.title)}${settled ? ` <span class="muted small">settled ${esc(b.result)}</span>` : ''}</h3>` : ''}
     <div class="new-player-grid">
       <label>Tournament <select data-bx-comp><option value=""${b?.tournament_id ? '' : ' selected'} disabled>Pick one</option>${comps.map(c => `<option value="${c.id}"${c.id === b?.tournament_id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
-      <label>Was <input type="text" data-bx-was value="${esc(b?.was_price ?? '')}" placeholder="e.g. 4/1"></label>
-      <label>Now <input type="text" data-bx-price value="${esc(b?.price ?? '')}" placeholder="e.g. 6/1"></label>
+      ${wom ? '' : `<label>Was <input type="text" data-bx-was value="${esc(b?.was_price ?? '')}" placeholder="e.g. 4/1"></label>`}
+      <label>${wom ? 'Price' : 'Now'} <input type="text" data-bx-price value="${esc(b?.price ?? '')}" placeholder="e.g. 6/1"></label>
       <label>Max stake <input type="number" min="10" step="10" data-bx-max value="${b?.max_stake ?? ''}" placeholder="No limit"></label>
       <label>Status <select data-bx-status${settled ? ' disabled' : ''}>${Object.entries(BOOST_STATUS).map(([k, v]) => `<option value="${k}"${(b?.status ?? 'draft') === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
     </div>
     <label>What it is <input type="text" data-bx-title value="${esc(b?.title ?? '')}" placeholder="e.g. Mikey Guinness to win PC 10 and hit a 180"></label>
     <label>Small print <input type="text" data-bx-detail value="${esc(b?.detail ?? '')}" placeholder="Optional, e.g. Both must happen"></label>
     <div class="row">
-      <button class="primary" data-bxsave>${b ? 'Save' : 'Add superboost'}</button>
+      <button class="primary" data-bxsave>${b ? 'Save' : wom ? 'Add bet' : 'Add superboost'}</button>
       ${b ? `<span class="muted small">${b.bets} bet${b.bets === 1 ? '' : 's'} · ${fmtN(b.staked)} staked · ${fmtN(b.liability)} to pay if it wins</span>` : ''}
     </div>
     ${b ? `<div class="row">
@@ -476,13 +479,23 @@ function boostForm(b) {
   </div>`;
 }
 function boostsPanel() {
-  const list = S.boosts ?? [];
+  const list = (S.boosts ?? []).filter(b => b.kind !== 'request');
   return `<section class="panel futures-admin">
     <h2 data-fold="Superboosts">Superboosts${list.filter(b => b.status === 'open').length ? ` <span class="fut-pending">${list.filter(b => b.status === 'open').length} open</span>` : ''}</h2>
     <p class="muted small">Singles only. Closes when the tournament's first match starts.</p>
     <h3>New superboost</h3>
-    ${boostForm(null)}
-    ${list.map(boostForm).join('')}
+    ${boostForm(null, 'boost')}
+    ${list.map(b => boostForm(b)).join('')}
+  </section>`;
+}
+function womPanel() {
+  const list = (S.boosts ?? []).filter(b => b.kind === 'request');
+  return `<section class="panel futures-admin">
+    <h2 data-fold="#WhatOddsMikey">#WhatOddsMikey${list.filter(b => b.status === 'open').length ? ` <span class="fut-pending">${list.filter(b => b.status === 'open').length} open</span>` : ''}</h2>
+    <p class="muted small">Works like a superboost, but shows on the Odds page as an ordinary bet with just its price. Singles only. Closes when the tournament's first match starts.</p>
+    <h3>New bet</h3>
+    ${boostForm(null, 'request')}
+    ${list.map(b => boostForm(b)).join('')}
   </section>`;
 }
 
@@ -749,7 +762,7 @@ app.addEventListener('toggle', e => {
 }, true);
 const TABS = [
   { key: 'players', label: 'Players', panels: () => [playersPanel, playerPanel, accountsPanel, adminsPanel] },
-  { key: 'betting', label: 'Betting', panels: () => [futuresPanel, boostsPanel, outrightPanel, allBetsPanel],
+  { key: 'betting', label: 'Betting', panels: () => [futuresPanel, boostsPanel, womPanel, outrightPanel, allBetsPanel],
     todo: () => (S.futures ?? []).reduce((t, m) => t + m.selections.filter(x => x.proposed).length, 0) },
   { key: 'fantasy', label: 'Fantasy', panels: () => [fantasyTeamsPanel, fantasyPanel, fantasyScoringPanel] },
   { key: 'friendlies', label: 'Friendlies', panels: () => [reviewPanel, friendlyPanel, hubPanel],
@@ -1150,10 +1163,18 @@ async function boostsClick(el) {
   const q = sel => box.querySelector(sel);
   const id = box.dataset.bx === 'new' ? null : Number(box.dataset.bx);
   const b = S.boosts.find(x => x.id === id);
+  const wom = box.dataset.bxKind === 'request';
   if (el.dataset.bxsave != null) {
     const status = q('[data-bx-status]').value;
-    if (status === 'open' && b?.status !== 'open' && !confirm('Open this superboost for betting?')) return true;
+    if (status === 'open' && b?.status !== 'open' && !confirm(wom ? 'Open this bet for betting?' : 'Open this superboost for betting?')) return true;
     const max = q('[data-bx-max]').value.trim();
+    if (wom) {
+      await run(async () => check(await sb.rpc('super_wom_save', {
+        p_id: id, p_tournament: q('[data-bx-comp]').value || null, p_title: q('[data-bx-title]').value, p_detail: q('[data-bx-detail]').value,
+        p_price: q('[data-bx-price]').value, p_max: max ? Number(max) : null, p_status: status,
+      })), id ? 'Bet saved' : 'Bet added');
+      return true;
+    }
     await run(async () => check(await sb.rpc('super_boost_save', {
       p_id: id, p_tournament: q('[data-bx-comp]').value || null, p_title: q('[data-bx-title]').value, p_detail: q('[data-bx-detail]').value,
       p_was: q('[data-bx-was]').value, p_price: q('[data-bx-price]').value, p_max: max ? Number(max) : null,
@@ -1169,7 +1190,7 @@ async function boostsClick(el) {
     return true;
   }
   if (el.dataset.bxdel != null) {
-    if (!confirm('Delete this superboost? Nobody has bet on it.')) return true;
+    if (!confirm(`Delete this ${wom ? 'bet' : 'superboost'}? Nobody has bet on it.`)) return true;
     await run(async () => check(await sb.rpc('super_boost_delete', { p_id: id })), 'Deleted');
     return true;
   }
