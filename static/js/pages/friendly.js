@@ -12,7 +12,7 @@ const rememberPw = v => { try { localStorage.setItem(PW_KEY, v); } catch { /* pr
 async function init() {
   const [{ data: enabled, error }, players] = await Promise.all([
     sb.rpc('friendlies_enabled'),
-    sb.from('players').select('name').order('name'),
+    sb.from('players').select('name').eq('is_team', false).order('name'),
   ]);
   if (error) throw error;
   if (!enabled) {

@@ -1718,3 +1718,8 @@ body.theme-villain button.primary, body.theme-villain .button-link.primary { col
 /* A provisional draw, waiting for Redraw or Start event. */
 .provisional-draw { border: 1px dashed var(--accent); border-radius: var(--r); padding: .7rem .8rem; background: rgba(201, 169, 97, .06); flex-wrap: wrap; }
 .provisional-draw span { flex: 1 1 260px; }
+
+/* Doubles: the checkbox rows on the create form and the entrant list. */
+.grid-form label.check, .picked-row label.picked-name { display: flex; flex-direction: row; align-items: center; gap: .5rem; }
+.grid-form label.check input, .picked-row label.picked-name input { width: auto; flex: none; }
+.picked.teams { grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); }
