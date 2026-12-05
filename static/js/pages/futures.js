@@ -158,4 +158,27 @@ app.addEventListener('click', async e => {
   await slipEvent(e, ctx);
 });
 
+// A market whose closing time passes while the page is open closes there and
+// then, and a price for it comes off the slip, so nobody is offered a bet the
+// database would turn down.
+function expire() {
+  let changed = false;
+  for (const m of S.markets) {
+    if (m.open && m.closes_at && new Date(m.closes_at) <= new Date()) {
+      m.open = false;
+      if (m.status === 'open') m.status = 'closed';
+      if (S.slip?.market === m.id) S.slip = null;
+      changed = true;
+    }
+  }
+  if (changed) render();
+}
+setInterval(expire, 15000);
+
+// Back on the page after a while: fetch the markets again.
+let last = Date.now();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && Date.now() - last > 60000) { last = Date.now(); load().then(render, () => {}); }
+});
+
 load().then(render, err => { app.innerHTML = `<p class="error">${esc(err.message)}</p>`; });

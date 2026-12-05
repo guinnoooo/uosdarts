@@ -200,5 +200,16 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && Date.now() - last > 60000) { last = Date.now(); S.markets.clear(); load(); }
 });
 
+// A superboost whose closing time passes while the page is open comes off
+// the board, and off the slip.
+setInterval(() => {
+  const now = new Date();
+  const left = S.boosts.filter(b => !b.closes_at || new Date(b.closes_at) > now);
+  if (left.length === S.boosts.length) return;
+  if (S.slip?.boost_id && !left.some(b => b.id === S.slip.boost_id)) S.slip = null;
+  S.boosts = left;
+  render();
+}, 15000);
+
 render();
 load();
