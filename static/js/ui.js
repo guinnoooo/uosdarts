@@ -1,10 +1,14 @@
 import { sb, esc, matchLabel, hasPlayers, winnerSide } from './db.js';
 
-// Order of merit seeds (top 32 on the main order of merit), shown after
-// names on match cards, brackets and the match page. Fetched once per page.
+// Order of merit seeds (top 32 on the main order of merit) used to show after
+// names on match cards, brackets and the match page. They're hidden for now:
+// set SHOW_SEEDS to true to bring them back. Seeding the draw itself is
+// unchanged.
+const SHOW_SEEDS = false;
 let seeds = new Map();
 let seedsLoading = null;
 export function loadSeeds() {
+  if (!SHOW_SEEDS) return Promise.resolve();
   seedsLoading ??= sb.rpc('oom_seeds').then(({ data }) => {
     seeds = new Map((data ?? []).map(r => [r.player_id, r.seed]));
   }, () => {});
