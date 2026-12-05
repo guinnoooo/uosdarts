@@ -74,7 +74,7 @@ async function loadInner() {
   // head-to-head. Fetched once; it doesn't change while the match waits.
   // UDUK / Franny games waiting for players: the OoM list to pick from.
   if (S.match.tournament?.kind && S.match.status === 'pending' && !S.oomPlayers) {
-    S.oomPlayers = (await sb.from('players').select('id,name').order('name')).data ?? [];
+    S.oomPlayers = (await sb.from('players').select('id,name').eq('is_team', false).order('name')).data ?? [];
   }
   // A finished match's win probability chart uses what the model knew when
   // the match started, saved as it went live, so it never changes afterwards.
