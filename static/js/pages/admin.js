@@ -282,6 +282,7 @@ function newTournamentSection() {
           <option value="groups">Round robin</option>
         </select></label>
       <p class="muted small fmt-help" style="grid-column:1/-1">${FORMAT_HELP.knockout}</p>
+      <label class="check" style="grid-column:1/-1"><input type="checkbox" name="is_doubles"> Doubles: players enter in pairs (doesn't count for the order of merit or anyone's own stats)</label>
       <label>Starting score <input name="start_score" type="number" value="501" min="101" step="100"></label>
       <label class="groups-only" hidden>Number of groups <input name="group_count" type="number" value="2" min="1"></label>
       <label class="groups-only ko-groups" hidden>Qualifiers per group <input name="advance_per_group" type="number" value="2" min="1"></label>
@@ -442,10 +443,10 @@ function manageSection() {
   const canDrawKo = t.format === 'groups_knockout' && groupMatches.length > 0 &&
     groupMatches.every(m => m.status === 'complete') && koMatches.length === 0;
   // Starts empty: players are added by name rather than unticked from everyone.
-  const picked = S.picked ?? S.entrants.map(e => ({ player_id: e.player_id, seed: e.seed }));
+  const picked = currentPicked();
 
   return `<section class="panel manage">
-    <h2>${esc(t.name)}${t.is_pc && !/^PC \d+$/.test(t.name) ? ` <span class="tag">PC ${t.pc_number ?? '–'}</span>` : ''}</h2>
+    <h2>${esc(t.name)}${t.is_pc && !/^PC \d+$/.test(t.name) ? ` <span class="tag">PC ${t.pc_number ?? '–'}</span>` : ''}${t.is_doubles ? ' <span class="tag">Doubles</span>' : ''}</h2>
     <div class="row">
       <label>Status
         <select data-status>
@@ -467,21 +468,21 @@ function manageSection() {
     ${hasFixtures ? '' : `
       <div class="entrant-box">
         <div class="entrant-head">
-          <b>Players in this tournament</b><span class="count">${picked.length}</span>
+          <b>Players in this tournament</b><span class="count">${picked.length}${t.is_doubles ? ` · ${(S.teams ?? []).length} teams` : ''}</span>
         </div>
         <div class="entrant-body">
           ${S.newPlayer ? newPlayerForm() : `<div class="player-add">
             <input type="text" id="player-search" list="player-options" autocomplete="off"
                    placeholder="Type a name, then press Enter">
             <datalist id="player-options">
-              ${S.players.filter(p => !picked.some(x => x.player_id === p.id))
+              ${S.players.filter(p => !p.is_team && !picked.some(x => x.player_id === p.id))
                 .map(p => `<option value="${esc(p.name)}"></option>`).join('')}
             </datalist>
             <button data-act="add-entrant" class="primary">Add</button>
           </div>
           <p class="muted small">A new name creates a new profile.</p>`}
 
-          ${picked.length ? `<div class="picked">${picked.map(e => {
+          ${t.is_doubles ? doublesPicked(picked) : picked.length ? `<div class="picked">${picked.map(e => {
             const pl = S.players.find(x => x.id === e.player_id);
             return `<div class="picked-row">
               <span class="picked-name">${esc(pl?.name ?? 'Unknown')}</span>
@@ -491,7 +492,7 @@ function manageSection() {
           }).join('')}</div>` : '<p class="muted">No players added yet.</p>'}
 
           <div class="row">
-            <span class="muted small">Seeds are optional; 1 is the top seed, anyone without one is drawn at random.</span>
+            <span class="muted small">${t.is_doubles ? 'Team seeds are optional; 1 is the top seed, any team without one is drawn at random.' : 'Seeds are optional; 1 is the top seed, anyone without one is drawn at random.'}</span>
             <button data-act="save-entrants">Save selection</button>
           </div>
         </div>
@@ -944,6 +945,7 @@ function accountsSection() {
 
 // Reads the tick boxes on screen. If the panel isn't rendered, everyone plays.
 async function saveEntrants(t) {
+  if (t.is_doubles) return saveDoubles(t);
   syncSeeds();
   const rows = (S.picked ?? S.entrants.map(e => ({ player_id: e.player_id, seed: e.seed })))
     .map(e => ({ tournament_id: t.id, player_id: e.player_id, seed: e.seed ?? null }));
@@ -962,8 +964,91 @@ function syncSeeds() {
 }
 
 function currentPicked() {
-  if (!S.picked) S.picked = S.entrants.map(e => ({ player_id: e.player_id, seed: e.seed }));
+  if (!S.picked) {
+    if (S.sel?.is_doubles) {
+      // Saved entrants of a doubles event are teams: split them back into
+      // their two players, keeping the pairs.
+      S.teams = S.entrants.map(e => {
+        const team = S.players.find(x => x.id === e.player_id);
+        return team?.team_members?.length === 2 ? { a: team.team_members[0], b: team.team_members[1], seed: e.seed } : null;
+      }).filter(Boolean);
+      S.picked = S.teams.flatMap(x => [{ player_id: x.a, seed: null }, { player_id: x.b, seed: null }]);
+    } else {
+      S.picked = S.entrants.map(e => ({ player_id: e.player_id, seed: e.seed }));
+    }
+  }
+  S.teams ??= [];
   return S.picked;
+}
+
+// ---------------------------------------------------------------- doubles
+
+const nameOf = id => S.players.find(p => p.id === id)?.name ?? 'Unknown';
+const pairedIds = () => new Set((S.teams ?? []).flatMap(x => [x.a, x.b]));
+
+// The doubles entrant list: the teams made so far, then everyone not in a
+// team yet, with tick boxes to pair two of them up.
+function doublesPicked(picked) {
+  const paired = pairedIds();
+  const loose = picked.filter(e => !paired.has(e.player_id));
+  return `${S.teams.length ? `<div class="picked teams">${S.teams.map((x, i) => `<div class="picked-row">
+      <span class="picked-name">${esc(nameOf(x.a))} &amp; ${esc(nameOf(x.b))}</span>
+      <input type="number" min="1" placeholder="seed" data-tseed="${i}" value="${x.seed ?? ''}">
+      <button data-unteam="${i}" title="Split this team">Split</button>
+    </div>`).join('')}</div>` : ''}
+    ${loose.length ? `<p class="muted small">Not in a team yet${loose.length > 1 ? ': tick two to pair them, or pair the rest at random' : ''}.</p>
+      <div class="picked">${loose.map(e => `<div class="picked-row">
+        <label class="picked-name"><input type="checkbox" data-pairpick="${e.player_id}"> ${esc(nameOf(e.player_id))}</label>
+        <button data-drop="${e.player_id}" title="Remove">&times;</button>
+      </div>`).join('')}</div>
+      <div class="row">
+        <button data-act="pair-ticked">Pair the two ticked</button>
+        <button data-act="pair-random">Pair the rest at random</button>
+      </div>` : picked.length ? '' : '<p class="muted">No players added yet.</p>'}`;
+}
+
+function syncTeamSeeds() {
+  app.querySelectorAll('[data-tseed]').forEach(i => {
+    const x = S.teams?.[Number(i.dataset.tseed)];
+    if (x) x.seed = parseInt(i.value, 10) || null;
+  });
+}
+
+function pairTicked() {
+  syncTeamSeeds();
+  const ids = [...app.querySelectorAll('[data-pairpick]:checked')].map(i => i.dataset.pairpick);
+  if (ids.length !== 2) { toast('Tick exactly two players to pair'); return; }
+  S.teams.push({ a: ids[0], b: ids[1], seed: null });
+  render();
+}
+
+function pairRandom() {
+  syncTeamSeeds();
+  const paired = pairedIds();
+  const loose = currentPicked().map(e => e.player_id).filter(id => !paired.has(id))
+    .map(id => [Math.random(), id]).sort((a, b) => a[0] - b[0]).map(([, id]) => id);
+  for (let i = 0; i + 1 < loose.length; i += 2) S.teams.push({ a: loose[i], b: loose[i + 1], seed: null });
+  if (loose.length % 2) toast(`${nameOf(loose[loose.length - 1])} is left over: add one more player or remove them`);
+  render();
+}
+
+// Saves a doubles event's entrants: each pair becomes (or reuses) its team,
+// and the teams are what's drawn.
+async function saveDoubles(t) {
+  syncTeamSeeds();
+  const paired = pairedIds();
+  const loose = currentPicked().filter(e => !paired.has(e.player_id));
+  if (loose.length) throw new Error(`${loose.map(e => nameOf(e.player_id)).join(', ')} ${loose.length === 1 ? 'isn\'t' : 'aren\'t'} in a team yet`);
+  if (S.teams.length < 2) throw new Error('Make at least 2 teams');
+  const rows = [];
+  for (const x of S.teams) {
+    const id = check(await sb.rpc('admin_make_team', { p_a: x.a, p_b: x.b }));
+    rows.push({ tournament_id: t.id, player_id: id, seed: x.seed ?? null });
+  }
+  check(await sb.from('tournament_players').delete().eq('tournament_id', t.id));
+  check(await sb.from('tournament_players').insert(rows));
+  // The new teams are players now, so load them before anything draws.
+  S.players = check(await sb.from('players').select('*').order('name'));
 }
 
 // Adds whoever is typed in the search box, creating the player if the name
@@ -1173,6 +1258,8 @@ app.addEventListener('submit', async e => {
         group_legs_to_win: Number(data.group_legs_to_win),
         knockout_legs_to_win: Number(data.knockout_legs_to_win),
         ...createFlags(),
+        // Doubles never counts for the order of merit (the database insists).
+        ...(data.is_doubles ? { is_doubles: true, counts_for_oom: false, is_major: false } : {}),
       }).select().single());
       if (data.scoring_password?.trim()) {
         check(await sb.rpc('admin_set_scoring_password', {
@@ -1199,6 +1286,7 @@ app.addEventListener('click', async e => {
   if (el.dataset.manage) {
     S.sel = S.tournaments.find(x => x.id === el.dataset.manage);
     S.picked = null;   // rebuilt from whatever that tournament already has
+    S.teams = null;
     await refresh();
     window.scrollTo(0, 0);
     return;
@@ -1238,6 +1326,13 @@ app.addEventListener('click', async e => {
   if (el.dataset.drop) {
     syncSeeds();
     S.picked = currentPicked().filter(e => e.player_id !== el.dataset.drop);
+    S.teams = (S.teams ?? []).filter(x => x.a !== el.dataset.drop && x.b !== el.dataset.drop);
+    render();
+    return;
+  }
+  if (el.dataset.unteam != null) {
+    syncTeamSeeds();
+    S.teams.splice(Number(el.dataset.unteam), 1);
     render();
     return;
   }
@@ -1324,6 +1419,12 @@ app.addEventListener('click', async e => {
     }
     case 'add-entrant':
       await run(addEntrant);
+      break;
+    case 'pair-ticked':
+      pairTicked();
+      break;
+    case 'pair-random':
+      pairRandom();
       break;
     case 'save-entrants':
       await run(() => saveEntrants(t), 'Selection saved');

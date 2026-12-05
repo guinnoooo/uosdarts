@@ -25,7 +25,7 @@ async function init() {
   const [{ data: enabled, error }, list, names, prev] = await Promise.all([
     sb.rpc('friendlies_enabled'),
     sb.rpc('dartbot_players'),
-    sb.from('players').select('name').order('name'),
+    sb.from('players').select('name').eq('is_team', false).order('name'),
     again ? sb.from('matches').select('p1_name, legs_to_win, sets_to_win, start_score, tournament:tournaments(bot_ids)').eq('id', again).maybeSingle() : null,
   ]);
   if (error) throw error;
