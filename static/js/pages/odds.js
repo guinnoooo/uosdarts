@@ -44,18 +44,28 @@ function groups() {
   return [...out.values()].sort((a, b) => (a.starts ? new Date(a.starts) : Infinity) - (b.starts ? new Date(b.starts) : Infinity));
 }
 
+// How many superboosts and #WhatOddsMikey bets an event has, for its header.
+function boostCount(g) {
+  const n = g.boosts.filter(b => b.kind !== 'request').length, w = g.boosts.length - n;
+  return [n ? `${n} superboost${n === 1 ? '' : 's'}` : '', w ? `${w} #WhatOddsMikey` : ''].filter(Boolean).join(' · ');
+}
+
 // Superboosts: first in their comp. The old price struck through, the
-// boosted one to tap. A single bet, not part of an acca.
+// boosted one to tap. A single bet, not part of an acca. #WhatOddsMikey bets
+// follow them, plain, with just their price.
 function boostsHtml(g) {
   if (!g.boosts.length) return '';
-  return `<div class="ob-boosts">${g.boosts.map(b => `<div class="ob-boost">
-      <div class="ob-boost-top"><span class="ob-boost-tag">⚡ Superboost</span>${b.max_stake ? `<span class="muted small">Max stake ${b.max_stake}</span>` : ''}</div>
+  return `<div class="ob-boosts">${g.boosts.map(b => {
+    const wom = b.kind === 'request';
+    return `<div class="ob-boost${wom ? ' ob-wom' : ''}">
+      <div class="ob-boost-top"><span class="ob-boost-tag">${wom ? '#WhatOddsMikey' : '⚡ Superboost'}</span>${b.max_stake ? `<span class="muted small">Max stake ${b.max_stake}</span>` : ''}</div>
       <div class="ob-boost-row">
         <div class="ob-boost-what"><b>${esc(b.title)}</b>${b.detail ? `<span class="muted small">${esc(b.detail)}</span>` : ''}</div>
         <button class="odds-pick ob-boost-pick${S.slip?.boost_id === b.id ? ' on' : ''}" data-boost="${b.id}">
-          ${b.was ? `<s class="ob-was">${esc(b.was)}</s>` : ''}<b>${esc(b.price)}</b></button>
+          ${b.was && !wom ? `<s class="ob-was">${esc(b.was)}</s>` : ''}<b>${esc(b.price)}</b></button>
       </div>
-    </div>`).join('')}</div>`;
+    </div>`;
+  }).join('')}</div>`;
 }
 
 const title = m => `${m.name1} v ${m.name2}`;
@@ -106,7 +116,7 @@ function matchCard(m) {
 
 function groupMeta(g) {
   const inAcca = accaPicks().filter(x => g.list.some(m => m.id === x.match_id)).length;
-  return [esc(day(g.starts)), g.boosts.length ? `${g.boosts.length} superboost${g.boosts.length === 1 ? '' : 's'}` : '',
+  return [esc(day(g.starts)), boostCount(g),
     g.list.length ? `${g.list.length} match${g.list.length === 1 ? '' : 'es'}` : '', inAcca ? `<b>${inAcca} in betslip</b>` : ''].filter(Boolean).join(' · ');
 }
 
@@ -179,7 +189,7 @@ app.addEventListener('click', async e => {
     const boost = S.boosts.find(x => x.id === Number(bb.dataset.boost));
     if (!boost) return;
     S.slip = S.slip?.boost_id === boost.id ? null
-      : { kind: 'boost', boost_id: boost.id, selection: boost.title, title: 'Superboost', price: boost.price, stake: S.slip?.stake ?? Math.min(100, boost.max_stake ?? 100) };
+      : { kind: 'boost', boost_id: boost.id, selection: boost.title, title: boost.kind === 'request' ? '#WhatOddsMikey' : 'Superboost', price: boost.price, stake: S.slip?.stake ?? Math.min(100, boost.max_stake ?? 100) };
     render();
     return;
   }
