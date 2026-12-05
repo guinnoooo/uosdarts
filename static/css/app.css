@@ -1714,3 +1714,7 @@ body.theme-villain .bot-darts span { border-color: #5a1a17; box-shadow: 0 0 12px
 .db-card.theme-villain b { color: #e0605a; }
 .db-card.theme-villain.on { border-color: #b3261e; box-shadow: 0 0 0 1px #b3261e inset, 0 0 14px rgba(179, 38, 30, .35); }
 body.theme-villain button.primary, body.theme-villain .button-link.primary { color: #fff; }
+
+/* A provisional draw, waiting for Redraw or Start event. */
+.provisional-draw { border: 1px dashed var(--accent); border-radius: var(--r); padding: .7rem .8rem; background: rgba(201, 169, 97, .06); flex-wrap: wrap; }
+.provisional-draw span { flex: 1 1 260px; }
