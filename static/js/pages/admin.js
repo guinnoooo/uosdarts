@@ -533,6 +533,12 @@ function manageSection() {
       <button data-act="draw" class="primary" ${picked.length < 2 ? 'disabled' : ''}>Draw fixtures</button>
     </div>`}
 
+    ${hasFixtures && t.draw_provisional ? `<div class="row provisional-draw">
+      <span><b>Provisional draw.</b> Only admins can see it, and no match can start yet. Redraw as many times as you like, then start the event to show the draw to everyone.</span>
+      <button data-act="redraw">Redraw</button>
+      <button data-act="start-event" class="primary">Start event</button>
+    </div>` : ''}
+
     ${canDrawKo ? '<div class="row"><button data-act="draw-ko" class="primary">Group stage done: draw knockout</button><span class="muted small">Legs for each knockout round are in Advanced settings.</span></div>' : ''}
 
     ${lateEntryBlock()}
@@ -1029,7 +1035,8 @@ function orderedEntrantIds() {
   return [...seeded, ...unseeded].map(e => e.player_id);
 }
 
-async function insertBracket(t, seededIds) {
+// byes: false leaves the byes for Start event to settle (a provisional draw).
+async function insertBracket(t, seededIds, { byes = true } = {}) {
   const { rows, rounds } = buildBracket(seededIds, {
     tournament_id: t.id, legs_to_win: t.knockout_legs_to_win, start_score: t.start_score,
   });
@@ -1044,13 +1051,13 @@ async function insertBracket(t, seededIds) {
   // Byes: a first-round match with one player is won automatically (the trigger
   // advances them). The database does the whole set in one statement, so a 40 or
   // 80 player draw is one request rather than 24 or 48, and it cannot half-finish.
-  check(await sb.rpc('admin_resolve_byes', { p_tournament: t.id }));
+  if (byes) check(await sb.rpc('admin_resolve_byes', { p_tournament: t.id }));
 }
 
 async function drawFixtures() {
   const t = S.sel;
   const ids = orderedEntrantIds();
-  if (t.format === 'knockout') return insertBracket(t, ids);
+  if (t.format === 'knockout') return insertBracket(t, ids, { byes: false });
 
   const groups = allocateGroups(ids, Math.min(t.group_count, Math.floor(ids.length / 2) || 1));
   const rows = [];
@@ -1330,8 +1337,25 @@ app.addEventListener('click', async e => {
           S.editLegs = null;
           await refreshSelection(t);
           S.sel = check(await sb.from('tournaments').select('*').eq('id', t.id).single());
+          // Provisional first, so the matches are hidden from the moment they exist.
+          check(await sb.from('tournaments').update({ draw_provisional: true }).eq('id', t.id));
           await drawFixtures();
-        }, 'Fixtures drawn');
+        }, 'Provisional draw made. Only admins can see it until you start the event.');
+      }
+      break;
+    case 'redraw':
+      if (confirm('Throw this draw away and draw again?')) {
+        await run(async () => {
+          check(await sb.rpc('admin_clear_draw', { p_tournament: t.id }));
+          await refreshSelection(t);
+          S.sel = check(await sb.from('tournaments').select('*').eq('id', t.id).single());
+          await drawFixtures();
+        }, 'Redrawn');
+      }
+      break;
+    case 'start-event':
+      if (confirm('Start the event? Everyone will see the draw, and it can\'t be redrawn after this.')) {
+        await run(async () => { check(await sb.rpc('admin_start_event', { p_tournament: t.id })); }, 'Event started. The draw is live.');
       }
       break;
     case 'round-legs': {
