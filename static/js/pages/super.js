@@ -57,7 +57,9 @@ async function loadInner() {
     sb.from('tournaments').select('id, name, starts_at, status, kind, outright_odds').is('deleted_at', null).eq('is_friendly', false)
       .neq('status', 'complete').order('starts_at', { ascending: true, nullsFirst: false }).limit(40),
   ]);
-  S.players = check(players);
+  // Doubles and triples teams are player rows too, but only matter inside
+  // their tournament, so they're left out of every list on this page.
+  S.players = check(players).filter(p => !p.is_team);
   S.admins = check(admins);
   S.friendliesOn = friendliesOn.data ?? false;
   S.hubsOn = hubsOn.data ?? false;

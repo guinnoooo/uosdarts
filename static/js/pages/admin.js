@@ -627,7 +627,7 @@ function lateEntryBlock() {
     ${opts.length ? `
       <div class="row">
         <label>Player <input type="text" id="late-player" list="late-options" autocomplete="off" placeholder="Type a name"></label>
-        <datalist id="late-options">${S.players.filter(p => !inIt.has(p.id)).map(p => `<option value="${esc(p.name)}"></option>`).join('')}</datalist>
+        <datalist id="late-options">${S.players.filter(p => !inIt.has(p.id) && !!p.is_team === !!t.is_doubles).map(p => `<option value="${esc(p.name)}"></option>`).join('')}</datalist>
         <label>Plays <select id="late-opp"><option value="">Random${opts[0].bye ? ' (someone with a bye)' : ''}</option>${opts.map(o => `<option value="${o.id}">${esc(name(o.id))}${o.bye ? ' (instead of their bye)' : ''}</option>`).join('')}</select></label>
         <button data-act="late-add" class="primary">Add</button>
       </div>
@@ -673,12 +673,12 @@ function allPlayersBlock(inThis) {
   const ids = new Set(inThis.map(e => e.player_id));
   const q = S.playerFilter.trim().toLowerCase();
   return `<details class="players-box" ${S.allPlayersOpen ? 'open' : ''}>
-    <summary>All players <span class="count">${S.players.length}</span></summary>
+    <summary>All players <span class="count">${S.players.filter(p => !p.is_team).length}</span></summary>
     <div class="players-body">
       <input type="search" id="all-players-filter" placeholder="Filter by name"
              autocomplete="off" value="${esc(S.playerFilter)}">
       <ul class="players-list">
-        ${S.players.map(p => `<li data-name="${esc(p.name.toLowerCase())}"${q && !p.name.toLowerCase().includes(q) ? ' hidden' : ''}>
+        ${S.players.filter(p => !p.is_team).map(p => `<li data-name="${esc(p.name.toLowerCase())}"${q && !p.name.toLowerCase().includes(q) ? ' hidden' : ''}>
           <span>${esc(p.name)}</span>${ids.has(p.id) ? '<span class="tag">In this tournament</span>' : ''}
         </li>`).join('')}
       </ul>
