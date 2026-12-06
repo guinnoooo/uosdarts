@@ -200,3 +200,15 @@
 .tc-odds-summary { margin: 18px 0 0; display: flex; flex-wrap: wrap; gap: 8px 22px; color: #c9c3b6; font-size: .9rem; }
 .tc-odds-summary b { color: #fff; }
 .tc-odds-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+
+/* the market */
+.tc-market-top { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; justify-content: space-between; margin-bottom: 8px; color: #c9c3b6; }
+.tc-market-top b { color: #fff; }
+.tc-market-h { margin: 22px 0 12px; font-family: "Barlow Condensed", sans-serif; font-size: 1.2rem; text-transform: uppercase; letter-spacing: 1px; }
+.tc-bidrow { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; }
+.tc-bidrow input { width: 90px; min-height: 36px; box-sizing: border-box; }
+.tc-leading { color: #7fd18b; font-size: .85rem; font-weight: 600; }
+.tc-sell { text-align: center; color: #c9c3b6; }
+.tc-sellform { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: flex-end; }
+.tc-sellform label { display: flex; flex-direction: column; gap: 2px; font-size: .8rem; color: #a7a39a; text-align: left; }
+.tc-sellform input { width: 110px; }

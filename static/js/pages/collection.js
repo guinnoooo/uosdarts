@@ -112,7 +112,8 @@ function view(c) {
     <div class="tc-viewer-info"><h2>${esc(c.name)}</h2>
       ${label(c)}${c.print_run > 1 ? ` · numbered to ${c.print_run}<br>Your ${c.serials.length === 1 ? 'number' : 'numbers'}: ${numbers(c)}` : ''}
       <br>${c.copies === 1 ? 'You have 1' : `You have ${c.copies}`}${first ? ` · first pulled ${esc(first)}` : ''}
-      <br><span style="color: #8f8f8f; font-size: .85rem">Drag the card to tilt it</span></div>`;
+      <br><span style="color: #8f8f8f; font-size: .85rem">Drag the card to tilt it</span></div>
+    <div class="tc-sell" data-sell></div>`;
   document.body.appendChild(root);
   document.body.style.overflow = 'hidden';
 
@@ -144,6 +145,35 @@ function view(c) {
   root.querySelector('[data-close]').addEventListener('click', close);
   root.addEventListener('click', e => { if (e.target === root) close(); });
   root.querySelector('[data-close]').focus({ preventScroll: true });
+  sellBox(c, root.querySelector('[data-sell]'));
+}
+
+// Selling: each copy you pulled (not the free ones) can go on the market
+// with a starting bid and, if you like, a buy now price.
+async function sellBox(c, box) {
+  const { data, error } = await sb.rpc('card_my_copies', { p_card: c.id });
+  if (error || !data) return;
+  const copies = data.filter(x => !x.gift);
+  if (!copies.length) { box.innerHTML = data.length ? '<p class="muted small">Your copy was free, so it can\'t be sold.</p>' : ''; return; }
+  const pick = copies.find(x => !x.listing);
+  box.innerHTML = `${copies.filter(x => x.listing).map(x => `<p class="small">${x.serial ? `#${x.serial} ` : ''}On the market${x.listing.bid ? `, top bid ${x.listing.bid.toLocaleString('en-GB')}` : ''}. <a href="/cards/?tab=market">See it</a></p>`).join('')}
+    ${pick ? `<form class="tc-sellform" data-sellform>
+      <label>Starting bid <input type="number" min="10" step="1" value="100" name="start" required></label>
+      <label>Buy now <input type="number" min="11" step="1" placeholder="optional" name="buy"></label>
+      <button class="tc-btn gold small" type="submit">Sell${copies.length > 1 && pick.serial ? ` #${pick.serial}` : ''}</button>
+    </form><p class="muted small">Listed for 24 hours, or until someone pays the buy now price.</p>` : ''}`;
+  const form = box.querySelector('[data-sellform]');
+  if (!form) return;
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const start = Number(form.start.value), buy = form.buy.value ? Number(form.buy.value) : null;
+    const btn = form.querySelector('button');
+    btn.disabled = true;
+    const { error: err } = await sb.rpc('card_list', { p_pull: pick.id, p_start: start, p_buy_now: buy });
+    if (err) { toast(err.message); btn.disabled = false; return; }
+    toast('On the market for 24 hours', false);
+    sellBox(c, box);
+  });
 }
 
 async function reset() {
