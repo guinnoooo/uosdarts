@@ -14,6 +14,7 @@ name their main photo has in `static/images/players/`.
 | `signature/` | Signature | Portrait, 600 × 840 |
 | `one-of-one/` | 1 of 1 | Portrait, 600 × 840 |
 | `tribute/` | Tribute | Portrait, black and white is fine |
+| `location/` | Location (venues) | Landscape, 840 × 600, a photo of the venue. Without one the card draws a street map |
 
 ## Naming
 
