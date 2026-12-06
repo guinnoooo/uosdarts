@@ -104,20 +104,56 @@ function holoFace(c, st) {
   </div>`;
 }
 
+// Each Signature card can have its own autograph text (info.sig, otherwise
+// the player's name) and its own hand (info.font, otherwise one picked from
+// the player's slug). size is the font size that fits about 10 letters.
+const SIG_FONTS = {
+  herr: { family: "'Herr Von Muellerhoff'", size: 62 },
+  delafield: { family: "'Mrs Saint Delafield'", size: 60 },
+  doulaise: { family: "'Monsieur La Doulaise'", size: 50 },
+  dafoe: { family: "'Mr Dafoe'", size: 52 },
+  kristi: { family: "'Kristi'", size: 64 },
+  aurore: { family: "'La Belle Aurore'", size: 42 },
+  dawning: { family: "'Dawning of a New Day'", size: 46 },
+  apple: { family: "'Homemade Apple'", size: 32 },
+  yellowtail: { family: "'Yellowtail'", size: 44 },
+};
+function sigFont(c) {
+  const keys = Object.keys(SIG_FONTS);
+  const pick = (c.info || {}).font;
+  if (SIG_FONTS[pick]) return SIG_FONTS[pick];
+  let h = 0;
+  for (const ch of String(c.player_slug)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return SIG_FONTS[keys[h % keys.length]];
+}
+
 function signatureFace(c) {
-  // The autograph shrinks for long names so it stays on the card.
-  const len = String(c.name).length;
-  const size = len > 16 ? 46 : len > 13 ? 54 : 62;
-  return `<div class="tc-face" style="background: #121316; padding: 20px 22px 18px; display: flex; flex-direction: column; box-shadow: inset 0 0 0 1px #555a63">
-    <div aria-hidden="true" style="position: absolute; inset: 0; background: repeating-radial-gradient(circle at 0% 100%, rgba(255,255,255,0.04) 0 1px, rgba(255,255,255,0) 1px 6px), repeating-radial-gradient(circle at 100% 0%, rgba(255,255,255,0.035) 0 1px, rgba(255,255,255,0) 1px 6px)"></div>
-    <div aria-hidden="true" style="position: absolute; inset: 9px; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(200,205,214,0.45)"></div>
-    <div style="position: relative; height: 192px; border-radius: 4px; overflow: hidden; flex: none">${photo(c, 'signature')}</div>
-    <div class="tc-silver" style="position: relative; height: 78px; flex: none; display: flex; align-items: center; justify-content: center; font-family: 'Herr Von Muellerhoff', cursive; font-size: ${size}px; line-height: 1; transform: rotate(-4deg); padding-left: 8px; white-space: nowrap">${esc(c.name)}</div>
-    <div aria-hidden="true" style="position: relative; flex: none; margin: 0 14px; border-top: 1px solid rgba(200,205,214,0.45)"></div>
-    <div class="tc-cond" style="position: relative; flex: none; margin-top: 12px; text-align: center; font-weight: 700; font-size: 18px; letter-spacing: 5px; color: #e6e9ee; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(c.name)}</div>
-    <div style="position: relative; flex: none; margin-top: auto; display: flex; justify-content: space-between; align-items: baseline">
-      <span style="font-size: 10px; letter-spacing: 2px; color: #9aa0aa; white-space: nowrap">AUTHENTIC SIGNATURE · SERIES 1</span>
-      <span class="tc-silver tc-cond" style="font-weight: 700; font-size: 17px; white-space: nowrap">${esc(serialText(c))}</span>
+  const text = (c.info || {}).sig || c.name;
+  const f = sigFont(c);
+  // Longer autographs get smaller so they stay on the card.
+  const size = Math.round(f.size * Math.min(1, 10 / Math.max(10, String(text).length)) ** 0.8);
+  return `<div class="tc-face tc-foil-move" style="padding: 4px; background: linear-gradient(100deg, #5d626b, #e9ecf1, #8e939c, #ffffff, #5d626b, #cfd3da, #5d626b); background-size: 300% 100%; box-shadow: inset 0 1px 0 rgba(255,255,255,0.7), inset 0 -2px 0 rgba(0,0,0,0.5)">
+    <div style="position: relative; width: 100%; height: 100%; border-radius: 12px; overflow: hidden; background: linear-gradient(160deg, #1d2025 0%, #111215 55%, #1b1e23 100%); padding: 16px 18px 14px; display: flex; flex-direction: column; box-shadow: inset 0 3px 10px rgba(0,0,0,0.8)">
+      <div aria-hidden="true" style="position: absolute; inset: 0; background: repeating-linear-gradient(90deg, rgba(255,255,255,0.022) 0 1px, rgba(255,255,255,0) 1px 3px)"></div>
+      <div class="tc-glint" aria-hidden="true" style="position: absolute; top: -40%; left: 0; width: 60px; height: 180%; background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,0.12), rgba(255,255,255,0)); pointer-events: none"></div>
+      <div aria-hidden="true" style="position: absolute; inset: 7px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(200,205,214,0.35)"></div>
+      <div style="position: relative; height: 196px; flex: none">
+        <div style="position: absolute; inset: 0; border-radius: 4px; overflow: hidden; box-shadow: 0 0 0 1px rgba(233,236,241,0.65), 0 0 0 4px #111215, 0 0 0 5px rgba(233,236,241,0.22), 0 8px 18px rgba(0,0,0,0.6)">
+          ${photo(c, 'signature')}
+          <div aria-hidden="true" style="position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 40%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.45) 100%)"></div>
+        </div>
+        <span class="tc-cond" style="position: absolute; left: 8px; top: 8px; padding: 2px 7px; border-radius: 2px; font-weight: 800; font-size: 11px; letter-spacing: 3px; color: #16181c; background: linear-gradient(100deg, #9aa0aa, #f4f6f9 40%, #b7bcc5 60%, #ffffff); box-shadow: 0 1px 3px rgba(0,0,0,0.6)">AUTO</span>
+        <div class="tc-seal-spin" aria-hidden="true" style="position: absolute; right: -6px; bottom: -10px; width: 30px; height: 30px; border-radius: 50%; background: conic-gradient(#ff8ad8, #8afcff, #fff38a, #9dffb0, #b99bff, #ff8ad8); box-shadow: 0 0 0 2px #111215, 0 0 0 3px rgba(233,236,241,0.7), 0 3px 6px rgba(0,0,0,0.7)">
+          <div style="position: absolute; inset: 7px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, rgba(255,255,255,0.9), rgba(255,255,255,0.15) 60%); mix-blend-mode: screen"></div>
+        </div>
+      </div>
+      <div class="tc-silver" style="position: relative; height: 84px; flex: none; margin-top: auto; display: flex; align-items: flex-end; justify-content: center; font-family: ${f.family}, cursive; font-size: ${size}px; line-height: 1; padding: 0 8px; white-space: nowrap; overflow: visible; transform: translateY(0.2em) rotate(-3deg); transform-origin: 50% 100%; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.9)) drop-shadow(0 0 6px rgba(255,255,255,0.18))">${esc(text)}</div>
+      <div aria-hidden="true" style="position: relative; flex: none; margin: 0 10px; height: 1px; background: linear-gradient(90deg, rgba(200,205,214,0), rgba(220,225,232,0.8) 20%, rgba(220,225,232,0.8) 80%, rgba(200,205,214,0))"></div>
+      <div class="tc-cond" style="position: relative; flex: none; margin-top: 14px; text-align: center; font-weight: 700; font-size: 18px; letter-spacing: 5px; color: #e6e9ee; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 0 rgba(0,0,0,0.8)">${esc(c.name)}</div>
+      <div style="position: relative; flex: none; margin-top: 16px; display: flex; justify-content: space-between; align-items: baseline">
+        <span style="font-size: 10px; letter-spacing: 2px; color: #9aa0aa; white-space: nowrap">AUTHENTIC SIGNATURE</span>
+        <span class="tc-silver tc-cond" style="font-weight: 700; font-size: 17px; white-space: nowrap">${esc(serialText(c))}</span>
+      </div>
     </div>
   </div>`;
 }
