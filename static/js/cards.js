@@ -136,10 +136,10 @@ function signatureFace(c) {
     <div aria-hidden="true" style="position: absolute; inset: 0; background: repeating-radial-gradient(circle at 0% 100%, rgba(255,255,255,0.04) 0 1px, rgba(255,255,255,0) 1px 6px), repeating-radial-gradient(circle at 100% 0%, rgba(255,255,255,0.035) 0 1px, rgba(255,255,255,0) 1px 6px)"></div>
     <div aria-hidden="true" style="position: absolute; inset: 9px; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(200,205,214,0.45)"></div>
     <div style="position: relative; height: 192px; border-radius: 4px; overflow: hidden; flex: none">${photo(c, 'signature')}</div>
-    <div class="tc-silver" style="position: relative; height: 78px; flex: none; display: flex; align-items: center; justify-content: center; font-family: ${f.family}, cursive; font-size: ${size}px; line-height: 1.3; transform: rotate(-4deg); padding: 0 8px; white-space: nowrap; overflow: visible">${esc(text)}</div>
+    <div class="tc-silver" style="position: relative; height: 84px; flex: none; margin-top: auto; display: flex; align-items: flex-end; justify-content: center; font-family: ${f.family}, cursive; font-size: ${size}px; line-height: 1; padding: 0 8px; white-space: nowrap; overflow: visible; transform: translateY(0.2em) rotate(-3deg); transform-origin: 50% 100%">${esc(text)}</div>
     <div aria-hidden="true" style="position: relative; flex: none; margin: 0 14px; border-top: 1px solid rgba(200,205,214,0.45)"></div>
-    <div class="tc-cond" style="position: relative; flex: none; margin-top: 12px; text-align: center; font-weight: 700; font-size: 18px; letter-spacing: 5px; color: #e6e9ee; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(c.name)}</div>
-    <div style="position: relative; flex: none; margin-top: auto; display: flex; justify-content: space-between; align-items: baseline">
+    <div class="tc-cond" style="position: relative; flex: none; margin-top: 16px; text-align: center; font-weight: 700; font-size: 18px; letter-spacing: 5px; color: #e6e9ee; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(c.name)}</div>
+    <div style="position: relative; flex: none; margin-top: 18px; display: flex; justify-content: space-between; align-items: baseline">
       <span style="font-size: 10px; letter-spacing: 2px; color: #9aa0aa; white-space: nowrap">AUTHENTIC SIGNATURE</span>
       <span class="tc-silver tc-cond" style="font-weight: 700; font-size: 17px; white-space: nowrap">${esc(serialText(c))}</span>
     </div>
