@@ -24,11 +24,13 @@
 
 @keyframes tc-drift { 0% { background-position: 0% 50%; } 100% { background-position: 200% 50%; } }
 @keyframes tc-drift3 { 0% { background-position: 0% 50%; } 100% { background-position: 300% 50%; } }
-@keyframes tc-sweep { 0% { transform: translateX(-160%) rotate(20deg); } 55%, 100% { transform: translateX(260%) rotate(20deg); } }
+/* The shines sweep across and back again (alternate) rather than jumping
+   back to the start. */
+@keyframes tc-sweep { 0% { transform: translateX(-110px) rotate(20deg); } 100% { transform: translateX(330px) rotate(20deg); } }
 @keyframes tc-pulse { 0%, 100% { opacity: .55; } 50% { opacity: .9; } }
 @keyframes tc-hue { 0% { filter: hue-rotate(0deg); } 100% { filter: hue-rotate(360deg); } }
 @keyframes tc-bob { 0%, 100% { transform: translateY(0) rotate(-1.2deg); } 50% { transform: translateY(-8px) rotate(.8deg); } }
-@keyframes tc-sheen { 0% { transform: translateX(-140%) skewX(-18deg); } 60%, 100% { transform: translateX(260%) skewX(-18deg); } }
+@keyframes tc-sheen { 0% { transform: translateX(-100px) skewX(-18deg); } 100% { transform: translateX(290px) skewX(-18deg); } }
 @keyframes tc-rip { 0%, 100% { transform: translate(0, 0) rotate(0); } 8% { transform: translate(-3px, 3px) rotate(-1.6deg); } 18% { transform: translate(1px, -1px) rotate(.4deg); } 38% { transform: translate(-2px, 2px) rotate(-1.1deg); } 48% { transform: translate(1px, 0) rotate(.3deg); } 68% { transform: translate(-2px, 2px) rotate(-.9deg); } 80% { transform: translate(0, 0) rotate(.2deg); } }
 @keyframes tc-away { 0% { transform: none; opacity: 1; } 100% { transform: translate(140px, -220px) rotate(10deg); opacity: 0; } }
 @keyframes tc-halo { 0%, 100% { opacity: .45; transform: scale(1); } 50% { opacity: 1; transform: scale(1.06); } }
@@ -41,9 +43,9 @@
 .tc-silver { background: linear-gradient(100deg, #8e939c 0%, #f4f6f9 30%, #a7adb7 50%, #ffffff 65%, #8e939c 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .tc-gold { background: linear-gradient(100deg, #9c7a2e 0%, #f8e7b0 30%, #b8892c 50%, #fff3d0 65%, #a07c2c 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .tc-foil { background: linear-gradient(100deg, #ffb3ec, #b8fdff, #fff9b8, #c4ffd0, #d9c4ff, #ffb3ec); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
-.tc-holo-move { animation: tc-drift 7s linear infinite; }
-.tc-foil-move { animation: tc-drift3 7s linear infinite; }
-.tc-glint { animation: tc-sweep 3.6s ease-in-out infinite; }
+.tc-holo-move { animation: tc-drift 7s ease-in-out infinite alternate; }
+.tc-foil-move { animation: tc-drift3 9s ease-in-out infinite alternate; }
+.tc-glint { animation: tc-sweep 3.2s ease-in-out infinite alternate; }
 .tc-aura { animation: tc-pulse 3.5s ease-in-out infinite; }
 .tc-seal-spin { animation: tc-hue 6s linear infinite; }
 .tc-emboss { text-shadow: 0 1px 0 rgba(255, 255, 255, .18), 0 -1px 0 rgba(0, 0, 0, .6), 0 2px 4px rgba(0, 0, 0, .5); }
@@ -84,7 +86,7 @@
 .tc-seal.bot { bottom: 0; box-shadow: inset 0 3px 3px -2px rgba(0, 0, 0, .6); }
 .tc-pillow { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(0, 0, 0, .55) 0%, rgba(0, 0, 0, .12) 8%, rgba(255, 255, 255, .1) 26%, rgba(255, 255, 255, .02) 45%, rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, .15) 86%, rgba(0, 0, 0, .6) 100%); }
 .tc-reflect { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; background: linear-gradient(104deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0) 16%, rgba(255, 255, 255, .34) 21%, rgba(255, 255, 255, .06) 25%, rgba(255, 255, 255, 0) 29%, rgba(255, 255, 255, 0) 58%, rgba(255, 255, 255, .16) 63%, rgba(255, 255, 255, 0) 69%), radial-gradient(ellipse 40% 22% at 28% 18%, rgba(255, 255, 255, .28), rgba(255, 255, 255, 0) 70%); }
-.tc-sheen { position: absolute; top: 0; bottom: 0; left: 0; width: 70px; background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .32), rgba(255, 255, 255, 0)); animation: tc-sheen 4.5s ease-in-out infinite; }
+.tc-sheen { position: absolute; top: 0; bottom: 0; left: 0; width: 70px; background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .32), rgba(255, 255, 255, 0)); animation: tc-sheen 3.6s ease-in-out infinite alternate; }
 .tc-pack-title { position: absolute; left: 18px; top: 236px; font-family: "Barlow Condensed", sans-serif; font-weight: 900; font-size: 56px; line-height: .9; letter-spacing: 1px; }
 .tc-pack-logo { position: absolute; left: 18px; top: 44px; width: 76px; height: auto; filter: drop-shadow(0 1px 0 rgba(255, 255, 255, .35)) drop-shadow(0 2px 3px rgba(0, 0, 0, .5)); }
 .tc-pack-sub { position: absolute; left: 20px; top: 124px; font-size: 10px; letter-spacing: 2.5px; white-space: nowrap; }
