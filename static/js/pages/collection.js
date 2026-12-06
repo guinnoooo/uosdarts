@@ -66,7 +66,7 @@ function draw() {
 }
 
 // Which one of a player's Stage Winner or Moments cards this is.
-const which = c => (c.kind === 'stage-winner' ? (c.info || {}).event : c.kind === 'moments' ? (c.info || {}).title : '') || '';
+const which = c => (c.kind === 'stage-winner' ? (c.info || {}).event : c.kind === 'moments' ? (c.info || {}).title : c.kind === 'location' ? (c.info || {}).town : '') || '';
 const label = c => esc(KIND_LABEL[c.kind]) + (which(c) ? ` · ${esc(which(c))}` : '');
 
 const numbers = c => (c.serials || []).map(n => `#${String(n).padStart(2, '0')}`).join(', ');
