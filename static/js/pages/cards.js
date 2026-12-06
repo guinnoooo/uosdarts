@@ -47,7 +47,7 @@ function drawShop() {
   panel.innerHTML = `<div class="tc-shop">${Object.keys(PACKS).map(k => `
       <div class="tc-shop-item">
         <button class="tc-reset" data-open="${k}" aria-label="Open a ${esc(PACKS[k].label)} pack">
-          <div class="tc-pack-wrap"><div class="tc-bob" style="transform: scale(0.8)">${packHTML(k)}</div></div>
+          <div class="tc-pack-wrap"><div class="tc-pack-scale"><div class="tc-bob">${packHTML(k)}</div></div></div>
           <div class="tc-floor" aria-hidden="true"></div>
         </button>
         <h2>${esc(PACKS[k].label)} pack</h2>
@@ -62,8 +62,8 @@ function drawShop() {
 
 const GROUPS = {
   std: ['Normal cards', 'Every card in a Standard pack, and the first four in a Premium pack.'],
-  hi: ['Holo or better', 'The last card of a Premium pack, and the first two of a Mythical pack.'],
-  chase: ['Rare cards', 'Once a rare card is drawn, which kind it is. Each kind\'s share is split evenly between its cards that are still available, so one Tribute drops as often as one 1 of 1.'],
+  hi: ['Holo or better', 'The last card of a Premium pack, and the first two of a Gold pack.'],
+  chase: ['Special cards', 'Once a special card is drawn, which kind it is. Each kind\'s share is split evenly between its cards that are still available, so one Tribute drops as often as one 1 of 1.'],
 };
 
 async function drawOdds(panel) {
@@ -113,12 +113,12 @@ async function drawOdds(panel) {
     });
   };
 
-  // The chance of at least one rare card in each pack.
+  // The chance of at least one special card in each pack.
   const summary = () => {
     const s = share('std', 'std_chase'), h = share('hi', 'hi_chase');
     const std = 1 - (1 - s) ** 5, prem = 1 - (1 - s) ** 4 * (1 - h);
-    panel.querySelector('[data-summary]').innerHTML = `<span>Chance of a rare card: Standard <b>${pct(100 * std)}</b></span>
-      <span>Premium <b>${pct(100 * prem)}</b></span><span>Mythical <b>100%</b></span>`;
+    panel.querySelector('[data-summary]').innerHTML = `<span>Chance of a special card: Standard <b>${pct(100 * std)}</b></span>
+      <span>Premium <b>${pct(100 * prem)}</b></span><span>Gold <b>100%</b></span>`;
   };
 
   const save = async () => {
