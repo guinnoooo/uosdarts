@@ -205,7 +205,7 @@ function stageFace(c) {
     </div>
     <div style="position: absolute; left: 16px; right: 16px; bottom: 16px">
       <div style="border-top: 1px solid rgba(169,138,240,0.35); padding-top: 10px; display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #b9aed0">
-        <span>Dartsity stage</span>
+        <span>${esc((String(i.event || '').match(/\d{4}/) || [''])[0])}</span>
         ${i.result ? `<span class="tc-cond" style="border: 1px solid rgba(169,138,240,0.6); border-radius: 3px; padding: 2px 7px; color: #e3d9fa; font-weight: 700; letter-spacing: 1px">${esc(String(i.result).toUpperCase().replace(/\bUOS\b/, 'UoS'))}</span>` : ''}
       </div>
     </div>
