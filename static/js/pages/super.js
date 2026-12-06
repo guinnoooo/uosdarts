@@ -323,6 +323,7 @@ function accountsPanel() {
         <input type="number" step="100" placeholder="± tokens" data-acctok="${a.user_id}" style="width:7rem">
         <button data-accadj="${a.user_id}">Give</button>
         <button data-accban="${a.user_id}" data-banned="${a.banned}" class="${a.banned ? '' : 'danger'}">${a.banned ? 'Unblock' : 'Block'}</button>
+        ${a.banned ? `<button data-accdel="${a.user_id}" data-name="${esc(a.display_name)}" class="danger">Delete</button>` : ''}
         <button data-accbets="${a.user_id}"${a.bets ? '' : ' disabled'}>${S.accBetsFor === a.user_id ? 'Hide bets' : 'Bets'}</button>
       </td></tr>${S.accBetsFor === a.user_id ? `<tr><td colspan="2">${accountBetsHtml(S.accBets ?? [])}</td></tr>` : ''}`).join('')}</tbody></table>` : '<p class="muted">Nobody yet.</p>'}
   </section>`;
@@ -911,6 +912,11 @@ app.addEventListener('click', async e => {
   if (el.dataset.delpts) {
     await run(async () => check(await sb.rpc('super_delete_points', { p_id: Number(el.dataset.delpts) })),
       'Entry removed');
+    return;
+  }
+  if (el.dataset.accdel) {
+    if (!confirm(`Delete ${el.dataset.name}'s account for good? Their login, tokens, bets, fantasy team and cards all go, and it can't be undone.`)) return;
+    await run(async () => check(await sb.rpc('super_delete_account', { p_user: el.dataset.accdel })), 'Account deleted');
     return;
   }
   if (el.dataset.accban) {
