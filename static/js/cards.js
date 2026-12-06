@@ -10,12 +10,12 @@ export const LOGO = '/images/trading-cards/logo.png';
 const PACK_PHOTO = '/images/players/oli-graham.jpg';
 
 // Order for sorting and for revealing a pack, commonest first.
-export const KINDS = ['base', 'foil', 'holo', 'stage-winner', 'moments', 'legend', 'signature', 'one-of-one', 'tribute'];
+export const KINDS = ['base', 'foil', 'holo', 'location', 'stage-winner', 'moments', 'legend', 'signature', 'one-of-one', 'tribute'];
 export const KIND_LABEL = {
   base: 'Base', foil: 'Foil', holo: 'Holo', legend: 'Legend', moments: 'Moments',
-  'stage-winner': 'Stage Winner', signature: 'Signature', 'one-of-one': '1 of 1', tribute: 'Tribute',
+  'stage-winner': 'Stage Winner', signature: 'Signature', 'one-of-one': '1 of 1', tribute: 'Tribute', location: 'Location',
 };
-export const CHASE = ['legend', 'moments', 'stage-winner', 'signature', 'one-of-one', 'tribute'];
+export const CHASE = ['legend', 'moments', 'stage-winner', 'signature', 'one-of-one', 'tribute', 'location'];
 export const rank = kind => KINDS.indexOf(kind);
 
 // ------------------------------------------------------------ stats
@@ -39,6 +39,7 @@ export function initials(name) {
 }
 
 const INITIALS_BG = {
+  location: 'linear-gradient(160deg, #1c4a3d, #0b1e18)',
   base: 'linear-gradient(160deg, #3a414d, #1b1f26)',
   foil: 'linear-gradient(160deg, #6b5420, #2a2010)',
   holo: 'linear-gradient(160deg, #4b3d78, #1d2a44)',
@@ -245,6 +246,52 @@ function tributeFace(c) {
   </div>`;
 }
 
+// A street map drawn from the venue's name, so each venue without a photo
+// still gets a map of its own. 420 x 300.
+function streetMap(seed) {
+  let h = 2166136261;
+  for (const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  const rnd = () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296;
+  const roads = [];
+  for (let i = 0; i < 9; i++) {
+    const a = rnd() * Math.PI, cx = rnd() * 420, cy = rnd() * 300, w = i < 3 ? 9 : i < 6 ? 5 : 3;
+    const dx = Math.cos(a) * 500, dy = Math.sin(a) * 500;
+    roads.push(`<line x1="${(cx - dx).toFixed(0)}" y1="${(cy - dy).toFixed(0)}" x2="${(cx + dx).toFixed(0)}" y2="${(cy + dy).toFixed(0)}" stroke="rgba(232,214,160,${i < 3 ? 0.32 : 0.2})" stroke-width="${w}" stroke-linecap="round"/>`);
+  }
+  const blocks = [];
+  for (let i = 0; i < 14; i++) {
+    blocks.push(`<rect x="${(rnd() * 400).toFixed(0)}" y="${(rnd() * 280).toFixed(0)}" width="${(18 + rnd() * 40).toFixed(0)}" height="${(14 + rnd() * 30).toFixed(0)}" rx="2" fill="rgba(255,255,255,0.035)"/>`);
+  }
+  const ry = 60 + rnd() * 180;
+  return `<svg width="420" height="300" viewBox="0 0 420 300" aria-hidden="true" style="position: absolute; inset: 0">
+    <rect width="420" height="300" fill="#12322a"/>
+    <path d="M-10 ${ry.toFixed(0)} C 120 ${(ry - 60).toFixed(0)}, 260 ${(ry + 70).toFixed(0)}, 430 ${(ry - 20).toFixed(0)}" stroke="rgba(120,170,190,0.25)" stroke-width="16" fill="none"/>
+    ${blocks.join('')}${roads.join('')}
+  </svg>`;
+}
+
+// Landscape, 420 x 300: a venue on its map (or its photo), with a pin and
+// the address.
+function locationFace(c) {
+  const i = c.info || {};
+  const url = cardImage(c.player_slug, 'location');
+  const pin = '<svg width="14" height="18" viewBox="0 0 14 18" aria-hidden="true"><path d="M7 0C3.1 0 0 3.1 0 7c0 5.2 7 11 7 11s7-5.8 7-11c0-3.9-3.1-7-7-7zm0 9.6A2.6 2.6 0 1 1 7 4.4a2.6 2.6 0 0 1 0 5.2z" fill="#e9cf86"/></svg>';
+  return `<div class="tc-face" style="border-radius: 14px; background: #12322a">
+    ${url ? `<img class="tc-photo" src="${esc(url)}" alt="${esc(c.name)}" style="position: absolute; inset: 0; filter: saturate(0.85) contrast(1.05)">` : streetMap(c.player_slug)}
+    ${url ? '' : `<div aria-hidden="true" style="position: absolute; left: 268px; top: 72px; filter: drop-shadow(0 6px 6px rgba(0,0,0,0.5))"><svg width="34" height="44" viewBox="0 0 14 18"><path d="M7 0C3.1 0 0 3.1 0 7c0 5.2 7 11 7 11s7-5.8 7-11c0-3.9-3.1-7-7-7z" fill="#e9cf86"/><circle cx="7" cy="7" r="2.6" fill="#12322a"/></svg></div>`}
+    <div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(6,18,14,0.55) 0%, rgba(6,18,14,0) 26%, rgba(6,18,14,0) 44%, rgba(6,18,14,0.95) 100%)"></div>
+    <div aria-hidden="true" style="position: absolute; inset: 10px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(233,207,134,0.55)"></div>
+    <div class="tc-cond" style="position: absolute; left: 26px; top: 22px; display: flex; align-items: center; gap: 7px; font-weight: 600; font-size: 12px; letter-spacing: 6px; color: #e9cf86">${pin}LOCATION</div>
+    <div class="tc-cond" style="position: absolute; right: 26px; top: 23px; font-weight: 600; font-size: 11px; letter-spacing: 3px; color: rgba(255,255,255,0.75)">UoS DARTS · VENUES</div>
+    <div style="position: absolute; left: 26px; right: 120px; bottom: 24px; text-align: left">
+      <div class="tc-cond" style="font-weight: 800; font-size: 32px; line-height: 0.95; text-transform: uppercase; color: #ffffff">${esc(c.name)}</div>
+      <div style="margin: 8px 0; width: 36px; border-top: 1px solid rgba(233,207,134,0.8)"></div>
+      <div style="font-size: 12px; line-height: 1.35; color: #d8e2dc">${esc(i.street || '')}${i.street && i.town ? '<br>' : ''}${esc(i.town || '')}</div>
+    </div>
+    ${i.postcode ? `<div class="tc-cond" style="position: absolute; right: 26px; bottom: 26px; padding: 4px 8px; border: 1px solid rgba(233,207,134,0.7); border-radius: 3px; font-weight: 700; font-size: 15px; letter-spacing: 2px; color: #e9cf86">${esc(i.postcode)}</div>` : ''}
+  </div>`;
+}
+
 const NO_STATS = { avg: '–', f9: '–', co: '–' };
 
 // The face of a card: its markup, and whether it lies on its side.
@@ -260,6 +307,7 @@ export function cardFace(c, ctx = {}) {
     case 'moments': return { html: momentsFace(c), land: true };
     case 'one-of-one': return { html: oneOfOneFace(c, ctx), land: false };
     case 'tribute': return { html: tributeFace(c), land: false };
+    case 'location': return { html: locationFace(c), land: true };
     default: return { html: baseFace(c, st), land: false };
   }
 }
@@ -306,7 +354,7 @@ export const PACKS = {
     small: 'Contains 5 collectible cards of UoS Darts players.', smallInk: '#9d93c2', seal: '#1e1638', crumple: 0.75, glint: 0.32,
   },
   mythical: {
-    label: 'Mythical', count: 3, blurb: 'Three cards, one of them a Legend, Moments, Stage Winner, Signature, 1 of 1 or Tribute.',
+    label: 'Mythical', count: 3, blurb: 'Three cards, one of them a Location, Stage Winner, Signature, Moments, Legend, 1 of 1 or Tribute.',
     bg: 'radial-gradient(ellipse at 60% 35%, #2a2214 0%, #0c0a07 60%, #050403 100%)',
     stripe: '', stripeMove: false,
     title: 'tc-gold', sub: '#bfae80', chip: 'border: 1px solid rgba(232,208,140,0.8); color: #e8d08c', line: 'One chase card in every pack', lineInk: '#d9cfb4',
