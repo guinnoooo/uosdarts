@@ -186,8 +186,8 @@ function legendFace(c) {
 function stageFace(c) {
   const i = c.info || {};
   const star = '<svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z" fill="#a98af0"/></svg>';
-  return `<div class="tc-face" style="border: 2px solid #a98af0; background: #0c0814">
-    <div style="position: absolute; left: 0; right: 0; top: 0; height: 270px; overflow: hidden">
+  return `<div class="tc-face" style="background: #0c0814">
+    <div style="position: absolute; left: 0; right: 0; top: 0; height: 270px; overflow: hidden; border-radius: 16px 16px 0 0">
       ${photo(c, 'stage-winner', { key: i.key || '', style: 'object-position: 50% 18%; filter: contrast(1.1) saturate(0.9)' })}
       <div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(12,8,20,0.55) 0%, rgba(12,8,20,0) 30%, rgba(12,8,20,0) 55%, rgba(12,8,20,1) 100%)"></div>
     </div>
@@ -209,6 +209,7 @@ function stageFace(c) {
         ${i.result ? `<span class="tc-cond" style="border: 1px solid rgba(169,138,240,0.6); border-radius: 3px; padding: 2px 7px; color: #e3d9fa; font-weight: 700; letter-spacing: 1px">${esc(String(i.result).toUpperCase().replace(/\bUOS\b/, 'UoS'))}</span>` : ''}
       </div>
     </div>
+    <div aria-hidden="true" style="position: absolute; inset: 0; border-radius: 16px; box-shadow: inset 0 0 0 2px #a98af0; pointer-events: none"></div>
   </div>`;
 }
 
