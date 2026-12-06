@@ -13,6 +13,14 @@
 @font-face { font-family: "Cormorant Garamond"; font-weight: 600; font-display: swap; src: url("../fonts/cards/cormorant-garamond-latin-600-normal.woff2") format("woff2"); }
 @font-face { font-family: "Cormorant Garamond"; font-weight: 500; font-style: italic; font-display: swap; src: url("../fonts/cards/cormorant-garamond-latin-500-italic.woff2") format("woff2"); }
 @font-face { font-family: "Herr Von Muellerhoff"; font-weight: 400; font-display: swap; src: url("../fonts/cards/herr-von-muellerhoff-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Mrs Saint Delafield"; font-weight: 400; font-display: swap; src: url("../fonts/cards/mrs-saint-delafield-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Monsieur La Doulaise"; font-weight: 400; font-display: swap; src: url("../fonts/cards/monsieur-la-doulaise-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Mr Dafoe"; font-weight: 400; font-display: swap; src: url("../fonts/cards/mr-dafoe-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Kristi"; font-weight: 400; font-display: swap; src: url("../fonts/cards/kristi-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "La Belle Aurore"; font-weight: 400; font-display: swap; src: url("../fonts/cards/la-belle-aurore-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Dawning of a New Day"; font-weight: 400; font-display: swap; src: url("../fonts/cards/dawning-of-a-new-day-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Homemade Apple"; font-weight: 400; font-display: swap; src: url("../fonts/cards/homemade-apple-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Yellowtail"; font-weight: 400; font-display: swap; src: url("../fonts/cards/yellowtail-latin-400-normal.woff2") format("woff2"); }
 
 @keyframes tc-drift { 0% { background-position: 0% 50%; } 100% { background-position: 200% 50%; } }
 @keyframes tc-drift3 { 0% { background-position: 0% 50%; } 100% { background-position: 300% 50%; } }
