@@ -197,8 +197,8 @@ function stageFace(c) {
     </div>
     <div class="tc-cond" style="position: absolute; left: 16px; right: 16px; top: 214px; font-weight: 800; font-size: ${String(c.name).length > 14 ? 29 : 34}px; line-height: 1; letter-spacing: 1px; text-transform: uppercase; text-shadow: 0 2px 8px rgba(0,0,0,0.8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(c.name)}</div>
     <div style="position: absolute; left: 16px; right: 16px; top: 262px; display: flex; align-items: center; gap: 14px">
-      <div class="tc-cond" style="font-weight: 900; font-size: 64px; line-height: 1; color: #ffffff; text-shadow: 0 0 18px rgba(169,138,240,0.6)">${esc(i.score || '')}</div>
-      <div style="display: flex; flex-direction: column; gap: 2px">
+      <div class="tc-cond" style="flex: none; white-space: nowrap; font-weight: 900; font-size: 64px; line-height: 1; color: #ffffff; text-shadow: 0 0 18px rgba(169,138,240,0.6)">${esc(i.score || '')}</div>
+      <div style="min-width: 0; display: flex; flex-direction: column; gap: 2px">
         <span style="font-size: 11px; letter-spacing: 3px; color: #a98af0; font-weight: 600">BEAT</span>
         <span class="tc-cond" style="font-weight: 700; font-size: 20px; line-height: 1.05">${esc(i.opponent || '')}</span>
       </div>
