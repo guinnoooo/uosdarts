@@ -5,7 +5,7 @@
 
 import { sb, esc, toast, toUsername, showLoadError } from '../db.js';
 import { loadCardImages } from '../card-images.js';
-import { PACKS, CHASE, KIND_LABEL, FILTER_DEFS, rank, loadStats, packHTML, packArt, cardHTML, portraitFace, cardBack } from '../cards.js';
+import { PACKS, CHASE, KIND_LABEL, FILTER_DEFS, rank, loadStats, packHTML, packArt, cardHTML, cardFace, portraitFace, cardBack } from '../cards.js';
 
 const app = document.getElementById('app');
 const ctx = { stats: {}, owner: '' };
@@ -28,7 +28,7 @@ async function loadInner() {
   drawShop();
 }
 
-let tab = 'packs';
+let tab = new URLSearchParams(location.search).get('tab') === 'market' ? 'market' : 'packs';
 
 function drawShop() {
   app.innerHTML = `${FILTER_DEFS}<div class="tc-page tc-scope">
@@ -37,6 +37,7 @@ function drawShop() {
     <div class="tc-head"><h1>Trading cards</h1><a class="tc-btn small" href="/collection/">View collection</a></div>
     <div class="tc-tabs" role="tablist">
       <button role="tab" data-tab="packs" class="${tab === 'packs' ? 'on' : ''}" aria-selected="${tab === 'packs'}">Packs</button>
+      <button role="tab" data-tab="market" class="${tab === 'market' ? 'on' : ''}" aria-selected="${tab === 'market'}">Market</button>
       <button role="tab" data-tab="odds" class="${tab === 'odds' ? 'on' : ''}" aria-selected="${tab === 'odds'}">Drop rates</button>
     </div>
     <div data-panel></div>
@@ -44,6 +45,7 @@ function drawShop() {
   app.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; drawShop(); }));
   const panel = app.querySelector('[data-panel]');
   if (tab === 'odds') { drawOdds(panel); return; }
+  if (tab === 'market') { drawMarket(panel); return; }
   panel.innerHTML = `<div class="tc-shop">${Object.keys(PACKS).map(k => `
       <div class="tc-shop-item">
         <button class="tc-reset" data-open="${k}" aria-label="Open a ${esc(PACKS[k].label)} pack">
@@ -134,6 +136,90 @@ async function drawOdds(panel) {
   };
 
   render();
+}
+
+// ------------------------------------------------------------ the market
+
+const tokens = n => Number(n).toLocaleString('en-GB');
+
+function timeLeft(at) {
+  const ms = new Date(at) - Date.now();
+  if (ms <= 0) return 'Ending';
+  const h = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000);
+  return h ? `${h}h ${m}m left` : m ? `${m}m left` : 'Under a minute left';
+}
+
+let marketTimer = null;
+
+// Listings like FIFA's: a starting bid, an optional buy now price, 24 hours.
+// Bids are held as soon as they're made and handed back if someone outbids.
+async function drawMarket(panel) {
+  clearInterval(marketTimer);
+  panel.innerHTML = '<p class="muted">Loading the market…</p>';
+  const { data, error } = await sb.rpc('card_market');
+  if (error) { panel.innerHTML = `<p class="error">${esc(error.message)}</p>`; return; }
+  const all = data.listings || [];
+  const open = all.filter(l => l.status === 'open' && !l.mine);
+  const mine = all.filter(l => l.mine);
+  const won = all.filter(l => l.won && !l.mine);
+  const s = window.innerWidth < 520 ? 0.42 : 0.46;
+
+  const tile = l => {
+    const c = l.card;
+    const price = l.status === 'open'
+      ? (l.bid ? `Top bid <b>${tokens(l.bid)}</b> · ${l.bids} bid${l.bids === 1 ? '' : 's'}` : `Starting bid <b>${tokens(l.start_price)}</b>`)
+      : l.status === 'sold' ? `Sold for <b>${tokens(l.sold_price)}</b>` : l.status === 'expired' ? 'No bids' : 'Taken down';
+    let actions = '';
+    if (l.status === 'open' && !l.mine) {
+      actions = `<div class="tc-bidrow">
+          ${l.leading ? '<span class="tc-leading">You\'re winning</span>' : `<input type="number" min="${l.min_bid}" step="1" value="${l.min_bid}" data-bidamt="${l.id}" aria-label="Your bid"><button class="tc-btn small" data-bid="${l.id}">Bid</button>`}
+          ${l.buy_now ? `<button class="tc-btn small gold" data-buynow="${l.id}" data-price="${l.buy_now}">Buy now ${tokens(l.buy_now)}</button>` : ''}
+        </div>`;
+    } else if (l.status === 'open' && l.mine && !l.bid) {
+      actions = `<div class="tc-bidrow"><button class="tc-btn small" data-unlist="${l.id}">Take it down</button></div>`;
+    }
+    return `<div class="tc-slot${cardFace(c, ctx).land ? ' wide' : ''}">
+        ${cardHTML(c, ctx, s)}
+        <div class="tc-meta"><b>${esc(c.name)}</b><br>${esc(KIND_LABEL[c.kind] || c.kind)}${c.serial && c.print_run > 1 ? ` · #${c.serial} of ${c.print_run}` : ''}</div>
+        <div class="tc-meta">${price}${l.status === 'open' && l.buy_now && l.mine ? ` · buy now ${tokens(l.buy_now)}` : ''}<br>${l.status === 'open' ? timeLeft(l.ends_at) : ''}${!l.mine && l.seller_name ? ` · from ${esc(l.seller_name)}` : ''}</div>
+        ${actions}
+      </div>`;
+  };
+  const section = (title, list, empty) => `<h2 class="tc-market-h">${title}</h2>
+    ${list.length ? `<div class="tc-grid">${list.map(tile).join('')}</div>` : `<p class="muted">${empty}</p>`}`;
+
+  panel.innerHTML = `<div class="tc-market-top"><span>You have <b>${tokens(data.tokens ?? 0)}</b> tokens</span>
+      <span class="muted small">List a card from your collection: open it and press Sell. Listings run for 24 hours or until someone pays the buy now price.</span></div>
+    ${section('On the market', open, 'Nothing for sale right now.')}
+    ${section('Your listings', mine, 'You haven\'t listed anything this week.')}
+    ${won.length ? section('Bought this week', won, '') : ''}`;
+
+  panel.querySelectorAll('[data-bid]').forEach(b => b.addEventListener('click', async () => {
+    const id = Number(b.dataset.bid);
+    const amt = Number(panel.querySelector(`[data-bidamt="${id}"]`).value);
+    b.disabled = true;
+    const { data: r, error: e } = await sb.rpc('card_bid', { p_listing: id, p_amount: amt });
+    if (e) { toast(e.message); b.disabled = false; return; }
+    toast(r?.bought ? `Bought for ${tokens(r.price)} tokens` : `Bid placed: ${tokens(amt)} tokens`, false);
+    drawMarket(panel);
+  }));
+  panel.querySelectorAll('[data-buynow]').forEach(b => b.addEventListener('click', async () => {
+    if (!confirm(`Buy it now for ${tokens(b.dataset.price)} tokens?`)) return;
+    b.disabled = true;
+    const { error: e } = await sb.rpc('card_buy_now', { p_listing: Number(b.dataset.buynow) });
+    if (e) { toast(e.message); b.disabled = false; return; }
+    toast('Bought. It\'s in your collection.', false);
+    drawMarket(panel);
+  }));
+  panel.querySelectorAll('[data-unlist]').forEach(b => b.addEventListener('click', async () => {
+    if (!confirm('Take this card off the market?')) return;
+    const { error: e } = await sb.rpc('card_cancel_listing', { p_listing: Number(b.dataset.unlist) });
+    if (e) { toast(e.message); return; }
+    toast('Taken off the market', false);
+    drawMarket(panel);
+  }));
+  // Keep prices and times fresh while the tab is open.
+  marketTimer = setInterval(() => { if (tab === 'market' && document.body.contains(panel)) drawMarket(panel); else clearInterval(marketTimer); }, 60000);
 }
 
 // ------------------------------------------------------------ the opening
