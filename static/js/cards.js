@@ -104,19 +104,43 @@ function holoFace(c, st) {
   </div>`;
 }
 
+// Each Signature card can have its own autograph text (info.sig, otherwise
+// the player's name) and its own hand (info.font, otherwise one picked from
+// the player's slug). size is the font size that fits about 10 letters.
+const SIG_FONTS = {
+  herr: { family: "'Herr Von Muellerhoff'", size: 62 },
+  delafield: { family: "'Mrs Saint Delafield'", size: 60 },
+  doulaise: { family: "'Monsieur La Doulaise'", size: 50 },
+  dafoe: { family: "'Mr Dafoe'", size: 52 },
+  kristi: { family: "'Kristi'", size: 64 },
+  aurore: { family: "'La Belle Aurore'", size: 42 },
+  dawning: { family: "'Dawning of a New Day'", size: 46 },
+  apple: { family: "'Homemade Apple'", size: 32 },
+  yellowtail: { family: "'Yellowtail'", size: 44 },
+};
+function sigFont(c) {
+  const keys = Object.keys(SIG_FONTS);
+  const pick = (c.info || {}).font;
+  if (SIG_FONTS[pick]) return SIG_FONTS[pick];
+  let h = 0;
+  for (const ch of String(c.player_slug)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return SIG_FONTS[keys[h % keys.length]];
+}
+
 function signatureFace(c) {
-  // The autograph shrinks for long names so it stays on the card.
-  const len = String(c.name).length;
-  const size = len > 16 ? 46 : len > 13 ? 54 : 62;
+  const text = (c.info || {}).sig || c.name;
+  const f = sigFont(c);
+  // Longer autographs get smaller so they stay on the card.
+  const size = Math.round(f.size * Math.min(1, 10 / Math.max(10, String(text).length)) ** 0.8);
   return `<div class="tc-face" style="background: #121316; padding: 20px 22px 18px; display: flex; flex-direction: column; box-shadow: inset 0 0 0 1px #555a63">
     <div aria-hidden="true" style="position: absolute; inset: 0; background: repeating-radial-gradient(circle at 0% 100%, rgba(255,255,255,0.04) 0 1px, rgba(255,255,255,0) 1px 6px), repeating-radial-gradient(circle at 100% 0%, rgba(255,255,255,0.035) 0 1px, rgba(255,255,255,0) 1px 6px)"></div>
     <div aria-hidden="true" style="position: absolute; inset: 9px; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(200,205,214,0.45)"></div>
     <div style="position: relative; height: 192px; border-radius: 4px; overflow: hidden; flex: none">${photo(c, 'signature')}</div>
-    <div class="tc-silver" style="position: relative; height: 78px; flex: none; display: flex; align-items: center; justify-content: center; font-family: 'Herr Von Muellerhoff', cursive; font-size: ${size}px; line-height: 1; transform: rotate(-4deg); padding-left: 8px; white-space: nowrap">${esc(c.name)}</div>
+    <div class="tc-silver" style="position: relative; height: 78px; flex: none; display: flex; align-items: center; justify-content: center; font-family: ${f.family}, cursive; font-size: ${size}px; line-height: 1.3; transform: rotate(-4deg); padding: 0 8px; white-space: nowrap; overflow: visible">${esc(text)}</div>
     <div aria-hidden="true" style="position: relative; flex: none; margin: 0 14px; border-top: 1px solid rgba(200,205,214,0.45)"></div>
     <div class="tc-cond" style="position: relative; flex: none; margin-top: 12px; text-align: center; font-weight: 700; font-size: 18px; letter-spacing: 5px; color: #e6e9ee; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(c.name)}</div>
     <div style="position: relative; flex: none; margin-top: auto; display: flex; justify-content: space-between; align-items: baseline">
-      <span style="font-size: 10px; letter-spacing: 2px; color: #9aa0aa; white-space: nowrap">AUTHENTIC SIGNATURE · SERIES 1</span>
+      <span style="font-size: 10px; letter-spacing: 2px; color: #9aa0aa; white-space: nowrap">AUTHENTIC SIGNATURE</span>
       <span class="tc-silver tc-cond" style="font-weight: 700; font-size: 17px; white-space: nowrap">${esc(serialText(c))}</span>
     </div>
   </div>`;
