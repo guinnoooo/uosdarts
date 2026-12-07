@@ -131,6 +131,7 @@ function squadHtml() {
     <p class="small"><b class="${left < 0 ? 'error' : ''}">${money(left)}</b> in the bank
       ${t.first_squad ? '' : ` · ${ch} change${ch === 1 ? '' : 's'}${onNow === 'wildcard' ? ' (free, Wildcard)' : hit ? `, <span class="error">−${hit} points</span>` : ` (${free} free)`}`}</p>
     <button class="primary" data-act="save">Save team</button>
+    ${!t.first_squad && ch > 0 ? '<button class="link" data-act="cancel-changes">Cancel changes</button>' : ''}
     ${S.team?.name ? `<div class="fx-chips">${CHIPS.map(([k, name, note]) => {
       const used = chips[k];
       const active = used && used === t.next_gw;
@@ -272,6 +273,7 @@ const scoringHtml = () => `<dialog id="fx-scoring" class="fx-dialog">
   <ul class="small fx-rules">
     <li>Teams lock at 6pm on Monday, or earlier if a PC or major starts first. Next week opens straight after.</li>
     <li>You get one free change a week. An unused one carries over, so you can have up to two saved. Each change beyond your free ones costs ${S.team?.hit ?? 8} points.</li>
+    <li>Changes only count once the team locks. Until then you can cancel them for nothing.</li>
     <li>Prices move a little each week with form.</li>
   </ul>
   <h3>Chips</h3>
@@ -476,6 +478,17 @@ app.addEventListener('click', async e => {
     b.disabled = false;
     if (error) { toast(error.message); return; }
     toast(play ? `${CHIP_NAME[k]} on for this week` : `${CHIP_NAME[k]} cancelled`, false);
+    await load();
+    render();
+    return;
+  }
+  if (b.dataset.act === 'cancel-changes') {
+    if (!confirm('Go back to last week\'s team? This week\'s changes will be undone and cost nothing.')) return;
+    b.disabled = true;
+    const { error } = await sb.rpc('fantasy_cancel_changes');
+    b.disabled = false;
+    if (error) { toast(error.message); return; }
+    toast('Changes cancelled', false);
     await load();
     render();
     return;
