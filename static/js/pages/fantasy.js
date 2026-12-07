@@ -101,7 +101,7 @@ function squadHtml() {
   const chips = S.chips ?? {};
   const onNow = Object.keys(chips).find(k => chips[k] === t.next_gw);
   const free = t.free ?? 1;
-  const hit = onNow === 'wildcard' ? 0 : Math.max(0, ch - free) * t.hit;
+  const over = onNow !== 'wildcard' && ch > free;
   const slot = (id, i) => {
     const p = byId(id);
     const role = ROLES[i];
@@ -129,7 +129,7 @@ function squadHtml() {
     ${S.pick !== null && S.squad[S.pick] ? `<p class="small fx-hint">Tap a role to move ${esc(byId(S.squad[S.pick])?.name ?? 'them')}, or another player to swap them round.</p>` : ''}
     <ol class="fx-squad">${S.squad.map(slot).join('')}</ol>
     <p class="small"><b class="${left < 0 ? 'error' : ''}">${money(left)}</b> in the bank
-      ${t.first_squad ? '' : ` · ${ch} change${ch === 1 ? '' : 's'}${onNow === 'wildcard' ? ' (free, Wildcard)' : hit ? `, <span class="error">−${hit} points</span>` : ` (${free} free)`}`}</p>
+      ${t.first_squad ? '' : ` · ${ch} change${ch === 1 ? '' : 's'}${onNow === 'wildcard' ? ' (free, Wildcard)' : over ? `, <span class="error">only ${free} free this week</span>` : ` (${free} free)`}`}</p>
     <button class="primary" data-act="save">Save team</button>
     ${!t.first_squad && ch > 0 ? '<button class="link" data-act="cancel-changes">Cancel changes</button>' : ''}
     ${S.team?.name ? `<div class="fx-chips">${CHIPS.map(([k, name, note]) => {
@@ -272,7 +272,7 @@ const scoringHtml = () => `<dialog id="fx-scoring" class="fx-dialog">
   <h3>Rules</h3>
   <ul class="small fx-rules">
     <li>Teams lock at 6pm on Monday, or earlier if a PC or major starts first. Next week opens straight after.</li>
-    <li>You get one free change a week. An unused one carries over, so you can have up to two saved. Each change beyond your free ones costs ${S.team?.hit ?? 8} points.</li>
+    <li>You get one free change a week. An unused one carries over, so you can have up to two saved. You can't make more changes than you have free.</li>
     <li>Changes only count once the team locks. Until then you can cancel them for nothing.</li>
     <li>Prices move a little each week with form.</li>
   </ul>
@@ -498,7 +498,7 @@ app.addEventListener('click', async e => {
     const ch = changes();
     const wild = (S.chips ?? {}).wildcard === S.team?.next_gw;
     const free = S.team?.free ?? 1;
-    if (ch > free && !wild && !confirm(`${ch} changes with ${free} free costs ${(ch - free) * S.team.hit} points. Save?`)) return;
+    if (!S.team?.first_squad && ch > free && !wild) { toast(`You only have ${free} free change${free === 1 ? '' : 's'} this week`); return; }
     b.disabled = true;
     const { data, error } = await sb.rpc('fantasy_save', { p_name: S.name, p_players: S.squad });
     b.disabled = false;
