@@ -32,9 +32,9 @@ async function loadInner() {
 
 let tab = new URLSearchParams(location.search).get('tab') === 'market' ? 'market' : 'packs';
 
-function drawShop() {
+async function drawShop() {
   app.innerHTML = `${FILTER_DEFS}<div class="tc-page tc-scope">
-    <div class="tc-banner"><span><b>Trial</b> · Super admins only. Every pack is free and you can open as many as you like.</span>
+    <div class="tc-banner"><span><b>Trial</b> · Super admins only. Packs cost tokens from your GuinnessBet balance.</span>
       <a href="/collection/">My collection</a></div>
     <div class="tc-head"><h1>Trading cards</h1><a class="tc-btn small" href="/collection/">View collection</a></div>
     <div class="tc-tabs" role="tablist">
@@ -48,7 +48,13 @@ function drawShop() {
   const panel = app.querySelector('[data-panel]');
   if (tab === 'odds') { drawOdds(panel); return; }
   if (tab === 'market') { drawMarket(panel); return; }
-  panel.innerHTML = `<div class="tc-shop">${Object.keys(PACKS).map(k => `
+  panel.innerHTML = '<p class="muted">Loading the packs…</p>';
+  const { data: shop, error } = await sb.rpc('card_shop');
+  if (error) { panel.innerHTML = `<p class="error">${esc(error.message)}</p>`; return; }
+  const bal = Number(shop?.tokens ?? 0), prices = shop?.prices || {};
+  const cost = k => Number(prices[k] ?? 0);
+  panel.innerHTML = `<p class="tc-balance">You have <b>${tokens(bal)}</b> tokens</p>
+    <div class="tc-shop">${Object.keys(PACKS).map(k => `
       <div class="tc-shop-item">
         <button class="tc-reset" data-open="${k}" aria-label="Open a ${esc(PACKS[k].label)} pack">
           <div class="tc-pack-wrap"><div class="tc-pack-scale"><div class="tc-bob">${packHTML(k)}</div></div></div>
@@ -56,15 +62,17 @@ function drawShop() {
         </button>
         <h2>${esc(PACKS[k].label)} pack</h2>
         <p>${esc(PACKS[k].blurb)}</p>
-        <button class="tc-btn gold" data-open="${k}">Open · Free</button>
+        <button class="tc-btn gold" data-open="${k}"${cost(k) > bal ? ' disabled' : ''}>Open · ${cost(k) ? `${tokens(cost(k))} tokens` : 'Free'}</button>
+        ${cost(k) > bal ? `<p class="muted small">You need ${tokens(cost(k) - bal)} more tokens</p>` : ''}
       </div>`).join('')}
     </div>`;
-  panel.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => openPack(b.dataset.open)));
+  panel.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => { if (cost(b.dataset.open) <= bal) openPack(b.dataset.open); }));
 }
 
 // ------------------------------------------------------------ drop rates
 
 const GROUPS = {
+  price: ['Pack prices', 'Tokens it costs to open each pack. Whole numbers.'],
   std: ['Normal cards', 'Every card in a Standard pack, and the first four in a Premium pack.'],
   hi: ['Holo or better', 'The last card of a Premium pack, and the first two of a Gold pack.'],
   chase: ['Special cards', 'Once a special card is drawn, which kind it is. Each kind\'s share is split evenly between its cards that are still available, so one Tribute drops as often as one 1 of 1.'],
@@ -92,6 +100,11 @@ async function drawOdds(panel) {
           const kind = o.key.replace(/^chase_/, '');
           const n = g === 'chase' ? counts[kind] || 0 : 0;
           const each = g === 'chase' && n ? `${pct(100 * share(g, o.key) / n)} each of ${n}` : g === 'chase' ? 'none left' : '';
+          if (g === 'price') {
+            return `<tr><td>${esc(o.label)}</td>
+              <td><input type="number" min="0" step="1" inputmode="numeric" data-key="${esc(o.key)}" value="${val[o.key]}" aria-label="${esc(o.label)} price in tokens"></td>
+              <td>tokens</td><td></td></tr>`;
+          }
           return `<tr><td>${esc(o.label)}</td>
             <td><input type="number" min="0" step="any" inputmode="decimal" data-key="${esc(o.key)}" value="${val[o.key]}" aria-label="${esc(GROUPS[g][0])}: ${esc(o.label)} weight"></td>
             <td data-pct="${esc(o.key)}">${pct(100 * share(g, o.key))}</td><td>${each}</td></tr>`;
@@ -99,7 +112,7 @@ async function drawOdds(panel) {
       </section>`).join('')}</div>
       <div class="tc-odds-summary" data-summary></div>
       <div class="tc-odds-actions">
-        <button class="tc-btn gold" data-save>Save drop rates</button>
+        <button class="tc-btn gold" data-save>Save</button>
         <button class="tc-btn" data-defaults>Back to the defaults</button>
       </div>
       <p class="muted small" style="margin-top: 12px">The numbers are weights, shared out within each box, so they don't need to add up to 100. Changes apply to the next pack anyone opens.</p>`;
@@ -107,7 +120,7 @@ async function drawOdds(panel) {
     panel.querySelectorAll('[data-key]').forEach(inp => inp.addEventListener('input', () => {
       const v = Number(inp.value);
       val[inp.dataset.key] = Number.isFinite(v) && v >= 0 ? v : 0;
-      odds.forEach(o => { panel.querySelector(`[data-pct="${o.key}"]`).textContent = pct(100 * share(o.grp, o.key)); });
+      odds.forEach(o => { const cell = panel.querySelector(`[data-pct="${o.key}"]`); if (cell) cell.textContent = pct(100 * share(o.grp, o.key)); });
       summary();
     }));
     panel.querySelector('[data-save]').addEventListener('click', save);
@@ -126,7 +139,7 @@ async function drawOdds(panel) {
   };
 
   const save = async () => {
-    for (const g of Object.keys(GROUPS)) {
+    for (const g of Object.keys(GROUPS).filter(x => x !== 'price')) {
       if (!odds.some(o => o.grp === g && val[o.key] > 0)) { toast(`${GROUPS[g][0]} needs at least one weight above zero`); return; }
     }
     const btn = panel.querySelector('[data-save]');
@@ -134,7 +147,7 @@ async function drawOdds(panel) {
     const { error: e } = await sb.rpc('card_set_odds', { p_odds: val });
     btn.disabled = false;
     if (e) { toast(e.message); return; }
-    toast('Drop rates saved', false);
+    toast('Drop rates and prices saved', false);
   };
 
   render();
@@ -621,6 +634,8 @@ function closeOpening() {
   O.root.remove();
   O = null;
   document.body.style.overflow = '';
+  // The balance has changed, so redraw the shop under the opening.
+  if (tab === 'packs') drawShop();
 }
 
 async function load() {
