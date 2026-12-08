@@ -1132,6 +1132,8 @@ button.danger:hover { border-color: var(--live); color: #e8a79e; }
 .lb-table, .bets-list { width: 100%; border-collapse: collapse; }
 .lb-table th, .lb-table td, .bets-list td { padding: .5rem .35rem; border-bottom: 1px solid var(--line); text-align: right; vertical-align: top; }
 .lb-table th { font-size: .75rem; font-weight: 500; color: var(--text-2); }
+.lb-up { color: var(--good); }
+.lb-down { color: var(--live); }
 .lb-table .l, .bets-list .l { text-align: left; }
 .lb-table td:first-child { width: 1.8rem; text-align: left; }
 .lb-table tr.me td { color: var(--accent-soft); }
