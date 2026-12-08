@@ -480,7 +480,18 @@ export const PACKS = {
     title: 'tc-gold', sub: '#f0b48c', chip: 'border: 1px solid rgba(255,190,120,0.8); color: #ffd3a8',
     small: 'Contains 15 collectible cards of UoS Darts players.', smallInk: '#b77d5f', seal: '#2a0c08', crumple: 0.8, glint: 0.28,
   },
+  // Four Holo-or-better cards; you keep one. Hidden until a flash sale.
+  pick: {
+    label: 'Pick', name: 'Player Pick', count: 4, keep: 1, blurb: 'Four cards, each Holo or better. Choose one to keep.',
+    bg: 'linear-gradient(165deg, #0f3b3a 0%, #06191b 50%, #0c2e30 100%)',
+    stripe: 'linear-gradient(90deg, #3dffd2, #7ab8ff, #3dffd2, #c58cff, #3dffd2)', stripeMove: true,
+    title: 'tc-foil tc-holo-move', sub: '#9fe3d6', chip: 'border: 1px solid rgba(160,240,220,0.8); color: #d6fff5',
+    small: 'Choose 1 of 4 collectible cards of UoS Darts players.', smallInk: '#6fa59b', seal: '#071d1e', crumple: 0.75, glint: 0.3,
+  },
 };
+
+// What a pack is called in the shop: "Gold pack", "Player Pick".
+export const packName = k => PACKS[k].name || `${PACKS[k].label} pack`;
 
 // The foil wrapper's crumple, glint, sparkle and grain. These were live SVG
 // filters, which phones redraw every frame; they're now baked into small

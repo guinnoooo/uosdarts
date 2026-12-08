@@ -382,3 +382,10 @@ body.tc-opening > :not(.tc-open):not(#toast) { visibility: hidden; }
 .tc-tabs::-webkit-scrollbar { display: none; }
 .tc-tabs button { flex: none; white-space: nowrap; }
 .tc-ttabs button { flex: 1; }
+
+/* Player Pick: choosing the card to keep */
+.tc-pickcard { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 6px; border-radius: 14px; outline: 3px solid transparent; outline-offset: 2px; transition: transform .2s ease, opacity .2s ease, outline-color .2s ease; }
+.tc-pickcard span { font-size: 13px; color: #a7a39a; }
+.tc-pickcard[aria-pressed="true"] { outline-color: var(--gold); transform: translateY(-6px); }
+.tc-picking:has([aria-pressed="true"]) .tc-pickcard[aria-pressed="false"] { opacity: .55; }
+.tc-pickwait { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
