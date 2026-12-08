@@ -34,7 +34,7 @@
 @keyframes tc-rip { 0%, 100% { transform: translate(0, 0) rotate(0); } 10% { transform: translate(-1px, 2px) rotate(-.8deg); } 30% { transform: translate(0, 1px) rotate(-.3deg); } 55% { transform: translate(-1px, 2px) rotate(-.6deg); } 85% { transform: translate(0, 0) rotate(.1deg); } }
 @keyframes tc-away { 0% { transform: none; opacity: 1; } 35% { transform: translate(70px, -70px) rotate(14deg); opacity: 1; } 100% { transform: translate(200px, 260px) rotate(62deg); opacity: 0; } }
 @keyframes tc-halo { 0%, 100% { opacity: .45; transform: scale(1); } 50% { opacity: 1; transform: scale(1.06); } }
-@keyframes tc-tuck { 0% { transform: translate(var(--x), var(--y)) rotate(0); z-index: 40; } 42% { transform: translate(var(--x), var(--y)) translate(230px, -24px) rotate(9deg); z-index: 40; } 58% { transform: translate(var(--x), var(--y)) translate(230px, -24px) rotate(9deg); z-index: 1; } 100% { transform: translate(var(--x), var(--y)) rotate(0); z-index: 1; } }
+@keyframes tc-tuck { 0% { transform: translate(var(--fx), var(--fy)) rotate(0); z-index: 40; } 42% { transform: translate(var(--fx), var(--fy)) translate(230px, -24px) rotate(9deg); z-index: 40; } 58% { transform: translate(var(--fx), var(--fy)) translate(230px, -24px) rotate(9deg); z-index: 1; } 100% { transform: translate(var(--x), var(--y)) rotate(0); z-index: 1; } }
 @keyframes tc-tearhint { 0%, 100% { opacity: .3; transform: translateX(0); } 50% { opacity: 1; transform: translateX(10px); } }
 @keyframes tc-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 
@@ -140,6 +140,9 @@
 .tc-floor { width: 200px; height: 24px; margin: 8px auto 0; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(0, 0, 0, .75), rgba(0, 0, 0, 0) 70%); filter: blur(5px); }
 
 /* the opening */
+/* The page under a pack opening is covered, so it isn't drawn at all: its
+   moving foils would otherwise be repainted every frame of the tear. */
+body.tc-opening > :not(.tc-open):not(#toast) { visibility: hidden; }
 .tc-open { position: fixed; inset: 0; z-index: 1000; background: radial-gradient(ellipse 65% 55% at 50% 45%, #232a35 0%, #0d0f13 75%); overflow: hidden auto; display: flex; flex-direction: column; align-items: center; }
 .tc-open-top { width: 100%; max-width: 1180px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px 0; box-sizing: border-box; }
 .tc-open-top p { margin: 0; color: #c9c3b6; font-size: 15px; min-height: 1.3em; }
