@@ -8,28 +8,29 @@ import { KINDS, KIND_LABEL, CHASE, loadStats, cardHTML, cardFace, rank, prestige
 
 const app = document.getElementById('app');
 const ctx = { stats: {}, owner: '' };
-const S = { cards: [], filter: 'all', owned: false };
+// who: whose collection is showing (null is your own). all: show every card
+// face, owned or not. Both are for super admins.
+const S = { cards: [], filter: 'all', owned: false, who: null, whoName: '', all: false, people: [] };
+let isSuper = false;
+let myName = '';
 
 async function loadInner() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session || session.user.is_anonymous) { location.replace('/account/?next=/collection/'); return; }
-  const { data: role, error } = await sb.rpc('my_admin_role');
-  if (error) throw error;
-  if (role !== 'super') {
-    app.innerHTML = `<div class="panel narrow center"><h2>Collection</h2>
-      <p class="muted">Trading cards are coming soon. Only the committee can collect them while we test them.</p></div>`;
-    return;
-  }
+  const { data: role } = await sb.rpc('my_admin_role');
+  isSuper = role === 'super';
   // The name on the card is the account's username, never an email address.
   const { data: me } = await sb.rpc('my_account');
-  ctx.owner = String(me?.display_name || toUsername(session.user.email)).split('@')[0];
-  const [stats] = await Promise.all([loadStats(), loadCardImages()]);
+  ctx.owner = myName = String(me?.display_name || toUsername(session.user.email)).split('@')[0];
+  const [stats, , people] = await Promise.all([loadStats(), loadCardImages(), isSuper ? sb.rpc('super_card_collectors') : null]);
+  S.people = people?.data || [];
   ctx.stats = stats;
   await refresh();
 }
 
 async function refresh() {
-  const { data, error } = await sb.rpc('card_collection');
+  const { data, error } = S.who ? await sb.rpc('super_card_collection', { p_user: S.who }) : await sb.rpc('card_collection');
+  ctx.owner = S.who ? S.whoName : myName;
   if (error) throw error;
   S.cards = (data || []).sort((a, b) => rank(b.kind) - rank(a.kind) || a.name.localeCompare(b.name));
   draw();
@@ -48,23 +49,32 @@ function draw() {
   const s = window.innerWidth < 520 ? 0.5 : 0.52;
 
   app.innerHTML = `<div class="tc-page tc-scope">
-    <div class="tc-banner"><span><b>Trial</b> · Super admins only. Packs are free while we test the cards.</span>
-      <button class="tc-btn small" data-reset>Reset my collection</button></div>
-    <div class="tc-head"><h1>My collection</h1><a class="tc-btn gold small" href="/cards/">Open packs</a></div>
-    <div style="color: #c9c3b6">${owned.length} of ${S.cards.length} cards (${pct}%) · ${pulled} pulled in all</div>
+    ${isSuper ? `<div class="tc-banner tc-superbar"><span><b>Super admin</b></span>
+      <label>Collection of <select data-who>
+        <option value="">Me</option>
+        ${S.people.map(p => `<option value="${esc(p.user_id)}"${p.user_id === S.who ? ' selected' : ''}>${esc(p.display_name || 'Unnamed')} (${p.cards})</option>`).join('')}
+      </select></label>
+      <label class="tc-check"><input type="checkbox" data-all${S.all ? ' checked' : ''}> Show every card face</label></div>` : ''}
+    <div class="tc-head"><h1>${S.who ? `${esc(S.whoName)}'s collection` : 'My collection'}</h1><a class="tc-btn gold small" href="/cards/">Packs and market</a></div>
+    <div style="color: #c9c3b6">${owned.length} of ${S.cards.length} cards (${pct}%) · ${pulled} in all</div>
     <div class="tc-progress" aria-hidden="true"><div style="width: ${pct}%"></div></div>
     <div class="tc-filters">
       ${order.map(k => `<button class="tc-filter${S.filter === k ? ' on' : ''}" data-filter="${k}">${k === 'all' ? 'All' : esc(KIND_LABEL[k])}<span>${count(k)}</span></button>`).join('')}
-      <button class="tc-filter${S.owned ? ' on' : ''}" data-owned aria-pressed="${S.owned}" style="margin-left: auto">Only cards I own</button>
+      <button class="tc-filter${S.owned ? ' on' : ''}" data-owned aria-pressed="${S.owned}" style="margin-left: auto">Only cards ${S.who ? 'they own' : 'I own'}</button>
     </div>
     ${shown.length ? `<div class="tc-grid">${shown.map(c => slot(c, s)).join('')}</div>`
-      : `<p class="muted">${S.owned ? 'You have none of these yet. <a href="/cards/">Open a pack</a>.' : 'No cards here yet.'}</p>`}
+      : `<p class="muted">${S.owned ? (S.who ? 'None of these yet.' : 'You have none of these yet. Packs go on sale soon on the <a href="/cards/">cards page</a>.') : 'No cards here yet.'}</p>`}
   </div>`;
 
   app.querySelectorAll('[data-filter]').forEach(b => b.addEventListener('click', () => { S.filter = b.dataset.filter; draw(); }));
   app.querySelector('[data-owned]').addEventListener('click', () => { S.owned = !S.owned; draw(); });
   app.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => view(S.cards.find(c => c.id === b.dataset.view))));
-  app.querySelector('[data-reset]').addEventListener('click', reset);
+  app.querySelector('[data-who]')?.addEventListener('change', async e => {
+    S.who = e.target.value || null;
+    S.whoName = S.who ? (S.people.find(p => p.user_id === S.who)?.display_name || 'Unnamed') : '';
+    await refresh();
+  });
+  app.querySelector('[data-all]')?.addEventListener('change', e => { S.all = e.target.checked; draw(); });
 }
 
 // Which one of a player's Stage Winner or Moments cards this is.
@@ -77,6 +87,13 @@ const numbers = c => (c.serials || []).map(n => `#${String(n).padStart(2, '0')}`
 function slot(c, s) {
   const land = cardFace(c, ctx).land;
   const card = { ...c, serial: (c.serials || [])[0] || null };
+  // Super admins can look at every card face, owned or not.
+  if (S.all && !c.copies) {
+    return `<div class="tc-slot${land ? ' wide' : ''}">
+      <button class="tc-reset tc-unowned" data-view="${esc(c.id)}" aria-label="Look at ${esc(c.name)}, ${esc(KIND_LABEL[c.kind])}">${cardHTML(card, ctx, s)}</button>
+      <div class="tc-meta"><b>${esc(c.name)}</b><br>${label(c)} · not owned</div>
+    </div>`;
+  }
   if (c.copies > 0) {
     return `<div class="tc-slot${land ? ' wide' : ''}">
       <button class="tc-reset" data-view="${esc(c.id)}" aria-label="Look at ${esc(c.name)}, ${esc(KIND_LABEL[c.kind])}">
@@ -117,9 +134,9 @@ function view(c, lvl = c.prestige || 0) {
     </div>
     <div class="tc-viewer-info"><h2>${esc(c.name)}</h2>
       ${label(c, lvl)}${c.print_run > 1 ? ` · numbered to ${c.print_run}<br>Your ${c.serials.length === 1 ? 'number' : 'numbers'}: ${numbers(c)}` : ''}
-      <br>${tiered ? (levels[lvl] ? `You have ${levels[lvl]}` : 'You don\'t have this one yet') : c.copies === 1 ? 'You have 1' : `You have ${c.copies}`}${first && !tiered ? ` · first pulled ${esc(first)}` : ''}
+      <br>${S.who ? (tiered ? `They have ${levels[lvl]}` : `They have ${c.copies}`) : tiered ? (levels[lvl] ? `You have ${levels[lvl]}` : 'You don\'t have this one yet') : c.copies === 1 ? 'You have 1' : `You have ${c.copies}`}${first && !tiered ? ` · first pulled ${esc(first)}` : ''}
       <br><span style="color: #8f8f8f; font-size: .85rem">Drag the card to tilt it</span></div>
-    ${tiered ? prestigeBox(levels, spare, lvl) : ''}
+    ${tiered ? prestigeBox(levels, spare, lvl, !!S.who) : ''}
     <div class="tc-sell" data-sell></div>`;
   document.body.appendChild(root);
   document.body.style.overflow = 'hidden';
@@ -164,16 +181,17 @@ function view(c, lvl = c.prestige || 0) {
     await refresh();
     view(S.cards.find(x => x.id === c.id), lvl + 1);
   });
-  sellBox(c, root.querySelector('[data-sell]'), tiered ? lvl : null);
+  if (!S.who) sellBox(c, root.querySelector('[data-sell]'), tiered ? lvl : null);
 }
 
 // Prestige: pick a level to look at, and combine three of a level into one
 // of the next.
-function prestigeBox(levels, spare, lvl) {
+function prestigeBox(levels, spare, lvl, readOnly = false) {
   const names = ['Normal', prestigeName(1), prestigeName(2)];
   const tabs = names.map((n, i) => `<button class="tc-reset tc-plevel${i === lvl ? ' on' : ''}" data-level="${i}" aria-pressed="${i === lvl}">${n}<span>×${levels[i]}</span></button>`).join('');
   let action = '<p class="muted small">Top level. This is as far as it goes.</p>';
-  if (lvl < 2) {
+  if (readOnly) action = '';
+  else if (lvl < 2) {
     const need = `${lvl ? 'Prestige I' : 'normal'} copies`;
     const held = levels[lvl] - spare[lvl];
     action = spare[lvl] >= 3
@@ -210,14 +228,6 @@ async function sellBox(c, box, lvl = null) {
     toast('On the market for 24 hours', false);
     sellBox(c, box, lvl);
   });
-}
-
-async function reset() {
-  if (!confirm('Clear every card you have pulled? Numbered cards go back into the packs.')) return;
-  const { error } = await sb.rpc('card_reset_trial');
-  if (error) { toast(error.message); return; }
-  toast('Collection cleared', false);
-  await refresh();
 }
 
 async function load() {
