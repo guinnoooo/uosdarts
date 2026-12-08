@@ -381,7 +381,7 @@ export const PACKS = {
     bg: 'linear-gradient(165deg, #3d4148 0%, #24272c 50%, #2f3238 100%)',
     stripe: 'linear-gradient(90deg, #5d626b, #a9aeb6, #6c717a, #b6bac1, #5d626b)', stripeMove: false,
     title: 'tc-silver', sub: '#a9aeb6', chip: 'border: 1px solid rgba(169,174,182,0.6); color: #b6bac1',
-    small: 'Contains 5 collectible cards of UoS Darts players.', smallInk: '#80858e', seal: '#2a2d32', crumple: 0.8, glint: 0.2,
+    photo: '/images/packs/standard.jpg', small: 'Contains 5 collectible cards of UoS Darts players.', smallInk: '#80858e', seal: '#2a2d32', crumple: 0.8, glint: 0.2,
   },
   premium: {
     label: 'Premium', count: 5, blurb: 'Five cards. Holo or better in each pack.',
@@ -395,7 +395,7 @@ export const PACKS = {
     bg: 'radial-gradient(ellipse at 60% 35%, #2a2214 0%, #0c0a07 60%, #050403 100%)',
     stripe: '', stripeMove: false,
     title: 'tc-gold', sub: '#bfae80', chip: 'border: 1px solid rgba(232,208,140,0.8); color: #e8d08c',
-    small: 'Contains 3 collectible cards of UoS Darts players.', smallInk: '#8c7a4f', seal: '#17120a', crumple: 0.7, glint: 0.26,
+    photo: '/images/packs/gold.jpg', small: 'Contains 3 collectible cards of UoS Darts players.', smallInk: '#8c7a4f', seal: '#17120a', crumple: 0.7, glint: 0.26,
   },
 };
 
@@ -420,7 +420,7 @@ const arrow = ink => `<svg width="10" height="8" viewBox="0 0 10 8" aria-hidden=
 export function packArt(kind, { sheen = true } = {}) {
   const p = PACKS[kind];
   return `<div class="tc-art" style="background: ${p.bg}">
-    <img src="${PACK_PHOTO}" alt="" style="position: absolute; left: 50px; top: 48px; width: 220px; height: 280px; object-fit: cover; filter: grayscale(1) contrast(1.25) brightness(1.05); mix-blend-mode: luminosity; opacity: 0.7; -webkit-mask-image: linear-gradient(90deg, rgba(0,0,0,0) 0%, #000 35%), linear-gradient(180deg, #000 60%, rgba(0,0,0,0) 100%); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, rgba(0,0,0,0) 0%, #000 35%), linear-gradient(180deg, #000 60%, rgba(0,0,0,0) 100%); mask-composite: intersect">
+    <img src="${p.photo || PACK_PHOTO}" alt="" style="position: absolute; left: 50px; top: 48px; width: 220px; height: 280px; object-fit: cover; filter: grayscale(1) contrast(1.25) brightness(1.05); mix-blend-mode: luminosity; opacity: 0.7; -webkit-mask-image: linear-gradient(90deg, rgba(0,0,0,0) 0%, #000 35%), linear-gradient(180deg, #000 60%, rgba(0,0,0,0) 100%); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, rgba(0,0,0,0) 0%, #000 35%), linear-gradient(180deg, #000 60%, rgba(0,0,0,0) 100%); mask-composite: intersect">
     ${p.stripe ? `<div class="${p.stripeMove ? 'tc-holo-move' : ''}" aria-hidden="true" style="position: absolute; left: -40px; top: 166px; width: 360px; height: ${p.stripeMove ? 14 : 8}px; transform: rotate(-16deg); background: ${p.stripe}; background-size: 200% 100%; opacity: ${p.stripeMove ? 0.55 : 0.8}"></div>` : ''}
     <img class="tc-pack-logo" src="${LOGO}" alt="UoS Darts">
     <div class="tc-pack-sub" style="color: ${p.sub}">TRADING CARDS · SERIES 1</div>
