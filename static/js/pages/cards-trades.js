@@ -10,7 +10,9 @@ const tokens = n => Number(n).toLocaleString('en-GB');
 const ago = at => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
 // What the trades tab is showing, kept while you move about.
-const T = { view: 'list', with: null, withName: '', mine: [], theirs: [], pick: {}, kind: { mine: '', theirs: '' }, tokens: 0 };
+// side: which collection the builder is showing. dir: whether the tokens are
+// added to your side ('give') or asked of them ('ask').
+const T = { view: 'list', with: null, withName: '', mine: [], theirs: [], pick: {}, kind: { mine: '', theirs: '' }, tokens: 0, side: 'theirs', dir: 'give' };
 
 // A card shrunk to a set width, portrait or landscape.
 function small(c, ctx, w) {
@@ -37,7 +39,7 @@ export async function drawTrades(panel, ctx) {
     const give = t.cards.filter(c => c.side === 'give'), want = t.cards.filter(c => c.side === 'want');
     // Seen from your side: what you get and what you give.
     const get = t.mine ? want : give, lose = t.mine ? give : want;
-    const getTokens = t.mine ? 0 : t.tokens, loseTokens = t.mine ? t.tokens : 0;
+    const getTokens = t.mine ? t.ask_tokens : t.tokens, loseTokens = t.mine ? t.tokens : t.ask_tokens;
     const status = { accepted: 'Done', declined: 'Declined', cancelled: 'Cancelled', void: 'Couldn\'t go through' }[t.status] || '';
     return `<article class="tc-trade${t.open ? '' : ' closed'}">
       <header><b>${t.mine ? `To ${esc(them)}` : `From ${esc(them)}`}</b><span class="muted small">${t.open ? ago(t.created_at) : `${status} · ${ago(t.closed_at || t.created_at)}`}</span></header>
@@ -46,21 +48,22 @@ export async function drawTrades(panel, ctx) {
         <div><h4>You give${loseTokens ? ` <em>${tokens(loseTokens)} tokens</em>` : ''}</h4>${side(lose, ctx.owner)}</div>
       </div>
       ${t.open && !t.valid ? '<p class="small tc-twarn">Some of these cards or tokens have moved since the offer was made, so it can\'t go through.</p>' : ''}
+      ${t.open && t.valid && !t.mine && !t.affordable ? `<p class="small tc-twarn">You need ${tokens(t.ask_tokens)} tokens to accept this.</p>` : ''}
       ${t.open ? `<footer>${t.mine
         ? `<button class="tc-btn small" data-cancel="${t.id}">Cancel offer</button>`
-        : `<button class="tc-btn small" data-decline="${t.id}">Decline</button>${t.valid ? `<button class="tc-btn gold small" data-accept="${t.id}">Accept</button>` : ''}`}</footer>` : ''}
+        : `<button class="tc-btn small" data-decline="${t.id}">Decline</button>${t.valid ? `<button class="tc-btn gold small" data-accept="${t.id}"${t.affordable ? '' : ' disabled'}>Accept</button>` : ''}`}</footer>` : ''}
     </article>`;
   };
 
   panel.innerHTML = `<div class="tc-trades">
-      <div class="tc-trades-head"><p class="muted small">Swap cards with anyone, and add tokens if you like. Free copies and cards on the market can't be traded.</p>
+      <div class="tc-trades-head"><p class="muted small">Swap cards with anyone, and add or ask for tokens if you like. Free copies and cards on the market can't be traded.</p>
         <button class="tc-btn gold" data-new>New trade</button></div>
       <h3>Offers to you</h3>${incoming.length ? incoming.map(row).join('') : '<p class="muted">No offers right now.</p>'}
       <h3>Your offers</h3>${outgoing.length ? outgoing.map(row).join('') : '<p class="muted">You haven\'t offered any trades.</p>'}
       ${past.length ? `<h3>Past trades</h3>${past.map(row).join('')}` : ''}
     </div>`;
 
-  panel.querySelector('[data-new]').addEventListener('click', () => { T.view = 'new'; T.with = null; T.pick = {}; T.tokens = 0; drawTrades(panel, ctx); });
+  panel.querySelector('[data-new]').addEventListener('click', () => { T.view = 'new'; T.with = null; T.pick = {}; T.tokens = 0; T.dir = 'give'; T.side = 'theirs'; drawTrades(panel, ctx); });
   const act = async (b, fn, args, done) => {
     b.disabled = true;
     const { data: r, error: e } = await sb.rpc(fn, args);
@@ -153,44 +156,49 @@ async function drawNew(panel, ctx) {
   const picked = list => list.reduce((t, c) => t + (T.pick[c.key] || 0), 0);
   const render = () => {
     const g = picked(T.mine), wnt = picked(T.theirs);
+    const give = T.dir === 'give' ? T.tokens : 0, ask = T.dir === 'ask' ? T.tokens : 0;
+    const tab = (who, label, n) => `<button role="tab" class="${T.side === who ? 'on' : ''}" aria-selected="${T.side === who}" data-side="${who}">${label}${n ? `<span class="tc-tabcount">${n}</span>` : ''}</button>`;
     panel.innerHTML = `<div class="tc-trades">
-      <button class="tc-btn small" data-back>Pick someone else</button>
-      <h3>Trade with ${esc(T.withName)}</h3>
-      <section class="tc-tpanel"><h4>Their cards <span class="muted small">tap the ones you want</span></h4>${grid('theirs', T.theirs, T.withName)}</section>
-      <section class="tc-tpanel"><h4>Your cards <span class="muted small">tap the ones you'll give</span></h4>${grid('mine', T.mine, ctx.owner)}</section>
+      <div class="tc-tbuild-head"><h3>Trade with ${esc(T.withName)}</h3><button class="tc-btn small" data-back>Pick someone else</button></div>
+      <div class="tc-tabs tc-ttabs" role="tablist">${tab('theirs', 'Their cards', wnt)}${tab('mine', 'Your cards', g)}</div>
+      <p class="muted small">${T.side === 'theirs' ? 'Tap the cards you want from them.' : 'Tap the cards you\'ll give them.'}</p>
+      ${T.side === 'theirs' ? grid('theirs', T.theirs, T.withName) : grid('mine', T.mine, ctx.owner)}
       <div class="tc-tsend">
-        <label class="tc-tfield">Add tokens <input type="number" min="0" max="${balance}" step="1" inputmode="numeric" data-tokens value="${T.tokens || ''}" placeholder="0"></label>
-        <p class="small">You give <b>${g}</b> card${g === 1 ? '' : 's'}${T.tokens ? ` and <b>${tokens(T.tokens)}</b> tokens` : ''}, and get <b>${wnt}</b> card${wnt === 1 ? '' : 's'}.</p>
+        <div class="tc-tok">
+          <div class="tc-own" role="group" aria-label="Tokens">
+            <button class="tc-reset${T.dir === 'give' ? ' on' : ''}" data-dir="give" aria-pressed="${T.dir === 'give'}">Add tokens</button>
+            <button class="tc-reset${T.dir === 'ask' ? ' on' : ''}" data-dir="ask" aria-pressed="${T.dir === 'ask'}">Ask for tokens</button>
+          </div>
+          <input type="number" min="0" step="1" inputmode="numeric" data-tokens value="${T.tokens || ''}" placeholder="0" aria-label="${T.dir === 'give' ? 'Tokens you add' : 'Tokens you ask for'}">
+        </div>
+        <p class="small">You give <b>${g}</b> card${g === 1 ? '' : 's'}${give ? ` and <b>${tokens(give)}</b> tokens` : ''}. You get <b>${wnt}</b> card${wnt === 1 ? '' : 's'}${ask ? ` and <b>${tokens(ask)}</b> tokens` : ''}.</p>
         <button class="tc-btn gold" data-send${g + wnt ? '' : ' disabled'}>Send offer</button>
-        <p class="muted small">They can accept or decline. You can cancel it until they do.</p>
       </div>
     </div>`;
+    const keep = fn => () => { const y = window.scrollY; fn(); render(); window.scrollTo(0, y); };
     panel.querySelector('[data-back]').addEventListener('click', () => { T.with = null; drawNew(panel, ctx); });
+    panel.querySelectorAll('[data-side]').forEach(b => b.addEventListener('click', () => { T.side = b.dataset.side; render(); }));
+    panel.querySelectorAll('[data-dir]').forEach(b => b.addEventListener('click', keep(() => { T.dir = b.dataset.dir; })));
     panel.querySelectorAll('[data-kind]').forEach(b => b.addEventListener('click', () => {
       const [who, k] = b.dataset.kind.split('|');
       T.kind[who] = k;
       render();
     }));
-    panel.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => {
+    panel.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', keep(() => {
       const c = [...T.mine, ...T.theirs].find(x => x.key === b.dataset.pick);
       const n = T.pick[c.key] || 0;
       T.pick[c.key] = n >= c.pulls.length ? 0 : n + 1;
-      const y = window.scrollY;
-      render();
-      window.scrollTo(0, y);
+    })));
+    panel.querySelector('[data-tokens]').addEventListener('change', keep(() => {
+      const v = Math.floor(Number(panel.querySelector('[data-tokens]').value));
+      T.tokens = Number.isFinite(v) && v > 0 ? Math.min(v, 10000000) : 0;
     }));
-    panel.querySelector('[data-tokens]').addEventListener('change', e => {
-      const v = Math.floor(Number(e.target.value));
-      T.tokens = Number.isFinite(v) && v > 0 ? Math.min(v, balance) : 0;
-      const y = window.scrollY;
-      render();
-      window.scrollTo(0, y);
-    });
     panel.querySelector('[data-send]').addEventListener('click', async e => {
       const take = list => list.flatMap(c => c.pulls.slice(0, T.pick[c.key] || 0));
+      if (give > balance) { toast(`You only have ${tokens(balance)} tokens`); return; }
       const b = e.currentTarget;
       b.disabled = true;
-      const { error: er } = await sb.rpc('card_trade_offer', { p_to: T.with, p_give: take(T.mine), p_want: take(T.theirs), p_tokens: T.tokens || 0 });
+      const { error: er } = await sb.rpc('card_trade_offer', { p_to: T.with, p_give: take(T.mine), p_want: take(T.theirs), p_tokens: give, p_ask: ask });
       if (er) { toast(er.message); b.disabled = false; return; }
       toast(`Offer sent to ${T.withName}`, false);
       T.view = 'list';
