@@ -333,8 +333,18 @@ body.tc-opening > :not(.tc-open):not(#toast) { visibility: hidden; }
 .tc-tgrid .tc-meta b, .tc-tgrid .tc-meta span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tc-tpick { border-radius: 8px; outline: 3px solid transparent; outline-offset: 3px; opacity: .78; }
 .tc-tpick.on { outline-color: var(--gold); opacity: 1; }
-.tc-tsend { position: sticky; bottom: 0; padding: 12px 0 14px; background: linear-gradient(180deg, rgba(11, 11, 11, 0), #0b0b0b 22%); }
-.tc-tsend p { margin: 6px 0; }
+.tc-tbuild-head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin: 0 0 12px; }
+.tc-tbuild-head h3 { margin: 0; }
+.tc-ttabs { margin-bottom: 8px; }
+.tc-ttabs button { flex: 1; }
+/* The offer bar stays at the bottom of the screen while you pick cards. */
+.tc-tsend { position: sticky; bottom: 0; z-index: 5; margin: 18px -16px 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: #0f0e0b; border-top: 1px solid #2d2a23; box-shadow: 0 -8px 20px rgba(0, 0, 0, .5); }
+.tc-tsend p { margin: 8px 0; }
+.tc-tsend .tc-btn { width: 100%; }
+.tc-tok { display: flex; gap: 8px; align-items: stretch; }
+.tc-tok .tc-own { margin: 0; flex: none; }
+.tc-tok .tc-own .tc-reset { padding: 6px 10px; font-size: 13px; min-height: 36px; }
+.tc-tok input { flex: 1; min-width: 0; width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 6px 10px; border-radius: 8px; border: 1px solid #3a3a3a; background: #111; color: #eee; }
 @media (max-width: 639px) {
   .tc-tgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; }
   .tc-tsides { grid-template-columns: 1fr; }
