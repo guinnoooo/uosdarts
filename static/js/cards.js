@@ -478,7 +478,7 @@ export const PACKS = {
     bg: 'linear-gradient(165deg, #6b1d12 0%, #2c0b07 50%, #4a150d 100%)',
     stripe: 'linear-gradient(90deg, #ff8a3d, #ffd36e, #ff5a3d, #ffd36e, #ff8a3d)', stripeMove: false,
     title: 'tc-gold', sub: '#f0b48c', chip: 'border: 1px solid rgba(255,190,120,0.8); color: #ffd3a8',
-    small: 'Contains 15 collectible cards of UoS Darts players.', smallInk: '#b77d5f', seal: '#2a0c08', crumple: 0.8, glint: 0.28,
+    photo: '/images/packs/jumbo.jpg', small: 'Contains 15 collectible cards of UoS Darts players.', smallInk: '#b77d5f', seal: '#2a0c08', crumple: 0.8, glint: 0.28,
   },
   // Four Holo-or-better cards; you keep one. Hidden until a flash sale.
   pick: {
@@ -486,7 +486,7 @@ export const PACKS = {
     bg: 'linear-gradient(165deg, #0f3b3a 0%, #06191b 50%, #0c2e30 100%)',
     stripe: 'linear-gradient(90deg, #3dffd2, #7ab8ff, #3dffd2, #c58cff, #3dffd2)', stripeMove: true,
     title: 'tc-foil tc-holo-move', sub: '#9fe3d6', chip: 'border: 1px solid rgba(160,240,220,0.8); color: #d6fff5',
-    small: 'Choose 1 of 4 collectible cards of UoS Darts players.', smallInk: '#6fa59b', seal: '#071d1e', crumple: 0.75, glint: 0.3,
+    photo: '/images/packs/pick.jpg', small: 'Choose 1 of 4 collectible cards of UoS Darts players.', smallInk: '#6fa59b', seal: '#071d1e', crumple: 0.75, glint: 0.3,
   },
 };
 
