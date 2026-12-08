@@ -15,45 +15,41 @@ const ctx = { stats: {}, owner: '' };
 async function loadInner() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session || session.user.is_anonymous) { location.replace('/account/?next=/cards/'); return; }
-  const { data: role, error } = await sb.rpc('my_admin_role');
-  if (error) throw error;
-  if (role !== 'super') {
-    app.innerHTML = `<div class="panel narrow center"><h2>Trading cards</h2>
-      <p class="muted">Trading cards are coming soon. Only the committee can open packs while we test them.</p></div>`;
-    return;
-  }
+  const { data: role } = await sb.rpc('my_admin_role');
+  isSuper = role === 'super';
   // The name on the card is the account's username, never an email address.
   const { data: me } = await sb.rpc('my_account');
   ctx.owner = String(me?.display_name || toUsername(session.user.email)).split('@')[0];
-  const [stats] = await Promise.all([loadStats(), loadCardImages(), sb.rpc('card_sync_roster')]);
+  const [stats] = await Promise.all([loadStats(), loadCardImages(), isSuper ? sb.rpc('card_sync_roster') : null]);
   ctx.stats = stats;
   drawShop();
 }
 
 let tab = new URLSearchParams(location.search).get('tab') === 'market' ? 'market' : 'packs';
+let isSuper = false;
 
 async function drawShop() {
   app.innerHTML = `${FILTER_DEFS}<div class="tc-page tc-scope">
-    <div class="tc-banner"><span><b>Trial</b> · Super admins only. Packs cost tokens from your GuinnessBet balance.</span>
-      <a href="/collection/">My collection</a></div>
     <div class="tc-head"><h1>Trading cards</h1><a class="tc-btn small" href="/collection/">View collection</a></div>
     <div class="tc-tabs" role="tablist">
       <button role="tab" data-tab="packs" class="${tab === 'packs' ? 'on' : ''}" aria-selected="${tab === 'packs'}">Packs</button>
       <button role="tab" data-tab="market" class="${tab === 'market' ? 'on' : ''}" aria-selected="${tab === 'market'}">Market</button>
-      <button role="tab" data-tab="odds" class="${tab === 'odds' ? 'on' : ''}" aria-selected="${tab === 'odds'}">Drop rates</button>
+      ${isSuper ? `<button role="tab" data-tab="odds" class="${tab === 'odds' ? 'on' : ''}" aria-selected="${tab === 'odds'}">Drop rates</button>` : ''}
     </div>
     <div data-panel></div>
   </div>`;
   app.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; drawShop(); }));
   const panel = app.querySelector('[data-panel]');
-  if (tab === 'odds') { drawOdds(panel); return; }
+  if (tab === 'odds' && isSuper) { drawOdds(panel); return; }
   if (tab === 'market') { drawMarket(panel); return; }
   panel.innerHTML = '<p class="muted">Loading the packs…</p>';
   const { data: shop, error } = await sb.rpc('card_shop');
   if (error) { panel.innerHTML = `<p class="error">${esc(error.message)}</p>`; return; }
-  const bal = Number(shop?.tokens ?? 0), prices = shop?.prices || {};
+  const bal = Number(shop?.tokens ?? 0), prices = shop?.prices || {}, open = !!shop?.packs_open;
   const cost = k => Number(prices[k] ?? 0);
-  panel.innerHTML = `<p class="tc-balance">You have <b>${tokens(bal)}</b> tokens</p>
+  const can = k => open && cost(k) <= bal;
+  panel.innerHTML = `${open ? '' : '<div class="tc-banner"><span><b>Coming soon</b> · Packs go on sale shortly. Prices are below so you can save up.</span></div>'}
+    <p class="tc-balance">You have <b>${tokens(bal)}</b> tokens</p>
     <div class="tc-shop">${Object.keys(PACKS).map(k => `
       <div class="tc-shop-item">
         <button class="tc-reset" data-open="${k}" aria-label="Open a ${esc(PACKS[k].label)} pack">
@@ -62,11 +58,11 @@ async function drawShop() {
         </button>
         <h2>${esc(PACKS[k].label)} pack</h2>
         <p>${esc(PACKS[k].blurb)}</p>
-        <button class="tc-btn gold" data-open="${k}"${cost(k) > bal ? ' disabled' : ''}>Open · ${cost(k) ? `${tokens(cost(k))} tokens` : 'Free'}</button>
-        ${cost(k) > bal ? `<p class="muted small">You need ${tokens(cost(k) - bal)} more tokens</p>` : ''}
+        <button class="tc-btn gold" data-open="${k}"${can(k) ? '' : ' disabled'}>${open ? 'Open' : 'Soon'} · ${cost(k) ? `${tokens(cost(k))} tokens` : 'Free'}</button>
+        ${open && cost(k) > bal ? `<p class="muted small">You need ${tokens(cost(k) - bal)} more tokens</p>` : ''}
       </div>`).join('')}
     </div>`;
-  panel.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => { if (cost(b.dataset.open) <= bal) openPack(b.dataset.open); }));
+  panel.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => { if (can(b.dataset.open)) openPack(b.dataset.open); }));
 }
 
 // ------------------------------------------------------------ drop rates
@@ -80,8 +76,9 @@ const GROUPS = {
 
 async function drawOdds(panel) {
   panel.innerHTML = '<p class="muted">Loading…</p>';
-  const { data, error } = await sb.rpc('card_get_odds');
+  const [{ data, error }, { data: shop }] = await Promise.all([sb.rpc('card_get_odds'), sb.rpc('card_shop')]);
   if (error) { panel.innerHTML = `<p class="error">${esc(error.message)}</p>`; return; }
+  let salesOn = !!shop?.packs_open;
   const odds = data.odds || [];
   const counts = data.counts || {};
   const val = {};
@@ -94,7 +91,11 @@ async function drawOdds(panel) {
   };
 
   const render = () => {
-    panel.innerHTML = `<div class="tc-odds">${Object.keys(GROUPS).map(g => `
+    panel.innerHTML = `<div class="tc-sales">
+        <div><b>Pack sales are ${salesOn ? 'on' : 'off'}</b><br><span class="muted small">${salesOn ? 'Everyone can buy packs.' : 'Nobody can buy packs, super admins included. Everything else on cards works.'}</span></div>
+        <button class="tc-btn${salesOn ? '' : ' gold'}" data-sales>${salesOn ? 'Stop pack sales' : 'Open pack sales'}</button>
+      </div>
+      <div class="tc-odds">${Object.keys(GROUPS).map(g => `
       <section><h3>${GROUPS[g][0]}</h3><p>${GROUPS[g][1]}</p>
         <table><tbody>${odds.filter(o => o.grp === g).map(o => {
           const kind = o.key.replace(/^chase_/, '');
@@ -124,6 +125,15 @@ async function drawOdds(panel) {
       summary();
     }));
     panel.querySelector('[data-save]').addEventListener('click', save);
+    panel.querySelector('[data-sales]').addEventListener('click', async e => {
+      if (!confirm(salesOn ? 'Stop pack sales for everyone?' : 'Open pack sales to everyone? Players can spend tokens on packs straight away.')) return;
+      e.currentTarget.disabled = true;
+      const { error: err } = await sb.rpc('super_set_packs_open', { p_open: !salesOn });
+      if (err) { toast(err.message); e.currentTarget.disabled = false; return; }
+      salesOn = !salesOn;
+      toast(salesOn ? 'Pack sales are on' : 'Pack sales are off', false);
+      render();
+    });
     panel.querySelector('[data-defaults]').addEventListener('click', () => {
       odds.forEach(o => { val[o.key] = Number(o.default_value); });
       render();
