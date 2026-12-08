@@ -5,7 +5,7 @@
 
 import { sb, esc, toast, toUsername, showLoadError } from '../db.js';
 import { loadCardImages } from '../card-images.js';
-import { PACKS, CHASE, KINDS, KIND_LABEL, FILTER_DEFS, rank, loadStats, packHTML, packArt, cardHTML, cardFace, portraitFace, cardBack } from '../cards.js';
+import { PACKS, CHASE, KINDS, KIND_LABEL, prestigeName, FILTER_DEFS, rank, loadStats, packHTML, packArt, cardHTML, cardFace, portraitFace, cardBack } from '../cards.js';
 
 const app = document.getElementById('app');
 const ctx = { stats: {}, owner: '' };
@@ -232,7 +232,7 @@ async function drawMarket(panel) {
     return `<button class="tc-mk-close link" data-close aria-label="Close">✕</button>
       <div class="tc-mk-big">${fit(c, cardFace(c, ctx).land ? (wide ? 260 : 210) : (wide ? 200 : 130))}</div>
       <h3>${esc(c.name)}</h3>
-      <p class="muted small">${esc(KIND_LABEL[c.kind] || c.kind)}${c.serial && c.print_run > 1 ? ` · #${c.serial} of ${c.print_run}` : ''}</p>
+      <p class="muted small">${esc(KIND_LABEL[c.kind] || c.kind)}${c.prestige ? ` · ${prestigeName(c.prestige)}` : ''}${c.serial && c.print_run > 1 ? ` · #${c.serial} of ${c.print_run}` : ''}</p>
       ${facts}
       <div class="tc-mk-actions">${actions}</div>`;
   };
