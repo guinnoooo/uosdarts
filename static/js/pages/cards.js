@@ -22,7 +22,9 @@ async function loadInner() {
       <p class="muted">Trading cards are coming soon. Only the committee can open packs while we test them.</p></div>`;
     return;
   }
-  ctx.owner = toUsername(session.user.email);
+  // The name on the card is the account's username, never an email address.
+  const { data: me } = await sb.rpc('my_account');
+  ctx.owner = String(me?.display_name || toUsername(session.user.email)).split('@')[0];
   const [stats] = await Promise.all([loadStats(), loadCardImages(), sb.rpc('card_sync_roster')]);
   ctx.stats = stats;
   drawShop();
