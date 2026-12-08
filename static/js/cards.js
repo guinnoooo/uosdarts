@@ -472,6 +472,14 @@ export const PACKS = {
     title: 'tc-gold', sub: '#bfae80', chip: 'border: 1px solid rgba(232,208,140,0.8); color: #e8d08c',
     photo: '/images/packs/gold.jpg', small: 'Contains 3 collectible cards of UoS Darts players.', smallInk: '#8c7a4f', seal: '#17120a', crumple: 0.7, glint: 0.26,
   },
+  // Hidden until a super admin shows it or puts it on a flash sale.
+  jumbo: {
+    label: 'Jumbo', count: 15, blurb: 'Fifteen cards: two Standard packs and a Premium in one.',
+    bg: 'linear-gradient(165deg, #6b1d12 0%, #2c0b07 50%, #4a150d 100%)',
+    stripe: 'linear-gradient(90deg, #ff8a3d, #ffd36e, #ff5a3d, #ffd36e, #ff8a3d)', stripeMove: false,
+    title: 'tc-gold', sub: '#f0b48c', chip: 'border: 1px solid rgba(255,190,120,0.8); color: #ffd3a8',
+    small: 'Contains 15 collectible cards of UoS Darts players.', smallInk: '#b77d5f', seal: '#2a0c08', crumple: 0.8, glint: 0.28,
+  },
 };
 
 // The foil wrapper's crumple, glint, sparkle and grain. These were live SVG

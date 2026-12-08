@@ -26,7 +26,7 @@ async function loadInner() {
   drawShop();
 }
 
-let tab = ['market', 'trades'].includes(new URLSearchParams(location.search).get('tab')) ? new URLSearchParams(location.search).get('tab') : 'packs';
+let tab = ['market', 'trades', 'flash'].includes(new URLSearchParams(location.search).get('tab')) ? new URLSearchParams(location.search).get('tab') : 'packs';
 let isSuper = false;
 
 async function drawShop() {
@@ -36,13 +36,15 @@ async function drawShop() {
       <button role="tab" data-tab="packs" class="${tab === 'packs' ? 'on' : ''}" aria-selected="${tab === 'packs'}">Packs</button>
       <button role="tab" data-tab="market" class="${tab === 'market' ? 'on' : ''}" aria-selected="${tab === 'market'}">Market</button>
       <button role="tab" data-tab="trades" class="${tab === 'trades' ? 'on' : ''}" aria-selected="${tab === 'trades'}">Trades<span class="tc-tabcount" data-tradecount hidden></span></button>
-      ${isSuper ? `<button role="tab" data-tab="odds" class="${tab === 'odds' ? 'on' : ''}" aria-selected="${tab === 'odds'}">Drop rates</button>` : ''}
+      ${isSuper ? `<button role="tab" data-tab="odds" class="${tab === 'odds' ? 'on' : ''}" aria-selected="${tab === 'odds'}">Drop rates</button>
+      <button role="tab" data-tab="flash" class="${tab === 'flash' ? 'on' : ''}" aria-selected="${tab === 'flash'}">Flash sales</button>` : ''}
     </div>
     <div data-panel></div>
   </div>`;
   app.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; drawShop(); }));
   const panel = app.querySelector('[data-panel]');
   if (tab === 'odds' && isSuper) { drawOdds(panel); return; }
+  if (tab === 'flash' && isSuper) { drawFlash(panel); return; }
   // How many trade offers are waiting for you, on the Trades tab.
   incomingCount().then(n => {
     const b = app.querySelector('[data-tradecount]');
@@ -54,23 +56,145 @@ async function drawShop() {
   const { data: shop, error } = await sb.rpc('card_shop');
   if (error) { panel.innerHTML = `<p class="error">${esc(error.message)}</p>`; return; }
   const bal = Number(shop?.tokens ?? 0), prices = shop?.prices || {}, open = !!shop?.packs_open;
-  const cost = k => Number(prices[k] ?? 0);
-  const can = k => open && cost(k) <= bal;
+  const hidden = shop?.hidden || [], sales = shop?.sales || [];
+  // The server's clock, so a countdown is right even if the phone's isn't.
+  const skew = shop?.now ? Date.parse(shop.now) - Date.now() : 0;
+  // A sale you can still use: live, and under its limit per person.
+  const saleFor = k => sales.find(s => s.pack === k && (!s.per_user || s.mine < s.per_user));
+  const cost = k => Number(saleFor(k) ? saleFor(k).price : prices[k] ?? 0);
+  const can = k => open && (!!saleFor(k) || !hidden.includes(k)) && cost(k) <= bal;
+  // Hidden packs only show while they're on a flash sale.
+  const packs = Object.keys(PACKS).filter(k => !hidden.includes(k) || sales.some(s => s.pack === k));
+  const saleInfo = s => {
+    const bits = [];
+    if (s.stock) bits.push(`${tokens(s.stock - s.sold)} of ${tokens(s.stock)} left`);
+    if (s.per_user) bits.push(`${s.per_user} each${s.mine ? ` (you've had ${s.mine})` : ''}`);
+    return bits.join(' · ');
+  };
   panel.innerHTML = `${open ? '' : '<div class="tc-banner"><span><b>Coming soon</b> · Packs go on sale shortly. Prices are below so you can save up.</span></div>'}
     <p class="tc-balance">You have <b>${tokens(bal)}</b> tokens</p>
-    <div class="tc-shop">${Object.keys(PACKS).map(k => `
-      <div class="tc-shop-item">
+    <div class="tc-shop">${packs.map(k => {
+      const sale = sales.find(s => s.pack === k), use = saleFor(k), normal = Number(prices[k] ?? 0);
+      return `
+      <div class="tc-shop-item${sale ? ' tc-onsale' : ''}">
+        ${sale ? `<div class="tc-flash"><b>Flash sale</b>${sale.ends_at ? `<span data-ends="${Date.parse(sale.ends_at) - skew}"></span>` : ''}</div>` : ''}
         <button class="tc-reset" data-open="${k}" aria-label="Open a ${esc(PACKS[k].label)} pack">
           <div class="tc-pack-wrap"><div class="tc-pack-scale"><div class="tc-bob">${packHTML(k)}</div></div></div>
           <div class="tc-floor" aria-hidden="true"></div>
         </button>
         <h2>${esc(PACKS[k].label)} pack</h2>
         <p>${esc(PACKS[k].blurb)}</p>
-        <button class="tc-btn gold" data-open="${k}"${can(k) ? '' : ' disabled'}>${open ? 'Open' : 'Soon'} · ${cost(k) ? `${tokens(cost(k))} tokens` : 'Free'}</button>
-        ${open && cost(k) > bal ? `<p class="muted small">You need ${tokens(cost(k) - bal)} more tokens</p>` : ''}
-      </div>`).join('')}
+        ${sale ? `<p class="tc-flash-info">${saleInfo(sale)}</p>` : ''}
+        <button class="tc-btn gold" data-open="${k}"${can(k) ? '' : ' disabled'}>${!use && hidden.includes(k) ? 'Sale limit reached' : `${open ? 'Open' : 'Soon'} · ${use && use.price < normal && !hidden.includes(k) ? `<s>${tokens(normal)}</s> ` : ''}${cost(k) ? `${tokens(cost(k))} tokens` : 'Free'}`}</button>
+        ${open && can(k) === false && cost(k) > bal ? `<p class="muted small">You need ${tokens(cost(k) - bal)} more tokens</p>` : ''}
+      </div>`;
+    }).join('')}
     </div>`;
-  panel.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => { if (can(b.dataset.open)) openPack(b.dataset.open); }));
+  panel.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => {
+    const k = b.dataset.open;
+    if (can(k) && (saleFor(k) || !hidden.includes(k))) openPack(k, saleFor(k)?.id || null);
+  }));
+  // Count each sale down, and reload the shop when one runs out.
+  clearInterval(flashTick);
+  const ends = [...panel.querySelectorAll('[data-ends]')];
+  if (ends.length) {
+    const tickNow = () => {
+      if (!panel.isConnected || tab !== 'packs') { clearInterval(flashTick); return; }
+      for (const el of ends) {
+        const left = Math.max(0, Number(el.dataset.ends) - Date.now());
+        el.textContent = `Ends in ${clock(left)}`;
+        if (left <= 0) { clearInterval(flashTick); if (!O) drawShop(); return; }
+      }
+    };
+    tickNow();
+    flashTick = setInterval(tickNow, 1000);
+  }
+}
+
+let flashTick = null;
+// 1:02:05 or 4:09, from milliseconds.
+function clock(ms) {
+  const t = Math.ceil(ms / 1000), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60;
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
+}
+
+// ------------------------------------------------------------ flash sales (super admins)
+
+async function drawFlash(panel) {
+  panel.innerHTML = '<p class="muted">Loading flash sales…</p>';
+  const { data, error } = await sb.rpc('super_flash_list');
+  if (error) { panel.innerHTML = `<p class="error">${esc(error.message)}</p>`; return; }
+  const hidden = data.hidden || [];
+  const skew = Date.parse(data.now) - Date.now();
+  const when = at => new Date(at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const status = s => s.live ? (s.ends_at ? `Live · ends in <span data-ends="${Date.parse(s.ends_at) - skew}"></span>` : 'Live')
+    : s.ended_at ? `Ended early ${when(s.ended_at)}` : s.stock && s.sold >= s.stock ? 'Sold out' : 'Finished';
+  panel.innerHTML = `<div class="tc-flashadmin">
+    <section>
+      <h3>Start a flash sale</h3>
+      <p class="muted small">Starts straight away. Set how many packs, how long it runs, or both: it ends at whichever comes first. A hidden pack can be sold this way without showing it in the shop.</p>
+      <form data-flashform class="tc-flashform">
+        <label>Pack <select name="pack">${Object.keys(PACKS).map(k => `<option value="${k}">${esc(PACKS[k].label)}${hidden.includes(k) ? ' (hidden)' : ''}</option>`).join('')}</select></label>
+        <label>Price in tokens <input name="price" type="number" min="0" step="1" inputmode="numeric" required></label>
+        <label>Packs for sale <input name="stock" type="number" min="1" step="1" inputmode="numeric" placeholder="No limit"></label>
+        <label>Minutes <input name="minutes" type="number" min="1" max="10080" step="1" inputmode="numeric" placeholder="Until sold out"></label>
+        <label>Limit per person <input name="per_user" type="number" min="1" step="1" inputmode="numeric" placeholder="No limit"></label>
+        <button class="tc-btn gold" type="submit">Start sale</button>
+      </form>
+    </section>
+    <section>
+      <h3>Sales</h3>
+      ${data.sales.length ? `<div class="tc-flashlist">${data.sales.map(s => `
+        <div class="tc-flashrow${s.live ? ' live' : ''}">
+          <div><b>${esc(PACKS[s.pack]?.label || s.pack)} pack · ${tokens(s.price)} tokens</b>
+            <span class="small">${status(s)}</span>
+            <span class="small muted">${tokens(s.sold)}${s.stock ? ` of ${tokens(s.stock)}` : ''} sold to ${s.buyers} ${s.buyers === 1 ? 'person' : 'people'} · ${tokens(s.takings)} tokens taken${s.per_user ? ` · ${s.per_user} each` : ''} · started ${when(s.starts_at)}</span></div>
+          ${s.live ? `<button class="tc-btn small" data-end="${s.id}">End now</button>` : ''}
+        </div>`).join('')}</div>` : '<p class="muted">No flash sales yet.</p>'}
+    </section>
+    <section>
+      <h3>Packs in the shop</h3>
+      <p class="muted small">A hidden pack can't be bought except in a flash sale.</p>
+      <div class="tc-flashvis">${Object.keys(PACKS).map(k => `
+        <label><input type="checkbox" data-show="${k}"${hidden.includes(k) ? '' : ' checked'}> ${esc(PACKS[k].label)}</label>`).join('')}</div>
+    </section>
+  </div>`;
+
+  const form = panel.querySelector('[data-flashform]');
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = new FormData(form);
+    const num = n => (f.get(n) === '' ? null : Math.floor(Number(f.get(n))));
+    const b = form.querySelector('button');
+    b.disabled = true;
+    const { error: err } = await sb.rpc('super_flash_start', {
+      p_pack: f.get('pack'), p_price: num('price'), p_stock: num('stock'), p_minutes: num('minutes'), p_per_user: num('per_user'),
+    });
+    if (err) { toast(err.message); b.disabled = false; return; }
+    toast('Flash sale started', false);
+    drawFlash(panel);
+  });
+  panel.querySelectorAll('[data-end]').forEach(b => b.addEventListener('click', async () => {
+    if (!confirm('End this flash sale now?')) return;
+    const { error: err } = await sb.rpc('super_flash_end', { p_sale: Number(b.dataset.end) });
+    if (err) { toast(err.message); return; }
+    drawFlash(panel);
+  }));
+  panel.querySelectorAll('[data-show]').forEach(c => c.addEventListener('change', async () => {
+    const { error: err } = await sb.rpc('super_set_pack_hidden', { p_pack: c.dataset.show, p_hidden: !c.checked });
+    if (err) { toast(err.message); c.checked = !c.checked; return; }
+    toast(`${PACKS[c.dataset.show].label} pack ${c.checked ? 'shown in' : 'hidden from'} the shop`, false);
+  }));
+  clearInterval(flashTick);
+  const ends = [...panel.querySelectorAll('[data-ends]')];
+  if (ends.length) {
+    const tickNow = () => {
+      if (!panel.isConnected || tab !== 'flash') { clearInterval(flashTick); return; }
+      for (const el of ends) el.textContent = clock(Math.max(0, Number(el.dataset.ends) - Date.now()));
+    };
+    tickNow();
+    flashTick = setInterval(tickNow, 1000);
+  }
 }
 
 // ------------------------------------------------------------ drop rates
@@ -372,7 +496,7 @@ function clips() {
 
 let O = null; // the opening in progress
 
-function openPack(kind) {
+function openPack(kind, sale = null) {
   closeOpening();
   const C = clips();
   const root = document.createElement('div');
@@ -412,7 +536,7 @@ function openPack(kind) {
   document.body.style.overflow = 'hidden';
   document.body.classList.add('tc-opening');
 
-  O = { kind, root, cards: [], els: {}, phase: 'sealed', tearT: 0, flipped: false, k: 0, timers: [], ready: false };
+  O = { kind, sale, root, cards: [], els: {}, phase: 'sealed', tearT: 0, flipped: false, k: 0, timers: [], ready: false };
   const $ = s => root.querySelector(s);
   O.els = {
     hint: $('[data-hint]'), wrap: $('[data-wrap]'), stage: $('[data-stage]'), dim: $('[data-dim]'), halo: $('[data-halo]'),
@@ -447,12 +571,12 @@ function openPack(kind) {
   });
   $('[data-skip]').addEventListener('click', () => showResults());
   $('[data-close]').addEventListener('click', closeOpening);
-  $('[data-again]').addEventListener('click', () => openPack(kind));
+  $('[data-again]').addEventListener('click', () => openPack(kind, sale));
   root.addEventListener('keydown', e => { if (e.key === 'Escape') closeOpening(); });
   fit();
   render();
 
-  sb.rpc('card_open_pack', { p_pack: kind }).then(({ data, error }) => {
+  sb.rpc('card_open_pack', sale ? { p_pack: kind, p_sale: sale } : { p_pack: kind }).then(({ data, error }) => {
     if (!O || O.root !== root) return;
     if (error) { toast(error.message || 'Could not open the pack'); closeOpening(); return; }
     // Commonest first, so the best card is the last one turned over.
@@ -607,7 +731,8 @@ function render() {
     const depth = i >= k ? i - k : (last - k) + 1 + i;
     let x = CARD_X, y = CARD_Y, s = 1, tr = 'none';
     if (phase === 'sliding') { y = 20 + i * 2; x = CARD_X + i; tr = `transform 1.05s cubic-bezier(0.3, 0, 0.15, 1) ${i * 35}ms`; }
-    if (stacked) { x = CARD_X + depth * 2; y = 120 + depth * 3; tr = 'transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1)'; }
+    // A big pack's pile only shows its top few cards' edges.
+    if (stacked) { x = CARD_X + Math.min(depth, 6) * 2; y = 120 + Math.min(depth, 6) * 3; tr = 'transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1)'; }
     if (stacked && k === last && flipped && i === last) s = 1.08;
     const top = stacked && flipped && i === k;
     // Moved with transform, not left/top, so the phone only shifts layers.
@@ -621,7 +746,7 @@ function render() {
     ce.el.style.setProperty('--x', `${x}px`);
     ce.el.style.setProperty('--y', `${y}px`);
     ce.el.style.transition = tuck ? 'none' : tr;
-    ce.el.style.zIndex = 20 - depth;
+    ce.el.style.zIndex = 25 - depth;
     ce.el.classList.toggle('tc-tuck', tuck);
     // Only the card face up on top moves. The rest are hidden under the pack
     // or the pile, and a moving foil there still costs the phone every frame.
