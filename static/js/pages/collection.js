@@ -10,7 +10,7 @@ const app = document.getElementById('app');
 const ctx = { stats: {}, owner: '' };
 // who: whose collection is showing (null is your own). all: show every card
 // face, owned or not. Both are for super admins.
-const S = { cards: [], filter: 'all', owned: null, who: null, whoName: '', all: false, people: [], qs: {} };
+const S = { cards: [], filter: 'all', owned: null, who: null, whoName: '', all: false, people: [], qs: {}, sort: 'rare' };
 let isSuper = false;
 let myName = '';
 
@@ -49,6 +49,10 @@ function draw() {
   // Start on the cards you own, once you own any.
   if (S.owned === null) S.owned = owned.length > 0;
   const shown = S.cards.filter(c => (S.filter === 'all' || c.kind === S.filter) && (!S.owned || c.copies > 0));
+  // Most copies first puts your duplicates at the top; ties keep the usual
+  // rarest-first order.
+  if (S.sort === 'copies') shown.sort((a, b) => b.copies - a.copies || rank(b.kind) - rank(a.kind) || a.name.localeCompare(b.name));
+  if (S.sort === 'name') shown.sort((a, b) => a.name.localeCompare(b.name) || rank(b.kind) - rank(a.kind));
   // Phones get three small cards a row; tap one to see it large.
   const phone = window.innerWidth < 640;
   const s = phone ? Math.min(0.36, (Math.min(window.innerWidth, 640) - 64) / 3 / 300) : 0.46;
@@ -67,6 +71,11 @@ function draw() {
       <button class="tc-reset${S.owned ? ' on' : ''}" data-owned="1" aria-pressed="${S.owned}">${S.who ? 'Their cards' : 'My cards'}<span>${owned.length}</span></button>
       <button class="tc-reset${S.owned ? '' : ' on'}" data-owned="0" aria-pressed="${!S.owned}">Whole set<span>${S.cards.length}</span></button>
     </div>
+    <label class="tc-sort">Sort <select data-sort>
+      <option value="rare"${S.sort === 'rare' ? ' selected' : ''}>Rarest first</option>
+      <option value="copies"${S.sort === 'copies' ? ' selected' : ''}>Most copies first</option>
+      <option value="name"${S.sort === 'name' ? ' selected' : ''}>Name</option>
+    </select></label>
     <div class="tc-filters">
       ${order.map(k => `<button class="tc-filter${S.filter === k ? ' on' : ''}" data-filter="${k}">${k === 'all' ? 'All' : esc(KIND_LABEL[k])}<span>${count(k)}</span></button>`).join('')}
     </div>
@@ -75,6 +84,7 @@ function draw() {
   </div>`;
 
   app.querySelectorAll('[data-filter]').forEach(b => b.addEventListener('click', () => { S.filter = b.dataset.filter; draw(); }));
+  app.querySelector('[data-sort]').addEventListener('change', e => { S.sort = e.target.value; draw(); });
   app.querySelectorAll('[data-owned]').forEach(b => b.addEventListener('click', () => { S.owned = b.dataset.owned === '1'; draw(); }));
   app.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => view(S.cards.find(c => c.id === b.dataset.view))));
   app.querySelector('[data-who]')?.addEventListener('change', async e => {
