@@ -252,8 +252,8 @@ function oneOfOneFace(c, ctx) {
       </div>
       <div class="tc-cond" style="position: absolute; left: 0; right: 0; top: 342px; text-align: center; font-weight: 600; font-size: 12px; letter-spacing: 9px; color: #cdb578">ONE OF ONE</div>
       <div style="position: absolute; left: 38px; right: 38px; bottom: 16px; display: flex; justify-content: space-between; align-items: center">
-        <div class="tc-seal-spin" aria-hidden="true" style="width: 22px; height: 22px; border-radius: 50%; background: conic-gradient(#ff8ad8, #8afcff, #fff38a, #9dffb0, #b99bff, #ff8ad8); box-shadow: 0 0 0 1px rgba(255,255,255,0.6), 0 1px 3px rgba(0,0,0,0.8)"></div>
-        <span style="font-size: 11px; letter-spacing: 1px; color: #bfa35a">${ctx.owner ? `Pulled by ${esc(ctx.owner)}` : 'Series 1'}</span>
+        <div class="tc-seal-spin" aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 50%; background: conic-gradient(#ff8ad8, #8afcff, #fff38a, #9dffb0, #b99bff, #ff8ad8); box-shadow: 0 0 0 1px rgba(255,255,255,0.6), 0 1px 3px rgba(0,0,0,0.8)"></div>
+        <span style="min-width: 0; margin-left: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; letter-spacing: 1px; color: #bfa35a">${ctx.owner ? `Opened by ${esc(ctx.owner)}` : 'Series 1'}</span>
       </div>
     </div>
   </div>`;
