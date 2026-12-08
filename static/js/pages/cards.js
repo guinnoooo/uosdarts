@@ -323,7 +323,7 @@ async function drawMarket(panel) {
 const W = 420, H = 640;
 const PACK_X = 80, PACK_Y = 232;
 const CARD_X = PACK_X + 19, CARD_Y = PACK_Y + 30;
-const N_SEG = 12;
+const N_SEG = 16;
 const JAG = [46, 41, 48, 43, 47, 40, 45, 49, 42, 46, 39, 44, 48, 42, 45, 40, 47, 43, 49, 41, 46, 44, 40, 47, 43, 46];
 const TEAR = JAG.map((y, i) => [Math.round(i * 260 / (JAG.length - 1)), y]);
 
@@ -375,17 +375,18 @@ function openPack(kind) {
     <div class="tc-stage-wrap" data-wrap><div class="tc-stage" data-stage>
       <div data-dim aria-hidden="true" style="position: absolute; inset: -400px; background: rgba(0,0,0,0.6); opacity: 0; transition: opacity 0.8s ease; pointer-events: none; z-index: 5"></div>
       <div data-halo class="tc-halo" aria-hidden="true" style="display: none; position: absolute; left: ${CARD_X - 52}px; top: 70px; width: 330px; height: 400px; border-radius: 40px; background: radial-gradient(ellipse at center, rgba(255,210,100,0.55) 0%, rgba(255,210,100,0.12) 55%, rgba(255,210,100,0) 72%); filter: blur(12px); z-index: 6; pointer-events: none"></div>
+      <div data-packshadow aria-hidden="true" style="position: absolute; left: ${PACK_X + 6}px; top: ${PACK_Y + 14}px; width: 248px; height: 380px; z-index: 1; border-radius: 10px; box-shadow: 0 26px 34px rgba(0,0,0,0.6); will-change: transform; transition: transform 0.75s cubic-bezier(0.5, 0, 0.75, 0.3), opacity 0.6s ease 0.15s; pointer-events: none"></div>
       <div data-packback style="position: absolute; left: ${PACK_X}px; top: ${PACK_Y}px; width: 260px; height: 390px; z-index: 2; will-change: transform; transition: transform 0.75s cubic-bezier(0.5, 0, 0.75, 0.3), opacity 0.6s ease 0.15s">
         <div style="position: absolute; inset: 0; clip-path: ${C.back}; background: linear-gradient(180deg, #e3e6eb 0%, #9aa0aa 3%, #5d6270 8%, ${PACKS[kind].seal} 16%, #0d0b12 100%)"></div>
       </div>
       <div data-cards></div>
-      <div data-packfront style="position: absolute; left: ${PACK_X}px; top: ${PACK_Y}px; width: 260px; height: 390px; z-index: 30; will-change: transform; transition: transform 0.75s cubic-bezier(0.5, 0, 0.75, 0.3), opacity 0.6s ease 0.15s; filter: drop-shadow(0 26px 30px rgba(0,0,0,0.6))">
+      <div data-packfront style="position: absolute; left: ${PACK_X}px; top: ${PACK_Y}px; width: 260px; height: 390px; z-index: 30; will-change: transform; transition: transform 0.75s cubic-bezier(0.5, 0, 0.75, 0.3), opacity 0.6s ease 0.15s">
         <button class="tc-reset tc-bob" data-tear aria-label="Tear open the pack" disabled style="position: relative; width: 260px; height: 390px">
           <div style="position: absolute; inset: 0; clip-path: ${C.front}; overflow: hidden">
             ${packArt(kind)}
-            <svg class="tc-ov" data-torn width="260" height="390" aria-hidden="true" style="opacity: 0"><polyline points="${C.line}" fill="none" stroke="#f4f5f7" stroke-width="2.6" stroke-dasharray="320" style="stroke-dashoffset: 320"></polyline><polyline points="${C.line}" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="1" stroke-dasharray="2 3" transform="translate(0 2.5)"></polyline></svg>
+            <svg class="tc-ov" data-torn width="260" height="80" aria-hidden="true" style="opacity: 0; will-change: transform"><polyline points="${C.line}" fill="none" stroke="#f4f5f7" stroke-width="2.6" stroke-dasharray="320" style="stroke-dashoffset: 320"></polyline><polyline points="${C.line}" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="1" stroke-dasharray="2 3" transform="translate(0 2.5)"></polyline></svg>
           </div>
-          <div data-shadow aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 70px; height: 18px; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(0,0,0,0.55), rgba(0,0,0,0) 70%); opacity: 0; pointer-events: none"></div>
+          <div data-shadow aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 70px; height: 18px; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(0,0,0,0.55), rgba(0,0,0,0) 70%); opacity: 0; pointer-events: none; will-change: transform"></div>
           <div data-strip style="position: absolute; left: 0; top: 0; width: 260px; height: 70px; pointer-events: none">${segChain(C, kind)}</div>
           <div class="tc-tearhint" data-tearhint aria-hidden="true" style="position: absolute; left: 18px; top: 44px; width: 60px; border-top: 2px dashed rgba(255,255,255,0.8)"></div>
         </button>
@@ -400,12 +401,13 @@ function openPack(kind) {
     </div>`;
   document.body.appendChild(root);
   document.body.style.overflow = 'hidden';
+  document.body.classList.add('tc-opening');
 
   O = { kind, root, cards: [], els: {}, phase: 'sealed', tearT: 0, flipped: false, k: 0, timers: [], ready: false };
   const $ = s => root.querySelector(s);
   O.els = {
     hint: $('[data-hint]'), wrap: $('[data-wrap]'), stage: $('[data-stage]'), dim: $('[data-dim]'), halo: $('[data-halo]'),
-    back: $('[data-packback]'), front: $('[data-packfront]'), tear: $('[data-tear]'), torn: $('[data-torn]'),
+    back: $('[data-packback]'), packShadow: $('[data-packshadow]'), front: $('[data-packfront]'), tear: $('[data-tear]'), torn: $('[data-torn]'),
     line: $('[data-torn] polyline'), strip: $('[data-strip]'), segs: [...root.querySelectorAll('[data-seg]')], shadow: $('[data-shadow]'),
     tearhint: $('[data-tearhint]'), pile: $('[data-pile]'), cardsBox: $('[data-cards]'), results: $('[data-results]'), actions: $('[data-actions]'),
   };
@@ -464,7 +466,7 @@ window.addEventListener('resize', fit);
 
 function buildCards() {
   O.els.cardsBox.innerHTML = O.cards.map(c => `
-    <div data-card style="position: absolute; left: 0; top: 0; width: 222px; height: 311px; transform-origin: 0 0; --x: ${CARD_X}px; --y: ${CARD_Y}px; transform: translate(var(--x), var(--y)); will-change: transform">
+    <div data-card class="tc-still" style="position: absolute; left: 0; top: 0; width: 222px; height: 311px; transform-origin: 0 0; --x: ${CARD_X}px; --y: ${CARD_Y}px; transform: translate(var(--x), var(--y)); will-change: transform">
       <div data-scale style="width: 222px; height: 311px; transform-origin: 0 0; transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); perspective: 1000px; filter: drop-shadow(0 10px 14px rgba(0,0,0,0.45))">
         <div data-turn style="width: 222px; height: 311px; transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s; transform-style: preserve-3d">
           <div class="flip" data-flip>
@@ -486,8 +488,9 @@ function later(fn, ms) { O.timers.push(setTimeout(fn, ms)); }
 function segChain(C, kind) {
   let html = '';
   C.segs.forEach((g, i) => {
-    html = `<div data-seg style="position: absolute; left: 0; top: 0; width: 260px; height: 70px; will-change: transform; transform-origin: ${g.x1.toFixed(1)}px ${yAt(g.x1).toFixed(1)}px">
+    html = `<div data-seg class="tc-still" style="position: absolute; left: 0; top: 0; width: 260px; height: 70px; will-change: transform; transform-origin: ${g.x1.toFixed(1)}px ${yAt(g.x1).toFixed(1)}px">
       <div data-skin style="position: absolute; left: 0; top: 0; width: 260px; height: 70px; clip-path: ${g.clip}; overflow: hidden">${packArt(kind, { sheen: false })}
+        <div data-dark style="position: absolute; inset: 0; background: #000; opacity: 0; will-change: opacity"></div>
         <svg width="260" height="70" aria-hidden="true" style="position: absolute; left: 0; top: 0"><polyline points="${C.line}" fill="none" stroke="#f4f5f7" stroke-width="3"></polyline></svg>
       </div>${html}</div>`;
   });
@@ -508,8 +511,9 @@ function drawTear() {
     const bend = 4.2 * Math.max(0, Math.min(1, (hx - x1) / (sw * 1.5)));
     cum += bend;
     seg.style.transform = bend ? `rotate(${bend.toFixed(2)}deg) translateY(${(-bend * 0.06).toFixed(2)}px)` : 'none';
-    const skin = seg.querySelector('[data-skin]');
-    skin.style.filter = cum ? `brightness(${(1.06 - Math.min(0.4, cum / 260)).toFixed(3)})` : '';
+    // A black layer fading in, not a brightness filter: the phone can fade a
+    // layer without painting the strip again every frame.
+    seg.querySelector('[data-dark]').style.opacity = cum ? Math.max(0, Math.min(0.4, cum / 260) - 0.06).toFixed(3) : 0;
   });
   els.shadow.style.opacity = t > 0 && t < 1 ? 0.9 : 0;
   els.shadow.style.transform = `translate(${(hx - 44).toFixed(1)}px, ${(hy - 6).toFixed(1)}px)`;
@@ -570,9 +574,13 @@ function render() {
 
   // the pack
   els.tear.classList.toggle('tc-bob', phase === 'sealed');
+  // The wrapper's moving foil stops once the tear starts, so the phone only
+  // has to move the strip.
+  els.front.classList.toggle('tc-still', phase !== 'sealed');
   els.front.classList.toggle('tc-rip', phase === 'tearing');
   els.back.classList.toggle('tc-rip', phase === 'tearing');
-  for (const el of [els.front, els.back]) {
+  els.packShadow.classList.toggle('tc-rip', phase === 'tearing');
+  for (const el of [els.front, els.back, els.packShadow]) {
     el.style.transform = gone ? 'translateY(520px) rotate(6deg)' : 'none';
     el.style.opacity = gone ? 0 : 1;
   }
@@ -588,11 +596,21 @@ function render() {
     if (stacked && k === last && flipped && i === last) s = 1.08;
     const top = stacked && flipped && i === k;
     // Moved with transform, not left/top, so the phone only shifts layers.
+    const tuck = stacked && flipped && i === k - 1;
+    // The card going to the back starts its swing from where it sat on top,
+    // and only the swing moves it: a slide as well would play it twice.
+    if (tuck && !ce.el.classList.contains('tc-tuck')) {
+      ce.el.style.setProperty('--fx', ce.el.style.getPropertyValue('--x'));
+      ce.el.style.setProperty('--fy', ce.el.style.getPropertyValue('--y'));
+    }
     ce.el.style.setProperty('--x', `${x}px`);
     ce.el.style.setProperty('--y', `${y}px`);
-    ce.el.style.transition = tr;
+    ce.el.style.transition = tuck ? 'none' : tr;
     ce.el.style.zIndex = 20 - depth;
-    ce.el.classList.toggle('tc-tuck', stacked && flipped && i === k - 1);
+    ce.el.classList.toggle('tc-tuck', tuck);
+    // Only the card face up on top moves. The rest are hidden under the pack
+    // or the pile, and a moving foil there still costs the phone every frame.
+    ce.el.classList.toggle('tc-still', !(stacked && flipped && i === k));
     ce.scale.style.transform = `scale(${s})`;
     ce.turn.style.transform = `rotate(${top && cardFace(O.cards[i], ctx).land ? 90 : 0}deg)`;
     // Cards still to come stay face down while a sideways card is on top, so
@@ -645,6 +663,7 @@ function closeOpening() {
   O.root.remove();
   O = null;
   document.body.style.overflow = '';
+  document.body.classList.remove('tc-opening');
   // The balance has changed, so redraw the shop under the opening.
   if (tab === 'packs') drawShop();
 }
