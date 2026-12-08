@@ -5,7 +5,7 @@
 
 import { sb, esc, toast, toUsername, showLoadError } from '../db.js';
 import { loadCardImages } from '../card-images.js';
-import { PACKS, CHASE, KIND_LABEL, FILTER_DEFS, rank, loadStats, packHTML, packArt, cardHTML, cardFace, portraitFace, cardBack } from '../cards.js';
+import { PACKS, CHASE, KINDS, KIND_LABEL, FILTER_DEFS, rank, loadStats, packHTML, packArt, cardHTML, cardFace, portraitFace, cardBack } from '../cards.js';
 
 const app = document.getElementById('app');
 const ctx = { stats: {}, owner: '' };
@@ -142,57 +142,122 @@ async function drawOdds(panel) {
 
 const tokens = n => Number(n).toLocaleString('en-GB');
 
-function timeLeft(at) {
+function timeLeft(at, short = false) {
   const ms = new Date(at) - Date.now();
   if (ms <= 0) return 'Ending';
   const h = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000);
+  if (short) return h ? `${h}h ${m}m` : m ? `${m}m` : '<1m';
   return h ? `${h}h ${m}m left` : m ? `${m}m left` : 'Under a minute left';
 }
 
 let marketTimer = null;
+// What the market is showing. Kept between refreshes so the page doesn't jump.
+const MK = { view: 'market', kind: '', sort: 'ending', sel: null };
 
 // Listings like FIFA's: a starting bid, an optional buy now price, 24 hours.
 // Bids are held as soon as they're made and handed back if someone outbids.
+// Laid out like the FUT transfer market: cards in rows, each standing on a
+// price plate, and the picked card shown large beside them with the buttons.
 async function drawMarket(panel) {
   clearInterval(marketTimer);
-  panel.innerHTML = '<p class="muted">Loading the market…</p>';
+  if (!panel.querySelector('.tc-mk')) panel.innerHTML = '<p class="muted">Loading the market…</p>';
   const { data, error } = await sb.rpc('card_market');
   if (error) { panel.innerHTML = `<p class="error">${esc(error.message)}</p>`; return; }
   const all = data.listings || [];
-  const open = all.filter(l => l.status === 'open' && !l.mine);
-  const mine = all.filter(l => l.mine);
-  const won = all.filter(l => l.won && !l.mine);
-  const s = window.innerWidth < 520 ? 0.42 : 0.46;
+  const views = {
+    market: { label: window.innerWidth < 520 ? 'Market' : 'Transfer market', list: all.filter(l => l.status === 'open' && !l.mine), empty: 'Nothing for sale right now.' },
+    mine: { label: 'Your listings', list: all.filter(l => l.mine), empty: 'You haven\'t listed anything this week. Open a card in your collection and press Sell.' },
+    won: { label: 'Bought', list: all.filter(l => l.won && !l.mine), empty: 'You haven\'t bought anything this week.' },
+  };
+  const v = views[MK.view] || views.market;
+  const kinds = [...new Set(v.list.map(l => l.card.kind))];
+  if (MK.kind && !kinds.includes(MK.kind)) MK.kind = '';
+  const price = l => l.bid || l.start_price;
+  const order = {
+    ending: (a, b) => new Date(a.ends_at) - new Date(b.ends_at),
+    low: (a, b) => price(a) - price(b),
+    high: (a, b) => price(b) - price(a),
+    newest: (a, b) => b.id - a.id,
+  }[MK.sort];
+  const list = v.list.filter(l => !MK.kind || l.card.kind === MK.kind).sort(order);
+  const wide = window.innerWidth >= 760;
+  if (!list.some(l => l.id === MK.sel)) MK.sel = wide && list.length ? list[0].id : null;
 
-  const tile = l => {
-    const c = l.card;
-    const price = l.status === 'open'
-      ? (l.bid ? `Top bid <b>${tokens(l.bid)}</b> · ${l.bids} bid${l.bids === 1 ? '' : 's'}` : `Starting bid <b>${tokens(l.start_price)}</b>`)
-      : l.status === 'sold' ? `Sold for <b>${tokens(l.sold_price)}</b>` : l.status === 'expired' ? 'No bids' : 'Taken down';
-    let actions = '';
-    if (l.status === 'open' && !l.mine) {
-      actions = `<div class="tc-bidrow">
-          ${l.leading ? '<span class="tc-leading">You\'re winning</span>' : `<input type="number" min="${l.min_bid}" step="1" value="${l.min_bid}" data-bidamt="${l.id}" aria-label="Your bid"><button class="tc-btn small" data-bid="${l.id}">Bid</button>`}
-          ${l.buy_now ? `<button class="tc-btn small gold" data-buynow="${l.id}" data-price="${l.buy_now}">Buy now ${tokens(l.buy_now)}</button>` : ''}
-        </div>`;
-    } else if (l.status === 'open' && l.mine && !l.bid) {
-      actions = `<div class="tc-bidrow"><button class="tc-btn small" data-unlist="${l.id}">Take it down</button></div>`;
+  // Every card sits in the same size box so the plates line up; landscape
+  // cards are scaled to the box's width.
+  const fit = (c, w) => cardHTML(c, ctx, cardFace(c, ctx).land ? w / 420 : w / 300);
+  const BOX = window.innerWidth < 520 ? 86 : 104;
+
+  const plate = l => {
+    if (l.status === 'open') {
+      return `<div class="tc-mk-row"><span>${l.bid ? 'Bid' : 'Start'}</span><b>${tokens(price(l))}</b></div>
+        <div class="tc-mk-row"><span>Buy now</span><b>${l.buy_now ? tokens(l.buy_now) : '–'}</b></div>
+        <div class="tc-mk-time">${timeLeft(l.ends_at, true)}</div>`;
     }
-    return `<div class="tc-slot${cardFace(c, ctx).land ? ' wide' : ''}">
-        ${cardHTML(c, ctx, s)}
-        <div class="tc-meta"><b>${esc(c.name)}</b><br>${esc(KIND_LABEL[c.kind] || c.kind)}${c.serial && c.print_run > 1 ? ` · #${c.serial} of ${c.print_run}` : ''}</div>
-        <div class="tc-meta">${price}${l.status === 'open' && l.buy_now && l.mine ? ` · buy now ${tokens(l.buy_now)}` : ''}<br>${l.status === 'open' ? timeLeft(l.ends_at) : ''}${!l.mine && l.seller_name ? ` · from ${esc(l.seller_name)}` : ''}</div>
-        ${actions}
+    const word = l.status === 'sold' ? (l.mine ? 'Sold' : 'Won') : l.status === 'expired' ? 'No bids' : 'Taken down';
+    return `<div class="tc-mk-row"><span>${word}</span><b>${l.status === 'sold' ? tokens(l.sold_price) : '–'}</b></div>
+      <div class="tc-mk-time done">Finished</div>`;
+  };
+  const tile = l => {
+    const state = l.status !== 'open' ? ' done' : l.leading ? ' winning' : l.mine ? ' own' : '';
+    return `<div class="tc-mk-tile${state}${l.id === MK.sel ? ' sel' : ''}" role="button" tabindex="0" data-pick="${l.id}" aria-label="${esc(l.card.name)}, ${esc(KIND_LABEL[l.card.kind] || l.card.kind)}">
+        <div class="tc-mk-card" style="height: ${Math.round(BOX * 1.4)}px">${fit(l.card, BOX)}</div>
+        <div class="tc-mk-plate">${l.leading && l.status === 'open' ? '<div class="tc-mk-flag">Winning</div>' : ''}${plate(l)}</div>
       </div>`;
   };
-  const section = (title, list, empty) => `<h2 class="tc-market-h">${title}</h2>
-    ${list.length ? `<div class="tc-grid">${list.map(tile).join('')}</div>` : `<p class="muted">${empty}</p>`}`;
 
+  const detail = l => {
+    if (!l) return '';
+    const c = l.card;
+    let actions = '';
+    if (l.status === 'open' && !l.mine) {
+      actions = `${l.leading ? '<p class="tc-leading">You\'re the top bidder</p>'
+          : `<label class="tc-mk-bid">Your bid <input type="number" min="${l.min_bid}" step="1" value="${l.min_bid}" data-bidamt="${l.id}"></label>
+             <button class="tc-btn" data-bid="${l.id}">Place bid</button>`}
+        ${l.buy_now ? `<button class="tc-btn gold" data-buynow="${l.id}" data-price="${l.buy_now}">Buy now ${tokens(l.buy_now)}</button>` : ''}`;
+    } else if (l.status === 'open' && l.mine && !l.bid) {
+      actions = `<button class="tc-btn" data-unlist="${l.id}">Take it down</button>`;
+    }
+    const facts = l.status === 'open'
+      ? `<dl class="tc-mk-facts">
+          <dt>${l.bid ? 'Top bid' : 'Starting bid'}</dt><dd>${tokens(price(l))}</dd>
+          <dt>Bids</dt><dd>${l.bids || 0}</dd>
+          <dt>Buy now</dt><dd>${l.buy_now ? tokens(l.buy_now) : 'None'}</dd>
+          <dt>Time left</dt><dd>${timeLeft(l.ends_at, true)}</dd>
+          ${!l.mine && l.seller_name ? `<dt>Seller</dt><dd>${esc(l.seller_name)}</dd>` : ''}
+        </dl>`
+      : `<dl class="tc-mk-facts"><dt>Result</dt><dd>${l.status === 'sold' ? `Sold for ${tokens(l.sold_price)}` : l.status === 'expired' ? 'No bids' : 'Taken down'}</dd></dl>`;
+    return `<button class="tc-mk-close link" data-close aria-label="Close">✕</button>
+      <div class="tc-mk-big">${fit(c, cardFace(c, ctx).land ? (wide ? 260 : 210) : (wide ? 200 : 130))}</div>
+      <h3>${esc(c.name)}</h3>
+      <p class="muted small">${esc(KIND_LABEL[c.kind] || c.kind)}${c.serial && c.print_run > 1 ? ` · #${c.serial} of ${c.print_run}` : ''}</p>
+      ${facts}
+      <div class="tc-mk-actions">${actions}</div>`;
+  };
+
+  const sel = list.find(l => l.id === MK.sel);
   panel.innerHTML = `<div class="tc-market-top"><span>You have <b>${tokens(data.tokens ?? 0)}</b> tokens</span>
-      <span class="muted small">List a card from your collection: open it and press Sell. Listings run for 24 hours or until someone pays the buy now price.</span></div>
-    ${section('On the market', open, 'Nothing for sale right now.')}
-    ${section('Your listings', mine, 'You haven\'t listed anything this week.')}
-    ${won.length ? section('Bought this week', won, '') : ''}`;
+      <span class="muted small">Listings run for 24 hours or until someone pays the buy now price.</span></div>
+    <div class="tc-mk-bar">
+      <div class="tc-mk-views">${Object.entries(views).map(([k, x]) => `<button class="tc-reset${k === MK.view ? ' on' : ''}" data-view="${k}">${x.label} <span>${x.list.length}</span></button>`).join('')}</div>
+      <div class="tc-mk-filters">
+        <select data-mk="kind" aria-label="Card type"><option value="">All cards</option>${KINDS.filter(k => kinds.includes(k)).map(k => `<option value="${k}"${k === MK.kind ? ' selected' : ''}>${esc(KIND_LABEL[k] || k)}</option>`).join('')}</select>
+        <select data-mk="sort" aria-label="Sort">${[['ending', 'Ending soonest'], ['low', 'Lowest price'], ['high', 'Highest price'], ['newest', 'Newest']].map(([k, t]) => `<option value="${k}"${k === MK.sort ? ' selected' : ''}>${t}</option>`).join('')}</select>
+      </div>
+    </div>
+    <div class="tc-mk${sel ? ' has-sel' : ''}">
+      ${list.length ? `<div class="tc-mk-grid" style="--box: ${BOX}px">${list.map(tile).join('')}</div>` : `<p class="muted tc-mk-empty">${v.empty}</p>`}
+      <aside class="tc-mk-detail">${detail(sel)}</aside>
+    </div>`;
+
+  panel.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => { MK.view = b.dataset.view; MK.sel = null; drawMarket(panel); }));
+  panel.querySelectorAll('[data-mk]').forEach(el => el.addEventListener('change', () => { MK[el.dataset.mk] = el.value; drawMarket(panel); }));
+  panel.querySelectorAll('[data-pick]').forEach(t => {
+    const pick = () => { MK.sel = Number(t.dataset.pick); drawMarket(panel); };
+    t.addEventListener('click', pick);
+    t.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+  });
+  panel.querySelector('[data-close]')?.addEventListener('click', () => { MK.sel = -1; drawMarket(panel); });
 
   panel.querySelectorAll('[data-bid]').forEach(b => b.addEventListener('click', async () => {
     const id = Number(b.dataset.bid);
@@ -218,8 +283,13 @@ async function drawMarket(panel) {
     toast('Taken off the market', false);
     drawMarket(panel);
   }));
-  // Keep prices and times fresh while the tab is open.
-  marketTimer = setInterval(() => { if (tab === 'market' && document.body.contains(panel)) drawMarket(panel); else clearInterval(marketTimer); }, 60000);
+  // Keep prices and times fresh while the tab is open, but not while someone
+  // is typing a bid.
+  marketTimer = setInterval(() => {
+    if (tab !== 'market' || !document.body.contains(panel)) { clearInterval(marketTimer); return; }
+    if (panel.contains(document.activeElement) && document.activeElement.matches('input, select')) return;
+    drawMarket(panel);
+  }, 60000);
 }
 
 // ------------------------------------------------------------ the opening
