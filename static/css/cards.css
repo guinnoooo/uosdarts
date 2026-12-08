@@ -204,10 +204,52 @@
 /* the market */
 .tc-market-top { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; justify-content: space-between; margin-bottom: 8px; color: #c9c3b6; }
 .tc-market-top b { color: #fff; }
-.tc-market-h { margin: 22px 0 12px; font-family: "Barlow Condensed", sans-serif; font-size: 1.2rem; text-transform: uppercase; letter-spacing: 1px; }
-.tc-bidrow { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; }
-.tc-bidrow input { width: 90px; min-height: 36px; box-sizing: border-box; }
 .tc-leading { color: #7fd18b; font-size: .85rem; font-weight: 600; }
+
+/* The market, laid out like the FUT transfer market */
+.tc-mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin: 14px 0 16px; }
+.tc-mk-views { display: flex; gap: 4px; padding: 4px; border-radius: 10px; background: #15130f; border: 1px solid #2d2a23; }
+.tc-mk-views .tc-reset { white-space: nowrap; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 15px; letter-spacing: 1px; text-transform: uppercase; padding: 8px 14px; border-radius: 7px; color: #a7a39a; min-height: 38px; }
+@media (max-width: 519px) { .tc-mk-views .tc-reset { font-size: 13px; padding: 8px 10px; } }
+.tc-mk-views .tc-reset span { margin-left: 4px; font-size: 12px; color: #6f6a5f; }
+.tc-mk-views .tc-reset.on { background: linear-gradient(180deg, #f0c75e, #c99a2e); color: #1a1205; }
+.tc-mk-views .tc-reset.on span { color: #4a3812; }
+.tc-mk-filters { display: flex; gap: 8px; }
+.tc-mk-filters select { min-height: 38px; }
+.tc-mk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+.tc-mk-empty { padding: 30px 0; }
+.tc-mk-grid { display: grid; grid-template-columns: repeat(auto-fill, calc(var(--box) + 14px)); justify-content: space-between; gap: 12px 6px; }
+.tc-mk-tile { position: relative; display: flex; flex-direction: column; align-items: center; cursor: pointer; border-radius: 10px; outline: none; transition: transform .15s; }
+.tc-mk-tile:hover, .tc-mk-tile:focus-visible { transform: translateY(-3px); }
+.tc-mk-card { position: relative; z-index: 1; display: flex; align-items: flex-end; justify-content: center; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .55)); }
+.tc-mk-plate { position: relative; width: 100%; margin-top: -16px; padding: 21px 7px 6px; box-sizing: border-box; border-radius: 0 0 9px 9px; background: linear-gradient(180deg, #24211b, #15130f); border: 1px solid #36322a; border-top: 0; font-family: "Barlow Condensed", sans-serif; }
+.tc-mk-row { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; font-size: 12px; line-height: 1.35; color: #8e897d; text-transform: uppercase; letter-spacing: .5px; }
+.tc-mk-row b { color: #f3efe6; font-size: 14px; letter-spacing: 0; }
+.tc-mk-row:nth-child(2) b { color: #f0c75e; }
+.tc-mk-time { margin-top: 4px; padding-top: 4px; border-top: 1px solid #2f2b24; font-size: 12px; text-align: center; color: #c9c3b6; letter-spacing: .5px; }
+.tc-mk-time.done { color: #6f6a5f; }
+.tc-mk-flag { position: absolute; top: 2px; left: 50%; transform: translateX(-50%); z-index: 2; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: #0d1f10; background: #7fd18b; padding: 1px 7px; border-radius: 4px; }
+.tc-mk-tile.sel .tc-mk-plate { border-color: #f0c75e; box-shadow: 0 0 0 1px #f0c75e, 0 0 18px rgba(240, 199, 94, .25); }
+.tc-mk-tile.winning .tc-mk-plate { background: linear-gradient(180deg, #1d2a1f, #121811); border-color: #3d6b45; }
+.tc-mk-tile.own .tc-mk-plate { background: linear-gradient(180deg, #1c2230, #12151d); border-color: #34405a; }
+.tc-mk-tile.done { opacity: .6; }
+.tc-mk-detail { display: none; }
+.tc-mk.has-sel .tc-mk-detail { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; max-height: 82vh; overflow-y: auto; padding: 16px 18px 22px; background: #121110; border-top: 1px solid #3a352b; border-radius: 16px 16px 0 0; box-shadow: 0 -12px 40px rgba(0, 0, 0, .6); text-align: center; }
+.tc-mk-close { position: absolute; top: 8px; right: 12px; font-size: 18px; }
+.tc-mk-big { display: flex; justify-content: center; margin: 4px 0 10px; }
+.tc-mk-detail h3 { margin: 0; font-family: "Barlow Condensed", sans-serif; font-size: 1.4rem; text-transform: uppercase; letter-spacing: 1px; }
+.tc-mk-detail .small { margin: 2px 0 10px; }
+.tc-mk-facts { display: grid; grid-template-columns: auto auto; gap: 4px 16px; justify-content: center; margin: 0 0 14px; font-size: .9rem; }
+.tc-mk-facts dt { color: #8e897d; text-align: left; }
+.tc-mk-facts dd { margin: 0; color: #f3efe6; font-weight: 600; text-align: right; }
+.tc-mk-actions { display: flex; flex-direction: column; gap: 8px; max-width: 280px; margin: 0 auto; }
+.tc-mk-bid { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: .9rem; color: #c9c3b6; }
+.tc-mk-bid input { width: 120px; min-height: 40px; box-sizing: border-box; }
+@media (min-width: 760px) {
+  .tc-mk.has-sel { grid-template-columns: minmax(0, 1fr) 280px; }
+  .tc-mk.has-sel .tc-mk-detail { position: sticky; top: 16px; left: auto; right: auto; bottom: auto; z-index: auto; max-height: none; border: 1px solid #2d2a23; border-radius: 14px; box-shadow: none; background: linear-gradient(180deg, #1a1814, #121110); }
+  .tc-mk-close { display: none; }
+}
 .tc-sell { text-align: center; color: #c9c3b6; }
 .tc-sellform { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: flex-end; }
 .tc-sellform label { display: flex; flex-direction: column; gap: 2px; font-size: .8rem; color: #a7a39a; text-align: left; }
