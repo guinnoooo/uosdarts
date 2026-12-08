@@ -13,6 +13,7 @@
       <a href="{{ "/dartsity/" | relURL }}" class="nav-link{{ if hasPrefix $p (relURL "/dartsity/") }} nav-link-active{{ end }}">Dartsity</a>
       <a href="{{ "/history/" | relURL }}" class="nav-link{{ if hasPrefix $p (relURL "/history/") }} nav-link-active{{ end }}">History</a>
       <a href="{{ "/fantasy/" | relURL }}" class="nav-link{{ if hasPrefix $p (relURL "/fantasy/") }} nav-link-active{{ end }}">Fantasy</a>
+      <a href="{{ "/cards/" | relURL }}" class="nav-link{{ if or (hasPrefix $p (relURL "/cards/")) (hasPrefix $p (relURL "/collection/")) }} nav-link-active{{ end }}">Cards</a>
       <a href="{{ "/odds/" | relURL }}" class="nav-link{{ if $bet }} nav-link-active{{ end }}">GuinnessBet</a>
       <a href="{{ "/account/" | relURL }}" class="nav-link nav-link-quiet{{ if $login }} nav-link-active{{ end }}">Log in</a>
     </nav>

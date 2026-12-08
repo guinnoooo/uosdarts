@@ -216,6 +216,13 @@
 
 /* the market */
 .tc-balance { margin: 0 0 6px; color: #c9c3b6; }
+.tc-sales { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; margin: 0 0 18px; padding: 14px 16px; border: 1px solid #4a3d1c; border-radius: 12px; background: rgba(201, 169, 97, .06); }
+.tc-superbar { gap: 10px 20px; }
+.tc-superbar label { display: flex; align-items: center; gap: 8px; font-size: .9rem; }
+.tc-superbar select { min-height: 34px; }
+.tc-check input { width: 18px; height: 18px; }
+.tc-unowned { opacity: .55; filter: grayscale(.4); }
+.tc-unowned:hover { opacity: .85; }
 .tc-balance b { color: #fff; }
 .tc-market-top { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; justify-content: space-between; margin-bottom: 8px; color: #c9c3b6; }
 .tc-market-top b { color: #fff; }
