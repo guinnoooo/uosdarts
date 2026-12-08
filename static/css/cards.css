@@ -300,3 +300,42 @@ body.tc-opening > :not(.tc-open):not(#toast) { visibility: hidden; }
 .tc-sellform { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: flex-end; }
 .tc-sellform label { display: flex; flex-direction: column; gap: 2px; font-size: .8rem; color: #a7a39a; text-align: left; }
 .tc-sellform input { width: 110px; }
+
+/* Quick sell, in the card viewer. */
+.tc-qs { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px; }
+
+/* Trades */
+.tc-tabcount { display: inline-block; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: var(--gold); color: #1a1205; font-size: 12px; line-height: 18px; text-align: center; vertical-align: 1px; }
+.tc-trades h3 { margin: 22px 0 10px; font-family: "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: 1px; }
+.tc-trades-head { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.tc-trades-head p { margin: 0; flex: 1 1 240px; }
+.tc-trade { border: 1px solid #2d2a23; border-radius: 12px; background: #15130f; padding: 12px 14px; margin: 0 0 12px; }
+.tc-trade.closed { opacity: .7; }
+.tc-trade header { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; margin-bottom: 8px; }
+.tc-trade footer { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+.tc-tsides { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tc-tsides h4 { margin: 0 0 6px; font-size: .8rem; color: #a7a39a; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+.tc-tsides h4 em { font-style: normal; color: var(--gold); text-transform: none; letter-spacing: 0; }
+.tc-tside { display: flex; flex-wrap: wrap; gap: 8px; }
+.tc-tcard { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 90px; }
+.tc-tcard span { font-size: .68rem; color: #a7a39a; text-align: center; line-height: 1.25; }
+.tc-twarn { color: #e0a96b; margin: 8px 0 0; }
+.tc-tfield { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: #a7a39a; margin: 0 0 12px; max-width: 320px; }
+.tc-tfield input { font: inherit; font-size: 16px; padding: 8px 10px; border-radius: 8px; border: 1px solid #3a3a3a; background: #111; color: #eee; }
+.tc-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.tc-person { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border: 1px solid #2d2a23; border-radius: 10px; background: #15130f; text-align: left; min-height: 44px; }
+.tc-person span { font-size: .78rem; color: #8f8a7f; }
+.tc-person:hover { border-color: var(--gold); }
+.tc-tpanel { margin: 0 0 18px; }
+.tc-tpanel h4 { margin: 0 0 10px; }
+.tc-tgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 14px 10px; }
+.tc-tgrid .tc-meta { font-size: .7rem; width: 100%; }
+.tc-tgrid .tc-meta b, .tc-tgrid .tc-meta span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tc-tpick { border-radius: 8px; outline: 3px solid transparent; outline-offset: 3px; opacity: .78; }
+.tc-tpick.on { outline-color: var(--gold); opacity: 1; }
+.tc-tsend { position: sticky; bottom: 0; padding: 12px 0 14px; background: linear-gradient(180deg, rgba(11, 11, 11, 0), #0b0b0b 22%); }
+.tc-tsend p { margin: 6px 0; }
+@media (max-width: 639px) {
+  .tc-tgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; }
+  .tc-tsides { grid-template-columns: 1fr; }
+}

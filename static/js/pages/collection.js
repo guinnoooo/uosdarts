@@ -10,7 +10,7 @@ const app = document.getElementById('app');
 const ctx = { stats: {}, owner: '' };
 // who: whose collection is showing (null is your own). all: show every card
 // face, owned or not. Both are for super admins.
-const S = { cards: [], filter: 'all', owned: null, who: null, whoName: '', all: false, people: [] };
+const S = { cards: [], filter: 'all', owned: null, who: null, whoName: '', all: false, people: [], qs: {} };
 let isSuper = false;
 let myName = '';
 
@@ -22,8 +22,9 @@ async function loadInner() {
   // The name on the card is the account's username, never an email address.
   const { data: me } = await sb.rpc('my_account');
   ctx.owner = myName = String(me?.display_name || toUsername(session.user.email)).split('@')[0];
-  const [stats, , people] = await Promise.all([loadStats(), loadCardImages(), isSuper ? sb.rpc('super_card_collectors') : null]);
+  const [stats, , people, shop] = await Promise.all([loadStats(), loadCardImages(), isSuper ? sb.rpc('super_card_collectors') : null, sb.rpc('card_shop')]);
   S.people = people?.data || [];
+  S.qs = shop?.data?.quicksell || {};
   ctx.stats = stats;
   await refresh();
 }
@@ -188,7 +189,14 @@ function view(c, lvl = c.prestige || 0) {
     await refresh();
     view(S.cards.find(x => x.id === c.id), lvl + 1);
   });
-  if (!S.who) sellBox(c, root.querySelector('[data-sell]'), tiered ? lvl : null);
+  // After a quick sale, show the card again if any copies are left.
+  const sold = async () => {
+    close();
+    await refresh();
+    const left = S.cards.find(x => x.id === c.id);
+    if (left && left.copies) view(left, tiered && (left.levels || [])[lvl] ? lvl : left.prestige || 0);
+  };
+  if (!S.who) sellBox(c, root.querySelector('[data-sell]'), tiered ? lvl : null, sold);
 }
 
 // Prestige: pick a level to look at, and combine three of a level into one
@@ -208,21 +216,43 @@ function prestigeBox(levels, spare, lvl, readOnly = false) {
   return `<div class="tc-prestige"><div class="tc-plevels" role="group" aria-label="Prestige level">${tabs}</div>${action}</div>`;
 }
 
+// What one copy sells straight back for: the price set for its kind, times
+// 3 for a Prestige I and 9 for a Prestige II.
+const qsValue = (kind, lvl) => Number(S.qs[kind] || 0) * [1, 3, 9][lvl || 0];
+
 // Selling: each copy you pulled (not the free ones) can go on the market
-// with a starting bid and, if you like, a buy now price.
-async function sellBox(c, box, lvl = null) {
+// with a starting bid and, if you like, a buy now price, or be quick sold
+// straight back for a fixed number of tokens.
+async function sellBox(c, box, lvl = null, sold = () => {}) {
   const { data: all, error } = await sb.rpc('card_my_copies', { p_card: c.id });
   if (error || !all) return;
   const data = lvl === null ? all : all.filter(x => (x.prestige || 0) === lvl);
   const copies = data.filter(x => !x.gift);
   if (!copies.length) { box.innerHTML = data.length ? '<p class="muted small">Your copy was free, so it can\'t be sold.</p>' : ''; return; }
   const pick = copies.find(x => !x.listing);
+  const free = copies.filter(x => !x.listing);
+  const each = qsValue(c.kind, lvl || 0);
   box.innerHTML = `${copies.filter(x => x.listing).map(x => `<p class="small">${x.serial ? `#${x.serial} ` : ''}On the market${x.listing.bid ? `, top bid ${x.listing.bid.toLocaleString('en-GB')}` : ''}. <a href="/cards/?tab=market">See it</a></p>`).join('')}
     ${pick ? `<form class="tc-sellform" data-sellform>
       <label>Starting bid <input type="number" min="10" step="1" value="100" name="start" required></label>
       <label>Buy now <input type="number" min="11" step="1" placeholder="optional" name="buy"></label>
       <button class="tc-btn gold small" type="submit">Sell${copies.length > 1 && pick.serial ? ` #${pick.serial}` : ''}</button>
-    </form><p class="muted small">Listed for 24 hours, or until someone pays the buy now price.</p>` : ''}`;
+    </form><p class="muted small">Listed for 24 hours, or until someone pays the buy now price.</p>` : ''}
+    ${pick && each ? `<div class="tc-qs">
+      <button class="tc-btn small" data-qs="1">Quick sell${free.length > 1 && pick.serial ? ` #${pick.serial}` : ''} for ${each.toLocaleString('en-GB')} tokens</button>
+      ${free.length > 1 ? `<button class="tc-btn small" data-qs="${free.length - 1}">Quick sell ${free.length - 1}, keep 1, for ${(each * (free.length - 1)).toLocaleString('en-GB')} tokens</button>` : ''}
+    </div>` : ''}`;
+  box.querySelectorAll('[data-qs]').forEach(b => b.addEventListener('click', async () => {
+    const n = Number(b.dataset.qs);
+    // Keep the lowest number, sell the rest.
+    const go = n === 1 ? [pick] : free.slice(1);
+    if (!confirm(`Sell ${n === 1 ? 'this card' : `${n} copies`} straight back for ${(each * n).toLocaleString('en-GB')} tokens? ${n === 1 ? 'It\'s' : 'They\'re'} gone for good.`)) return;
+    box.querySelectorAll('button').forEach(x => { x.disabled = true; });
+    const { data: r, error: err } = await sb.rpc('card_quicksell', { p_pulls: go.map(x => x.id) });
+    if (err) { toast(err.message); box.querySelectorAll('button').forEach(x => { x.disabled = false; }); return; }
+    toast(`Sold for ${Number(r.tokens).toLocaleString('en-GB')} tokens`, false);
+    sold();
+  }));
   const form = box.querySelector('[data-sellform]');
   if (!form) return;
   form.addEventListener('submit', async e => {
