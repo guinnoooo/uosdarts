@@ -20,7 +20,9 @@ async function loadInner() {
       <p class="muted">Trading cards are coming soon. Only the committee can collect them while we test them.</p></div>`;
     return;
   }
-  ctx.owner = toUsername(session.user.email);
+  // The name on the card is the account's username, never an email address.
+  const { data: me } = await sb.rpc('my_account');
+  ctx.owner = String(me?.display_name || toUsername(session.user.email)).split('@')[0];
   const [stats] = await Promise.all([loadStats(), loadCardImages()]);
   ctx.stats = stats;
   await refresh();
@@ -96,7 +98,8 @@ function view(c) {
   if (!c) return;
   const land = cardFace(c, ctx).land;
   const w = land ? 420 : 300, h = land ? 300 : 420;
-  const s = Math.min(1.15, (window.innerWidth - 40) / w, (window.innerHeight - 190) / h);
+  // Leave room under the card for its details and the sell form.
+  const s = Math.min(1.15, (window.innerWidth - 40) / w, (window.innerHeight - 360) / h);
   const card = { ...c, serial: (c.serials || [])[0] || null };
   const root = document.createElement('div');
   root.className = 'tc-viewer tc-scope';

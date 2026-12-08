@@ -168,7 +168,7 @@
 .tc-progress div { height: 100%; background: linear-gradient(90deg, #b8892c, #f8e7b0); }
 
 /* looking at one card */
-.tc-viewer { position: fixed; inset: 0; z-index: 1000; background: rgba(5, 6, 8, .96); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 20px; box-sizing: border-box; }
+.tc-viewer { position: fixed; inset: 0; z-index: 1000; overflow-y: auto; background: rgba(5, 6, 8, .96); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 18px; padding: 20px; box-sizing: border-box; }
 .tc-viewer-stage { perspective: 1100px; touch-action: none; cursor: grab; user-select: none; }
 .tc-viewer-stage:active { cursor: grabbing; }
 .tc-viewer-card { position: relative; transform-style: preserve-3d; transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
