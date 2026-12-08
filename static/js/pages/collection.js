@@ -4,7 +4,7 @@
 
 import { sb, esc, toast, toUsername, showLoadError } from '../db.js';
 import { loadCardImages } from '../card-images.js';
-import { KINDS, KIND_LABEL, CHASE, loadStats, cardHTML, cardFace, rank } from '../cards.js';
+import { KINDS, KIND_LABEL, CHASE, loadStats, cardHTML, cardFace, rank, prestigeName } from '../cards.js';
 
 const app = document.getElementById('app');
 const ctx = { stats: {}, owner: '' };
@@ -69,7 +69,8 @@ function draw() {
 
 // Which one of a player's Stage Winner or Moments cards this is.
 const which = c => (c.kind === 'stage-winner' ? (c.info || {}).event : c.kind === 'moments' ? (c.info || {}).title : c.kind === 'location' ? (c.info || {}).town : '') || '';
-const label = c => esc(KIND_LABEL[c.kind]) + (which(c) ? ` · ${esc(which(c))}` : '');
+const label = (c, lvl = c.prestige) => esc(KIND_LABEL[c.kind]) + (lvl ? ` · ${prestigeName(lvl)}` : '') + (which(c) ? ` · ${esc(which(c))}` : '');
+const TIERED = ['base', 'foil', 'holo'];
 
 const numbers = c => (c.serials || []).map(n => `#${String(n).padStart(2, '0')}`).join(', ');
 
@@ -94,13 +95,15 @@ function slot(c, s) {
 
 // ------------------------------------------------------------ one card, large
 
-function view(c) {
+function view(c, lvl = c.prestige || 0) {
   if (!c) return;
+  const tiered = TIERED.includes(c.kind);
+  const levels = c.levels || [c.copies, 0, 0], spare = c.spare || [0, 0, 0];
   const land = cardFace(c, ctx).land;
   const w = land ? 420 : 300, h = land ? 300 : 420;
   // Leave room under the card for its details and the sell form.
-  const s = Math.min(1.15, (window.innerWidth - 40) / w, (window.innerHeight - 360) / h);
-  const card = { ...c, serial: (c.serials || [])[0] || null };
+  const s = Math.min(1.15, (window.innerWidth - 40) / w, (window.innerHeight - (tiered ? 450 : 360)) / h);
+  const card = { ...c, serial: (c.serials || [])[0] || null, prestige: lvl };
   const root = document.createElement('div');
   root.className = 'tc-viewer tc-scope';
   root.setAttribute('role', 'dialog');
@@ -113,9 +116,10 @@ function view(c) {
       </div>
     </div>
     <div class="tc-viewer-info"><h2>${esc(c.name)}</h2>
-      ${label(c)}${c.print_run > 1 ? ` · numbered to ${c.print_run}<br>Your ${c.serials.length === 1 ? 'number' : 'numbers'}: ${numbers(c)}` : ''}
-      <br>${c.copies === 1 ? 'You have 1' : `You have ${c.copies}`}${first ? ` · first pulled ${esc(first)}` : ''}
+      ${label(c, lvl)}${c.print_run > 1 ? ` · numbered to ${c.print_run}<br>Your ${c.serials.length === 1 ? 'number' : 'numbers'}: ${numbers(c)}` : ''}
+      <br>${tiered ? (levels[lvl] ? `You have ${levels[lvl]}` : 'You don\'t have this one yet') : c.copies === 1 ? 'You have 1' : `You have ${c.copies}`}${first && !tiered ? ` · first pulled ${esc(first)}` : ''}
       <br><span style="color: #8f8f8f; font-size: .85rem">Drag the card to tilt it</span></div>
+    ${tiered ? prestigeBox(levels, spare, lvl) : ''}
     <div class="tc-sell" data-sell></div>`;
   document.body.appendChild(root);
   document.body.style.overflow = 'hidden';
@@ -148,14 +152,43 @@ function view(c) {
   root.querySelector('[data-close]').addEventListener('click', close);
   root.addEventListener('click', e => { if (e.target === root) close(); });
   root.querySelector('[data-close]').focus({ preventScroll: true });
-  sellBox(c, root.querySelector('[data-sell]'));
+  root.querySelectorAll('[data-level]').forEach(b => b.addEventListener('click', () => { close(); view(c, Number(b.dataset.level)); }));
+  root.querySelector('[data-combine]')?.addEventListener('click', async e => {
+    const b = e.currentTarget;
+    if (!confirm(`Combine 3 ${lvl ? 'Prestige I' : 'normal'} ${KIND_LABEL[c.kind]} cards of ${c.name} into one ${prestigeName(lvl + 1)}? The three are used up.`)) return;
+    b.disabled = true;
+    const { error } = await sb.rpc('card_combine', { p_card: c.id, p_level: lvl });
+    if (error) { toast(error.message); b.disabled = false; return; }
+    toast(`Made a ${prestigeName(lvl + 1)} ${c.name}`, false);
+    close();
+    await refresh();
+    view(S.cards.find(x => x.id === c.id), lvl + 1);
+  });
+  sellBox(c, root.querySelector('[data-sell]'), tiered ? lvl : null);
+}
+
+// Prestige: pick a level to look at, and combine three of a level into one
+// of the next.
+function prestigeBox(levels, spare, lvl) {
+  const names = ['Normal', prestigeName(1), prestigeName(2)];
+  const tabs = names.map((n, i) => `<button class="tc-reset tc-plevel${i === lvl ? ' on' : ''}" data-level="${i}" aria-pressed="${i === lvl}">${n}<span>×${levels[i]}</span></button>`).join('');
+  let action = '<p class="muted small">Top level. This is as far as it goes.</p>';
+  if (lvl < 2) {
+    const need = `${lvl ? 'Prestige I' : 'normal'} copies`;
+    const held = levels[lvl] - spare[lvl];
+    action = spare[lvl] >= 3
+      ? `<button class="tc-btn gold small" data-combine>Combine 3 into ${prestigeName(lvl + 1)}</button>`
+      : `<p class="muted small">${spare[lvl]} of 3 ${need} to make a ${prestigeName(lvl + 1)}${held > 0 ? ` (${held} free or on the market, which don't count)` : ''}.</p>`;
+  }
+  return `<div class="tc-prestige"><div class="tc-plevels" role="group" aria-label="Prestige level">${tabs}</div>${action}</div>`;
 }
 
 // Selling: each copy you pulled (not the free ones) can go on the market
 // with a starting bid and, if you like, a buy now price.
-async function sellBox(c, box) {
-  const { data, error } = await sb.rpc('card_my_copies', { p_card: c.id });
-  if (error || !data) return;
+async function sellBox(c, box, lvl = null) {
+  const { data: all, error } = await sb.rpc('card_my_copies', { p_card: c.id });
+  if (error || !all) return;
+  const data = lvl === null ? all : all.filter(x => (x.prestige || 0) === lvl);
   const copies = data.filter(x => !x.gift);
   if (!copies.length) { box.innerHTML = data.length ? '<p class="muted small">Your copy was free, so it can\'t be sold.</p>' : ''; return; }
   const pick = copies.find(x => !x.listing);
@@ -175,7 +208,7 @@ async function sellBox(c, box) {
     const { error: err } = await sb.rpc('card_list', { p_pull: pick.id, p_start: start, p_buy_now: buy });
     if (err) { toast(err.message); btn.disabled = false; return; }
     toast('On the market for 24 hours', false);
-    sellBox(c, box);
+    sellBox(c, box, lvl);
   });
 }
 

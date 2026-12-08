@@ -69,6 +69,12 @@
 .tc-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .tc-col { position: absolute; inset: 0; border-radius: 16px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 .tc-pic { position: relative; height: 248px; border-radius: 10px; overflow: hidden; flex: none; }
+.tc-tier { position: relative; width: 100%; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+.tc-namerow { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 30px; }
+.tc-namerow .tc-name { flex: 1; min-width: 0; }
+.tc-chev { flex: none; margin-right: 2px; }
+@keyframes tc-twinkle { 0%, 100% { opacity: .15; transform: scale(.6) rotate(0deg); } 50% { opacity: 1; transform: scale(1) rotate(45deg); } }
+.tc-twinkle { animation: tc-twinkle 2.6s ease-in-out infinite; }
 .tc-corner { position: absolute; width: 18px; height: 18px; border-color: #e9cf86; border-style: solid; border-width: 0; }
 .tc-sw { font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 12px; letter-spacing: 4px; text-shadow: 0 1px 4px rgba(0, 0, 0, .8); }
 
@@ -176,10 +182,17 @@
 .tc-gloss { position: absolute; inset: 0; border-radius: calc(16px * var(--s, 1)); pointer-events: none; background: linear-gradient(118deg, rgba(255, 255, 255, 0) 20%, rgba(255, 255, 255, .3) 38%, rgba(255, 255, 255, .08) 46%, rgba(255, 255, 255, 0) 58%); background-size: 250% 100%; mix-blend-mode: screen; transform: translateZ(1px); }
 .tc-viewer-info { text-align: center; color: #c9c3b6; font-size: .95rem; }
 .tc-viewer-info h2 { margin: 0 0 4px; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 1.6rem; text-transform: uppercase; color: #fff; letter-spacing: 1px; }
+.tc-prestige { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.tc-plevels { display: flex; gap: 4px; padding: 4px; border-radius: 10px; background: #15130f; border: 1px solid #2d2a23; }
+.tc-plevels .tc-reset.tc-plevel { font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 14px; letter-spacing: 1px; text-transform: uppercase; padding: 8px 12px; border-radius: 7px; color: #a7a39a; min-height: 38px; white-space: nowrap; }
+.tc-plevels .tc-reset.tc-plevel span { margin-left: 5px; font-size: 12px; color: #6f6a5f; }
+.tc-plevels .tc-reset.tc-plevel.on { background: linear-gradient(180deg, #f0c75e, #c99a2e); color: #1a1205; }
+.tc-plevels .tc-reset.tc-plevel.on span { color: #4a3812; }
+.tc-prestige p { margin: 0; text-align: center; max-width: 420px; }
 .tc-close { position: absolute; right: 14px; top: 12px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .tc-bob, .tc-holo-move, .tc-foil-move, .tc-glint, .tc-aura, .tc-seal-spin, .tc-sheen, .tc-halo, .tc-tearhint { animation: none; }
+  .tc-bob, .tc-holo-move, .tc-foil-move, .tc-glint, .tc-aura, .tc-seal-spin, .tc-sheen, .tc-halo, .tc-tearhint, .tc-twinkle { animation: none; }
 }
 
 /* drop rates */
