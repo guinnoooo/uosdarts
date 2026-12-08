@@ -32,7 +32,7 @@ let tab = new URLSearchParams(location.search).get('tab') === 'market' ? 'market
 
 function drawShop() {
   app.innerHTML = `${FILTER_DEFS}<div class="tc-page tc-scope">
-    <div class="tc-banner"><span><b>Trial</b> · Super admins only. Every pack is free and you can open as many as you like.</span>
+    <div class="tc-reveal-banner"><span><b>Trial</b> · Super admins only. Every pack is free and you can open as many as you like.</span>
       <a href="/collection/">My collection</a></div>
     <div class="tc-head"><h1>Trading cards</h1><a class="tc-btn small" href="/collection/">View collection</a></div>
     <div class="tc-tabs" role="tablist">
@@ -298,7 +298,7 @@ async function drawMarket(panel) {
 const W = 420, H = 640;
 const PACK_X = 80, PACK_Y = 232;
 const CARD_X = PACK_X + 19, CARD_Y = PACK_Y + 30;
-const N_SEG = 8;
+const N_SEG = 16;
 const JAG = [46, 41, 48, 43, 47, 40, 45, 49, 42, 46, 39, 44, 48, 42, 45, 40, 47, 43, 49, 41, 46, 44, 40, 47, 43, 46];
 const TEAR = JAG.map((y, i) => [Math.round(i * 260 / (JAG.length - 1)), y]);
 
@@ -350,6 +350,10 @@ function openPack(kind) {
     <div class="tc-stage-wrap" data-wrap><div class="tc-stage" data-stage>
       <div data-dim aria-hidden="true" style="position: absolute; inset: -400px; background: rgba(0,0,0,0.6); opacity: 0; transition: opacity 0.8s ease; pointer-events: none; z-index: 5"></div>
       <div data-halo class="tc-halo" aria-hidden="true" style="display: none; position: absolute; left: ${CARD_X - 52}px; top: 70px; width: 330px; height: 400px; border-radius: 40px; background: radial-gradient(ellipse at center, rgba(255,210,100,0.55) 0%, rgba(255,210,100,0.12) 55%, rgba(255,210,100,0) 72%); filter: blur(12px); z-index: 6; pointer-events: none"></div>
+      <div data-rays class="tc-rays" aria-hidden="true"></div>
+      <div data-sparks aria-hidden="true" style="position: absolute; left: 210px; top: 275px; width: 0; height: 0; z-index: 50; pointer-events: none"></div>
+      <div data-banner class="tc-reveal-banner" aria-hidden="true"></div>
+      <div data-flash aria-hidden="true" style="position: absolute; inset: -400px; background: #fff; opacity: 0; z-index: 60; pointer-events: none"></div>
       <div data-packback style="position: absolute; left: ${PACK_X}px; top: ${PACK_Y}px; width: 260px; height: 390px; z-index: 2; transition: transform 0.75s cubic-bezier(0.5, 0, 0.75, 0.3), opacity 0.6s ease 0.15s">
         <div style="position: absolute; inset: 0; clip-path: ${C.back}; background: linear-gradient(180deg, #e3e6eb 0%, #9aa0aa 3%, #5d6270 8%, ${PACKS[kind].seal} 16%, #0d0b12 100%)"></div>
       </div>
@@ -358,13 +362,10 @@ function openPack(kind) {
         <button class="tc-reset tc-bob" data-tear aria-label="Tear open the pack" disabled style="position: relative; width: 260px; height: 390px">
           <div style="position: absolute; inset: 0; clip-path: ${C.front}; overflow: hidden">
             ${packArt(kind)}
-            <svg class="tc-ov" data-torn width="260" height="390" aria-hidden="true" style="opacity: 0"><polyline points="${C.line}" fill="none" stroke="#eef0f4" stroke-width="2.2" stroke-dasharray="320" style="stroke-dashoffset: 320; transition: stroke-dashoffset 0.16s linear"></polyline></svg>
+            <svg class="tc-ov" data-torn width="260" height="390" aria-hidden="true" style="opacity: 0"><polyline points="${C.line}" fill="none" stroke="#f4f5f7" stroke-width="2.6" stroke-dasharray="320" style="stroke-dashoffset: 320"></polyline><polyline points="${C.line}" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="1" stroke-dasharray="2 3" transform="translate(0 2.5)"></polyline></svg>
           </div>
-          <div data-strip style="position: absolute; left: 0; top: 0; width: 260px; height: 70px; transform-origin: 100% 100%; pointer-events: none">
-            ${C.segs.map(g => `<div data-seg style="position: absolute; left: 0; top: 0; width: 260px; height: 70px; transform-origin: ${g.x1}px ${yAt(g.x1).toFixed(1)}px; transition: transform 0.12s linear, transform-origin 0.12s linear">
-              <div style="position: absolute; left: 0; top: 0; width: 260px; height: 70px; clip-path: ${g.clip}; overflow: hidden">${packArt(kind, { sheen: false })}</div>
-            </div>`).join('')}
-          </div>
+          <div data-shadow aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 70px; height: 18px; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(0,0,0,0.55), rgba(0,0,0,0) 70%); opacity: 0; pointer-events: none"></div>
+          <div data-strip style="position: absolute; left: 0; top: 0; width: 260px; height: 70px; pointer-events: none">${segChain(C, kind)}</div>
           <div class="tc-tearhint" data-tearhint aria-hidden="true" style="position: absolute; left: 18px; top: 44px; width: 60px; border-top: 2px dashed rgba(255,255,255,0.8)"></div>
         </button>
       </div>
@@ -379,20 +380,39 @@ function openPack(kind) {
   document.body.appendChild(root);
   document.body.style.overflow = 'hidden';
 
-  O = { kind, root, cards: [], els: {}, phase: 'sealed', tearP: 0, flipped: false, k: 0, timers: [], ready: false };
+  O = { kind, root, cards: [], els: {}, phase: 'sealed', tearT: 0, flipped: false, k: 0, timers: [], ready: false, hold: null, drama: 0 };
   const $ = s => root.querySelector(s);
   O.els = {
     hint: $('[data-hint]'), wrap: $('[data-wrap]'), stage: $('[data-stage]'), dim: $('[data-dim]'), halo: $('[data-halo]'),
     back: $('[data-packback]'), front: $('[data-packfront]'), tear: $('[data-tear]'), torn: $('[data-torn]'),
-    line: $('[data-torn] polyline'), strip: $('[data-strip]'), segs: [...root.querySelectorAll('[data-seg]')],
+    line: $('[data-torn] polyline'), strip: $('[data-strip]'), segs: [...root.querySelectorAll('[data-seg]')], shadow: $('[data-shadow]'),
+    rays: $('[data-rays]'), flash: $('[data-flash]'), sparks: $('[data-sparks]'), banner: $('[data-banner]'),
     tearhint: $('[data-tearhint]'), pile: $('[data-pile]'), cardsBox: $('[data-cards]'), results: $('[data-results]'), actions: $('[data-actions]'),
   };
   // Clicking anywhere tears the pack or turns the next card. The pack and
   // pile buttons are there for keyboards, and their clicks land here too.
   root.addEventListener('click', e => {
     if (!O || e.target.closest('.tc-open-top, [data-results], [data-actions]')) return;
+    if (O.dragged) { O.dragged = false; return; }
     if (O.phase === 'sealed') tear();
     else if (O.phase === 'stack') next();
+  });
+  // Or drag a finger across the top of the pack to tear it yourself.
+  root.addEventListener('pointerdown', e => {
+    if (!O || !O.ready || O.phase !== 'sealed' || !e.target.closest('[data-packfront]')) return;
+    O.drag = { x: e.clientX, from: 0 };
+  });
+  root.addEventListener('pointermove', e => {
+    if (!O?.drag || (O.phase !== 'sealed' && O.phase !== 'dragging')) return;
+    const scale = O.els.stage.getBoundingClientRect().width / W;
+    const t = Math.max(0, Math.min(1, (e.clientX - O.drag.x) / (230 * scale)));
+    if (t > 0.03 && O.phase === 'sealed') { O.phase = 'dragging'; render(); }
+    if (O.phase === 'dragging') { O.tearT = Math.max(O.tearT, t); drawTear(); if (O.tearT >= 1) { O.drag = null; O.dragged = true; finishTear(); } }
+  });
+  root.addEventListener('pointerup', () => {
+    if (!O?.drag) return;
+    O.drag = null;
+    if (O.phase === 'dragging') { O.dragged = true; tear(O.tearT); }
   });
   $('[data-skip]').addEventListener('click', () => showResults());
   $('[data-close]').addEventListener('click', closeOpening);
@@ -405,7 +425,7 @@ function openPack(kind) {
     if (!O || O.root !== root) return;
     if (error) { toast(error.message || 'Could not open the pack'); closeOpening(); return; }
     // Commonest first, so the best card is the last one turned over.
-    O.cards = (data || []).slice().sort((a, b) => rank(a.kind) - rank(b.kind));
+    O.cards = (data || []).slice().sort((a, b) => tier(a.kind) - tier(b.kind) || rank(a.kind) - rank(b.kind));
     buildCards();
     O.ready = true;
     O.els.tear.disabled = false;
@@ -441,14 +461,74 @@ function buildCards() {
 
 function later(fn, ms) { O.timers.push(setTimeout(fn, ms)); }
 
-function tear() {
-  if (!O || !O.ready || O.phase !== 'sealed') return;
+// The strip is a chain of thin pieces, each inside the one to its right, so
+// bending every joint the tear has passed makes the strip curl as it peels.
+function segChain(C, kind) {
+  let html = '';
+  C.segs.forEach((g, i) => {
+    html = `<div data-seg style="position: absolute; left: 0; top: 0; width: 260px; height: 70px; transform-origin: ${g.x1.toFixed(1)}px ${yAt(g.x1).toFixed(1)}px">
+      <div data-skin style="position: absolute; left: 0; top: 0; width: 260px; height: 70px; clip-path: ${g.clip}; overflow: hidden">${packArt(kind, { sheen: false })}
+        <svg width="260" height="70" aria-hidden="true" style="position: absolute; left: 0; top: 0"><polyline points="${C.line}" fill="none" stroke="#f4f5f7" stroke-width="3"></polyline></svg>
+      </div>${html}</div>`;
+  });
+  return html;
+}
+
+// Draws the tear at O.tearT, from 0 (sealed) to 1 (all the way across).
+function drawTear() {
+  const { els } = O;
+  const t = O.tearT, sw = 260 / N_SEG, hx = t * 260, hy = yAt(hx);
+  els.torn.style.opacity = t > 0 ? 1 : 0;
+  els.line.style.strokeDashoffset = (320 * (1 - t)).toFixed(1);
+  // segs runs outermost (right) first; each joint bends once the tip is past it.
+  let cum = 0;
+  els.segs.forEach((seg, n) => {
+    const i = N_SEG - 1 - n;
+    const x1 = (i + 1) * sw;
+    const bend = 4.2 * Math.max(0, Math.min(1, (hx - x1) / (sw * 1.5)));
+    cum += bend;
+    seg.style.transform = bend ? `rotate(${bend.toFixed(2)}deg) translateY(${(-bend * 0.06).toFixed(2)}px)` : 'none';
+    const skin = seg.querySelector('[data-skin]');
+    skin.style.filter = cum ? `brightness(${(1.06 - Math.min(0.4, cum / 260)).toFixed(3)})` : '';
+  });
+  els.shadow.style.opacity = t > 0 && t < 1 ? 0.9 : 0;
+  els.shadow.style.transform = `translate(${(hx - 44).toFixed(1)}px, ${(hy - 6).toFixed(1)}px)`;
+}
+
+// Tears the rest of the way on its own, from wherever a drag stopped. It
+// starts slow, catches and gives a little as foil does, then rips through.
+function tear(from = 0) {
+  if (!O || !O.ready || (O.phase !== 'sealed' && O.phase !== 'dragging')) return;
   O.phase = 'tearing';
   render();
+  const me = O, t0 = performance.now(), dur = 1050 * (1 - from) + 150;
+  const ease = u => {
+    const e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    return Math.min(1, e + 0.03 * Math.sin(u * Math.PI * 5) * (1 - u));
+  };
+  const step = now => {
+    if (O !== me || O.phase !== 'tearing') return;
+    const u = Math.min(1, (now - t0) / dur);
+    O.tearT = Math.max(O.tearT, from + (1 - from) * ease(u));
+    drawTear();
+    if (u < 1) requestAnimationFrame(step); else finishTear();
+  };
+  requestAnimationFrame(step);
+}
+
+function finishTear() {
   const me = O;
-  for (let p = 1; p <= N_SEG; p++) later(() => { if (O === me) { O.tearP = p; render(); } }, 180 + p * 105);
-  later(() => { if (O === me) { O.phase = 'sliding'; render(); } }, 1350);
-  later(() => { if (O === me) { O.phase = 'stack'; render(); } }, 2600);
+  O.phase = 'tearing';
+  O.tearT = 1;
+  drawTear();
+  O.els.strip.classList.add('tc-away');
+  later(() => { if (O === me) { O.phase = 'sliding'; render(); } }, 380);
+  later(() => { if (O === me) { O.phase = 'stack'; render(); } }, 1650);
+}
+
+// How big a reveal a card gets: 0 normal, 1 special card, 2 Legend, 3 a 1 of 1.
+function tier(kind) {
+  return kind === 'one-of-one' || kind === 'tribute' ? 3 : kind === 'legend' ? 2 : CHASE.includes(kind) ? 1 : 0;
 }
 
 function next() {
@@ -456,7 +536,38 @@ function next() {
   if (!O.flipped) O.flipped = true;
   else if (O.k < O.cards.length - 1) O.k += 1;
   else { showResults(); return; }
+  const t = tier(O.cards[O.k].kind);
+  if (t >= 2 && O.flipped && O.k > 0) {
+    // Keep it face down, build up, then turn it over.
+    const me = O;
+    O.phase = 'build';
+    O.hold = O.k;
+    O.drama = t;
+    render();
+    later(() => { if (O === me) { O.hold = null; O.phase = 'reveal'; render(); burst(t, O.cards[O.k].kind); } }, t === 3 ? 2300 : 1100);
+    later(() => { if (O === me) { O.phase = 'stack'; render(); } }, t === 3 ? 3700 : 1900);
+    return;
+  }
   render();
+}
+
+// The moment it turns over: a flash, light and sparks, bigger for a 1 of 1.
+// The Tribute gets soft white light and slow rising embers instead.
+function burst(t, kind) {
+  const { flash, sparks, wrap } = O.els;
+  const soft = kind === 'tribute';
+  flash.style.transition = 'none';
+  flash.style.opacity = t === 3 ? (soft ? 0.7 : 0.95) : 0.45;
+  requestAnimationFrame(() => { flash.style.transition = `opacity ${t === 3 ? 1.4 : 0.7}s ease-out`; flash.style.opacity = 0; });
+  if (t === 3 && !soft) { wrap.classList.remove('tc-shake'); void wrap.offsetWidth; wrap.classList.add('tc-shake'); }
+  const n = t === 3 ? (soft ? 26 : 70) : 28;
+  sparks.innerHTML = Array.from({ length: n }, (_, i) => {
+    const a = soft ? -Math.PI / 2 + (Math.random() - 0.5) * 1.6 : (i / n) * Math.PI * 2 + Math.random() * 0.3;
+    const d = soft ? 180 + Math.random() * 160 : (t === 3 ? 170 : 120) + Math.random() * (t === 3 ? 190 : 90);
+    const size = 2 + Math.random() * (t === 3 ? 5 : 3);
+    const col = soft ? '#ffffff' : ['#ffe7a3', '#f0c75e', '#fff7dd', '#d9a93a'][i % 4];
+    return `<i style="--dx: ${(Math.cos(a) * d).toFixed(0)}px; --dy: ${(Math.sin(a) * d).toFixed(0)}px; width: ${size.toFixed(1)}px; height: ${size.toFixed(1)}px; background: ${col}; animation-duration: ${(soft ? 2.6 : 1.1) + Math.random() * 0.6}s; animation-delay: ${(Math.random() * (soft ? 0.6 : 0.12)).toFixed(2)}s"></i>`;
+  }).join('');
 }
 
 function render() {
@@ -464,8 +575,8 @@ function render() {
   const n = O.cards.length;
   const last = n - 1;
   const stacked = phase === 'stack';
-  const gone = stacked || phase === 'results';
-  const tearP = phase === 'sealed' ? 0 : phase === 'tearing' ? O.tearP : N_SEG;
+  const reveal = phase === 'build' || phase === 'reveal';
+  const gone = stacked || reveal || phase === 'results';
 
   // the pack
   els.tear.classList.toggle('tc-bob', phase === 'sealed');
@@ -476,48 +587,57 @@ function render() {
     el.style.opacity = gone ? 0 : 1;
   }
   els.tearhint.style.opacity = phase === 'sealed' ? 1 : 0;
-  els.torn.style.opacity = phase === 'sealed' ? 0 : 1;
-  els.line.style.strokeDashoffset = (320 * (1 - tearP / N_SEG)).toFixed(0);
-  els.strip.classList.toggle('tc-away', phase !== 'sealed' && phase !== 'tearing');
-  // The torn part of the strip lifts as one piece about the end of the tear.
-  const hx = tearP * (260 / N_SEG), hy = yAt(hx);
-  const lift = tearP ? 2 + tearP * 1.6 : 0;
-  els.segs.forEach((seg, i) => {
-    const torn = i < tearP;
-    seg.style.transformOrigin = torn ? `${hx.toFixed(1)}px ${hy.toFixed(1)}px` : seg.style.transformOrigin;
-    seg.style.transform = torn ? `translateY(${(-tearP * 0.9).toFixed(1)}px) rotate(${lift.toFixed(1)}deg)` : 'none';
-    seg.firstElementChild.style.filter = torn ? 'brightness(1.08)' : '';
-  });
+  if (phase === 'sealed' || gone) drawTear();
 
   // the cards
   (O.cardEls || []).forEach((ce, i) => {
     const depth = i >= k ? i - k : (last - k) + 1 + i;
     let x = CARD_X, y = CARD_Y, s = 1, tr = 'none';
     if (phase === 'sliding') { y = 20 + i * 2; x = CARD_X + i; tr = `top 1.05s cubic-bezier(0.3, 0, 0.15, 1) ${i * 35}ms, left 1.05s ease`; }
-    if (stacked) { x = CARD_X + depth * 2; y = 120 + depth * 3; tr = 'top 0.8s cubic-bezier(0.2, 0.8, 0.2, 1), left 0.8s cubic-bezier(0.2, 0.8, 0.2, 1)'; }
-    if (stacked && k === last && flipped && i === last) s = 1.08;
-    const top = stacked && flipped && i === k;
+    if (stacked || reveal) { x = CARD_X + depth * 2; y = 120 + depth * 3; tr = 'top 0.8s cubic-bezier(0.2, 0.8, 0.2, 1), left 0.8s cubic-bezier(0.2, 0.8, 0.2, 1)'; }
+    const big = tier(O.cards[i].kind);
+    if ((stacked || reveal) && flipped && i === k && O.hold !== i) s = big === 3 ? 1.16 : big === 2 ? 1.12 : k === last ? 1.08 : 1;
+    const top = (stacked || reveal) && flipped && i === k && O.hold !== i;
     ce.el.style.left = `${x}px`;
     ce.el.style.top = `${y}px`;
     ce.el.style.transition = tr;
     ce.el.style.zIndex = 20 - depth;
-    ce.el.classList.toggle('tc-tuck', stacked && flipped && i === k - 1);
+    ce.el.classList.toggle('tc-tuck', (stacked || reveal) && flipped && i === k - 1);
+    ce.el.classList.toggle('tc-tremble', phase === 'build' && i === O.hold);
+    ce.el.classList.toggle('hard', phase === 'build' && i === O.hold && O.drama === 3);
     ce.scale.style.transform = `scale(${s})`;
-    ce.turn.style.transform = `rotate(${O.cards[i].kind === 'moments' && top ? 90 : 0}deg)`;
-    ce.flip.style.transform = `rotateY(${flipped ? 180 : 0}deg)`;
+    ce.turn.style.transform = `rotate(${top && cardFace(O.cards[i], ctx).land ? 90 : 0}deg)`;
+    // Cards still to come stay face down if they'd give the game away: a big
+    // card waiting for its build-up, or anything peeking out from under a
+    // sideways card.
+    const topLand = O.cards[k] && cardFace(O.cards[k], ctx).land;
+    const hidden = O.hold === i || (i > k && (big >= 2 || topLand));
+    ce.flip.style.transform = `rotateY(${flipped && !hidden ? 180 : 0}deg)`;
   });
 
   // a chase card waiting at the bottom of the pile
-  const chaseLast = n && CHASE.includes(O.cards[last].kind);
-  const tease = chaseLast && stacked && flipped && k === last - 1;
-  els.halo.style.display = tease ? 'block' : 'none';
-  els.dim.style.opacity = chaseLast && stacked && flipped && k >= last - 1 ? 0.55 : 0;
+  const lastTier = n ? tier(O.cards[last].kind) : 0;
+  const tease = lastTier && stacked && flipped && k === last - 1;
+  const showing = n && flipped && (stacked || reveal) ? tier(O.cards[k].kind) : 0;
+  const lvl = phase === 'build' || phase === 'reveal' ? O.drama : showing;
+  const soft = n && O.cards[k]?.kind === 'tribute';
+  els.halo.style.display = tease || phase === 'build' ? 'block' : 'none';
+  els.halo.classList.toggle('big', phase === 'build' && O.drama === 3);
+  els.halo.classList.toggle('white', phase === 'build' && soft);
+  els.dim.style.opacity = (tease || lvl) && flipped && (stacked || reveal) ? [0, 0.55, 0.78, 0.95][Math.max(lvl, tease ? 1 : 0)] : 0;
+  const lit = (phase === 'reveal' || stacked) && lvl >= 2 && O.hold === null;
+  els.rays.className = `tc-rays${lit ? ` on t${lvl}${soft ? ' white' : ''}` : ''}`;
+  els.banner.className = `tc-reveal-banner${lit ? ` on t${lvl}` : ''}`;
+  els.banner.innerHTML = lit ? `<span class="${soft ? 'tc-silver' : 'tc-gold'}">${soft ? 'In memory' : lvl === 3 ? '1 of 1' : 'Legend'}</span>` : '';
+  if (!lit && els.sparks.innerHTML && phase === 'stack' && lvl < 2) els.sparks.innerHTML = '';
 
   els.pile.disabled = !stacked;
   els.pile.setAttribute('aria-label', !flipped ? 'Turn the pile over' : k < last ? 'Next card' : 'See the whole pack');
   els.hint.textContent = !O.ready ? 'Getting your pack…'
-    : phase === 'sealed' ? 'Tap the pack to tear it open'
-      : phase === 'tearing' || phase === 'sliding' ? ''
+    : phase === 'sealed' ? 'Tap the pack, or swipe across the top, to tear it open'
+      : phase === 'tearing' || phase === 'sliding' || phase === 'dragging' ? ''
+        : phase === 'build' ? (O.drama === 3 ? 'Something special…' : 'Wait for it…')
+          : phase === 'reveal' ? ''
         : !flipped ? 'Tap the pile to turn it over'
           : k < last - 1 ? `Tap for the next card (${k + 1} of ${n})`
             : k === last - 1 ? 'One card left…'
