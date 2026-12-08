@@ -10,33 +10,22 @@
   <link rel="preload" href="{{ "fonts/d-din/UoS-DIN-400-Regular.woff2" | relURL }}" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="{{ "fonts/d-din/UoS-DIN-700-Bold.woff2" | relURL }}" as="font" type="font/woff2" crossorigin>
 
-  {{/* The page scripts import these shared modules, whose URLs Hugo can't
-       version from here. The import map points them at a versioned URL so a
-       new build can never be mixed with cached copies of the old one. */}}
-  <script type="importmap">
-  {
-    "imports": {
-      "{{ "js/db.js" | relURL }}": "{{ "js/db.js" | relURL }}?v={{ now.Unix }}",
-      "{{ "js/darts.js" | relURL }}": "{{ "js/darts.js" | relURL }}?v={{ now.Unix }}",
-      "{{ "js/fixtures.js" | relURL }}": "{{ "js/fixtures.js" | relURL }}?v={{ now.Unix }}",
-      "{{ "js/ui.js" | relURL }}": "{{ "js/ui.js" | relURL }}?v={{ now.Unix }}",
-      "{{ "js/config.js" | relURL }}": "{{ "js/config.js" | relURL }}?v={{ now.Unix }}",
-      "{{ "js/chat.js" | relURL }}": "{{ "js/chat.js" | relURL }}?v={{ now.Unix }}",
-      "{{ "js/winprob.js" | relURL }}": "{{ "js/winprob.js" | relURL }}?v={{ now.Unix }}",
-      "{{ "js/events.js" | relURL }}": "{{ "js/events.js" | relURL }}?v={{ now.Unix }}",
-      "{{ "js/outright.js" | relURL }}": "{{ "js/outright.js" | relURL }}?v={{ now.Unix }}",
-      "{{ "js/prices.js" | relURL }}": "{{ "js/prices.js" | relURL }}?v={{ now.Unix }}",
-      "{{ "js/betting.js" | relURL }}": "{{ "js/betting.js" | relURL }}?v={{ now.Unix }}",
-      "{{ "js/history.js" | relURL }}": "{{ "js/history.js" | relURL }}?v={{ now.Unix }}",
-      "{{ "js/share-card.js" | relURL }}": "{{ "js/share-card.js" | relURL }}?v={{ now.Unix }}",
-      "{{ "js/intro-card.js" | relURL }}": "{{ "js/intro-card.js" | relURL }}?v={{ now.Unix }}",
-      "{{ "js/markets.js" | relURL }}": "{{ "js/markets.js" | relURL }}?v={{ now.Unix }}",
-      "{{ "js/dartbot.js" | relURL }}": "{{ "js/dartbot.js" | relURL }}?v={{ now.Unix }}",
-      "{{ "js/card-images.js" | relURL }}": "{{ "js/card-images.js" | relURL }}?v={{ now.Unix }}",
-      "{{ "js/cards.js" | relURL }}": "{{ "js/cards.js" | relURL }}?v={{ now.Unix }}"
-    }
-  }
-  </script>
+  {{/* The page scripts import shared modules, whose URLs Hugo can't version
+       from here. The import map points every module under static/js at a
+       versioned URL, so a new build can never be mixed with cached copies of
+       the old one. Built from the folder itself so a new module can't be
+       left out. */}}
+  {{- $v := now.Unix -}}
+  {{- $map := dict -}}
+  {{- range $dir := slice "js" "js/pages" -}}
+    {{- range readDir (printf "static/%s" $dir) -}}
+      {{- if and (not .IsDir) (strings.HasSuffix .Name ".js") -}}
+        {{- $u := printf "%s/%s" $dir .Name | relURL -}}
+        {{- $map = merge $map (dict $u (printf "%s?v=%d" $u $v)) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end }}
+  {{ printf "<script type=\"importmap\">%s</script>" (dict "imports" $map | jsonify) | safeHTML }}
 
   <link rel="stylesheet" href="{{ "css/main.css" | relURL }}?v={{ now.Unix }}">
   <link rel="stylesheet" href="{{ "css/app.css" | relURL }}?v={{ now.Unix }}">
