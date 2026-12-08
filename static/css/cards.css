@@ -349,3 +349,9 @@ body.tc-opening > :not(.tc-open):not(#toast) { visibility: hidden; }
   .tc-tgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; }
   .tc-tsides { grid-template-columns: 1fr; }
 }
+
+/* Collection sort */
+.tc-sort { display: inline-flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; margin: 0 0 12px 10px; font-size: .85rem; color: #a7a39a; vertical-align: top; text-transform: none; letter-spacing: normal; text-align: left; }
+.tc-sort select { width: auto; margin: 0; }
+.tc-sort select { font: inherit; font-size: 16px; padding: 6px 10px; min-height: 40px; border-radius: 8px; border: 1px solid #3a3a3a; background: #111; color: #eee; }
+@media (max-width: 639px) { .tc-sort { margin-left: 0; display: flex; } }
