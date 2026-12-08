@@ -378,10 +378,10 @@ export function cardBack() {
 export const PACKS = {
   standard: {
     label: 'Standard', count: 5, blurb: 'Five cards.',
-    bg: 'linear-gradient(165deg, #4a505a 0%, #22262d 48%, #353a42 100%)',
-    stripe: 'linear-gradient(90deg, #9c7a2e, #f8e7b0, #b8892c, #fff3d0, #a07c2c)', stripeMove: false,
-    title: 'tc-gold', sub: '#c3c7cf', chip: 'border: 1px solid rgba(232,208,140,0.8); color: #e8d08c',
-    small: 'Contains 5 collectible cards of UoS Darts players.', smallInk: '#9aa0aa', seal: '#2c3037', crumple: 0.8, glint: 0.38,
+    bg: 'linear-gradient(165deg, #3d4148 0%, #24272c 50%, #2f3238 100%)',
+    stripe: 'linear-gradient(90deg, #5d626b, #a9aeb6, #6c717a, #b6bac1, #5d626b)', stripeMove: false,
+    title: 'tc-silver', sub: '#a9aeb6', chip: 'border: 1px solid rgba(169,174,182,0.6); color: #b6bac1',
+    small: 'Contains 5 collectible cards of UoS Darts players.', smallInk: '#80858e', seal: '#2a2d32', crumple: 0.8, glint: 0.2,
   },
   premium: {
     label: 'Premium', count: 5, blurb: 'Five cards. Holo or better in each pack.',

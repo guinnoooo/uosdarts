@@ -165,7 +165,7 @@ async function drawMarket(panel) {
   if (error) { panel.innerHTML = `<p class="error">${esc(error.message)}</p>`; return; }
   const all = data.listings || [];
   const views = {
-    market: { label: window.innerWidth < 520 ? 'Market' : 'Transfer market', list: all.filter(l => l.status === 'open' && !l.mine), empty: 'Nothing for sale right now.' },
+    market: { label: 'Market', list: all.filter(l => l.status === 'open' && !l.mine), empty: 'Nothing for sale right now.' },
     mine: { label: 'Your listings', list: all.filter(l => l.mine), empty: 'You haven\'t listed anything this week. Open a card in your collection and press Sell.' },
     won: { label: 'Bought', list: all.filter(l => l.won && !l.mine), empty: 'You haven\'t bought anything this week.' },
   };
