@@ -65,11 +65,11 @@ const INITIALS_BG = {
 };
 
 // The card's picture, or the player's initials when there isn't one.
-function photo(c, type, { style = '', size = 96, key = '', initials: place = '' } = {}) {
+function photo(c, type, { style = '', size = 96, key = '', initials: place = '', bg = '', ink = '' } = {}) {
   const url = cardImage(c.player_slug, type, key);
   if (url) return `<img class="tc-photo" src="${esc(url)}" alt="${esc(c.name)}" loading="lazy" decoding="async" style="${style}">`;
-  const ink = type === 'legend' ? 'color: #8a8478; text-shadow: none;' : '';
-  return `<div class="tc-initials" aria-label="${esc(c.name)}" style="font-size: ${size}px; background: ${INITIALS_BG[type] || INITIALS_BG.base}; ${ink} ${place}">${esc(initials(c.name))}</div>`;
+  const tint = ink || (type === 'legend' ? 'color: #8a8478; text-shadow: none;' : '');
+  return `<div class="tc-initials" aria-label="${esc(c.name)}" style="font-size: ${size}px; background: ${bg || INITIALS_BG[type] || INITIALS_BG.base}; ${tint} ${place}">${esc(initials(c.name))}</div>`;
 }
 
 const serialText = c => (c.serial && c.print_run ? `${String(c.serial).padStart(2, '0')} / ${c.print_run}` : c.print_run ? `/ ${c.print_run}` : '');
@@ -113,41 +113,49 @@ const metalInner = g => `border-radius: 12px; background: ${g}; padding: 8px; bo
 // panel inside it; then the name, photo, stats and footer inks.
 const TIERS = {
   base: [
-    { outer: 'border: 2px solid #d4a63a; background: linear-gradient(165deg, #1d222b 0%, #14171d 60%, #101217 100%)', inner: 'padding: 8px',
+    { outer: 'border: 2px solid #d4a63a; background: linear-gradient(165deg, #1d222b 0%, #14171d 60%, #101217 100%)', inner: 'padding: 8px', initialsBg: 'linear-gradient(160deg, #3a414d, #1b1f26)', initialsInk: '',
       name: 'class="tc-emboss"', pic: 'background: #22262e', chips: { bg: '#20252e', label: '#a7a39a' }, foot: '#a7a39a', tag: '#d4a63a' },
-    { outer: 'border: 3px solid #f5c400; background: linear-gradient(165deg, #17181b 0%, #0f1012 100%)', inner: 'padding: 7px', bg: kitStripes(0.16),
+    { outer: 'border: 3px solid #f5c400; background: linear-gradient(165deg, #17181b 0%, #0f1012 100%)', inner: 'padding: 7px', bg: kitStripes(0.16), initialsBg: 'repeating-linear-gradient(-28deg, #1a1a1c 0px, #1a1a1c 30px, #3a3110 30px, #3a3110 40px)', initialsInk: 'color: #f5c400;',
       name: 'style="color: #ffffff"', pic: 'border: 2px solid #f5c400; background: #22262e',
       chips: { bg: '#1b1c20', border: 'border-bottom: 2px solid #f5c400;', label: '#c9c19a', value: 'color: #ffffff' }, foot: '#c9c19a', tag: '#f5c400', chev: '#f5c400' },
-    { outer: 'padding: 4px; background: #050506; box-shadow: inset 0 0 0 1px #2a2a2e', inner: 'border-radius: 12px; border: 1px solid #f5c400; background: linear-gradient(165deg, #121316 0%, #060607 100%); padding: 7px',
+    { outer: 'padding: 6px; background: repeating-linear-gradient(-45deg, #f5c400 0px, #f5c400 9px, #dcae00 9px, #dcae00 18px); box-shadow: inset 0 1px 0 rgba(255,255,255,0.55), inset 0 -2px 0 rgba(0,0,0,0.35), inset 0 0 0 1px rgba(0,0,0,0.25)',
+      inner: 'border-radius: 11px; background: linear-gradient(165deg, #141518 0%, #060607 100%); padding: 7px; box-shadow: inset 0 0 0 1px rgba(245,196,0,0.55), inset 0 3px 10px rgba(0,0,0,0.8)',
+      initialsBg: 'linear-gradient(160deg, #1d1d20, #050506)', initialsInk: 'color: #f5c400;',
       bg: carbon + crest, glints: glint('rgba(255,255,255,0.12)', 50),
       name: 'style="color: #ffffff; border-bottom: 3px solid #f5c400; padding-bottom: 1px"', pic: 'border: 1px solid #3a3a40; box-shadow: 0 0 0 3px #050506, 0 0 0 4px rgba(245,196,0,0.6); background: #22262e', img: 'filter: contrast(1.12) saturate(0.9)',
       chips: { bg: '#0c0c0e', border: 'border: 1px solid #2e2e33; border-top: 2px solid #f5c400; padding: 5px 0;', label: '#a9a59a', value: 'color: #f5c400' }, foot: '#8f8b80', tag: '#f5c400', chev: '#f5c400' },
   ],
   foil: [
     { outer: metalFrame('linear-gradient(135deg, #5a3417 0%, #d99a62 22%, #8f5a2c 42%, #f2c49a 58%, #7a4a22 78%, #c98a52 100%)'),
-      inner: metalInner('linear-gradient(160deg, #24170d 0%, #150e08 55%, #2a1a0e 100%)'), glints: glint('rgba(246,210,174,0.35)'),
+      inner: metalInner('linear-gradient(160deg, #24170d 0%, #150e08 55%, #2a1a0e 100%)'),
+      initialsBg: 'linear-gradient(160deg, #6b4220, #2a1a0e)', initialsInk: 'color: #f6d2ae;', glints: glint('rgba(246,210,174,0.35)'),
       name: 'style="font-weight: 800; color: #e8b07c; text-shadow: 0 1px 0 #f6d2ae, 0 -1px 0 #2e1a0a, 0 2px 5px rgba(0,0,0,0.6)"', pic: 'border: 1px solid #b97b45; background: #22262e', img: 'filter: sepia(0.25) saturate(1.1) contrast(1.05)',
       chips: { bg: 'linear-gradient(180deg, #3a2414, #26170c)', border: 'border: 1px solid #6e4524; padding: 5px 0;', label: '#d6a77c', value: 'color: #f6d2ae' }, foot: '#d6a77c', tag: '#e8b07c' },
     { outer: metalFrame('linear-gradient(135deg, #5f6670 0%, #e9edf2 22%, #9aa2ad 42%, #ffffff 58%, #7d8590 78%, #d6dbe2 100%)'),
-      inner: metalInner('linear-gradient(160deg, #161a20 0%, #0d1014 55%, #1a1f26 100%)'), bg: hatch('rgba(220,228,240,0.05)'), glints: glint('rgba(255,255,255,0.4)'),
+      inner: metalInner('linear-gradient(160deg, #161a20 0%, #0d1014 55%, #1a1f26 100%)'),
+      initialsBg: 'linear-gradient(160deg, #6f7782, #1a1f26)', initialsInk: 'color: #ffffff;', bg: hatch('rgba(220,228,240,0.05)'), glints: glint('rgba(255,255,255,0.4)'),
       name: 'style="font-weight: 800; color: #eef1f5; text-shadow: 0 1px 0 #ffffff, 0 -1px 0 #1c2028, 0 2px 5px rgba(0,0,0,0.6)"', pic: 'border: 1px solid #b8c0ca; background: #22262e', img: 'filter: saturate(0.85) contrast(1.06)',
       chips: { bg: 'linear-gradient(180deg, #262c35, #171b21)', border: 'border: 1px solid #5b636e; padding: 5px 0;', label: '#b9c1cc', value: 'color: #ffffff' }, foot: '#b9c1cc', tag: '#eef1f5', chev: '#eef1f5' },
     { outer: metalFrame('linear-gradient(135deg, #6b4a06 0%, #ffe27a 18%, #c08a10 36%, #fff6cf 52%, #b07c08 70%, #ffd75a 86%, #8a6206 100%)'),
-      inner: metalInner('radial-gradient(ellipse at 50% 30%, #2e2206 0%, #140f04 60%, #0b0802 100%)'), bg: hatch('rgba(255,214,90,0.07)'),
+      inner: metalInner('radial-gradient(ellipse at 50% 30%, #2e2206 0%, #140f04 60%, #0b0802 100%)'),
+      initialsBg: 'linear-gradient(160deg, #a07a12, #2e2206)', initialsInk: 'color: #fff6cf;', bg: hatch('rgba(255,214,90,0.07)'),
       glints: glint('rgba(255,246,207,0.45)') + glint('rgba(255,246,207,0.25)', 40, 0.45),
       name: 'style="font-weight: 800; color: #ffe27a; text-shadow: 0 1px 0 #fff6cf, 0 -1px 0 #3a2a04, 0 0 10px rgba(255,214,90,0.45)"', pic: 'border: 1px solid #e0b23a; background: #22262e', img: 'filter: sepia(0.15) saturate(1.15) contrast(1.06)',
       chips: { bg: 'linear-gradient(180deg, #3a2c08, #1d1604)', border: 'border: 1px solid #a07a1a; padding: 5px 0;', label: '#e8cf86', value: 'color: #fff6cf' }, foot: '#e8cf86', tag: '#ffe27a', chev: '#ffe27a' },
   ],
   holo: [
     { outer: `padding: 3px; background: ${HOLO_FRAME}; background-size: 200% 100%`, outerClass: ' tc-holo-move', inner: 'border-radius: 13px; background: #14161d; padding: 8px',
+      initialsBg: 'linear-gradient(160deg, #4b3d78, #1d2a44)', initialsInk: '',
       name: 'class="tc-emboss"', pic: '', photo: holoPhoto(0.55), chips: { bg: '#1f242c', label: '#b4b0c8' }, foot: '#b4b0c8', tag: '#c9c4ff' },
     { outer: `padding: 5px; background: ${HOLO_FRAME}; background-size: 200% 100%`, outerClass: ' tc-holo-move',
       inner: 'border-radius: 12px; background: radial-gradient(ellipse at 30% 20%, #2a2050 0%, #15122a 55%, #0d0c16 100%); padding: 7px; box-shadow: inset 0 2px 6px rgba(0,0,0,0.6)',
+      initialsBg: 'radial-gradient(ellipse at 30% 25%, #3a2c70, #0d0c16)', initialsInk: 'color: #e8fbff;',
       bg: nebula(0.12) + stars(6), name: 'style="color: #ffffff; text-shadow: 0 0 8px rgba(165,253,255,0.6), 0 0 14px rgba(255,155,227,0.35)"',
       pic: 'border: 1px solid rgba(201,196,255,0.75)', img: 'filter: saturate(1.1)', photo: holoPhoto(0.62),
       chips: { bg: 'rgba(24,20,48,0.92)', border: 'border: 1px solid rgba(181,140,255,0.5); padding: 5px 0;', label: '#cfc6ff', value: 'color: #ffffff' }, foot: '#c9c4ff', tag: '#d8d2ff', chev: '#a5fdff' },
     { outer: `padding: 7px; background: ${HOLO_FRAME}; background-size: 200% 100%`, outerClass: ' tc-holo-move',
       inner: 'border-radius: 10px; border: 1px solid #ffd75a; background: radial-gradient(ellipse at 30% 18%, #4a2290 0%, #1d0f45 40%, #0a0618 75%, #040309 100%); padding: 6px; box-shadow: inset 0 2px 10px rgba(0,0,0,0.75), inset 0 0 30px rgba(122,252,255,0.12)',
+      initialsBg: 'radial-gradient(ellipse at 30% 25%, #5a2aa8, #0a0618)', initialsInk: 'color: #ffd75a;',
       bg: nebula(0.26) + stars(12) + spark(18, 52, 12, 0) + spark(250, 300, 14, 0.9) + spark(232, 40, 9, 1.6) + spark(14, 330, 10, 2.2),
       glints: glint('rgba(255,255,255,0.32)') + glint('rgba(165,253,255,0.22)', 40, 0.45),
       name: 'style="background: linear-gradient(90deg, #ff9be3, #a5fdff, #fff8a5, #b0ffc0, #cdb2ff); -webkit-background-clip: text; background-clip: text; color: transparent"',
@@ -164,7 +172,7 @@ function tierFace(c, st, kind) {
     <div class="tc-tier" style="${t.inner}">
       ${t.bg || ''}${t.glints || ''}
       <div class="tc-namerow"><div class="tc-name" ${t.name}>${esc(c.name)}</div>${chevrons(lvl, t.chev)}</div>
-      <div class="tc-pic" style="${t.pic}">${photo(c, kind, { style: t.img || '' })}${t.photo || ''}<div class="tc-recess" aria-hidden="true"></div></div>
+      <div class="tc-pic" style="${t.pic}">${photo(c, kind, { style: t.img || '', bg: t.initialsBg, ink: t.initialsInk })}${t.photo || ''}<div class="tc-recess" aria-hidden="true"></div></div>
       ${stats(st, t.chips)}
       <div class="tc-foot" style="position: relative; color: ${t.foot}"><span>UoS Darts · Series 1</span><span style="color: ${t.tag}; font-weight: 600; letter-spacing: 0.3px">${label}</span></div>
     </div>

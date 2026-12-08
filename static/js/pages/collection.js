@@ -70,7 +70,7 @@ function draw() {
       ${order.map(k => `<button class="tc-filter${S.filter === k ? ' on' : ''}" data-filter="${k}">${k === 'all' ? 'All' : esc(KIND_LABEL[k])}<span>${count(k)}</span></button>`).join('')}
     </div>
     ${shown.length ? `<div class="tc-grid tc-still${phone ? ' compact' : ''}">${shown.map(c => slot(c, s)).join('')}</div>`
-      : `<p class="muted">${S.owned ? (S.who ? 'None of these yet.' : 'You have none of these yet. Packs go on sale soon on the <a href="/cards/">cards page</a>.') : 'No cards here yet.'}</p>`}
+      : `<p class="muted">${S.owned ? (S.who ? 'None of these yet.' : 'You have none of these yet. Open a pack on the <a href="/cards/">cards page</a>, or buy one on the market.') : 'No cards here yet.'}</p>`}
   </div>`;
 
   app.querySelectorAll('[data-filter]').forEach(b => b.addEventListener('click', () => { S.filter = b.dataset.filter; draw(); }));
