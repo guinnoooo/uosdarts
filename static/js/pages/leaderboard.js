@@ -1,5 +1,5 @@
-// The gambling leaderboard: everyone's tokens, counting what's riding on
-// open bets, from the GuinnessBet token betting.
+// The gambling leaderboard: everyone's betting profit or loss on GuinnessBet,
+// from settled bets only. Tokens spent on cards don't count.
 
 import { sb, esc } from '../db.js';
 import { fmtTokens } from '../betting.js';
@@ -13,13 +13,14 @@ async function render() {
   const me = rows.find(r => r.me);
   app.innerHTML = `<section class="panel">
     <h2>Leaderboard</h2>
+    <p class="muted small">Profit or loss from settled bets. Open bets count once they settle.</p>
     ${me ? '' : '<p class="muted small"><a href="/account/?next=/leaderboard/">Sign up</a> to join in.</p>'}
     ${rows.length ? `<table class="lb-table">
-      <thead><tr><th></th><th class="l">Name</th><th>Tokens</th><th>Bets</th><th>Won</th></tr></thead>
+      <thead><tr><th></th><th class="l">Name</th><th>Profit</th><th>Bets</th><th>Won</th></tr></thead>
       <tbody>${rows.map((r, i) => `<tr class="${r.me ? 'me' : ''}">
         <td class="muted">${i + 1}</td>
         <td class="l">${esc(r.name)}</td>
-        <td><b>${fmtTokens(r.total)}</b>${r.in_play ? `<span class="muted small lb-play">${fmtTokens(r.in_play)} in play</span>` : ''}</td>
+        <td><b class="${r.profit > 0 ? 'lb-up' : r.profit < 0 ? 'lb-down' : ''}">${r.profit > 0 ? '+' : r.profit < 0 ? '−' : ''}${fmtTokens(Math.abs(r.profit))}</b></td>
         <td>${r.placed}</td>
         <td>${r.won}</td>
       </tr>`).join('')}</tbody></table>`
