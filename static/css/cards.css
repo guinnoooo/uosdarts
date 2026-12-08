@@ -215,6 +215,8 @@
 .tc-odds-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
 
 /* the market */
+.tc-balance { margin: 0 0 6px; color: #c9c3b6; }
+.tc-balance b { color: #fff; }
 .tc-market-top { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; justify-content: space-between; margin-bottom: 8px; color: #c9c3b6; }
 .tc-market-top b { color: #fff; }
 .tc-leading { color: #7fd18b; font-size: .85rem; font-weight: 600; }
