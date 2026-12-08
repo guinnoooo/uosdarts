@@ -34,7 +34,7 @@
 @keyframes tc-rip { 0%, 100% { transform: translate(0, 0) rotate(0); } 10% { transform: translate(-1px, 2px) rotate(-.8deg); } 30% { transform: translate(0, 1px) rotate(-.3deg); } 55% { transform: translate(-1px, 2px) rotate(-.6deg); } 85% { transform: translate(0, 0) rotate(.1deg); } }
 @keyframes tc-away { 0% { transform: none; opacity: 1; } 35% { transform: translate(70px, -70px) rotate(14deg); opacity: 1; } 100% { transform: translate(200px, 260px) rotate(62deg); opacity: 0; } }
 @keyframes tc-halo { 0%, 100% { opacity: .45; transform: scale(1); } 50% { opacity: 1; transform: scale(1.06); } }
-@keyframes tc-tuck { 0% { transform: translate(0, 0) rotate(0); z-index: 40; } 42% { transform: translate(230px, -24px) rotate(9deg); z-index: 40; } 58% { transform: translate(230px, -24px) rotate(9deg); z-index: 1; } 100% { transform: translate(0, 0) rotate(0); z-index: 1; } }
+@keyframes tc-tuck { 0% { transform: translate(var(--x), var(--y)) rotate(0); z-index: 40; } 42% { transform: translate(var(--x), var(--y)) translate(230px, -24px) rotate(9deg); z-index: 40; } 58% { transform: translate(var(--x), var(--y)) translate(230px, -24px) rotate(9deg); z-index: 1; } 100% { transform: translate(var(--x), var(--y)) rotate(0); z-index: 1; } }
 @keyframes tc-tearhint { 0%, 100% { opacity: .3; transform: translateX(0); } 50% { opacity: 1; transform: translateX(10px); } }
 @keyframes tc-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 
@@ -45,7 +45,10 @@
 .tc-foil { background: linear-gradient(100deg, #ffb3ec, #b8fdff, #fff9b8, #c4ffd0, #d9c4ff, #ffb3ec); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
 .tc-holo-move { animation: tc-drift 7s ease-in-out infinite alternate; }
 .tc-foil-move { animation: tc-drift3 9s ease-in-out infinite alternate; }
-.tc-glint { animation: tc-sweep 3.2s ease-in-out infinite alternate; }
+.tc-glint { animation: tc-sweep 3.2s ease-in-out infinite alternate; will-change: transform; }
+/* Cards shown many at once (collection, market) sit still, so a phone isn't
+   repainting dozens of moving foils while you scroll. */
+.tc-still .tc-glint, .tc-still .tc-holo-move, .tc-still .tc-twinkle, .tc-still .tc-sheen, .tc-still .tc-aura, .tc-still .tc-seal-spin, .tc-still .tc-foil-move { animation: none !important; }
 .tc-aura { animation: tc-pulse 3.5s ease-in-out infinite; }
 .tc-seal-spin { animation: tc-hue 6s linear infinite; }
 .tc-emboss { text-shadow: 0 1px 0 rgba(255, 255, 255, .18), 0 -1px 0 rgba(0, 0, 0, .6), 0 2px 4px rgba(0, 0, 0, .5); }
@@ -92,7 +95,7 @@
 .tc-seal.bot { bottom: 0; box-shadow: inset 0 3px 3px -2px rgba(0, 0, 0, .6); }
 .tc-pillow { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(0, 0, 0, .55) 0%, rgba(0, 0, 0, .12) 8%, rgba(255, 255, 255, .1) 26%, rgba(255, 255, 255, .02) 45%, rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, .15) 86%, rgba(0, 0, 0, .6) 100%); }
 .tc-reflect { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; background: linear-gradient(104deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0) 16%, rgba(255, 255, 255, .34) 21%, rgba(255, 255, 255, .06) 25%, rgba(255, 255, 255, 0) 29%, rgba(255, 255, 255, 0) 58%, rgba(255, 255, 255, .16) 63%, rgba(255, 255, 255, 0) 69%), radial-gradient(ellipse 40% 22% at 28% 18%, rgba(255, 255, 255, .28), rgba(255, 255, 255, 0) 70%); }
-.tc-sheen { position: absolute; top: 0; bottom: 0; left: 0; width: 70px; background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .32), rgba(255, 255, 255, 0)); animation: tc-sheen 3.6s ease-in-out infinite alternate; }
+.tc-sheen { position: absolute; top: 0; bottom: 0; left: 0; width: 70px; will-change: transform; background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .32), rgba(255, 255, 255, 0)); animation: tc-sheen 3.6s ease-in-out infinite alternate; }
 .tc-pack-title { position: absolute; left: 18px; top: 236px; font-family: "Barlow Condensed", sans-serif; font-weight: 900; font-size: 56px; line-height: .9; letter-spacing: 1px; }
 .tc-pack-logo { position: absolute; left: 18px; top: 44px; width: 76px; height: auto; filter: drop-shadow(0 1px 0 rgba(255, 255, 255, .35)) drop-shadow(0 2px 3px rgba(0, 0, 0, .5)); }
 .tc-pack-sub { position: absolute; left: 20px; top: 124px; font-size: 10px; letter-spacing: 2.5px; white-space: nowrap; }
@@ -100,7 +103,7 @@
 .tc-pack-info b { border-radius: 3px; padding: 1px 6px; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 13px; letter-spacing: 2px; }
 .tc-pack-small { position: absolute; left: 20px; right: 20px; top: 322px; font-size: 8px; line-height: 1.4; }
 .tc-pack-tear { position: absolute; left: 14px; top: 34px; display: flex; align-items: center; gap: 4px; font-size: 8px; letter-spacing: 2px; }
-.tc-bob { animation: tc-bob 3.6s ease-in-out infinite; }
+.tc-bob { animation: tc-bob 3.6s ease-in-out infinite; will-change: transform; }
 /* The site's own button styles (app.css) would paint a dark box over the
    cards on hover and fade disabled ones, so these buttons opt out. */
 .tc-reset, .tc-reset:hover, .tc-reset:active, .tc-reset:disabled, .tc-reset:disabled:hover { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; display: block; opacity: 1; border-radius: 0; box-shadow: none; }
@@ -166,10 +169,28 @@
 .tc-slot.wide { grid-column: span 2; }
 .tc-slot button { position: relative; }
 .tc-slot .tc-meta { font-size: .8rem; color: #a7a39a; text-align: center; line-height: 1.3; }
-.tc-slot .tc-meta b { color: #e9e6df; font-weight: 600; }
+.tc-slot .tc-meta b { display: block; color: #e9e6df; font-weight: 600; }
+.tc-slot .tc-meta span { display: block; }
 .tc-count { position: absolute; right: -6px; top: -6px; z-index: 2; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 13px; background: var(--gold); color: #1a1205; font-weight: 700; font-size: .8rem; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0, 0, 0, .6); }
 .tc-missing { border-radius: calc(16px * var(--s, 1)); border: 1px dashed #3a3a3a; background: repeating-linear-gradient(135deg, #141414 0 8px, #171717 8px 16px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; padding: 10px; box-sizing: border-box; color: #6f6f6f; font-size: .78rem; }
 .tc-missing strong { color: #9a9a9a; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 1rem; text-transform: uppercase; letter-spacing: 1px; }
+.tc-own { display: inline-flex; gap: 4px; padding: 4px; margin: 0 0 12px; border-radius: 10px; background: #15130f; border: 1px solid #2d2a23; }
+.tc-own .tc-reset { font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 15px; letter-spacing: 1px; text-transform: uppercase; padding: 8px 14px; border-radius: 7px; color: #a7a39a; min-height: 40px; white-space: nowrap; }
+.tc-own .tc-reset span { margin-left: 6px; font-size: 12px; color: #6f6a5f; }
+.tc-own .tc-reset.on { background: linear-gradient(180deg, #f0c75e, #c99a2e); color: #1a1205; }
+.tc-own .tc-reset.on span { color: #4a3812; }
+/* Phones: three cards a row, a single scrolling row of type filters. */
+.tc-grid.compact { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 8px; }
+.tc-grid.compact .tc-slot .tc-meta { font-size: .7rem; line-height: 1.25; width: 100%; }
+.tc-grid.compact .tc-slot .tc-meta b, .tc-grid.compact .tc-slot .tc-meta span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tc-grid.compact .tc-count { min-width: 20px; height: 20px; font-size: .7rem; right: -4px; top: -4px; }
+.tc-grid.compact .tc-missing { padding: 4px; font-size: .62rem; }
+.tc-grid.compact .tc-missing strong { font-size: .75rem; }
+@media (max-width: 639px) {
+  .tc-filters { flex-wrap: nowrap; overflow-x: auto; margin-left: -16px; margin-right: -16px; padding: 0 16px 4px; scrollbar-width: none; }
+  .tc-filters::-webkit-scrollbar { display: none; }
+  .tc-filter { flex: none; }
+}
 .tc-progress { height: 6px; border-radius: 3px; background: #222; overflow: hidden; margin: 6px 0 18px; }
 .tc-progress div { height: 100%; background: linear-gradient(90deg, #b8892c, #f8e7b0); }
 
