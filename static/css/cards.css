@@ -135,9 +135,29 @@
 .tc-shop-item .tc-pack-wrap { width: 208px; height: 312px; position: relative; }
 /* Scaled on its own wrapper: the bobbing animation sets transform on the pack itself. */
 .tc-shop-item .tc-pack-scale { position: absolute; left: 0; top: 0; transform: scale(0.8); transform-origin: 0 0; }
-.tc-shop-item h2 { margin: 14px 0 2px; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 1.4rem; text-transform: uppercase; letter-spacing: 1px; }
-.tc-shop-item p { margin: 0 0 12px; color: #a7a39a; font-size: .9rem; text-align: center; min-height: 2.9em; line-height: 1.45; }
-.tc-floor { width: 200px; height: 24px; margin: 8px auto 0; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(0, 0, 0, .75), rgba(0, 0, 0, 0) 70%); filter: blur(5px); }
+.tc-shop-item h2 { margin: 2px 0 0; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 1.4rem; text-transform: uppercase; letter-spacing: 1px; }
+.tc-shop-item p { margin: 0 0 8px; color: #a7a39a; font-size: .9rem; text-align: center; line-height: 1.4; }
+.tc-floor { width: 200px; height: 18px; margin: -4px auto 0; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(0, 0, 0, .75), rgba(0, 0, 0, 0) 70%); filter: blur(5px); }
+/* Side by side, the descriptions line up so the buttons do too. */
+@media (min-width: 640px) { .tc-shop-item p:not(.tc-flash-info) { min-height: 2.8em; } }
+
+/* Flash sales */
+.tc-flash { display: flex; gap: 8px; align-items: center; justify-content: center; margin: 0 0 6px; padding: 4px 12px; border-radius: 999px; background: linear-gradient(90deg, #ff5a3d, #ffb13d); color: #1a0d05; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 15px; letter-spacing: 1px; text-transform: uppercase; animation: tc-flashpulse 1.6s ease-in-out infinite; }
+.tc-flash span { font-variant-numeric: tabular-nums; text-transform: none; letter-spacing: 0; }
+@keyframes tc-flashpulse { 50% { box-shadow: 0 0 18px rgba(255, 120, 60, .55); } }
+.tc-shop-item .tc-flash-info { margin: -4px 0 8px; color: #ffb07a; font-size: .82rem; min-height: 0; }
+.tc-btn s { opacity: .6; font-weight: 400; margin-right: 2px; }
+.tc-flashadmin section { margin: 0 0 24px; }
+.tc-flashadmin h3 { margin: 0 0 6px; }
+.tc-flashform { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 12px; align-items: end; margin-top: 10px; }
+.tc-flashform label { display: flex; flex-direction: column; gap: 4px; font-size: .8rem; color: #a7a39a; }
+.tc-flashform input, .tc-flashform select { font: inherit; font-size: 16px; padding: 7px 10px; min-height: 40px; box-sizing: border-box; width: 100%; border-radius: 8px; border: 1px solid #3a3a3a; background: #111; color: #eee; }
+.tc-flashlist { display: flex; flex-direction: column; gap: 8px; }
+.tc-flashrow { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 12px; border: 1px solid #2d2a23; border-radius: 10px; background: #15130f; }
+.tc-flashrow.live { border-color: #ff8a3d; }
+.tc-flashrow > div { display: flex; flex-direction: column; gap: 2px; }
+.tc-flashvis { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.tc-flashvis label { display: flex; flex-direction: row; align-items: center; gap: 8px; min-height: 40px; text-transform: none; letter-spacing: normal; font-size: .95rem; color: #ddd; }
 
 /* the opening */
 /* The page under a pack opening is covered, so it isn't drawn at all: its
@@ -355,3 +375,17 @@ body.tc-opening > :not(.tc-open):not(#toast) { visibility: hidden; }
 .tc-sort select { width: auto; margin: 0; }
 .tc-sort select { font: inherit; font-size: 16px; padding: 6px 10px; min-height: 40px; border-radius: 8px; border: 1px solid #3a3a3a; background: #111; color: #eee; }
 @media (max-width: 639px) { .tc-sort { margin-left: 0; display: flex; } }
+
+/* Super admins get five tabs: on a phone they scroll sideways rather than
+   pushing the page wider than the screen. */
+.tc-tabs { overflow-x: auto; scrollbar-width: none; }
+.tc-tabs::-webkit-scrollbar { display: none; }
+.tc-tabs button { flex: none; white-space: nowrap; }
+.tc-ttabs button { flex: 1; }
+
+/* Player Pick: choosing the card to keep */
+.tc-pickcard { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 6px; border-radius: 14px; outline: 3px solid transparent; outline-offset: 2px; transition: transform .2s ease, opacity .2s ease, outline-color .2s ease; }
+.tc-pickcard span { font-size: 13px; color: #a7a39a; }
+.tc-pickcard[aria-pressed="true"] { outline-color: var(--gold); transform: translateY(-6px); }
+.tc-picking:has([aria-pressed="true"]) .tc-pickcard[aria-pressed="false"] { opacity: .55; }
+.tc-pickwait { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
