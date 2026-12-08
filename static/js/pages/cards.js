@@ -449,9 +449,15 @@ function openPack(kind) {
     // Commonest first, so the best card is the last one turned over.
     O.cards = (data || []).slice().sort((a, b) => tier(a.kind) - tier(b.kind) || rank(a.kind) - rank(b.kind));
     buildCards();
-    O.ready = true;
-    O.els.tear.disabled = false;
-    render();
+    // Wait (up to 2.5s) until every picture in the pack and on its cards is
+    // loaded and decoded, so none of that work lands in the middle of the tear.
+    const imgs = [...root.querySelectorAll('img')].map(i => { i.loading = 'eager'; return i.decode().catch(() => {}); });
+    Promise.race([Promise.all(imgs), new Promise(r => setTimeout(r, 2500))]).then(() => {
+      if (!O || O.root !== root) return;
+      O.ready = true;
+      O.els.tear.disabled = false;
+      render();
+    });
   });
 }
 
@@ -489,7 +495,7 @@ function segChain(C, kind) {
   let html = '';
   C.segs.forEach((g, i) => {
     html = `<div data-seg class="tc-still" style="position: absolute; left: 0; top: 0; width: 260px; height: 70px; will-change: transform; transform-origin: ${g.x1.toFixed(1)}px ${yAt(g.x1).toFixed(1)}px">
-      <div data-skin style="position: absolute; left: 0; top: 0; width: 260px; height: 70px; clip-path: ${g.clip}; overflow: hidden">${packArt(kind, { sheen: false })}
+      <div data-skin style="position: absolute; left: 0; top: 0; width: 260px; height: 70px; clip-path: ${g.clip}; overflow: hidden">${packArt(kind, { sheen: false, photo: false })}
         <div data-dark style="position: absolute; inset: 0; background: #000; opacity: 0; will-change: opacity"></div>
         <svg width="260" height="70" aria-hidden="true" style="position: absolute; left: 0; top: 0"><polyline points="${C.line}" fill="none" stroke="#f4f5f7" stroke-width="3"></polyline></svg>
       </div>${html}</div>`;
@@ -525,7 +531,7 @@ function tear(from = 0) {
   if (!O || !O.ready || (O.phase !== 'sealed' && O.phase !== 'dragging')) return;
   O.phase = 'tearing';
   render();
-  const me = O, t0 = performance.now(), dur = 1050 * (1 - from) + 150;
+  const me = O, t0 = performance.now(), dur = 850 * (1 - from) + 150;
   const ease = u => {
     const e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
     return Math.min(1, e + 0.03 * Math.sin(u * Math.PI * 5) * (1 - u));
