@@ -490,10 +490,10 @@ const arrow = ink => `<svg width="10" height="8" viewBox="0 0 10 8" aria-hidden=
 
 // The printed wrapper, 260 x 390. The top 32px is the crimped seal that
 // tears off.
-export function packArt(kind, { sheen = true } = {}) {
+export function packArt(kind, { sheen = true, photo = true } = {}) {
   const p = PACKS[kind];
   return `<div class="tc-art" style="background: ${p.bg}">
-    <img src="${p.photo || PACK_PHOTO}" alt="" style="position: absolute; left: 50px; top: 48px; width: 220px; height: 280px; object-fit: cover; filter: grayscale(1) contrast(1.25) brightness(1.05); mix-blend-mode: luminosity; opacity: 0.7; -webkit-mask-image: linear-gradient(90deg, rgba(0,0,0,0) 0%, #000 35%), linear-gradient(180deg, #000 60%, rgba(0,0,0,0) 100%); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, rgba(0,0,0,0) 0%, #000 35%), linear-gradient(180deg, #000 60%, rgba(0,0,0,0) 100%); mask-composite: intersect">
+    ${photo ? `<img src="${p.photo || PACK_PHOTO}" alt="" style="position: absolute; left: 50px; top: 48px; width: 220px; height: 280px; object-fit: cover; filter: grayscale(1) contrast(1.25) brightness(1.05); mix-blend-mode: luminosity; opacity: 0.7; -webkit-mask-image: linear-gradient(90deg, rgba(0,0,0,0) 0%, #000 35%), linear-gradient(180deg, #000 60%, rgba(0,0,0,0) 100%); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, rgba(0,0,0,0) 0%, #000 35%), linear-gradient(180deg, #000 60%, rgba(0,0,0,0) 100%); mask-composite: intersect">` : ''}
     ${p.stripe ? `<div class="${p.stripeMove ? 'tc-holo-move' : ''}" aria-hidden="true" style="position: absolute; left: -40px; top: 166px; width: 360px; height: ${p.stripeMove ? 14 : 8}px; transform: rotate(-16deg); background: ${p.stripe}; background-size: 200% 100%; opacity: ${p.stripeMove ? 0.55 : 0.8}"></div>` : ''}
     <img class="tc-pack-logo" src="${LOGO}" alt="UoS Darts">
     <div class="tc-pack-sub" style="color: ${p.sub}">TRADING CARDS · SERIES 1</div>
