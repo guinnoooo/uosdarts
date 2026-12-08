@@ -6,7 +6,7 @@
 import { sb, esc, toast, toUsername, showLoadError } from '../db.js';
 import { loadCardImages } from '../card-images.js';
 import { drawTrades, incomingCount } from './cards-trades.js';
-import { PACKS, CHASE, KINDS, KIND_LABEL, prestigeName, FILTER_DEFS, rank, loadStats, packHTML, packArt, cardHTML, cardFace, portraitFace, cardBack } from '../cards.js';
+import { PACKS, packName, CHASE, KINDS, KIND_LABEL, prestigeName, FILTER_DEFS, rank, loadStats, packHTML, packArt, cardHTML, cardFace, portraitFace, cardBack } from '../cards.js';
 
 const app = document.getElementById('app');
 const ctx = { stats: {}, owner: '' };
@@ -72,17 +72,18 @@ async function drawShop() {
     return bits.join(' · ');
   };
   panel.innerHTML = `${open ? '' : '<div class="tc-banner"><span><b>Coming soon</b> · Packs go on sale shortly. Prices are below so you can save up.</span></div>'}
+    ${shop?.pick ? '<div class="tc-banner tc-pickwait"><span><b>Your Player Pick is waiting.</b> Choose which card to keep.</span><button class="tc-btn gold small" data-resume>Choose</button></div>' : ''}
     <p class="tc-balance">You have <b>${tokens(bal)}</b> tokens</p>
     <div class="tc-shop">${packs.map(k => {
       const sale = sales.find(s => s.pack === k), use = saleFor(k), normal = Number(prices[k] ?? 0);
       return `
       <div class="tc-shop-item${sale ? ' tc-onsale' : ''}">
         ${sale ? `<div class="tc-flash"><b>Flash sale</b>${sale.ends_at ? `<span data-ends="${Date.parse(sale.ends_at) - skew}"></span>` : ''}</div>` : ''}
-        <button class="tc-reset" data-open="${k}" aria-label="Open a ${esc(PACKS[k].label)} pack">
+        <button class="tc-reset" data-open="${k}" aria-label="Open a ${esc(packName(k))}">
           <div class="tc-pack-wrap"><div class="tc-pack-scale"><div class="tc-bob">${packHTML(k)}</div></div></div>
           <div class="tc-floor" aria-hidden="true"></div>
         </button>
-        <h2>${esc(PACKS[k].label)} pack</h2>
+        <h2>${esc(packName(k))}</h2>
         <p>${esc(PACKS[k].blurb)}</p>
         ${sale ? `<p class="tc-flash-info">${saleInfo(sale)}</p>` : ''}
         <button class="tc-btn gold" data-open="${k}"${can(k) ? '' : ' disabled'}>${!use && hidden.includes(k) ? 'Sale limit reached' : `${open ? 'Open' : 'Soon'} · ${use && use.price < normal && !hidden.includes(k) ? `<s>${tokens(normal)}</s> ` : ''}${cost(k) ? `${tokens(cost(k))} tokens` : 'Free'}`}</button>
@@ -94,6 +95,7 @@ async function drawShop() {
     const k = b.dataset.open;
     if (can(k) && (saleFor(k) || !hidden.includes(k))) openPack(k, saleFor(k)?.id || null);
   }));
+  panel.querySelector('[data-resume]')?.addEventListener('click', () => openPack('pick', null, shop.pick.cards));
   // Count each sale down, and reload the shop when one runs out.
   clearInterval(flashTick);
   const ends = [...panel.querySelectorAll('[data-ends]')];
@@ -134,7 +136,7 @@ async function drawFlash(panel) {
       <h3>Start a flash sale</h3>
       <p class="muted small">Starts straight away. Set how many packs, how long it runs, or both: it ends at whichever comes first. A hidden pack can be sold this way without showing it in the shop.</p>
       <form data-flashform class="tc-flashform">
-        <label>Pack <select name="pack">${Object.keys(PACKS).map(k => `<option value="${k}">${esc(PACKS[k].label)}${hidden.includes(k) ? ' (hidden)' : ''}</option>`).join('')}</select></label>
+        <label>Pack <select name="pack">${Object.keys(PACKS).map(k => `<option value="${k}">${esc(packName(k))}${hidden.includes(k) ? ' (hidden)' : ''}</option>`).join('')}</select></label>
         <label>Price in tokens <input name="price" type="number" min="0" step="1" inputmode="numeric" required></label>
         <label>Packs for sale <input name="stock" type="number" min="1" step="1" inputmode="numeric" placeholder="No limit"></label>
         <label>Minutes <input name="minutes" type="number" min="1" max="10080" step="1" inputmode="numeric" placeholder="Until sold out"></label>
@@ -146,7 +148,7 @@ async function drawFlash(panel) {
       <h3>Sales</h3>
       ${data.sales.length ? `<div class="tc-flashlist">${data.sales.map(s => `
         <div class="tc-flashrow${s.live ? ' live' : ''}">
-          <div><b>${esc(PACKS[s.pack]?.label || s.pack)} pack · ${tokens(s.price)} tokens</b>
+          <div><b>${esc(PACKS[s.pack] ? packName(s.pack) : s.pack)} · ${tokens(s.price)} tokens</b>
             <span class="small">${status(s)}</span>
             <span class="small muted">${tokens(s.sold)}${s.stock ? ` of ${tokens(s.stock)}` : ''} sold to ${s.buyers} ${s.buyers === 1 ? 'person' : 'people'} · ${tokens(s.takings)} tokens taken${s.per_user ? ` · ${s.per_user} each` : ''} · started ${when(s.starts_at)}</span></div>
           ${s.live ? `<button class="tc-btn small" data-end="${s.id}">End now</button>` : ''}
@@ -156,7 +158,7 @@ async function drawFlash(panel) {
       <h3>Packs in the shop</h3>
       <p class="muted small">A hidden pack can't be bought except in a flash sale.</p>
       <div class="tc-flashvis">${Object.keys(PACKS).map(k => `
-        <label><input type="checkbox" data-show="${k}"${hidden.includes(k) ? '' : ' checked'}> ${esc(PACKS[k].label)}</label>`).join('')}</div>
+        <label><input type="checkbox" data-show="${k}"${hidden.includes(k) ? '' : ' checked'}> ${esc(packName(k))}</label>`).join('')}</div>
     </section>
   </div>`;
 
@@ -183,7 +185,7 @@ async function drawFlash(panel) {
   panel.querySelectorAll('[data-show]').forEach(c => c.addEventListener('change', async () => {
     const { error: err } = await sb.rpc('super_set_pack_hidden', { p_pack: c.dataset.show, p_hidden: !c.checked });
     if (err) { toast(err.message); c.checked = !c.checked; return; }
-    toast(`${PACKS[c.dataset.show].label} pack ${c.checked ? 'shown in' : 'hidden from'} the shop`, false);
+    toast(`${packName(c.dataset.show)} ${c.checked ? 'shown in' : 'hidden from'} the shop`, false);
   }));
   clearInterval(flashTick);
   const ends = [...panel.querySelectorAll('[data-ends]')];
@@ -496,13 +498,15 @@ function clips() {
 
 let O = null; // the opening in progress
 
-function openPack(kind, sale = null) {
+// preset: a Player Pick already opened but not chosen from, shown straight
+// at the choosing step.
+function openPack(kind, sale = null, preset = null) {
   closeOpening();
   const C = clips();
   const root = document.createElement('div');
   root.className = 'tc-open tc-scope';
   root.setAttribute('role', 'dialog');
-  root.setAttribute('aria-label', `Opening a ${PACKS[kind].label} pack`);
+  root.setAttribute('aria-label', `Opening a ${packName(kind)}`);
   root.innerHTML = `${FILTER_DEFS}
     <div class="tc-open-top"><p data-hint></p><button class="tc-btn small" data-skip>Skip</button></div>
     <div class="tc-stage-wrap" data-wrap><div class="tc-stage" data-stage>
@@ -576,9 +580,11 @@ function openPack(kind, sale = null) {
   fit();
   render();
 
-  sb.rpc('card_open_pack', sale ? { p_pack: kind, p_sale: sale } : { p_pack: kind }).then(({ data, error }) => {
+  const got = preset ? Promise.resolve({ data: preset }) : sb.rpc('card_open_pack', sale ? { p_pack: kind, p_sale: sale } : { p_pack: kind });
+  got.then(({ data, error }) => {
     if (!O || O.root !== root) return;
     if (error) { toast(error.message || 'Could not open the pack'); closeOpening(); return; }
+    O.pick = data?.[0]?.pick_id || null;
     // Commonest first, so the best card is the last one turned over.
     O.cards = (data || []).slice().sort((a, b) => tier(a.kind) - tier(b.kind) || rank(a.kind) - rank(b.kind));
     buildCards();
@@ -589,6 +595,7 @@ function openPack(kind, sale = null) {
       if (!O || O.root !== root) return;
       O.ready = true;
       O.els.tear.disabled = false;
+      if (preset) { showResults(); return; }
       render();
     });
   });
@@ -785,7 +792,7 @@ function showResults() {
   O.phase = 'results';
   O.els.wrap.style.display = 'none';
   O.root.querySelector('[data-skip]').style.visibility = 'hidden';
-  O.els.hint.textContent = `Your ${PACKS[O.kind].label} pack`;
+  O.els.hint.textContent = `Your ${packName(O.kind)}`;
   const s = window.innerWidth < 640 ? 0.46 : 0.6;
   O.els.results.innerHTML = O.cards.map((c, i) => `
     <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; animation-delay: ${i * 90}ms">
@@ -793,8 +800,48 @@ function showResults() {
       <div style="font-size: 13px; color: #a7a39a; text-align: center">${esc(KIND_LABEL[c.kind] || c.kind)}${c.serial && c.print_run > 1 ? ` · ${c.serial} of ${c.print_run}` : ''}</div>
     </div>`).join('');
   O.els.results.classList.add('on');
+  if (O.pick) { choosePick(s); return; }
   O.els.actions.classList.add('on');
   O.root.querySelector('[data-again]').focus({ preventScroll: true });
+}
+
+// A Player Pick: tap a card, then keep it. The other three go back.
+function choosePick(s) {
+  const me = O;
+  O.els.hint.textContent = 'Choose one card to keep';
+  O.els.results.classList.add('tc-picking');
+  O.els.results.innerHTML = O.cards.map(c => `
+    <button class="tc-reset tc-pickcard" data-pickpull="${c.pull_id}" aria-pressed="false">
+      ${cardHTML(c, ctx, s)}
+      <span>${esc(KIND_LABEL[c.kind] || c.kind)}${c.serial && c.print_run > 1 ? ` · ${c.serial} of ${c.print_run}` : ''}</span>
+    </button>`).join('');
+  const bar = document.createElement('div');
+  bar.className = 'tc-results-actions on';
+  bar.innerHTML = '<button class="tc-btn gold" data-keep disabled>Pick a card</button>';
+  O.els.actions.before(bar);
+  const keep = bar.querySelector('[data-keep]');
+  let chosen = null;
+  O.els.results.querySelectorAll('[data-pickpull]').forEach(b => b.addEventListener('click', () => {
+    chosen = Number(b.dataset.pickpull);
+    O.els.results.querySelectorAll('[data-pickpull]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    const c = O.cards.find(x => x.pull_id === chosen);
+    keep.textContent = `Keep ${c.name}`;
+    keep.disabled = false;
+  }));
+  keep.addEventListener('click', async () => {
+    keep.disabled = true;
+    const { data, error } = await sb.rpc('card_pick_choose', { p_pick: me.pick, p_pull: chosen });
+    if (O !== me) return;
+    if (error) { toast(error.message); keep.disabled = false; return; }
+    bar.remove();
+    O.pick = null;
+    O.cards = [data];
+    O.els.results.classList.remove('tc-picking');
+    O.els.hint.textContent = `You kept ${data.name}`;
+    O.els.results.innerHTML = `<div style="display: flex; flex-direction: column; align-items: center; gap: 8px">${cardHTML(data, ctx, s * 1.4)}
+      <div style="font-size: 13px; color: #a7a39a">${esc(KIND_LABEL[data.kind] || data.kind)}${data.serial && data.print_run > 1 ? ` · ${data.serial} of ${data.print_run}` : ''}</div></div>`;
+    O.els.actions.classList.add('on');
+  });
 }
 
 function closeOpening() {
