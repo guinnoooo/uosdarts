@@ -10,7 +10,7 @@ const app = document.getElementById('app');
 const ctx = { stats: {}, owner: '' };
 // who: whose collection is showing (null is your own). all: show every card
 // face, owned or not. Both are for super admins.
-const S = { cards: [], filter: 'all', owned: false, who: null, whoName: '', all: false, people: [] };
+const S = { cards: [], filter: 'all', owned: null, who: null, whoName: '', all: false, people: [] };
 let isSuper = false;
 let myName = '';
 
@@ -45,8 +45,12 @@ function draw() {
     return `${all.filter(c => c.copies > 0).length}/${all.length}`;
   };
   const order = ['all', ...KINDS.slice().reverse()];
+  // Start on the cards you own, once you own any.
+  if (S.owned === null) S.owned = owned.length > 0;
   const shown = S.cards.filter(c => (S.filter === 'all' || c.kind === S.filter) && (!S.owned || c.copies > 0));
-  const s = window.innerWidth < 520 ? 0.5 : 0.52;
+  // Phones get three small cards a row; tap one to see it large.
+  const phone = window.innerWidth < 640;
+  const s = phone ? Math.min(0.36, (Math.min(window.innerWidth, 640) - 64) / 3 / 300) : 0.46;
 
   app.innerHTML = `<div class="tc-page tc-scope">
     ${isSuper ? `<div class="tc-banner tc-superbar"><span><b>Super admin</b></span>
@@ -58,16 +62,19 @@ function draw() {
     <div class="tc-head"><h1>${S.who ? `${esc(S.whoName)}'s collection` : 'My collection'}</h1><a class="tc-btn gold small" href="/cards/">Packs and market</a></div>
     <div style="color: #c9c3b6">${owned.length} of ${S.cards.length} cards (${pct}%) · ${pulled} in all</div>
     <div class="tc-progress" aria-hidden="true"><div style="width: ${pct}%"></div></div>
+    <div class="tc-own" role="group" aria-label="Which cards to show">
+      <button class="tc-reset${S.owned ? ' on' : ''}" data-owned="1" aria-pressed="${S.owned}">${S.who ? 'Their cards' : 'My cards'}<span>${owned.length}</span></button>
+      <button class="tc-reset${S.owned ? '' : ' on'}" data-owned="0" aria-pressed="${!S.owned}">Whole set<span>${S.cards.length}</span></button>
+    </div>
     <div class="tc-filters">
       ${order.map(k => `<button class="tc-filter${S.filter === k ? ' on' : ''}" data-filter="${k}">${k === 'all' ? 'All' : esc(KIND_LABEL[k])}<span>${count(k)}</span></button>`).join('')}
-      <button class="tc-filter${S.owned ? ' on' : ''}" data-owned aria-pressed="${S.owned}" style="margin-left: auto">Only cards ${S.who ? 'they own' : 'I own'}</button>
     </div>
-    ${shown.length ? `<div class="tc-grid">${shown.map(c => slot(c, s)).join('')}</div>`
+    ${shown.length ? `<div class="tc-grid tc-still${phone ? ' compact' : ''}">${shown.map(c => slot(c, s)).join('')}</div>`
       : `<p class="muted">${S.owned ? (S.who ? 'None of these yet.' : 'You have none of these yet. Packs go on sale soon on the <a href="/cards/">cards page</a>.') : 'No cards here yet.'}</p>`}
   </div>`;
 
   app.querySelectorAll('[data-filter]').forEach(b => b.addEventListener('click', () => { S.filter = b.dataset.filter; draw(); }));
-  app.querySelector('[data-owned]').addEventListener('click', () => { S.owned = !S.owned; draw(); });
+  app.querySelectorAll('[data-owned]').forEach(b => b.addEventListener('click', () => { S.owned = b.dataset.owned === '1'; draw(); }));
   app.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => view(S.cards.find(c => c.id === b.dataset.view))));
   app.querySelector('[data-who]')?.addEventListener('change', async e => {
     S.who = e.target.value || null;
@@ -91,7 +98,7 @@ function slot(c, s) {
   if (S.all && !c.copies) {
     return `<div class="tc-slot${land ? ' wide' : ''}">
       <button class="tc-reset tc-unowned" data-view="${esc(c.id)}" aria-label="Look at ${esc(c.name)}, ${esc(KIND_LABEL[c.kind])}">${cardHTML(card, ctx, s)}</button>
-      <div class="tc-meta"><b>${esc(c.name)}</b><br>${label(c)} · not owned</div>
+      <div class="tc-meta"><b>${esc(c.name)}</b><span>${label(c)} · not owned</span></div>
     </div>`;
   }
   if (c.copies > 0) {
@@ -99,14 +106,14 @@ function slot(c, s) {
       <button class="tc-reset" data-view="${esc(c.id)}" aria-label="Look at ${esc(c.name)}, ${esc(KIND_LABEL[c.kind])}">
         ${cardHTML(card, ctx, s)}${c.copies > 1 ? `<span class="tc-count">×${c.copies}</span>` : ''}
       </button>
-      <div class="tc-meta"><b>${esc(c.name)}</b><br>${label(c)}${c.print_run > 1 ? ` · ${numbers(c)} of ${c.print_run}` : ''}</div>
+      <div class="tc-meta"><b>${esc(c.name)}</b><span>${label(c)}${c.print_run > 1 ? ` · ${numbers(c)} of ${c.print_run}` : ''}</span></div>
     </div>`;
   }
   const soldOut = c.print_run && c.pulled_total >= c.print_run;
   const w = (land ? 420 : 300) * s, h = (land ? 300 : 420) * s;
   return `<div class="tc-slot${land ? ' wide' : ''}">
     <div class="tc-missing" style="--s: ${s}; width: ${w}px; height: ${h}px"><strong>${esc(KIND_LABEL[c.kind])}</strong>${which(c) ? `<span>${esc(which(c))}</span>` : ''}${CHASE.includes(c.kind) && c.print_run ? `<span>${c.print_run === 1 ? 'Only one exists' : `${c.print_run} exist`}</span>` : ''}${soldOut ? '<span>All pulled</span>' : ''}</div>
-    <div class="tc-meta"><b>${esc(c.name)}</b><br>Not collected</div>
+    <div class="tc-meta"><b>${esc(c.name)}</b><span>Not collected</span></div>
   </div>`;
 }
 

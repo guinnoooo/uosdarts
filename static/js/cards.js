@@ -21,7 +21,20 @@ export const rank = kind => KINDS.indexOf(kind);
 // ------------------------------------------------------------ stats
 
 // Career averages for the Base, Foil and Holo cards, by player slug.
+// Player averages take a moment to work out, so each browser keeps them for
+// ten minutes rather than asking on every page.
+const STATS_KEY = 'uosdarts:card-stats';
 export async function loadStats() {
+  try {
+    const hit = JSON.parse(sessionStorage.getItem(STATS_KEY) || 'null');
+    if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.stats;
+  } catch { /* private mode */ }
+  const stats = await fetchStats();
+  if (Object.keys(stats).length) try { sessionStorage.setItem(STATS_KEY, JSON.stringify({ at: Date.now(), stats })); } catch { /* private mode */ }
+  return stats;
+}
+
+async function fetchStats() {
   const { data, error } = await sb.rpc('player_averages');
   if (error) return {};
   const one = v => (v == null || v === '' || Number.isNaN(Number(v)) ? '–' : Number(v).toFixed(1));
@@ -453,18 +466,16 @@ export const PACKS = {
   },
 };
 
-// Shared SVG filters for the foil wrappers. Put once on the page.
-export const FILTER_DEFS = `<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs>
-  <filter id="tc-crumple" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.006 0.02" numOctaves="4" seed="7" result="t"></feTurbulence><feDiffuseLighting in="t" surfaceScale="4" diffuseConstant="1" lighting-color="#ffffff"><feDistantLight azimuth="225" elevation="48"></feDistantLight></feDiffuseLighting></filter>
-  <filter id="tc-glint" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.006 0.02" numOctaves="4" seed="7" result="t"></feTurbulence><feSpecularLighting in="t" surfaceScale="5" specularConstant="1.1" specularExponent="18" lighting-color="#ffffff"><feDistantLight azimuth="225" elevation="40"></feDistantLight></feSpecularLighting></filter>
-  <filter id="tc-spark" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.004 0.016" numOctaves="3" seed="11" result="t"></feTurbulence><feSpecularLighting in="t" surfaceScale="9" specularConstant="1.5" specularExponent="38" lighting-color="#ffffff"><feDistantLight azimuth="210" elevation="30"></feDistantLight></feSpecularLighting></filter>
-  <filter id="tc-grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3"></feTurbulence><feColorMatrix type="saturate" values="0"></feColorMatrix></filter>
-</defs></svg>`;
+// The foil wrapper's crumple, glint, sparkle and grain. These were live SVG
+// filters, which phones redraw every frame; they're now baked into small
+// greyscale images (static/images/packs/tex) blended the same way.
+export const FILTER_DEFS = '';
+const TEX = '/images/packs/tex';
 
 function overlays(p) {
-  const ov = (filter, blend, op) => `<svg class="tc-ov" width="260" height="390" aria-hidden="true" style="mix-blend-mode: ${blend}; opacity: ${op}"><rect width="260" height="390" filter="url(#${filter})"></rect></svg>`;
-  return ov('tc-crumple', 'soft-light', p.crumple) + ov('tc-glint', 'screen', p.glint) + ov('tc-spark', 'screen', 0.55)
-    + '<div class="tc-reflect" aria-hidden="true"></div>' + ov('tc-grain', 'soft-light', 0.18);
+  const ov = (name, blend, op, size = '260px 390px') => `<div class="tc-ov" aria-hidden="true" style="width: 260px; height: 390px; background: url(${TEX}/${name}.jpg) 0 0 / ${size} no-repeat; mix-blend-mode: ${blend}; opacity: ${op}"></div>`;
+  return ov('crumple', 'soft-light', p.crumple) + ov('glint', 'screen', p.glint) + ov('spark', 'screen', 0.55)
+    + '<div class="tc-reflect" aria-hidden="true"></div>' + ov('grain', 'soft-light', 0.18);
 }
 
 const arrow = ink => `<svg width="10" height="8" viewBox="0 0 10 8" aria-hidden="true"><path d="M9 4H1M4 1L1 4l3 3" fill="none" stroke="${ink}" stroke-width="1.2"></path></svg>`;
