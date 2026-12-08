@@ -5,6 +5,7 @@
 
 import { sb, esc, toast, toUsername, showLoadError } from '../db.js';
 import { loadCardImages } from '../card-images.js';
+import { drawTrades, incomingCount } from './cards-trades.js';
 import { PACKS, CHASE, KINDS, KIND_LABEL, prestigeName, FILTER_DEFS, rank, loadStats, packHTML, packArt, cardHTML, cardFace, portraitFace, cardBack } from '../cards.js';
 
 const app = document.getElementById('app');
@@ -25,7 +26,7 @@ async function loadInner() {
   drawShop();
 }
 
-let tab = new URLSearchParams(location.search).get('tab') === 'market' ? 'market' : 'packs';
+let tab = ['market', 'trades'].includes(new URLSearchParams(location.search).get('tab')) ? new URLSearchParams(location.search).get('tab') : 'packs';
 let isSuper = false;
 
 async function drawShop() {
@@ -34,6 +35,7 @@ async function drawShop() {
     <div class="tc-tabs" role="tablist">
       <button role="tab" data-tab="packs" class="${tab === 'packs' ? 'on' : ''}" aria-selected="${tab === 'packs'}">Packs</button>
       <button role="tab" data-tab="market" class="${tab === 'market' ? 'on' : ''}" aria-selected="${tab === 'market'}">Market</button>
+      <button role="tab" data-tab="trades" class="${tab === 'trades' ? 'on' : ''}" aria-selected="${tab === 'trades'}">Trades<span class="tc-tabcount" data-tradecount hidden></span></button>
       ${isSuper ? `<button role="tab" data-tab="odds" class="${tab === 'odds' ? 'on' : ''}" aria-selected="${tab === 'odds'}">Drop rates</button>` : ''}
     </div>
     <div data-panel></div>
@@ -41,7 +43,13 @@ async function drawShop() {
   app.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; drawShop(); }));
   const panel = app.querySelector('[data-panel]');
   if (tab === 'odds' && isSuper) { drawOdds(panel); return; }
+  // How many trade offers are waiting for you, on the Trades tab.
+  incomingCount().then(n => {
+    const b = app.querySelector('[data-tradecount]');
+    if (b && n) { b.textContent = n; b.hidden = false; }
+  });
   if (tab === 'market') { drawMarket(panel); return; }
+  if (tab === 'trades') { drawTrades(panel, ctx); return; }
   panel.innerHTML = '<p class="muted">Loading the packs…</p>';
   const { data: shop, error } = await sb.rpc('card_shop');
   if (error) { panel.innerHTML = `<p class="error">${esc(error.message)}</p>`; return; }
@@ -72,6 +80,7 @@ const GROUPS = {
   std: ['Normal cards', 'Every card in a Standard pack, and the first four in a Premium pack.'],
   hi: ['Holo or better', 'The last card of a Premium pack, and the first two of a Gold pack.'],
   chase: ['Special cards', 'Once a special card is drawn, which kind it is. Each kind\'s share is split evenly between its cards that are still available, so one Tribute drops as often as one 1 of 1.'],
+  quicksell: ['Quick sell prices', 'Tokens a player gets for selling one copy straight back. A Prestige I pays 3 times this and a Prestige II 9 times. 0 stops that kind being quick sold.'],
 };
 
 async function drawOdds(panel) {
@@ -101,9 +110,9 @@ async function drawOdds(panel) {
           const kind = o.key.replace(/^chase_/, '');
           const n = g === 'chase' ? counts[kind] || 0 : 0;
           const each = g === 'chase' && n ? `${pct(100 * share(g, o.key) / n)} each of ${n}` : g === 'chase' ? 'none left' : '';
-          if (g === 'price') {
+          if (g === 'price' || g === 'quicksell') {
             return `<tr><td>${esc(o.label)}</td>
-              <td><input type="number" min="0" step="1" inputmode="numeric" data-key="${esc(o.key)}" value="${val[o.key]}" aria-label="${esc(o.label)} price in tokens"></td>
+              <td><input type="number" min="0" step="1" inputmode="numeric" data-key="${esc(o.key)}" value="${val[o.key]}" aria-label="${esc(o.label)} ${g === 'price' ? 'price' : 'quick sell price'} in tokens"></td>
               <td>tokens</td><td></td></tr>`;
           }
           return `<tr><td>${esc(o.label)}</td>
@@ -149,7 +158,7 @@ async function drawOdds(panel) {
   };
 
   const save = async () => {
-    for (const g of Object.keys(GROUPS).filter(x => x !== 'price')) {
+    for (const g of Object.keys(GROUPS).filter(x => x !== 'price' && x !== 'quicksell')) {
       if (!odds.some(o => o.grp === g && val[o.key] > 0)) { toast(`${GROUPS[g][0]} needs at least one weight above zero`); return; }
     }
     const btn = panel.querySelector('[data-save]');
