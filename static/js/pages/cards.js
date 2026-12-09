@@ -81,6 +81,7 @@ async function drawShop() {
     return bits.join(' · ');
   };
   panel.innerHTML = `${open ? '' : '<div class="tc-banner"><span><b>Coming soon</b> · Packs go on sale shortly. Prices are below so you can save up.</span></div>'}
+    ${Object.keys(shop?.vouchers || {}).length ? `<div class="tc-banner tc-pickwait"><span><b>Free packs</b> from the daily wheel, ready to open.</span><span class="tc-freepacks">${Object.entries(shop.vouchers).filter(([k]) => PACKS[k]).map(([k, n]) => `<button class="tc-btn gold small" data-free="${k}">Open ${esc(packName(k))}${n > 1 ? ` (${n})` : ''}</button>`).join('')}</span></div>` : ''}
     ${shop?.pick ? '<div class="tc-banner tc-pickwait"><span><b>Your Player Pick is waiting.</b> Choose which card to keep.</span><button class="tc-btn gold small" data-resume>Choose</button></div>' : ''}
     <p class="tc-balance">You have <b>${tokens(bal)}</b> tokens</p>
     <div class="tc-shop">${packs.map(k => {
@@ -104,6 +105,7 @@ async function drawShop() {
     const k = b.dataset.open;
     if (can(k) && (saleFor(k) || !hidden.includes(k))) openPack(k, saleFor(k)?.id || null);
   }));
+  panel.querySelectorAll('[data-free]').forEach(b => b.addEventListener('click', () => openPack(b.dataset.free, null, null, true)));
   panel.querySelector('[data-resume]')?.addEventListener('click', () => openPack('pick', null, shop.pick.cards));
   // Count each sale down, and reload the shop when one runs out.
   clearInterval(flashTick);
@@ -215,7 +217,7 @@ const GROUPS = {
   std: ['Normal cards', 'Every card in a Standard pack, and the first four in a Premium pack.'],
   hi: ['Holo or better', 'The last card of a Premium pack, and the first two of a Gold pack.'],
   chase: ['Special cards', 'Once a special card is drawn, which kind it is. Each kind\'s share is split evenly between its cards that are still available, so one Tribute drops as often as one 1 of 1.'],
-  wheel: ['Daily wheel', 'How likely each slice of the daily wheel spin is. Numbers are weights, like the rest of this page.'],
+  wheel: ['Daily wheel', 'How likely each slice of the daily wheel spin is. Each slice is drawn on the wheel at its share of the total. The two Standard pack and two 50 token slices are separate slices.'],
   quicksell: ['Quick sell prices', 'Tokens a player gets for selling one copy straight back. A Prestige I pays 3 times this and a Prestige II 9 times. 0 stops that kind being quick sold.'],
 };
 
@@ -510,7 +512,7 @@ let O = null; // the opening in progress
 
 // preset: a Player Pick already opened but not chosen from, shown straight
 // at the choosing step.
-function openPack(kind, sale = null, preset = null) {
+function openPack(kind, sale = null, preset = null, free = false) {
   closeOpening();
   const C = clips();
   const root = document.createElement('div');
@@ -585,12 +587,13 @@ function openPack(kind, sale = null, preset = null) {
   });
   $('[data-skip]').addEventListener('click', () => showResults());
   $('[data-close]').addEventListener('click', closeOpening);
-  $('[data-again]').addEventListener('click', () => openPack(kind, sale));
+  $('[data-again]').addEventListener('click', () => openPack(kind, sale, null, free));
   root.addEventListener('keydown', e => { if (e.key === 'Escape') closeOpening(); });
   fit();
   render();
 
-  const got = preset ? Promise.resolve({ data: preset }) : sb.rpc('card_open_pack', sale ? { p_pack: kind, p_sale: sale } : { p_pack: kind });
+  const got = preset ? Promise.resolve({ data: preset })
+    : sb.rpc('card_open_pack', free ? { p_pack: kind, p_free: true } : sale ? { p_pack: kind, p_sale: sale } : { p_pack: kind });
   got.then(({ data, error }) => {
     if (!O || O.root !== root) return;
     if (error) { toast(error.message || 'Could not open the pack'); closeOpening(); return; }
