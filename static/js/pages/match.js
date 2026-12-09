@@ -36,7 +36,7 @@ async function loadInner() {
   if (m.error?.code === 'PGRST116' || (!m.error && !m.data)) {
     app.innerHTML = `<section class="panel narrow"><h1>Match not found</h1>
       <p class="muted">This match has been deleted.</p>
-      <p><a href="/">Back to the match hub</a> · <a href="/dartbot/">Play DartBot</a></p></section>`;
+      <p><a href="/match-hub/">Back to the match hub</a> · <a href="/dartbot/">Play DartBot</a></p></section>`;
     S.match = null;
     return;
   }
