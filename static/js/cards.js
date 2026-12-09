@@ -10,12 +10,13 @@ export const LOGO = '/images/trading-cards/logo.png';
 const PACK_PHOTO = '/images/players/oli-graham.jpg';
 
 // Order for sorting and for revealing a pack, commonest first.
-export const KINDS = ['base', 'foil', 'holo', 'location', 'stage-winner', 'moments', 'legend', 'signature', 'one-of-one', 'tribute'];
+export const KINDS = ['base', 'foil', 'holo', 'location', 'stage-winner', 'alt-art', 'full-art', 'committee', 'moments', 'rivalry', 'captain', 'legend', 'signature', 'one-of-one', 'tribute'];
 export const KIND_LABEL = {
   base: 'Base', foil: 'Foil', holo: 'Holo', legend: 'Legend', moments: 'Moments',
   'stage-winner': 'Stage Winner', signature: 'Signature', 'one-of-one': '1 of 1', tribute: 'Tribute', location: 'Location',
+  rivalry: 'Rivalry', committee: 'Committee', captain: 'A Team Captain', 'full-art': 'Full Art', 'alt-art': 'Alternate Art',
 };
-export const CHASE = ['legend', 'moments', 'stage-winner', 'signature', 'one-of-one', 'tribute', 'location'];
+export const CHASE = ['legend', 'moments', 'stage-winner', 'signature', 'one-of-one', 'tribute', 'location', 'rivalry', 'committee', 'captain', 'full-art', 'alt-art'];
 export const rank = kind => KINDS.indexOf(kind);
 
 // ------------------------------------------------------------ stats
@@ -62,6 +63,11 @@ const INITIALS_BG = {
   moments: 'linear-gradient(160deg, #26344a, #0b0f16)',
   'stage-winner': 'linear-gradient(160deg, #3a2a63, #0c0814)',
   tribute: 'linear-gradient(180deg, #34373e, #1f2126)',
+  rivalry: 'linear-gradient(160deg, #3a414d, #1b1f26)',
+  captain: 'linear-gradient(160deg, #3a414d, #1b1f26)',
+  committee: 'linear-gradient(160deg, #3a414d, #1b1f26)',
+  'full-art': 'linear-gradient(160deg, #3a414d, #1b1f26)',
+  'alt-art': 'linear-gradient(160deg, #3a414d, #1b1f26)',
 };
 
 // The card's picture, or the player's initials when there isn't one.
@@ -76,7 +82,8 @@ function photo(c, type, { style = '', size = 96, key = '', initials: place = '',
 // season, Season 1 unless its info says otherwise.
 const seasonText = c => `SEASON ${(c.info || {}).season || 1}`;
 
-const serialText = c => (c.serial && c.print_run ? `${String(c.serial).padStart(2, '0')} / ${c.print_run}` : c.print_run ? `/ ${c.print_run}` : '');
+// Numbered cards with no limit (Full Art, Alternate Art) show their number alone.
+const serialText = c => (c.serial && c.print_run ? `${String(c.serial).padStart(2, '0')} / ${c.print_run}` : c.print_run ? `/ ${c.print_run}` : c.serial ? `No. ${String(c.serial).padStart(2, '0')}` : '');
 
 function stats(st, { bg, label, value = '', border = '' }) {
   const chip = (k, v) => `<div class="tc-chip" style="background: ${bg}; ${border}"><i style="color: ${label}">${k}</i><b style="${value}">${esc(v)}</b></div>`;
@@ -417,6 +424,160 @@ function locationFace(c) {
 
 const NO_STATS = { avg: '–', f9: '–', co: '–' };
 
+// ------------------------------------------------------------ season 2
+
+// Landscape, 420 x 300. Two players split on a slant through the middle of
+// the card, one in blue and one in red, with VS where the line crosses the
+// centre.
+function rivalryFace(c) {
+  const i = c.info || {};
+  const a = i.a || {}, b = i.b || {};
+  const tone = (from, to) => layer(`linear-gradient(180deg, ${from}, ${to})`).replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: multiply');
+  return `<div class="tc-face" style="border-radius: 14px; background: #0b0b0e">
+    <div style="position: absolute; left: 0; top: 0; width: 244px; height: 300px; clip-path: polygon(0 0, 100% 0, 72.5% 100%, 0 100%)">
+      ${photo({ player_slug: a.slug, name: a.name }, 'rivalry', { style: `object-position: ${a.pos || '50% 30%'}; filter: grayscale(1) contrast(1.2) brightness(1.1)` })}
+      ${tone('#5aa2ff', '#0d2a6b')}
+    </div>
+    <div style="position: absolute; left: 176px; top: 0; width: 244px; height: 300px; clip-path: polygon(27.5% 0, 100% 0, 100% 100%, 0 100%)">
+      ${photo({ player_slug: b.slug, name: b.name }, 'rivalry', { style: `object-position: ${b.pos || '50% 30%'}; filter: grayscale(1) contrast(1.2) brightness(1.1)` })}
+      ${tone('#ff6a5c', '#6e0f0a')}
+    </div>
+    <svg aria-hidden="true" width="420" height="300" viewBox="0 0 420 300" style="position: absolute; inset: 0">
+      <line x1="244" y1="-4" x2="176" y2="304" stroke="#ffffff" stroke-width="10" opacity="0.18"></line>
+      <line x1="244" y1="-4" x2="176" y2="304" stroke="#ffffff" stroke-width="3"></line>
+    </svg>
+    ${layer('linear-gradient(180deg, rgba(8,8,10,0.6) 0%, rgba(8,8,10,0) 22%, rgba(8,8,10,0) 52%, rgba(8,8,10,0.95) 100%)')}
+    <div aria-hidden="true" style="position: absolute; inset: 10px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.45)"></div>
+    <div class="tc-cond" style="position: absolute; left: 26px; top: 22px; font-weight: 700; font-size: 12px; letter-spacing: 6px; color: #ffffff">RIVALRY</div>
+    <div class="tc-cond" style="position: absolute; right: 26px; top: 20px; text-align: right; line-height: 1.25">
+      <div style="font-weight: 600; font-size: 15px; letter-spacing: 2px; color: #ffffff">${esc(serialText(c))}</div>
+      <div style="font-weight: 600; font-size: 10px; letter-spacing: 2px; color: rgba(255,255,255,0.75)">${seasonText(c)}</div>
+    </div>
+    <div style="position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #2a2a30, #0b0b0e); box-shadow: 0 0 0 2px #0b0b0e, 0 0 0 4px #f5c400, 0 6px 18px rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center">
+      <span class="tc-cond tc-gold" style="font-weight: 900; font-size: 30px; letter-spacing: 1px; padding-left: 1px">VS</span>
+    </div>
+    <div style="position: absolute; left: 26px; bottom: 26px; max-width: 170px">
+      <div style="width: 26px; height: 3px; background: #4f97ff; margin-bottom: 7px"></div>
+      <div class="tc-cond" style="font-weight: 800; font-size: 24px; line-height: 0.95; text-transform: uppercase; color: #ffffff">${esc(a.name)}</div>
+    </div>
+    <div style="position: absolute; right: 26px; bottom: 26px; max-width: 170px; text-align: right">
+      <div style="width: 26px; height: 3px; background: #ff5446; margin: 0 0 7px auto"></div>
+      <div class="tc-cond" style="font-weight: 800; font-size: 24px; line-height: 0.95; text-transform: uppercase; color: #ffffff">${esc(b.name)}</div>
+    </div>
+  </div>`;
+}
+
+// Quiet and dark: the photo fades into black, a thin gold rule frames the
+// card, and a gold C in a ring marks the captain.
+function captainFace(c) {
+  const i = c.info || {};
+  const len = String(c.name).length;
+  return `<div class="tc-face" style="background: #0c0c0e">
+    <div style="position: absolute; left: 0; right: 0; top: 0; height: 320px">
+      ${photo(c, 'captain', { key: i.key || '', style: `object-position: ${i.pos || '50% 25%'}; filter: contrast(1.05) saturate(0.9)` })}
+      ${layer('linear-gradient(180deg, rgba(12,12,14,0.5) 0%, rgba(12,12,14,0) 22%, rgba(12,12,14,0) 50%, #0c0c0e 100%)')}
+    </div>
+    <div aria-hidden="true" style="position: absolute; inset: 10px; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(233,207,134,0.55)"></div>
+    <div style="position: absolute; left: 22px; top: 22px; width: 38px; height: 38px; border-radius: 50%; background: rgba(12,12,14,0.55); box-shadow: inset 0 0 0 1.5px #e9cf86; display: flex; align-items: center; justify-content: center">
+      <span class="tc-gold tc-cond" style="font-weight: 800; font-size: 24px; line-height: 1">C</span>
+    </div>
+    <div class="tc-cond" style="position: absolute; right: 22px; top: 30px; font-weight: 700; font-size: 10px; letter-spacing: 2px; color: rgba(255,255,255,0.85); background: rgba(12,12,14,0.6); padding: 3px 7px; border-radius: 3px">${seasonText(c)}</div>
+    <div style="position: absolute; left: 24px; right: 24px; top: 300px">
+      <div class="tc-gold tc-cond" style="font-weight: 700; font-size: 12px; letter-spacing: 6px">${esc(String(i.label || 'Captain').toUpperCase())}</div>
+      <div class="tc-cond" style="margin-top: 6px; font-weight: 800; font-size: ${len > 14 ? 30 : 34}px; line-height: 1; text-transform: uppercase; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(c.name)}</div>
+      <div style="margin-top: 12px; height: 1px; background: linear-gradient(90deg, #e9cf86, rgba(233,207,134,0))"></div>
+    </div>
+    <div style="position: absolute; left: 24px; right: 24px; bottom: 22px; display: flex; justify-content: space-between; align-items: center">
+      <span style="font-size: 12px; letter-spacing: 1px; color: #d8d2c4">${esc(i.team || '')}</span>
+      <span class="tc-cond" style="font-weight: 600; font-size: 13px; letter-spacing: 2px; color: #a7a39a">${esc(i.years || '')}${serialText(c) ? ` · ${esc(serialText(c))}` : ''}</span>
+    </div>
+  </div>`;
+}
+
+// A society pass: cream card with a fine pattern, a lanyard slot, the photo
+// with the society's stamp over its corner, and the role in navy.
+function committeeFace(c) {
+  const i = c.info || {};
+  const role = String(i.role || '').toUpperCase();
+  const ring = 'UoS DARTS SOCIETY · OFFICIAL · COMMITTEE · ';
+  return `<div class="tc-face" style="background: #ece6d6">
+    ${layer('repeating-radial-gradient(circle at 50% 118%, rgba(28,42,78,0) 0px, rgba(28,42,78,0) 6px, rgba(28,42,78,0.07) 6px, rgba(28,42,78,0.07) 7px)')}
+    ${layer('repeating-radial-gradient(circle at 50% -18%, rgba(28,42,78,0) 0px, rgba(28,42,78,0) 6px, rgba(28,42,78,0.05) 6px, rgba(28,42,78,0.05) 7px)')}
+    <div style="position: absolute; left: 0; right: 0; top: 0; height: 64px; background: linear-gradient(180deg, #1c2a4e, #142040)"></div>
+    <div aria-hidden="true" style="position: absolute; left: 50%; top: 10px; width: 54px; height: 9px; margin-left: -27px; border-radius: 5px; background: #0a0f1d; box-shadow: inset 0 2px 3px rgba(0,0,0,0.8), 0 1px 0 rgba(255,255,255,0.15)"></div>
+    <div style="position: absolute; left: 16px; right: 16px; top: 28px; display: flex; align-items: center; justify-content: space-between">
+      <span style="display: flex; align-items: center; gap: 8px">
+        <img src="${LOGO}" alt="UoS Darts" style="width: 22px">
+        <span class="tc-cond" style="font-weight: 700; font-size: 12px; letter-spacing: 3px; color: #ffffff">UoS DARTS SOCIETY</span>
+      </span>
+      <span class="tc-cond" style="font-weight: 700; font-size: 12px; letter-spacing: 2px; color: #e9cf86">${esc(i.year || '')}</span>
+    </div>
+    <div class="tc-cond" style="position: absolute; left: 0; right: 0; top: 76px; text-align: center; font-weight: 700; font-size: 11px; letter-spacing: 7px; color: #1c2a4e">COMMITTEE</div>
+    <div style="position: absolute; left: 70px; top: 98px; width: 160px; height: 184px; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 3px #f7f3e8, 0 0 0 4px rgba(28,42,78,0.5), 0 6px 14px rgba(0,0,0,0.25)">
+      ${photo(c, 'committee', { key: i.key || '', size: 72, style: `object-position: ${i.pos || '50% 25%'}; filter: contrast(1.03) saturate(0.95)` })}
+    </div>
+    <svg aria-hidden="true" width="92" height="92" viewBox="0 0 100 100" style="position: absolute; left: 192px; top: 192px; transform: rotate(-14deg); opacity: 0.78; mix-blend-mode: multiply">
+      <defs><path id="cm-ring" d="M50,50 m-36,0 a36,36 0 1,1 72,0 a36,36 0 1,1 -72,0"></path></defs>
+      <circle cx="50" cy="50" r="47" fill="none" stroke="#b3261e" stroke-width="3"></circle>
+      <circle cx="50" cy="50" r="27" fill="none" stroke="#b3261e" stroke-width="1.5"></circle>
+      <text font-family="Barlow Condensed" font-weight="700" font-size="10.5" letter-spacing="1.2" fill="#b3261e"><textPath href="#cm-ring">${ring}</textPath></text>
+      <text x="50" y="56" text-anchor="middle" font-family="Barlow Condensed" font-weight="900" font-size="17" fill="#b3261e">${esc(i.year ? String(i.year).slice(-5) : '')}</text>
+    </svg>
+    <div class="tc-cond" style="position: absolute; left: 12px; right: 12px; top: 296px; text-align: center; font-weight: 900; font-size: ${role.length > 19 ? 25 : role.length > 15 ? 28 : role.length > 11 ? 32 : 36}px; line-height: 1; letter-spacing: 1px; color: #1c2a4e; white-space: nowrap">${esc(role)}</div>
+    <div style="position: absolute; left: 60px; right: 60px; top: 340px; height: 1px; background: rgba(28,42,78,0.35)"></div>
+    <div class="tc-cond" style="position: absolute; left: 12px; right: 12px; top: 348px; text-align: center; font-weight: 600; font-size: 17px; letter-spacing: 4px; color: #3a4565; text-transform: uppercase">${esc(c.name)}</div>
+    <div style="position: absolute; left: 16px; right: 16px; bottom: 12px; display: flex; justify-content: space-between; font-size: 10px; letter-spacing: 1px; color: #6b7287">
+      <span class="tc-cond" style="font-weight: 700; letter-spacing: 2px">${seasonText(c)}</span>
+      <span class="tc-cond" style="font-weight: 700; letter-spacing: 2px">${esc(serialText(c))}</span>
+    </div>
+    <div aria-hidden="true" style="position: absolute; inset: 0; border-radius: 16px; box-shadow: inset 0 0 0 1px rgba(28,42,78,0.4); pointer-events: none"></div>
+  </div>`;
+}
+
+// The photo fills the card. A soft holo sweep, a hairline inside the edge
+// and the name in gold at the foot.
+function fullArtFace(c) {
+  const i = c.info || {};
+  return `<div class="tc-face" style="background: #0b0b0e">
+    ${photo(c, 'full-art', { style: `object-position: ${i.pos || '50% 30%'}; filter: contrast(1.08) saturate(1.05)` })}
+    ${moving('linear-gradient(115deg, rgba(255,111,216,0) 30%, rgba(255,111,216,0.22) 40%, rgba(122,252,255,0.22) 48%, rgba(255,245,122,0.2) 56%, rgba(255,111,216,0) 66%)', 'mix-blend-mode: color-dodge')}
+    ${layer('linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0) 18%, rgba(0,0,0,0) 62%, rgba(0,0,0,0.9) 100%)')}
+    <div aria-hidden="true" style="position: absolute; inset: 9px; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(248,231,176,0.6)"></div>
+    <div class="tc-cond" style="position: absolute; left: 22px; top: 20px; font-weight: 700; font-size: 11px; letter-spacing: 5px; color: #f8e7b0">FULL ART</div>
+    <div class="tc-cond" style="position: absolute; right: 22px; top: 20px; font-weight: 700; font-size: 10px; letter-spacing: 2px; color: rgba(255,255,255,0.8)">${seasonText(c)}</div>
+    <div class="tc-gold tc-cond" style="position: absolute; left: 20px; right: 20px; bottom: 44px; font-weight: 900; font-size: 40px; line-height: 0.9; text-transform: uppercase; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.8))">${esc(c.name).replace(' ', '<br>')}</div>
+    <div style="position: absolute; left: 22px; right: 22px; bottom: 22px; display: flex; justify-content: space-between; align-items: center">
+      <img src="${LOGO}" alt="UoS Darts" style="width: 20px">
+      <span class="tc-cond" style="font-weight: 700; font-size: 13px; letter-spacing: 2px; color: #f8e7b0">${esc(serialText(c))}</span>
+    </div>
+  </div>`;
+}
+
+// A screen print: the photo in two inks over a dartboard's rings, with the
+// name stacked large behind.
+function altArtFace(c) {
+  const i = c.info || {};
+  const [ink, paper] = i.inks || ['#141414', '#f5c400'];
+  const word = String(c.name).split(' ').pop().toUpperCase();
+  const dots = (size, from, to) => `<div aria-hidden="true" style="position: absolute; inset: 0; background: radial-gradient(${ink} 30%, rgba(0,0,0,0) 32%) 0 0 / ${size}px ${size}px; -webkit-mask-image: linear-gradient(${from}, rgba(0,0,0,0) 0%, #000 ${to}%); mask-image: linear-gradient(${from}, rgba(0,0,0,0) 0%, #000 ${to}%); pointer-events: none"></div>`;
+  return `<div class="tc-face" style="background: ${paper}">
+    <div style="position: absolute; left: 0; right: 0; top: 0; height: 330px; -webkit-mask-image: linear-gradient(180deg, #000 72%, rgba(0,0,0,0)); mask-image: linear-gradient(180deg, #000 72%, rgba(0,0,0,0))">
+      <div style="position: absolute; inset: 0; isolation: isolate">
+        ${photo(c, 'alt-art', { style: `object-position: ${i.pos || '50% 30%'}; filter: grayscale(1) contrast(1.6) brightness(1.05)` })}
+        ${layer(ink).replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: lighten')}
+        ${layer(paper).replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: darken')}
+      </div>
+    </div>
+    ${dots(8, '180deg', 100).replace('inset: 0', 'left: 0; right: 0; top: 200px; height: 120px; opacity: 0.55')}
+    <div class="tc-cond" aria-hidden="true" style="position: absolute; left: -6px; right: -6px; top: 14px; text-align: center; font-weight: 900; font-size: ${word.length > 6 ? 84 : word.length > 5 ? 100 : 118}px; line-height: 0.82; color: transparent; -webkit-text-stroke: 2px ${paper}; opacity: 0.6; word-break: break-all">${esc(word)}</div>
+    <div class="tc-cond" style="position: absolute; left: 18px; right: 18px; top: 326px; font-weight: 900; font-size: 38px; line-height: 0.9; text-transform: uppercase; color: ${ink}">${esc(c.name)}</div>
+    <div style="position: absolute; left: 18px; right: 18px; bottom: 16px; display: flex; justify-content: space-between; align-items: center; border-top: 2px solid ${ink}; padding-top: 6px">
+      <span class="tc-cond" style="font-weight: 800; font-size: 12px; letter-spacing: 4px; color: ${ink}">ALTERNATE ART</span>
+      <span class="tc-cond" style="font-weight: 700; font-size: 11px; letter-spacing: 2px; color: ${ink}">${seasonText(c)}${serialText(c) ? ` · ${esc(serialText(c))}` : ''}</span>
+    </div>
+  </div>`;
+}
+
 // The face of a card: its markup, and whether it lies on its side.
 // ctx: { stats: { slug: {avg, f9, co} }, owner: 'username' }
 export function cardFace(c, ctx = {}) {
@@ -431,6 +592,11 @@ export function cardFace(c, ctx = {}) {
     case 'one-of-one': return { html: oneOfOneFace(c, ctx), land: false };
     case 'tribute': return { html: tributeFace(c), land: false };
     case 'location': return { html: locationFace(c), land: true };
+    case 'rivalry': return { html: rivalryFace(c), land: true };
+    case 'captain': return { html: captainFace(c), land: false };
+    case 'committee': return { html: committeeFace(c), land: false };
+    case 'full-art': return { html: fullArtFace(c), land: false };
+    case 'alt-art': return { html: altArtFace(c), land: false };
     default: return { html: tierFace(c, st, 'base'), land: false };
   }
 }
