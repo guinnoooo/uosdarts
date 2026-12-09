@@ -209,7 +209,7 @@ async function runTable() {
   const pcOnly = list.dataset.pcOnly === 'true';
   const season = list.dataset.season || '2026/27';
   try {
-    const { data, error } = await sb.rpc('oom_table', { p_season: season, p_pc_only: pcOnly });
+    const { data, error } = await sb.rpc('oom_table', { p_season: season, p_pc_only: pcOnly, p_people_only: true });
     if (error) throw error;
     if (!data?.length) throw new Error('no rows');
 
