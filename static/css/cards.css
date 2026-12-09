@@ -441,3 +441,5 @@ body.tc-opening > :not(.tc-open):not(#toast) { visibility: hidden; }
 .dg-odds li.mid span { color: var(--gold); }
 .dg-odds li.top span { background: linear-gradient(90deg, #c58cff, #5fd3ff); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 700; }
 .tc-freepacks { display: flex; gap: 8px; flex-wrap: wrap; }
+.dg-days li.pack { background: linear-gradient(135deg, rgba(123, 92, 255, .35), rgba(95, 211, 255, .25)); border-color: #a98bff; }
+.dg-days li.pack b { background: linear-gradient(90deg, #f3d98b, #fff1c1); -webkit-background-clip: text; background-clip: text; color: transparent; }
