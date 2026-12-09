@@ -268,6 +268,10 @@ async function drawOdds(panel) {
         <div><b>Pack sales are ${salesOn ? 'on' : 'off'}</b><br><span class="muted small">${salesOn ? 'Everyone can buy packs.' : 'Nobody can buy packs, super admins included. Everything else on cards works.'}</span></div>
         <button class="tc-btn${salesOn ? '' : ' gold'}" data-sales>${salesOn ? 'Stop pack sales' : 'Open pack sales'}</button>
       </div>
+      ${data.season2 && !data.season2.live ? `<div class="tc-sales">
+        <div><b>Season 2 is ready</b><br><span class="muted small">${data.season2.cards} new cards are waiting. Launching puts them in every pack and switches to the Season 2 drop rates. Season 1 cards stay in the pool.</span></div>
+        <button class="tc-btn gold" data-season2>Launch Season 2</button>
+      </div>` : ''}
       <div class="tc-odds">${Object.keys(GROUPS).map(g => `
       <section><h3>${GROUPS[g][0]}</h3><p>${GROUPS[g][1]}</p>
         <table><tbody>${odds.filter(o => o.grp === g).map(o => {
@@ -306,6 +310,14 @@ async function drawOdds(panel) {
       salesOn = !salesOn;
       toast(salesOn ? 'Pack sales are on' : 'Pack sales are off', false);
       render();
+    });
+    panel.querySelector('[data-season2]')?.addEventListener('click', async e => {
+      if (!confirm('Launch Season 2 now? The new cards go into every pack straight away and the drop rates change. This can\'t be undone from here.')) return;
+      e.currentTarget.disabled = true;
+      const { data: res, error: err } = await sb.rpc('card_launch_season2');
+      if (err) { toast(err.message); e.currentTarget.disabled = false; return; }
+      toast(`Season 2 is live: ${res.cards} new cards`, false);
+      drawOdds(panel);
     });
     panel.querySelector('[data-defaults]').addEventListener('click', () => {
       odds.forEach(o => { val[o.key] = Number(o.default_value); });
