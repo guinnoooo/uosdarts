@@ -121,7 +121,9 @@ const holoPhoto = o => moving('linear-gradient(115deg, rgba(255,111,216,0.55), r
 // finish, as on Base, Foil and Holo: Prestige I raises the card's own look,
 // Prestige II trims it in gold. ring() lays a metal edge over the card.
 const GOLD_RING = 'linear-gradient(100deg, #6b4a06, #ffe27a, #c08a10, #fff6cf, #b07c08, #ffd75a, #6b4a06)';
-const ring = (g, w, r = 16) => `<div class="tc-foil-move" aria-hidden="true" style="position: absolute; inset: 0; border-radius: ${r}px; padding: ${w}px; background: ${g}; background-size: 300% 100%; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; box-shadow: inset 0 1px 0 rgba(255,255,255,0.5)"></div>`;
+const ring = (g, w, r = 16, at = 0) => `<div class="tc-foil-move" aria-hidden="true" style="position: absolute; inset: ${at}px; border-radius: ${r}px; padding: ${w}px; background: ${g}; background-size: 300% 100%; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; box-shadow: inset 0 1px 0 rgba(255,255,255,0.5)"></div>`;
+// Rays fanning out from behind a player, for the higher Legend levels.
+const rays = (col, x = 50, y = 62, fade = 70) => `<div aria-hidden="true" style="position: absolute; inset: 0; background: repeating-conic-gradient(from 0deg at ${x}% ${y}%, ${col} 0deg 5deg, rgba(0,0,0,0) 5deg 13deg); -webkit-mask-image: radial-gradient(circle at ${x}% ${y}%, #000 0%, rgba(0,0,0,0) ${fade}%); mask-image: radial-gradient(circle at ${x}% ${y}%, #000 0%, rgba(0,0,0,0) ${fade}%); pointer-events: none"></div>`;
 const lvlOf = c => Math.max(0, Math.min(2, Number(c.prestige) || 0));
 const prestigeTag = lvl => (lvl ? ` · ${PRESTIGE_NAME[lvl].toUpperCase()}` : '');
 const chevInline = (lvl, col) => (lvl ? `<span style="display: inline-flex; vertical-align: middle; margin-left: 6px">${chevrons(lvl, col)}</span>` : '');
@@ -265,16 +267,19 @@ function legendFace(c) {
     ? 'background: linear-gradient(100deg, #b8892c 0%, #fff3d0 30%, #d9a84a 50%, #ffe9a8 66%, #b8892c 100%); -webkit-background-clip: text; background-clip: text; color: transparent;'
     : 'background: linear-gradient(100deg, #6b4c10 0%, #c99b3c 28%, #7a5714 48%, #ddb75c 64%, #6b4c10 100%); -webkit-background-clip: text; background-clip: text; color: transparent;';
   const emboss = dark
-    ? 'filter: drop-shadow(0 1px 0 rgba(0,0,0,0.9)) drop-shadow(0 0 8px rgba(255,214,90,0.35));'
+    ? 'filter: drop-shadow(0 1px 0 rgba(0,0,0,0.9)) drop-shadow(0 0 10px rgba(255,214,90,0.55)) drop-shadow(0 0 22px rgba(255,214,90,0.25));'
     : 'filter: drop-shadow(0 1px 0 rgba(255,255,255,0.95)) drop-shadow(0 -1px 0 rgba(95,66,12,0.55)) drop-shadow(0 2px 2px rgba(120,88,24,0.3));';
   const frame = 'linear-gradient(135deg, #8a6a22 0%, #f6e3a1 22%, #b8892c 44%, #fff4cf 60%, #9c7424 80%, #e9cf86 100%)';
   const ground = dark ? 'radial-gradient(ellipse at 50% 30%, #2a2210 0%, #0f0c06 65%, #050403 100%)' : 'radial-gradient(ellipse at 50% 32%, #ffffff 0%, #faf7ef 62%, #eee6d2 100%)';
   const ink = dark ? '#e9cf86' : '#9c7a2e';
+  // Prestige I puts gold rays behind the player on the white card; Prestige II
+  // turns the card black with brighter rays, a glow and more sparkle.
   const extra = lvl === 1
-    ? layer('repeating-linear-gradient(90deg, rgba(201,162,74,0) 0px, rgba(201,162,74,0) 9px, rgba(201,162,74,0.09) 9px, rgba(201,162,74,0.09) 10px)') + glint('rgba(255,244,207,0.55)')
-    : dark ? hatch('rgba(233,207,134,0.06)') + glint('rgba(255,246,207,0.3)') + glint('rgba(255,246,207,0.18)', 40, 0.45)
-      + spark(24, 52, 12, 0) + spark(252, 120, 14, 0.9) + spark(30, 270, 10, 1.6) + spark(250, 330, 9, 2.2) : '';
-  return `<div class="tc-face${lvl ? ' tc-foil-move' : ''}" style="padding: ${lvl ? 7 : 5}px; background: ${frame}; ${lvl ? 'background-size: 300% 100%;' : ''} box-shadow: inset 0 1px 0 rgba(255,255,255,0.7), inset 0 -2px 0 rgba(80,55,10,0.5)">
+    ? rays('rgba(201,162,74,0.22)', 50, 45, 75) + layer('radial-gradient(ellipse at 50% 45%, rgba(246,227,161,0.45) 0%, rgba(246,227,161,0) 55%)') + glint('rgba(255,244,207,0.55)')
+    : dark ? rays('rgba(255,214,90,0.2)', 50, 45, 80) + layer('radial-gradient(ellipse at 50% 42%, rgba(255,214,90,0.32) 0%, rgba(255,214,90,0) 55%)') + hatch('rgba(233,207,134,0.05)')
+      + glint('rgba(255,246,207,0.35)') + glint('rgba(255,246,207,0.2)', 40, 0.45)
+      + spark(24, 52, 14, 0) + spark(252, 110, 16, 0.9) + spark(30, 250, 11, 1.6) + spark(250, 300, 12, 2.2) + spark(140, 40, 9, 1.2) + spark(60, 150, 8, 2.6) : '';
+  return `<div class="tc-face${lvl ? ' tc-foil-move' : ''}" style="padding: ${[5, 7, 9][lvl]}px; background: ${frame}; ${lvl ? 'background-size: 300% 100%;' : ''} box-shadow: inset 0 1px 0 rgba(255,255,255,0.7), inset 0 -2px 0 rgba(80,55,10,0.5)">
     <div style="position: relative; width: 100%; height: 100%; border-radius: 12px; overflow: hidden; background: ${ground}">
       ${extra}
       <div aria-hidden="true" style="position: absolute; inset: 7px; border-radius: 8px; box-shadow: inset 0 0 0 1px #c9a24a, inset 0 0 0 3px ${dark ? '#0f0c06' : '#fffaf0'}, inset 0 0 0 4px rgba(201,162,74,0.55)"></div>
@@ -288,7 +293,7 @@ function legendFace(c) {
       <div aria-hidden="true" style="position: absolute; left: 40px; right: 40px; top: 298px; height: 1px; background: linear-gradient(90deg, rgba(201,162,74,0), #c9a24a, rgba(201,162,74,0))"></div>
       <div class="tc-cond" style="position: absolute; left: 12px; right: 12px; top: 306px; height: 40px; display: flex; align-items: center; justify-content: center; white-space: nowrap; font-weight: 800; font-size: ${size}px; letter-spacing: 2px; text-transform: uppercase; line-height: 1; ${gold} ${emboss}">${esc(c.name)}</div>
       <div style="position: absolute; left: 0; right: 0; bottom: 28px; display: flex; justify-content: center; align-items: center">
-        <span class="tc-gold tc-cond" style="font-weight: 800; font-size: 15px; letter-spacing: 8px; padding: 3px 8px 3px 16px; border: 1px solid ${dark ? '#a07c2c' : '#c9b98a'}; border-radius: 2px">LEGEND</span>${chevInline(lvl, dark ? '#ffe27a' : '#b8892c')}
+        ${lvl ? `<span class="tc-cond" style="font-weight: 800; font-size: 15px; letter-spacing: 8px; padding: 3px 8px 3px 16px; border-radius: 2px; color: ${dark ? '#0f0c06' : '#ffffff'}; background: linear-gradient(100deg, #9c7a2e, #f8e7b0 35%, #b8892c 55%, #fff3d0 75%, #a07c2c); box-shadow: 0 1px 3px rgba(0,0,0,0.35)${dark ? ', 0 0 14px rgba(255,214,90,0.45)' : ''}; ${dark ? '' : 'text-shadow: 0 1px 1px rgba(90,60,10,0.6);'}">LEGEND</span>` : '<span class="tc-gold tc-cond" style="font-weight: 800; font-size: 15px; letter-spacing: 8px; padding: 3px 8px 3px 16px; border: 1px solid #c9b98a; border-radius: 2px">LEGEND</span>'}${chevInline(lvl, dark ? '#ffe27a' : '#b8892c')}
       </div>
     </div>
   </div>`;
@@ -307,10 +312,10 @@ function stageFace(c) {
       <span class="tc-sw" style="color: #ffffff; display: flex; align-items: center; gap: 6px; flex: none; white-space: nowrap">${star}STAGE WINNER</span>
       <span class="tc-sw" style="color: #d9ccf5">${esc(String(i.event || '').toUpperCase())}</span>
     </div>
-    ${lvl ? `<div aria-hidden="true" style="position: absolute; right: 16px; top: 220px">${chevrons(lvl, lvl === 2 ? '#ffe27a' : '#d8c8ff')}</div>` : ''}
+    ${lvl ? `<div aria-hidden="true" style="position: absolute; right: 16px; top: 220px">${chevrons(lvl, lvl === 2 ? '#f0e2ff' : '#d8c8ff')}</div>` : ''}
     <div class="tc-cond" style="position: absolute; left: 16px; right: ${lvl ? 46 : 16}px; top: 214px; font-weight: 800; font-size: ${String(c.name).length > 14 ? 29 : 34}px; line-height: 1; letter-spacing: 1px; text-transform: uppercase; text-shadow: 0 2px 8px rgba(0,0,0,0.8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(c.name)}</div>
     <div style="position: absolute; left: 16px; right: 16px; top: 262px; display: flex; align-items: center; gap: 14px">
-      <div class="tc-cond${lvl === 2 ? ' tc-gold' : ''}" style="flex: none; white-space: nowrap; font-weight: 900; font-size: 64px; line-height: 1; ${lvl === 2 ? 'filter: drop-shadow(0 0 10px rgba(255,214,90,0.45))' : 'color: #ffffff; text-shadow: 0 0 18px rgba(169,138,240,0.6)'}">${esc(i.score || '')}</div>
+      <div class="tc-cond" style="flex: none; white-space: nowrap; font-weight: 900; font-size: 64px; line-height: 1; ${lvl === 2 ? 'background: linear-gradient(180deg, #ffffff 0%, #f0e2ff 35%, #b48cff 70%, #e0c8ff 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 12px rgba(180,140,255,0.8))' : lvl === 1 ? 'color: #ffffff; text-shadow: 0 0 14px rgba(180,140,255,0.9), 0 0 30px rgba(140,90,255,0.6)' : 'color: #ffffff; text-shadow: 0 0 18px rgba(169,138,240,0.6)'}">${esc(i.score || '')}</div>
       <div style="min-width: 0; display: flex; flex-direction: column; gap: 2px">
         <span style="font-size: 11px; letter-spacing: 3px; color: #a98af0; font-weight: 600">BEAT</span>
         <span class="tc-cond" style="font-weight: 700; font-size: 20px; line-height: 1.05">${esc(i.opponent || '')}</span>
@@ -319,12 +324,19 @@ function stageFace(c) {
     <div style="position: absolute; left: 16px; right: 16px; bottom: 16px">
       <div style="border-top: 1px solid rgba(169,138,240,0.35); padding-top: 10px; display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #b9aed0">
         <span>${esc((String(i.event || '').match(/\d{4}/) || [''])[0])}</span>
-        <span class="tc-cond" style="font-weight: 700; font-size: 10px; letter-spacing: 2px; color: ${lvl === 2 ? '#e9cf86' : '#a98af0'}">${seasonText(c)}${prestigeTag(lvl)}</span>
+        <span class="tc-cond" style="font-weight: 700; font-size: 10px; letter-spacing: 2px; color: ${lvl ? '#d8c8ff' : '#a98af0'}">${seasonText(c)}${prestigeTag(lvl)}</span>
         ${i.result ? `<span class="tc-cond" style="border: 1px solid rgba(169,138,240,0.6); border-radius: 3px; padding: 2px 7px; color: #e3d9fa; font-weight: 700; letter-spacing: 1px">${esc(String(i.result).toUpperCase().replace(/\bUOS\b/, 'UoS'))}</span>` : ''}
       </div>
     </div>
-    ${lvl === 1 ? stars(8) + glint('rgba(216,200,255,0.3)') + ring('linear-gradient(100deg, #4a2f8a, #d8c8ff, #7a5cc8, #f2ecff, #5a3ea6, #b9a2f5, #4a2f8a)', 5)
-      : lvl === 2 ? nebula(0.16) + stars(12) + spark(250, 60, 12, 0) + spark(20, 190, 10, 1.1) + spark(262, 340, 11, 2) + glint('rgba(255,246,207,0.3)') + ring(GOLD_RING, 7)
+    ${lvl === 1 ? layer('linear-gradient(180deg, rgba(150,90,255,0.35) 0%, rgba(150,90,255,0.12) 45%, rgba(90,40,200,0.35) 100%)').replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: overlay')
+        + layer('radial-gradient(ellipse 80% 40% at 50% 0%, rgba(190,150,255,0.35), rgba(190,150,255,0) 70%)').replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: screen')
+        + stars(10) + spark(255, 70, 11, 0) + spark(22, 300, 9, 1.4) + glint('rgba(216,200,255,0.4)')
+        + '<div aria-hidden="true" class="tc-aura" style="position: absolute; inset: 0; border-radius: 16px; box-shadow: inset 0 0 0 4px #b48cff, inset 0 0 22px rgba(180,140,255,0.9), inset 0 0 50px rgba(140,90,255,0.45); pointer-events: none"></div>'
+      : lvl === 2 ? layer('repeating-conic-gradient(from 180deg at 50% -10%, rgba(200,160,255,0.16) 0deg 4deg, rgba(0,0,0,0) 4deg 11deg)').replace('pointer-events: none', 'pointer-events: none; -webkit-mask-image: linear-gradient(180deg, #000, rgba(0,0,0,0) 70%); mask-image: linear-gradient(180deg, #000, rgba(0,0,0,0) 70%)')
+        + moving('linear-gradient(115deg, rgba(180,120,255,0.28), rgba(255,120,220,0.2), rgba(120,200,255,0.22), rgba(180,120,255,0.28))', 'mix-blend-mode: screen; top: 200px')
+        + stars(12) + spark(250, 60, 14, 0) + spark(20, 170, 11, 1.1) + spark(262, 330, 12, 2) + spark(150, 30, 9, 1.6)
+        + glint('rgba(230,210,255,0.38)') + glint('rgba(255,200,240,0.22)', 40, 0.45)
+        + ring('linear-gradient(100deg, #6a3cc8, #f0e2ff, #b48cff, #ff9be3, #8fd8ff, #d8c8ff, #6a3cc8)', 7)
       : '<div aria-hidden="true" style="position: absolute; inset: 0; border-radius: 16px; box-shadow: inset 0 0 0 2px #a98af0; pointer-events: none"></div>'}
   </div>`;
 }
@@ -444,7 +456,7 @@ function locationFace(c) {
     <div class="tc-cond" style="position: absolute; left: 26px; top: 22px; display: flex; align-items: center; gap: 7px; font-weight: 600; font-size: 12px; letter-spacing: 6px; color: #e9cf86">${pin}LOCATION${chevInline(lvl, lvl === 2 ? '#ffe27a' : '#e9cf86')}</div>
     <div class="tc-cond" style="position: absolute; right: 26px; top: 23px; font-weight: 600; font-size: 11px; letter-spacing: 3px; color: rgba(255,255,255,0.75)">${lvl ? PRESTIGE_NAME[lvl].toUpperCase() : 'VENUES'} · ${seasonText(c)}</div>
     <div style="position: absolute; left: 26px; right: 120px; bottom: 24px; text-align: left">
-      <div class="tc-cond${lvl === 2 ? ' tc-gold' : ''}" style="font-weight: 800; font-size: 32px; line-height: 0.95; text-transform: uppercase; ${lvl === 2 ? '' : 'color: #ffffff'}">${esc(c.name)}</div>
+      <div class="tc-cond${lvl === 2 ? ' tc-gold' : ''}" style="font-weight: 800; font-size: 32px; line-height: 0.95; text-transform: uppercase; ${lvl === 2 ? '' : lvl === 1 ? 'color: #f6e4b8; text-shadow: 0 1px 0 rgba(0,0,0,0.6), 0 0 12px rgba(233,207,134,0.45)' : 'color: #ffffff'}">${esc(c.name)}</div>
       <div style="margin: 8px 0; width: 36px; border-top: 1px solid rgba(233,207,134,0.8)"></div>
       <div style="font-size: 12px; line-height: 1.35; color: #d8e2dc">${esc(i.street || '')}${i.street && i.town ? '<br>' : ''}${esc(i.town || '')}</div>
     </div>
@@ -569,19 +581,23 @@ function committeeFace(c) {
 function fullArtFace(c) {
   const i = c.info || {};
   const lvl = lvlOf(c);
+  // Prestige I: a holo hairline inside the edge and a stronger sweep.
+  // Prestige II: a gold edge, a gold flare from the top and a glowing name.
   return `<div class="tc-face" style="background: #0b0b0e">
     ${photo(c, 'full-art', { style: `object-position: ${i.pos || '50% 30%'}; filter: contrast(1.08) saturate(1.05)` })}
-    ${moving('linear-gradient(115deg, rgba(255,111,216,0) 30%, rgba(255,111,216,${lvl ? 0.34 : 0.22}) 40%, rgba(122,252,255,${lvl ? 0.34 : 0.22}) 48%, rgba(255,245,122,${lvl ? 0.3 : 0.2}) 56%, rgba(255,111,216,0) 66%)', 'mix-blend-mode: color-dodge')}
+    ${moving(`linear-gradient(115deg, rgba(255,111,216,0) 30%, rgba(255,111,216,${lvl ? 0.34 : 0.22}) 40%, rgba(122,252,255,${lvl ? 0.34 : 0.22}) 48%, rgba(255,245,122,${lvl ? 0.3 : 0.2}) 56%, rgba(255,111,216,0) 66%)`, 'mix-blend-mode: color-dodge')}
+    ${lvl === 2 ? layer('radial-gradient(ellipse 90% 45% at 50% -5%, rgba(255,214,90,0.35) 0%, rgba(255,214,90,0) 70%)').replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: screen') : ''}
     ${layer('linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0) 18%, rgba(0,0,0,0) 62%, rgba(0,0,0,0.9) 100%)')}
-    <div aria-hidden="true" style="position: absolute; inset: 9px; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(248,231,176,0.6)"></div>
-    ${lvl === 1 ? glint('rgba(255,255,255,0.25)') + ring('linear-gradient(100deg, #5f6670, #e9edf2, #9aa2ad, #ffffff, #7d8590, #d6dbe2, #5f6670)', 5)
-      : lvl === 2 ? glint('rgba(255,246,207,0.3)') + glint('rgba(165,253,255,0.2)', 40, 0.45) + spark(240, 70, 12, 0) + spark(30, 210, 10, 1) + spark(250, 260, 13, 1.8) + ring(GOLD_RING, 7) : ''}
+    ${lvl === 1 ? ring(HOLO_FRAME, 2, 10, 9) + glint('rgba(255,255,255,0.25)')
+      : lvl === 2 ? '<div aria-hidden="true" style="position: absolute; inset: 9px; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(255,226,122,0.8)"></div>'
+        + glint('rgba(255,246,207,0.32)') + glint('rgba(255,246,207,0.2)', 40, 0.45) + spark(240, 70, 13, 0) + spark(30, 210, 10, 1) + spark(250, 260, 14, 1.8) + spark(120, 40, 9, 2.4) + ring(GOLD_RING, 7)
+      : '<div aria-hidden="true" style="position: absolute; inset: 9px; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(248,231,176,0.6)"></div>'}
     <div class="tc-cond" style="position: absolute; left: 22px; top: 20px; font-weight: 700; font-size: 11px; letter-spacing: 5px; color: #f8e7b0">FULL ART${chevInline(lvl, lvl === 2 ? '#ffe27a' : '#f8e7b0')}</div>
     <div class="tc-cond" style="position: absolute; right: 22px; top: 20px; font-weight: 700; font-size: 10px; letter-spacing: 2px; color: rgba(255,255,255,0.8)">${seasonText(c)}</div>
-    <div class="${lvl === 2 ? 'tc-foil tc-holo-move' : 'tc-gold'} tc-cond" style="position: absolute; left: 20px; right: 20px; bottom: 44px; font-weight: 900; font-size: 40px; line-height: 0.9; text-transform: uppercase; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.8))">${esc(c.name).replace(' ', '<br>')}</div>
+    <div class="tc-gold tc-cond" style="position: absolute; left: 20px; right: 20px; bottom: 44px; font-weight: 900; font-size: ${lvl === 2 ? 44 : 40}px; line-height: 0.9; text-transform: uppercase; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.8))${lvl === 1 ? ' drop-shadow(0 0 8px rgba(255,226,122,0.3))' : lvl === 2 ? ' drop-shadow(0 0 10px rgba(255,214,90,0.6)) drop-shadow(0 0 22px rgba(255,214,90,0.3))' : ''}">${esc(c.name).replace(' ', '<br>')}</div>
     <div style="position: absolute; left: 22px; right: 22px; bottom: 22px; display: flex; justify-content: space-between; align-items: center">
       <img src="${LOGO}" alt="UoS Darts" style="width: 20px">
-      <span class="tc-cond" style="font-weight: 700; font-size: 11px; letter-spacing: 3px; color: #f8e7b0">${lvl ? PRESTIGE_NAME[lvl].toUpperCase() : esc(serialText(c))}</span>
+      <span class="tc-cond" style="font-weight: 700; font-size: 11px; letter-spacing: 3px; color: ${lvl === 2 ? '#ffe27a' : '#f8e7b0'}">${lvl ? PRESTIGE_NAME[lvl].toUpperCase() : esc(serialText(c))}</span>
     </div>
   </div>`;
 }
@@ -589,31 +605,76 @@ function fullArtFace(c) {
 // A screen print: the photo in two inks over a dartboard's rings, with the
 // name stacked large behind.
 function altArtFace(c) {
-  const i = c.info || {};
   const lvl = lvlOf(c);
-  // Prestige I swaps the inks, yellow on black. Prestige II prints black on
-  // gold foil.
-  const [ink, paper] = lvl === 1 ? ['#f5c400', '#141414'] : lvl === 2 ? ['#141414', '#d9a83a'] : (i.inks || ['#141414', '#f5c400']);
-  const foil = 'linear-gradient(100deg, #8a6206, #ffe27a, #c08a10, #fff6cf, #b07c08, #ffd75a, #8a6206)';
+  if (lvl === 1) return altArtSplit(c);
+  if (lvl === 2) return altArtEngraved(c);
+  const i = c.info || {};
+  const [ink, paper] = i.inks || ['#141414', '#f5c400'];
   const word = String(c.name).split(' ').pop().toUpperCase();
   const dots = (size, from, to) => `<div aria-hidden="true" style="position: absolute; inset: 0; background: radial-gradient(${ink} 30%, rgba(0,0,0,0) 32%) 0 0 / ${size}px ${size}px; -webkit-mask-image: linear-gradient(${from}, rgba(0,0,0,0) 0%, #000 ${to}%); mask-image: linear-gradient(${from}, rgba(0,0,0,0) 0%, #000 ${to}%); pointer-events: none"></div>`;
-  return `<div class="tc-face${lvl === 2 ? ' tc-foil-move' : ''}" style="background: ${lvl === 2 ? foil : paper}; ${lvl === 2 ? 'background-size: 300% 100%;' : ''}">
+  return `<div class="tc-face" style="background: ${paper}">
     <div style="position: absolute; left: 0; right: 0; top: 0; height: 330px; -webkit-mask-image: linear-gradient(180deg, #000 72%, rgba(0,0,0,0)); mask-image: linear-gradient(180deg, #000 72%, rgba(0,0,0,0))">
       <div style="position: absolute; inset: 0; isolation: isolate">
         ${photo(c, 'alt-art', { style: `object-position: ${i.pos || '50% 30%'}; filter: grayscale(1) contrast(1.6) brightness(1.05)` })}
-        ${lvl === 1 ? layer(ink).replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: multiply')
-          : layer(ink).replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: lighten') + layer(lvl === 2 ? foil : paper).replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: darken')}
+        ${layer(ink).replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: lighten')}
+        ${layer(paper).replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: darken')}
       </div>
     </div>
     ${dots(8, '180deg', 100).replace('inset: 0', 'left: 0; right: 0; top: 200px; height: 120px; opacity: 0.55')}
     <div class="tc-cond" aria-hidden="true" style="position: absolute; left: -6px; right: -6px; top: 14px; text-align: center; font-weight: 900; font-size: ${word.length > 6 ? 84 : word.length > 5 ? 100 : 118}px; line-height: 0.82; color: transparent; -webkit-text-stroke: 2px ${paper}; opacity: 0.6; word-break: break-all">${esc(word)}</div>
-    ${lvl === 1 ? glint('rgba(245,196,0,0.18)') + ring(`linear-gradient(100deg, #f5c400, #fff1a8, #c99a00, #f5c400)`, 4)
-      : lvl === 2 ? glint('rgba(255,255,255,0.4)') + glint('rgba(255,255,255,0.22)', 40, 0.45) + spark(30, 40, 12, 0) + spark(250, 200, 12, 1.1) + spark(232, 330, 10, 2) + ring('linear-gradient(100deg, #000000, #3a3a3a, #000000)', 6) : ''}
     <div class="tc-cond" style="position: absolute; left: 18px; right: 18px; top: 326px; font-weight: 900; font-size: 38px; line-height: 0.9; text-transform: uppercase; color: ${ink}">${esc(c.name)}</div>
     <div style="position: absolute; left: 18px; right: 18px; bottom: 16px; display: flex; justify-content: space-between; align-items: center; border-top: 2px solid ${ink}; padding-top: 6px">
-      <span class="tc-cond" style="font-weight: 800; font-size: 12px; letter-spacing: 4px; color: ${ink}">ALTERNATE ART${chevInline(lvl, ink)}</span>
-      <span class="tc-cond" style="font-weight: 700; font-size: 11px; letter-spacing: 2px; color: ${ink}; text-align: right; line-height: 1.25">${lvl ? `${PRESTIGE_NAME[lvl].toUpperCase()}<br>` : ''}${seasonText(c)}</span>
+      <span class="tc-cond" style="font-weight: 800; font-size: 12px; letter-spacing: 4px; color: ${ink}">ALTERNATE ART</span>
+      <span class="tc-cond" style="font-weight: 700; font-size: 11px; letter-spacing: 2px; color: ${ink}">${seasonText(c)}</span>
     </div>
+  </div>`;
+}
+
+// Alternate Art, Prestige I: the photo in clean black and white under a club
+// yellow slash, with the name cut into the yellow.
+function altArtSplit(c) {
+  const i = c.info || {};
+  const word = String(c.name).split(' ').pop().toUpperCase();
+  return `<div class="tc-face" style="background: #141414">
+    ${layer('linear-gradient(135deg, #f5c400 0%, #f5c400 34%, rgba(0,0,0,0) 34%)')}
+    ${kitStripes(0.12)}
+    <div style="position: absolute; left: 14px; right: 14px; top: 14px; height: 300px; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 3px #141414, 0 0 0 5px #f5c400">
+      ${photo(c, 'alt-art', { style: `object-position: ${i.pos || '50% 30%'}; filter: grayscale(1) contrast(1.18) brightness(1.04)` })}
+      ${layer('linear-gradient(180deg, rgba(20,20,20,0) 55%, rgba(20,20,20,0.75) 100%)')}
+      <div class="tc-cond" aria-hidden="true" style="position: absolute; left: 8px; right: 8px; top: 6px; font-weight: 900; font-size: ${word.length > 6 ? 70 : 86}px; line-height: 0.85; color: transparent; -webkit-text-stroke: 2px #f5c400; opacity: 0.85; white-space: nowrap; overflow: hidden">${esc(word)}</div>
+    </div>
+    ${glint('rgba(255,241,168,0.25)')}
+    <div style="position: absolute; left: -20px; right: -20px; top: 300px; height: 58px; transform: rotate(-5deg); background: #f5c400; box-shadow: 0 6px 14px rgba(0,0,0,0.55); display: flex; align-items: center; padding-left: 38px">
+      <span class="tc-cond" style="font-weight: 900; font-size: 36px; line-height: 1; text-transform: uppercase; color: #141414; white-space: nowrap">${esc(c.name)}</span>
+    </div>
+    <div style="position: absolute; left: 18px; right: 18px; bottom: 14px; display: flex; justify-content: space-between; align-items: center">
+      <span class="tc-cond" style="font-weight: 800; font-size: 12px; letter-spacing: 4px; color: #f5c400">ALTERNATE ART${chevInline(1, '#f5c400')}</span>
+      <span class="tc-cond" style="font-weight: 700; font-size: 11px; letter-spacing: 2px; color: #f5c400; text-align: right; line-height: 1.25">PRESTIGE I<br>${seasonText(c)}</span>
+    </div>
+    ${ring('linear-gradient(100deg, #f5c400, #fff1a8, #c99a00, #f5c400)', 4)}
+  </div>`;
+}
+
+// Alternate Art, Prestige II: an engraving in gold on black, with rays behind
+// the player and the name in gold.
+function altArtEngraved(c) {
+  const i = c.info || {};
+  return `<div class="tc-face" style="background: radial-gradient(ellipse at 50% 35%, #2a2008 0%, #0c0a05 60%, #050403 100%)">
+    ${rays('rgba(255,214,90,0.14)', 50, 38, 75)}
+    <div style="position: absolute; left: 0; right: 0; top: 0; height: 330px; -webkit-mask-image: linear-gradient(180deg, #000 70%, rgba(0,0,0,0)); mask-image: linear-gradient(180deg, #000 70%, rgba(0,0,0,0))">
+      ${photo(c, 'alt-art', { style: `object-position: ${i.pos || '50% 30%'}; filter: grayscale(1) contrast(1.25) sepia(1) saturate(2.2) hue-rotate(-8deg) brightness(1.08)` })}
+      ${layer('repeating-linear-gradient(0deg, rgba(10,8,3,0.38) 0px, rgba(10,8,3,0.38) 1px, rgba(0,0,0,0) 1px, rgba(0,0,0,0) 3px)')}
+      ${layer('radial-gradient(ellipse at 50% 40%, rgba(0,0,0,0) 45%, rgba(5,4,3,0.7) 100%)')}
+    </div>
+    ${glint('rgba(255,246,207,0.3)') + glint('rgba(255,246,207,0.18)', 40, 0.45)}
+    ${spark(28, 48, 13, 0) + spark(252, 150, 12, 1.1) + spark(236, 300, 10, 2) + spark(40, 250, 9, 1.6)}
+    <div style="position: absolute; left: 30px; right: 30px; top: 322px; height: 1px; background: linear-gradient(90deg, rgba(255,214,90,0), #e9cf86, rgba(255,214,90,0))"></div>
+    <div class="tc-gold tc-cond" style="position: absolute; left: 14px; right: 14px; top: 332px; text-align: center; font-weight: 900; font-size: 38px; line-height: 0.95; text-transform: uppercase; white-space: nowrap; filter: drop-shadow(0 0 10px rgba(255,214,90,0.45))">${esc(c.name)}</div>
+    <div style="position: absolute; left: 22px; right: 22px; bottom: 18px; display: flex; justify-content: space-between; align-items: center">
+      <span class="tc-cond" style="font-weight: 800; font-size: 11px; letter-spacing: 4px; color: #e9cf86">ALTERNATE ART${chevInline(2, '#ffe27a')}</span>
+      <span class="tc-cond" style="font-weight: 700; font-size: 10px; letter-spacing: 2px; color: #e9cf86; text-align: right; line-height: 1.25">PRESTIGE II<br>${seasonText(c)}</span>
+    </div>
+    ${ring(GOLD_RING, 7)}
   </div>`;
 }
 
