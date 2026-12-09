@@ -423,9 +423,9 @@ function specialFace(c) {
 
 // The Vendor: a banknote. Mint paper with grain and green guilloche, the
 // player engraved in an oval inside a rosette, denominations in the corners,
-// a serial number, a pound sign watermark, and holographic security features
-// (a foil strip, a foil patch and an iridescent rosette) that shift as the
-// card moves.
+// a serial number, a pound sign watermark, and two quiet security features
+// that shift as the card moves: a thin windowed metal thread and a faint
+// sheen on the portrait frame.
 function vendorFace(c) {
   const i = c.info || {};
   const ink = '#0f4a30', deep = '#0a2e1e', mint = '#e3f0df';
@@ -453,7 +453,7 @@ function vendorFace(c) {
       </div>
       <div aria-hidden="true" style="position: absolute; left: 50%; top: 58px; width: 232px; height: 238px; margin-left: -116px; border-radius: 50%; background: repeating-conic-gradient(from 0deg, rgba(15,74,48,0.16) 0deg 2deg, rgba(15,74,48,0) 2deg 5deg); -webkit-mask-image: radial-gradient(closest-side, rgba(0,0,0,0) 72%, #000 74%, #000 100%); mask-image: radial-gradient(closest-side, rgba(0,0,0,0) 72%, #000 74%, #000 100%)"></div>
       <div style="position: absolute; left: 50%; top: 70px; width: 176px; height: 214px; margin-left: -88px; border-radius: 50%; padding: 5px; background: repeating-conic-gradient(${ink} 0deg 3deg, #3f9a6a 3deg 6deg); box-shadow: 0 0 0 3px ${mint}, 0 0 0 4px rgba(15,74,48,0.5)">
-        <div class="tc-holo-move" aria-hidden="true" style="position: absolute; inset: 0; border-radius: 50%; background: ${iridescent}; background-size: 200% 100%; mix-blend-mode: color-dodge; opacity: 0.55; pointer-events: none"></div>
+        <div class="tc-holo-move" aria-hidden="true" style="position: absolute; inset: 0; border-radius: 50%; background: ${iridescent}; background-size: 200% 100%; mix-blend-mode: color-dodge; opacity: 0.22; pointer-events: none"></div>
         <div style="position: relative; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; isolation: isolate; background: ${mint}">
           ${photo(c, 'special', { key: i.design || '', style: `object-position: ${i.pos || '50% 30%'}; filter: grayscale(1) contrast(1.25) brightness(1.08)` })}
           ${layer(deep).replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: lighten')}
@@ -461,15 +461,8 @@ function vendorFace(c) {
           ${layer('repeating-linear-gradient(0deg, rgba(10,46,30,0.22) 0px, rgba(10,46,30,0.22) 1px, rgba(0,0,0,0) 1px, rgba(0,0,0,0) 3px)')}
         </div>
       </div>
-      <div aria-hidden="true" style="position: absolute; left: 252px; top: 70px; width: 14px; height: 214px; border-radius: 2px; overflow: hidden; box-shadow: 0 0 0 1px rgba(15,74,48,0.35)">
-        <div class="tc-holo-move" style="position: absolute; inset: 0; background: linear-gradient(180deg, #c7d3cf, #ffffff, #a9c9bf, #f2fff8, #b9c8c3) 0 0 / 100% 100%, ${iridescent}; background-blend-mode: multiply; background-size: 100% 100%, 100% 300%"></div>
-        <div style="position: absolute; inset: 0; background: repeating-linear-gradient(180deg, rgba(15,74,48,0) 0px, rgba(15,74,48,0) 14px, rgba(15,74,48,0.55) 14px, rgba(15,74,48,0.55) 16px)"></div>
-        <div class="tc-cond" style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(90deg); font-weight: 800; font-size: 8px; letter-spacing: 3px; color: rgba(10,46,30,0.6); white-space: nowrap">UoS · £ · 1/1 · UoS</div>
-      </div>
-      <div aria-hidden="true" style="position: absolute; left: 20px; top: 210px; width: 34px; height: 46px; border-radius: 17px; overflow: hidden; box-shadow: 0 0 0 1px rgba(15,74,48,0.4), 0 1px 2px rgba(0,0,0,0.2)">
-        <div class="tc-holo-move" style="position: absolute; inset: 0; background: ${iridescent}; background-size: 250% 250%"></div>
-        <div style="position: absolute; inset: 0; background: repeating-radial-gradient(circle at 50% 50%, rgba(255,255,255,0) 0px, rgba(255,255,255,0) 3px, rgba(255,255,255,0.45) 3px, rgba(255,255,255,0.45) 4px)"></div>
-        <div style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: 24px; line-height: 1; color: rgba(10,46,30,0.55)">£</div>
+      <div aria-hidden="true" style="position: absolute; left: 254px; top: 0; bottom: 0; width: 4px; overflow: hidden; -webkit-mask-image: repeating-linear-gradient(180deg, #000 0px, #000 22px, rgba(0,0,0,0.25) 22px, rgba(0,0,0,0.25) 30px); mask-image: repeating-linear-gradient(180deg, #000 0px, #000 22px, rgba(0,0,0,0.25) 22px, rgba(0,0,0,0.25) 30px); opacity: 0.75">
+        <div class="tc-holo-move" style="position: absolute; inset: 0; background: linear-gradient(180deg, #9fb5ad, #eef7f2, #8faaa0, #ffffff, #9fb5ad, #d9b8ff, #8fd8ff, #b8f5d0, #9fb5ad); background-size: 100% 300%"></div>
       </div>
       <div style="position: absolute; left: 14px; right: 14px; top: 296px; text-align: center">
         <div class="tc-cond" style="font-weight: 800; font-size: 24px; letter-spacing: 3px; text-transform: uppercase; color: ${deep}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 0 rgba(255,255,255,0.5)">${esc(c.name)}</div>
