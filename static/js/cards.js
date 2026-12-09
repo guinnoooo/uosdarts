@@ -445,7 +445,7 @@ function vendorFace(c) {
       <div aria-hidden="true" style="position: absolute; right: -14px; top: 150px; font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: 220px; line-height: 1; color: rgba(15,74,48,0.07)">£</div>
       <div aria-hidden="true" style="position: absolute; inset: 6px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(15,74,48,0.6), inset 0 0 0 3px ${mint}, inset 0 0 0 4px rgba(15,74,48,0.35)"></div>
       <div aria-hidden="true" style="position: absolute; left: 254px; top: 0; bottom: 0; width: 4px; overflow: hidden; -webkit-mask-image: repeating-linear-gradient(180deg, #000 0px, #000 22px, rgba(0,0,0,0.25) 22px, rgba(0,0,0,0.25) 30px); mask-image: repeating-linear-gradient(180deg, #000 0px, #000 22px, rgba(0,0,0,0.25) 22px, rgba(0,0,0,0.25) 30px); opacity: 0.75">
-        <div class="tc-holo-move" style="position: absolute; inset: 0; background: linear-gradient(180deg, #9fb5ad, #eef7f2, #8faaa0, #ffffff, #9fb5ad, #d9b8ff, #8fd8ff, #b8f5d0, #9fb5ad); background-size: 100% 300%"></div>
+        <div class="tc-thread" style="position: absolute; left: 0; right: 0; top: -80px; bottom: -80px; background: linear-gradient(180deg, #9fb5ad, #eef7f2, #8faaa0, #ffffff, #9fb5ad, #d9b8ff, #8fd8ff, #b8f5d0, #9fb5ad); background-size: 100% 240px"></div>
       </div>
       <div aria-hidden="true" class="tc-cond" style="position: absolute; left: 12px; right: 12px; top: 63px; font-size: 4px; letter-spacing: 1px; line-height: 1; color: rgba(15,74,48,0.65); white-space: nowrap; overflow: hidden">${micro}</div>
       ${denom('left: 12px; top: 12px', 46)}

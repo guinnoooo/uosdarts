@@ -44,11 +44,19 @@
 .tc-gold { background: linear-gradient(100deg, #9c7a2e 0%, #f8e7b0 30%, #b8892c 50%, #fff3d0 65%, #a07c2c 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .tc-foil { background: linear-gradient(100deg, #ffb3ec, #b8fdff, #fff9b8, #c4ffd0, #d9c4ff, #ffb3ec); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
 .tc-holo-move { animation: tc-drift 7s ease-in-out infinite alternate; }
+/* Pictures on cards and packs can't be dragged off. */
+.tc-scope img, .tc-viewer img { -webkit-user-drag: none; user-select: none; }
+/* The Vendor's security thread: drifts slowly on its own, and when you tilt
+   a card in the viewer (--tilt) it slides and changes colour like a real
+   banknote thread. */
+@keyframes tc-thread { 0% { background-position: 0 0; } 100% { background-position: 0 240px; } }
+.tc-thread { animation: tc-thread 12s linear infinite; transform: translateY(calc(var(--tilt, 0) * 1.6px)); filter: hue-rotate(calc(var(--tilt, 0) * 7deg)) brightness(calc(1 + var(--tilt, 0) * 0.004)); transition: transform .5s cubic-bezier(.2, .8, .2, 1), filter .5s cubic-bezier(.2, .8, .2, 1); }
+.tc-viewer-card.dragging .tc-thread { transition: none; }
 .tc-foil-move { animation: tc-drift3 9s ease-in-out infinite alternate; }
 .tc-glint { animation: tc-sweep 3.2s ease-in-out infinite alternate; will-change: transform; }
 /* Cards shown many at once (collection, market) sit still, so a phone isn't
    repainting dozens of moving foils while you scroll. */
-.tc-still .tc-glint, .tc-still .tc-holo-move, .tc-still .tc-twinkle, .tc-still .tc-sheen, .tc-still .tc-aura, .tc-still .tc-seal-spin, .tc-still .tc-foil-move { animation: none !important; }
+.tc-still .tc-glint, .tc-still .tc-holo-move, .tc-still .tc-twinkle, .tc-still .tc-sheen, .tc-still .tc-aura, .tc-still .tc-seal-spin, .tc-still .tc-foil-move, .tc-still .tc-thread { animation: none !important; }
 .tc-aura { animation: tc-pulse 3.5s ease-in-out infinite; }
 .tc-seal-spin { animation: tc-hue 6s linear infinite; }
 .tc-emboss { text-shadow: 0 1px 0 rgba(255, 255, 255, .18), 0 -1px 0 rgba(0, 0, 0, .6), 0 2px 4px rgba(0, 0, 0, .5); }
@@ -239,7 +247,7 @@ html.tc-opening, html.tc-opening body, .tc-open, .tc-open button { touch-action:
 .tc-close { position: absolute; right: 14px; top: 12px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .tc-bob, .tc-holo-move, .tc-foil-move, .tc-glint, .tc-aura, .tc-seal-spin, .tc-sheen, .tc-halo, .tc-tearhint, .tc-twinkle { animation: none; }
+  .tc-bob, .tc-holo-move, .tc-foil-move, .tc-thread, .tc-glint, .tc-aura, .tc-seal-spin, .tc-sheen, .tc-halo, .tc-tearhint, .tc-twinkle { animation: none; }
 }
 
 /* drop rates */
