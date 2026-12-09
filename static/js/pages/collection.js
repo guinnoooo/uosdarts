@@ -4,6 +4,7 @@
 
 import { sb, esc, toast, toUsername, showLoadError } from '../db.js';
 import { loadCardImages } from '../card-images.js';
+import { navHTML, wireNav } from '../cards-nav.js';
 import { KINDS, KIND_LABEL, CHASE, loadStats, cardHTML, cardFace, rank, prestigeName } from '../cards.js';
 
 const app = document.getElementById('app');
@@ -58,13 +59,14 @@ function draw() {
   const s = phone ? Math.min(0.36, (Math.min(window.innerWidth, 640) - 64) / 3 / 300) : 0.46;
 
   app.innerHTML = `<div class="tc-page tc-scope">
+    ${navHTML('collection', { isSuper })}
     ${isSuper ? `<div class="tc-banner tc-superbar"><span><b>Super admin</b></span>
       <label>Collection of <select data-who>
         <option value="">Me</option>
         ${S.people.map(p => `<option value="${esc(p.user_id)}"${p.user_id === S.who ? ' selected' : ''}>${esc(p.display_name || 'Unnamed')} (${p.cards})</option>`).join('')}
       </select></label>
       <label class="tc-check"><input type="checkbox" data-all${S.all ? ' checked' : ''}> Show every card face</label></div>` : ''}
-    <div class="tc-head"><h1>${S.who ? `${esc(S.whoName)}'s collection` : 'My collection'}</h1><a class="tc-btn gold small" href="/cards/">Packs and market</a></div>
+    <h1 class="cn-title">${S.who ? `${esc(S.whoName)}'s collection` : 'My collection'}</h1>
     <div style="color: #c9c3b6">${owned.length} of ${S.cards.length} cards (${pct}%) · ${pulled} in all</div>
     <div class="tc-progress" aria-hidden="true"><div style="width: ${pct}%"></div></div>
     <div class="tc-own" role="group" aria-label="Which cards to show">
@@ -80,8 +82,9 @@ function draw() {
       ${order.map(k => `<button class="tc-filter${S.filter === k ? ' on' : ''}" data-filter="${k}">${k === 'all' ? 'All' : esc(KIND_LABEL[k])}<span>${count(k)}</span></button>`).join('')}
     </div>
     ${shown.length ? `<div class="tc-grid tc-still${phone ? ' compact' : ''}">${shown.map(c => slot(c, s)).join('')}</div>`
-      : `<p class="muted">${S.owned ? (S.who ? 'None of these yet.' : 'You have none of these yet. Open a pack on the <a href="/cards/">cards page</a>, or buy one on the market.') : 'No cards here yet.'}</p>`}
+      : `<p class="muted">${S.owned ? (S.who ? 'None of these yet.' : 'You have none of these yet. <a href="/cards/packs/">Open a pack</a>, or buy one on the <a href="/cards/market/">market</a>.') : 'No cards here yet.'}</p>`}
   </div>`;
+  wireNav(app);
 
   app.querySelectorAll('[data-filter]').forEach(b => b.addEventListener('click', () => { S.filter = b.dataset.filter; draw(); }));
   app.querySelector('[data-sort]').addEventListener('change', e => { S.sort = e.target.value; draw(); });
@@ -242,7 +245,7 @@ async function sellBox(c, box, lvl = null, sold = () => {}) {
   const pick = copies.find(x => !x.listing);
   const free = copies.filter(x => !x.listing);
   const each = qsValue(c.kind, lvl || 0);
-  box.innerHTML = `${copies.filter(x => x.listing).map(x => `<p class="small">${x.serial ? `#${x.serial} ` : ''}On the market${x.listing.bid ? `, top bid ${x.listing.bid.toLocaleString('en-GB')}` : ''}. <a href="/cards/?tab=market">See it</a></p>`).join('')}
+  box.innerHTML = `${copies.filter(x => x.listing).map(x => `<p class="small">${x.serial ? `#${x.serial} ` : ''}On the market${x.listing.bid ? `, top bid ${x.listing.bid.toLocaleString('en-GB')}` : ''}. <a href="/cards/market/">See it</a></p>`).join('')}
     ${pick ? `<form class="tc-sellform" data-sellform>
       <label>Starting bid <input type="number" min="10" step="1" value="100" name="start" required></label>
       <label>Buy now <input type="number" min="11" step="1" placeholder="optional" name="buy"></label>

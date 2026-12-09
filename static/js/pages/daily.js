@@ -5,6 +5,7 @@
 import { sb, esc, toast, showLoadError } from '../db.js';
 import { loadCardImages, cardImage } from '../card-images.js';
 import { initials } from '../cards.js';
+import { navHTML, wireNav, setNavTokens } from '../cards-nav.js';
 
 const app = document.getElementById('app');
 const tokens = n => Number(n).toLocaleString('en-GB');
@@ -26,7 +27,8 @@ async function load() {
 async function refresh() {
   const { data, error } = await sb.rpc('card_daily');
   if (error) {
-    app.innerHTML = `<div class="tc-page dg"><div class="tc-head"><h1>Daily games</h1><a class="tc-btn small" href="/cards/">Back to cards</a></div><p class="muted">${esc(error.message)}. Check back soon.</p></div>`;
+    app.innerHTML = `<div class="tc-page dg">${navHTML('daily')}<h1 class="cn-title">Daily games</h1><p class="muted">${esc(error.message)}. Check back soon.</p></div>`;
+    wireNav(app);
     return;
   }
   D = data;
@@ -41,18 +43,19 @@ function clock(ms) {
 
 function setBalance(n) {
   D.tokens = n;
-  const b = app.querySelector('[data-balance]');
-  if (b) b.textContent = tokens(n);
+  setNavTokens(app, n);
 }
 
 function draw() {
   app.innerHTML = `<div class="tc-page dg">
-    <div class="tc-head"><h1>Daily games</h1><a class="tc-btn small" href="/cards/">Back to cards</a></div>
-    <p class="tc-balance">You have <b data-balance>${tokens(D.tokens)}</b> tokens · <span class="muted">New games in <span data-reset></span></span></p>
+    ${navHTML('daily')}
+    <h1 class="cn-title">Daily games</h1>
+    <p class="tc-balance muted">New games in <span data-reset></span></p>
     <section class="dg-card" data-login></section>
     <section class="dg-card" data-wheel></section>
     <section class="dg-card" data-hl></section>
   </div>`;
+  wireNav(app);
   drawLogin();
   drawWheel();
   drawHL();
@@ -151,7 +154,7 @@ function wheelSVG(slices) {
 
 // The angle that leaves a point in slice i (frac of the way across) under the
 // pointer at the top.
-const restAngle = (slices, i, frac = 0.5) => { const sp = spans(slices)[i]; return -(sp.from + sp.size * frac); };
+const restAngle = (slices, i, frac = 0.5) => { const sp = spans(slices)[i]; return sp ? -(sp.from + sp.size * frac) : 0; };
 
 const prizeText = r => (r.pack ? `a free ${PACK_NAME[r.pack] || 'pack'}` : `${tokens(r.tokens)} tokens`);
 
@@ -172,7 +175,7 @@ function drawWheel() {
     const again = D.replay ? '<button class="tc-btn small" data-spin>Spin again (testing)</button>' : '';
     if (!won) { foot.innerHTML = '<button class="tc-btn gold" data-spin>Spin</button>'; }
     else {
-      foot.innerHTML = `<p class="dg-note${won.fresh ? ' dg-win' : ''}">${won.fresh ? 'You won' : 'Today you won'} <b>${prizeText(won)}</b>${won.pack ? '. <a href="/cards/">Open it on the cards page</a>' : ''}.${D.replay ? '' : ' Spin again tomorrow.'}</p>${again}`;
+      foot.innerHTML = `<p class="dg-note${won.fresh ? ' dg-win' : ''}">${won.fresh ? 'You won' : 'Today you won'} <b>${prizeText(won)}</b>${won.pack ? '. <a href="/cards/packs/">Open it now</a>' : ''}.${D.replay ? '' : ' Spin again tomorrow.'}</p>${again}`;
     }
     foot.querySelector('[data-spin]')?.addEventListener('click', go);
   };
