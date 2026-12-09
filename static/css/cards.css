@@ -163,6 +163,9 @@
 /* The page under a pack opening is covered, so it isn't drawn at all: its
    moving foils would otherwise be repainted every frame of the tear. */
 body.tc-opening > :not(.tc-open):not(#toast) { visibility: hidden; }
+/* No double-tap zoom while a pack is open, as when scoring. touch-action
+   only takes effect where every ancestor allows it, so it goes on the root. */
+html.tc-opening, html.tc-opening body, .tc-open, .tc-open button { touch-action: manipulation; }
 .tc-open { position: fixed; inset: 0; z-index: 1000; background: radial-gradient(ellipse 65% 55% at 50% 45%, #232a35 0%, #0d0f13 75%); overflow: hidden auto; display: flex; flex-direction: column; align-items: center; }
 .tc-open-top { width: 100%; max-width: 1180px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px 0; box-sizing: border-box; }
 .tc-open-top p { margin: 0; color: #c9c3b6; font-size: 15px; min-height: 1.3em; }
