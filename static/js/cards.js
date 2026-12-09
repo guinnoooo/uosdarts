@@ -448,7 +448,7 @@ function locationFace(c) {
     ${url ? `<img class="tc-photo" src="${esc(url)}" alt="${esc(c.name)}" style="position: absolute; inset: 0; filter: ${lvl === 1 ? 'sepia(0.45) saturate(1.1) contrast(1.05)' : lvl === 2 ? 'sepia(0.3) saturate(1.2) contrast(1.1) brightness(0.9)' : 'saturate(0.85) contrast(1.05)'}">` : streetMap(c.player_slug)}
     ${url ? '' : `<div aria-hidden="true" style="position: absolute; left: 268px; top: 72px; filter: drop-shadow(0 6px 6px rgba(0,0,0,0.5))"><svg width="34" height="44" viewBox="0 0 14 18"><path d="M7 0C3.1 0 0 3.1 0 7c0 5.2 7 11 7 11s7-5.8 7-11c0-3.9-3.1-7-7-7z" fill="#e9cf86"/><circle cx="7" cy="7" r="2.6" fill="#12322a"/></svg></div>`}
     <div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(6,18,14,0.55) 0%, rgba(6,18,14,0) 26%, rgba(6,18,14,0) 44%, rgba(6,18,14,0.95) 100%)"></div>
-    <div aria-hidden="true" style="position: absolute; inset: 10px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(233,207,134,0.55)"></div>
+    ${lvl ? '' : '<div aria-hidden="true" style="position: absolute; inset: 10px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(233,207,134,0.55)"></div>'}
     ${lvl === 1 ? hatch('rgba(233,207,134,0.06)') + glint('rgba(255,236,190,0.3)') + ring('linear-gradient(100deg, #5a3c12, #e0b36a, #8a6022, #f6dcaa, #6e4a18, #d2a258, #5a3c12)', 5, 14)
       : lvl === 2 ? glint('rgba(255,246,207,0.32)') + glint('rgba(255,246,207,0.2)', 40, 0.45) + spark(380, 70, 12, 0) + spark(300, 150, 10, 1.2) + spark(40, 130, 9, 2) + ring(GOLD_RING, 7, 14) : ''}
     <div class="tc-cond" style="position: absolute; left: 26px; top: 22px; display: flex; align-items: center; gap: 7px; font-weight: 600; font-size: 12px; letter-spacing: 6px; color: #e9cf86">${pin}LOCATION${chevInline(lvl, lvl === 2 ? '#ffe27a' : '#e9cf86')}</div>
@@ -580,14 +580,15 @@ function fullArtFace(c) {
   const i = c.info || {};
   const lvl = lvlOf(c);
   // Prestige I: a stronger holo sweep, a second shine and a glow on the name.
-  // Prestige II: a gold edge, a gold flare from the top and a glowing name.
+  // Prestige II: a gold flare from the top, sparkles and a glowing name.
+  // Neither level has a border.
   return `<div class="tc-face" style="background: #0b0b0e">
     ${photo(c, 'full-art', { style: `object-position: ${i.pos || '50% 30%'}; filter: contrast(1.08) saturate(1.05)` })}
     ${moving(`linear-gradient(115deg, rgba(255,111,216,0) 30%, rgba(255,111,216,${lvl ? 0.34 : 0.22}) 40%, rgba(122,252,255,${lvl ? 0.34 : 0.22}) 48%, rgba(255,245,122,${lvl ? 0.3 : 0.2}) 56%, rgba(255,111,216,0) 66%)`, 'mix-blend-mode: color-dodge')}
     ${lvl === 2 ? layer('radial-gradient(ellipse 90% 45% at 50% -5%, rgba(255,214,90,0.35) 0%, rgba(255,214,90,0) 70%)').replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: screen') : ''}
     ${layer('linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0) 18%, rgba(0,0,0,0) 62%, rgba(0,0,0,0.9) 100%)')}
     ${lvl === 1 ? glint('rgba(255,255,255,0.3)') + glint('rgba(165,253,255,0.18)', 40, 0.45)
-      : lvl === 2 ? glint('rgba(255,246,207,0.32)') + glint('rgba(255,246,207,0.2)', 40, 0.45) + spark(240, 70, 13, 0) + spark(30, 210, 10, 1) + spark(250, 260, 14, 1.8) + spark(120, 40, 9, 2.4) + ring(GOLD_RING, 7)
+      : lvl === 2 ? glint('rgba(255,246,207,0.32)') + glint('rgba(255,246,207,0.2)', 40, 0.45) + spark(240, 70, 13, 0) + spark(30, 210, 10, 1) + spark(250, 260, 14, 1.8) + spark(120, 40, 9, 2.4)
       : ''}
     <div class="tc-cond" style="position: absolute; left: 22px; top: 20px; font-weight: 700; font-size: 11px; letter-spacing: 5px; color: #f8e7b0">FULL ART${chevInline(lvl, lvl === 2 ? '#ffe27a' : '#f8e7b0')}</div>
     <div class="tc-cond" style="position: absolute; right: 22px; top: 20px; font-weight: 700; font-size: 10px; letter-spacing: 2px; color: rgba(255,255,255,0.8)">${seasonText(c)}</div>
@@ -601,10 +602,8 @@ function fullArtFace(c) {
 
 // A screen print: the photo in two inks over a dartboard's rings, with the
 // name stacked large behind.
+// Alternate Art is limited to 100 of each and can't be prestiged.
 function altArtFace(c) {
-  const lvl = lvlOf(c);
-  if (lvl === 1) return altArtRiso(c);
-  if (lvl === 2) return altArtSunset(c);
   const i = c.info || {};
   const [ink, paper] = i.inks || ['#141414', '#f5c400'];
   const word = String(c.name).split(' ').pop().toUpperCase();
@@ -622,61 +621,11 @@ function altArtFace(c) {
     <div class="tc-cond" style="position: absolute; left: 18px; right: 18px; top: 326px; font-weight: 900; font-size: 38px; line-height: 0.9; text-transform: uppercase; color: ${ink}">${esc(c.name)}</div>
     <div style="position: absolute; left: 18px; right: 18px; bottom: 16px; display: flex; justify-content: space-between; align-items: center; border-top: 2px solid ${ink}; padding-top: 6px">
       <span class="tc-cond" style="font-weight: 800; font-size: 12px; letter-spacing: 4px; color: ${ink}">ALTERNATE ART</span>
-      <span class="tc-cond" style="font-weight: 700; font-size: 11px; letter-spacing: 2px; color: ${ink}">${seasonText(c)}</span>
+      <span class="tc-cond" style="font-weight: 700; font-size: 11px; letter-spacing: 2px; color: ${ink}">${seasonText(c)}${serialText(c) ? ` · ${esc(serialText(c))}` : ''}</span>
     </div>
   </div>`;
 }
 
-// Alternate Art, Prestige I: a risograph print. Pink and blue inks laid a
-// few pixels out of line on cream paper, the name printed the same way.
-function altArtRiso(c) {
-  const i = c.info || {};
-  const paper = '#f4ede0', pink = '#ff4f8b', blue = '#1d4fd8';
-  const ink = (col, f, dx, dy) => `<div style="position: absolute; inset: 0; transform: translate(${dx}px, ${dy}px); isolation: isolate; mix-blend-mode: multiply">
-      ${photo(c, 'alt-art', { style: `object-position: ${i.pos || '50% 30%'}; filter: grayscale(1) ${f}` })}
-      ${layer(col).replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: lighten')}
-      ${layer(paper).replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: darken')}
-    </div>`;
-  const size = String(c.name).length > 13 ? 30 : 38;
-  return `<div class="tc-face" style="background: ${paper}">
-    <div style="position: absolute; left: 16px; right: 16px; top: 16px; height: 300px; overflow: hidden; isolation: isolate; border-radius: 6px">
-      ${ink(pink, 'contrast(1.2) brightness(1.25)', 0, 0)}
-      ${ink(blue, 'contrast(2.2) brightness(1.7)', 4, 3)}
-    </div>
-    ${layer('url(/images/packs/tex/grain.jpg) 0 0 / 300px 420px').replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: multiply; opacity: 0.35')}
-    <div class="tc-cond" style="position: absolute; left: 18px; right: 18px; top: 330px; font-weight: 900; font-size: ${size}px; line-height: 0.9; text-transform: uppercase; color: ${pink}; mix-blend-mode: multiply; white-space: nowrap">${esc(c.name)}</div>
-    <div class="tc-cond" aria-hidden="true" style="position: absolute; left: 21px; right: 15px; top: 333px; font-weight: 900; font-size: ${size}px; line-height: 0.9; text-transform: uppercase; color: transparent; -webkit-text-stroke: 1px ${blue}; mix-blend-mode: multiply; white-space: nowrap">${esc(c.name)}</div>
-    <div style="position: absolute; left: 18px; right: 18px; bottom: 16px; display: flex; justify-content: space-between; align-items: center; border-top: 2px solid ${blue}; padding-top: 6px">
-      <span class="tc-cond" style="font-weight: 800; font-size: 12px; letter-spacing: 4px; color: ${blue}">ALTERNATE ART${chevInline(1, pink)}</span>
-      <span class="tc-cond" style="font-weight: 700; font-size: 11px; letter-spacing: 2px; color: ${pink}; text-align: right; line-height: 1.25">PRESTIGE I<br>${seasonText(c)}</span>
-    </div>
-  </div>`;
-}
-
-// Alternate Art, Prestige II: the photo mapped onto a sunset, deep purple in
-// the shadows and orange to pink in the light, with scan lines low down, a
-// gold edge and sparkles.
-function altArtSunset(c) {
-  const i = c.info || {};
-  const deep = '#1e0b3a';
-  return `<div class="tc-face" style="background: ${deep}">
-    <div style="position: absolute; inset: 0; isolation: isolate">
-      ${photo(c, 'alt-art', { style: `object-position: ${i.pos || '50% 30%'}; filter: grayscale(1) contrast(1.25) brightness(1.4)` })}
-      ${layer(deep).replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: lighten')}
-      ${layer('linear-gradient(180deg, #ffb347 0%, #ff6a5c 45%, #d63f8c 100%)').replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: darken')}
-    </div>
-    ${layer('repeating-linear-gradient(180deg, rgba(30,11,58,0) 0px, rgba(30,11,58,0) 5px, rgba(30,11,58,0.55) 5px, rgba(30,11,58,0.55) 7px)').replace('background:', '-webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,0) 55%, #000 85%); mask-image: linear-gradient(180deg, rgba(0,0,0,0) 55%, #000 85%); background:')}
-    ${layer('linear-gradient(180deg, rgba(30,11,58,0) 58%, rgba(30,11,58,0.92) 100%)')}
-    ${glint('rgba(255,220,180,0.35)') + glint('rgba(255,180,220,0.2)', 40, 0.45)}
-    ${spark(30, 50, 13, 0) + spark(250, 120, 12, 1.1) + spark(236, 250, 10, 2) + spark(150, 30, 9, 1.6)}
-    <div class="tc-cond" style="position: absolute; left: 22px; right: 22px; bottom: 48px; font-weight: 900; font-size: 40px; line-height: 0.9; text-transform: uppercase; color: #ffd08a; text-shadow: 0 0 14px rgba(255,140,90,0.55)">${esc(c.name).replace(' ', '<br>')}</div>
-    <div style="position: absolute; left: 22px; right: 22px; bottom: 20px; display: flex; justify-content: space-between; align-items: center">
-      <span class="tc-cond" style="font-weight: 800; font-size: 11px; letter-spacing: 4px; color: #ff9a7a">ALTERNATE ART${chevInline(2, '#ffd08a')}</span>
-      <span class="tc-cond" style="font-weight: 700; font-size: 10px; letter-spacing: 2px; color: #ffd08a; text-align: right; line-height: 1.25">PRESTIGE II<br>${seasonText(c)}</span>
-    </div>
-    ${ring(GOLD_RING, 7)}
-  </div>`;
-}
 
 // The face of a card: its markup, and whether it lies on its side.
 // ctx: { stats: { slug: {avg, f9, co} }, owner: 'username' }
