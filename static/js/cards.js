@@ -421,30 +421,39 @@ function specialFace(c) {
   return oneOfOneFace(c, {});
 }
 
-// The Vendor: a banknote. Mint paper with green guilloche, the player
-// engraved in an oval, denominations in the corners, a serial number and a
-// pound sign watermark.
+// The Vendor: a banknote. Mint paper with grain and green guilloche, the
+// player engraved in an oval inside a rosette, denominations in the corners,
+// a serial number, a pound sign watermark, and holographic security features
+// (a foil strip, a foil patch and an iridescent rosette) that shift as the
+// card moves.
 function vendorFace(c) {
   const i = c.info || {};
   const ink = '#0f4a30', deep = '#0a2e1e', mint = '#e3f0df';
   const guilloche = 'repeating-radial-gradient(circle at 0% 0%, rgba(15,74,48,0) 0px, rgba(15,74,48,0) 5px, rgba(15,74,48,0.09) 5px, rgba(15,74,48,0.09) 6px), repeating-radial-gradient(circle at 100% 100%, rgba(15,74,48,0) 0px, rgba(15,74,48,0) 5px, rgba(15,74,48,0.09) 5px, rgba(15,74,48,0.09) 6px), repeating-linear-gradient(60deg, rgba(15,74,48,0) 0px, rgba(15,74,48,0) 3px, rgba(15,74,48,0.04) 3px, rgba(15,74,48,0.04) 4px)';
+  const iridescent = 'linear-gradient(115deg, #b8f5d0, #8fd8ff, #d9b8ff, #fff1a8, #b8f5d0, #8fd8ff, #d9b8ff)';
   const denom = (pos, size) => `<div aria-hidden="true" style="position: absolute; ${pos}; width: ${size}px; height: ${size}px; border-radius: 50%; background: repeating-conic-gradient(${ink} 0deg 4deg, ${mint} 4deg 8deg); padding: 3px; box-shadow: 0 1px 2px rgba(0,0,0,0.25)">
       <div style="width: 100%; height: 100%; border-radius: 50%; background: ${mint}; display: flex; align-items: center; justify-content: center">
-        <span style="font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: ${Math.round(size * 0.38)}px; color: ${ink}; line-height: 1">1/1</span>
+        <span class="tc-cond" style="display: block; font-weight: 700; font-size: ${Math.round(size * 0.36)}px; line-height: 1; letter-spacing: 0.5px; color: ${ink}; transform: translateY(1px)">1/1</span>
       </div>
     </div>`;
+  const micro = Array.from({ length: 14 }, () => 'UoS DARTS RESERVE').join(' · ');
   return `<div class="tc-face tc-foil-move" style="padding: 6px; background: linear-gradient(100deg, #0a2e1e, #2f8a5a, #0f4a30, #7fcf9c, #0f4a30, #2f8a5a, #0a2e1e); background-size: 300% 100%; box-shadow: inset 0 1px 0 rgba(255,255,255,0.4), inset 0 -2px 0 rgba(0,0,0,0.5)">
-    <div style="position: relative; width: 100%; height: 100%; border-radius: 10px; overflow: hidden; background: ${mint}">
+    <div style="position: relative; width: 100%; height: 100%; border-radius: 10px; overflow: hidden; background: radial-gradient(ellipse at 50% 45%, #eaf4e6 0%, ${mint} 55%, #d3e4cd 100%)">
       ${layer(guilloche)}
+      ${layer('url(/images/packs/tex/grain.jpg) 0 0 / 288px 408px').replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: multiply; opacity: 0.28')}
+      ${layer('repeating-linear-gradient(90deg, rgba(120,150,110,0) 0px, rgba(120,150,110,0) 37px, rgba(120,150,110,0.06) 37px, rgba(120,150,110,0.06) 38px)')}
       <div aria-hidden="true" style="position: absolute; right: -14px; top: 150px; font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: 220px; line-height: 1; color: rgba(15,74,48,0.07)">£</div>
       <div aria-hidden="true" style="position: absolute; inset: 6px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(15,74,48,0.6), inset 0 0 0 3px ${mint}, inset 0 0 0 4px rgba(15,74,48,0.35)"></div>
+      <div aria-hidden="true" class="tc-cond" style="position: absolute; left: 12px; right: 12px; top: 63px; font-size: 4px; letter-spacing: 1px; line-height: 1; color: rgba(15,74,48,0.65); white-space: nowrap; overflow: hidden">${micro}</div>
       ${denom('left: 12px; top: 12px', 46)}
       ${denom('right: 12px; bottom: 12px', 46)}
       <div style="position: absolute; left: 62px; right: 14px; top: 16px; text-align: right">
         <div class="tc-cond" style="font-weight: 700; font-size: 9px; letter-spacing: 3px; color: ${ink}">UoS DARTS RESERVE</div>
-        <div style="margin-top: 2px; font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: 30px; line-height: 1; letter-spacing: 1px; color: ${deep}">${esc(String(i.title || 'The Vendor').toUpperCase())}</div>
+        <div style="margin-top: 2px; font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: 30px; line-height: 1; letter-spacing: 1px; color: ${deep}; text-shadow: 0 1px 0 rgba(255,255,255,0.6), 0 -1px 0 rgba(10,46,30,0.25)">${esc(String(i.title || 'The Vendor').toUpperCase())}</div>
       </div>
+      <div aria-hidden="true" style="position: absolute; left: 50%; top: 58px; width: 232px; height: 238px; margin-left: -116px; border-radius: 50%; background: repeating-conic-gradient(from 0deg, rgba(15,74,48,0.16) 0deg 2deg, rgba(15,74,48,0) 2deg 5deg); -webkit-mask-image: radial-gradient(closest-side, rgba(0,0,0,0) 72%, #000 74%, #000 100%); mask-image: radial-gradient(closest-side, rgba(0,0,0,0) 72%, #000 74%, #000 100%)"></div>
       <div style="position: absolute; left: 50%; top: 70px; width: 176px; height: 214px; margin-left: -88px; border-radius: 50%; padding: 5px; background: repeating-conic-gradient(${ink} 0deg 3deg, #3f9a6a 3deg 6deg); box-shadow: 0 0 0 3px ${mint}, 0 0 0 4px rgba(15,74,48,0.5)">
+        <div class="tc-holo-move" aria-hidden="true" style="position: absolute; inset: 0; border-radius: 50%; background: ${iridescent}; background-size: 200% 100%; mix-blend-mode: color-dodge; opacity: 0.55; pointer-events: none"></div>
         <div style="position: relative; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; isolation: isolate; background: ${mint}">
           ${photo(c, 'special', { key: i.design || '', style: `object-position: ${i.pos || '50% 30%'}; filter: grayscale(1) contrast(1.25) brightness(1.08)` })}
           ${layer(deep).replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: lighten')}
@@ -452,14 +461,24 @@ function vendorFace(c) {
           ${layer('repeating-linear-gradient(0deg, rgba(10,46,30,0.22) 0px, rgba(10,46,30,0.22) 1px, rgba(0,0,0,0) 1px, rgba(0,0,0,0) 3px)')}
         </div>
       </div>
+      <div aria-hidden="true" style="position: absolute; left: 252px; top: 70px; width: 14px; height: 214px; border-radius: 2px; overflow: hidden; box-shadow: 0 0 0 1px rgba(15,74,48,0.35)">
+        <div class="tc-holo-move" style="position: absolute; inset: 0; background: linear-gradient(180deg, #c7d3cf, #ffffff, #a9c9bf, #f2fff8, #b9c8c3) 0 0 / 100% 100%, ${iridescent}; background-blend-mode: multiply; background-size: 100% 100%, 100% 300%"></div>
+        <div style="position: absolute; inset: 0; background: repeating-linear-gradient(180deg, rgba(15,74,48,0) 0px, rgba(15,74,48,0) 14px, rgba(15,74,48,0.55) 14px, rgba(15,74,48,0.55) 16px)"></div>
+        <div class="tc-cond" style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(90deg); font-weight: 800; font-size: 8px; letter-spacing: 3px; color: rgba(10,46,30,0.6); white-space: nowrap">UoS · £ · 1/1 · UoS</div>
+      </div>
+      <div aria-hidden="true" style="position: absolute; left: 20px; top: 210px; width: 34px; height: 46px; border-radius: 17px; overflow: hidden; box-shadow: 0 0 0 1px rgba(15,74,48,0.4), 0 1px 2px rgba(0,0,0,0.2)">
+        <div class="tc-holo-move" style="position: absolute; inset: 0; background: ${iridescent}; background-size: 250% 250%"></div>
+        <div style="position: absolute; inset: 0; background: repeating-radial-gradient(circle at 50% 50%, rgba(255,255,255,0) 0px, rgba(255,255,255,0) 3px, rgba(255,255,255,0.45) 3px, rgba(255,255,255,0.45) 4px)"></div>
+        <div style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: 24px; line-height: 1; color: rgba(10,46,30,0.55)">£</div>
+      </div>
       <div style="position: absolute; left: 14px; right: 14px; top: 296px; text-align: center">
-        <div class="tc-cond" style="font-weight: 800; font-size: 24px; letter-spacing: 3px; text-transform: uppercase; color: ${deep}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(c.name)}</div>
+        <div class="tc-cond" style="font-weight: 800; font-size: 24px; letter-spacing: 3px; text-transform: uppercase; color: ${deep}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 0 rgba(255,255,255,0.5)">${esc(c.name)}</div>
         ${i.nickname ? `<div style="margin-top: 2px; font-family: 'Cormorant Garamond', serif; font-style: italic; font-weight: 500; font-size: 16px; color: ${ink}">“${esc(i.nickname)}”</div>` : ''}
       </div>
       <div style="position: absolute; left: 70px; right: 70px; top: 352px; height: 1px; background: rgba(15,74,48,0.45)"></div>
-      <div style="position: absolute; left: 66px; right: 66px; top: 358px; text-align: center; font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 11px; color: ${ink}">Payable to the bearer · ${seasonText(c).replace('SEASON', 'Season')}</div>
+      <div style="position: absolute; left: 66px; right: 66px; top: 358px; text-align: center; font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 12px; color: ${ink}">${esc(i.role || 'Foundry Salesman')} · ${seasonText(c).replace('SEASON', 'Season')}</div>
       <div class="tc-cond" style="position: absolute; left: 16px; bottom: 16px; font-weight: 700; font-size: 13px; letter-spacing: 2px; color: #9c2b20">UD 000001</div>
-      <div class="tc-seal-spin" aria-hidden="true" style="position: absolute; left: 124px; bottom: 17px; width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(#ff8ad8, #8afcff, #fff38a, #9dffb0, #b99bff, #ff8ad8); box-shadow: 0 0 0 1px rgba(15,74,48,0.6)"></div>
+      <div class="tc-seal-spin" aria-hidden="true" style="position: absolute; left: 50%; bottom: 18px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: conic-gradient(#ff8ad8, #8afcff, #fff38a, #9dffb0, #b99bff, #ff8ad8); box-shadow: 0 0 0 1px rgba(15,74,48,0.6)"></div>
       ${glint('rgba(255,255,255,0.35)')}
     </div>
   </div>`;
