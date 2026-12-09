@@ -31,7 +31,7 @@ let isSuper = false;
 
 async function drawShop() {
   app.innerHTML = `${FILTER_DEFS}<div class="tc-page tc-scope">
-    <div class="tc-head"><h1>Trading cards</h1><div class="tc-headlinks"><a class="tc-btn small gold" href="/daily/">Daily games<span class="tc-tabcount" data-dailycount hidden></span></a><a class="tc-btn small" href="/collection/">View collection</a></div></div>
+    <div class="tc-head"><h1>Trading cards</h1><div class="tc-headlinks"><a class="tc-btn small gold" href="/daily/" data-dailylink hidden>Daily games<span class="tc-tabcount" data-dailycount hidden></span></a><a class="tc-btn small" href="/collection/">View collection</a></div></div>
     <div class="tc-tabs" role="tablist">
       <button role="tab" data-tab="packs" class="${tab === 'packs' ? 'on' : ''}" aria-selected="${tab === 'packs'}">Packs</button>
       <button role="tab" data-tab="market" class="${tab === 'market' ? 'on' : ''}" aria-selected="${tab === 'market'}">Market</button>
@@ -47,8 +47,10 @@ async function drawShop() {
   if (tab === 'flash' && isSuper) { drawFlash(panel); return; }
   // How many daily games are still to play today, on the Daily games button.
   sb.rpc('card_daily').then(({ data }) => {
+    // Only shown to accounts the daily games are open to.
     const b = app.querySelector('[data-dailycount]');
     if (!b || !data) return;
+    app.querySelector('[data-dailylink]').hidden = false;
     const n = (data.login.claimed ? 0 : 1) + (data.wheel.spun ? 0 : 1) + (data.hl && data.hl.done ? 0 : 1);
     if (n) { b.textContent = n; b.hidden = false; }
   });
