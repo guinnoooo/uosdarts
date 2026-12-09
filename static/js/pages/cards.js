@@ -591,6 +591,7 @@ function openPack(kind, sale = null, preset = null, free = false) {
   document.body.appendChild(root);
   document.body.style.overflow = 'hidden';
   document.body.classList.add('tc-opening');
+  document.documentElement.classList.add('tc-opening');
 
   O = { kind, sale, root, cards: [], els: {}, phase: 'sealed', tearT: 0, flipped: false, k: 0, timers: [], ready: false };
   const $ = s => root.querySelector(s);
@@ -940,6 +941,7 @@ function closeOpening() {
   O = null;
   document.body.style.overflow = '';
   document.body.classList.remove('tc-opening');
+  document.documentElement.classList.remove('tc-opening');
   // The balance has changed, so redraw the shop under the opening.
   refreshNav();
   if (tab === 'packs') drawShop();
