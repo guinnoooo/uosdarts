@@ -71,6 +71,12 @@ function draw() {
 
 // ------------------------------------------------------------ login bonus
 
+// A day's reward as shown: "500" or "GOLD" for a pack. Copes with the old
+// list of plain numbers too.
+const rewardOf = r => (typeof r === 'number' ? { tokens: r, pack: null } : r);
+const rewardShort = r => { const x = rewardOf(r); return x.pack ? 'GOLD' : tokens(x.tokens); };
+const rewardLong = r => { const x = rewardOf(r); return x.pack ? `a free ${PACK_NAME[x.pack] || 'pack'}` : `${tokens(x.tokens)} tokens`; };
+
 function drawLogin() {
   const box = app.querySelector('[data-login]');
   const L = D.login, day = L.day;
@@ -80,16 +86,16 @@ function drawLogin() {
       const n = i + 1;
       const done = n < day || (L.claimed && n === day);
       const today = n === day;
-      return `<li class="${done ? 'done' : ''}${today ? ' today' : ''}${n % 7 === 0 ? ' big' : ''}"><span>Day ${n}</span><b>${tokens(t)}</b></li>`;
+      return `<li class="${done ? 'done' : ''}${today ? ' today' : ''}${n % 7 === 0 ? ' big' : ''}${rewardOf(t).pack ? ' pack' : ''}"><span>Day ${n}</span><b>${rewardShort(t)}</b></li>`;
     }).join('')}</ol>
     ${L.claimed
       ? `<p class="dg-note">Day ${day} claimed. Come back tomorrow for day ${day >= 28 ? 1 : day + 1}.</p>${D.replay ? `<button class="tc-btn small dg-again" data-claim>Claim day ${day >= 28 ? 1 : day + 1} now (testing)</button>` : ''}`
-      : `<button class="tc-btn gold" data-claim>Claim day ${day} · ${tokens(L.rewards[day - 1])} tokens</button>`}`;
+      : `<button class="tc-btn gold" data-claim>Claim day ${day} · ${rewardLong(L.rewards[day - 1])}</button>`}`;
   box.querySelector('[data-claim]')?.addEventListener('click', async e => {
     e.currentTarget.disabled = true;
     const { data, error } = await sb.rpc('card_daily_claim');
     if (error) { toast(error.message); e.currentTarget.disabled = false; return; }
-    toast(`Day ${data.day}: +${tokens(data.tokens)} tokens`, false);
+    toast(data.pack ? `Day ${data.day}: a free ${PACK_NAME[data.pack] || 'pack'}! Open it on the cards page` : `Day ${data.day}: +${tokens(data.tokens)} tokens`, false);
     D.login.claimed = true;
     D.login.day = data.day;
     setBalance(data.balance);
@@ -103,16 +109,15 @@ const R = 150;
 const PACK_SHORT = { standard: 'STANDARD', premium: 'PREMIUM', mythical: 'GOLD' };
 const PACK_NAME = { standard: 'Standard pack', premium: 'Premium pack', mythical: 'Gold pack' };
 
-// Each slice's share of the wheel is its chance of coming up.
+// Slice sizes go by colour, not chance: the gold slices are drawn a little
+// narrower than the black ones and the holo ones narrower again. Their
+// chances are set separately on the server.
+const TIER_SIZE = { low: 1, mid: 0.85, top: 0.7 };
 function spans(slices) {
-  const total = slices.reduce((t, s) => t + Number(s.weight), 0) || 1;
+  const w = slices.map(s => TIER_SIZE[s.tier] || 1);
+  const total = w.reduce((a, b) => a + b, 0) || 1;
   let at = 0;
-  return slices.map(s => {
-    const size = Number(s.weight) / total * 360;
-    const out = { from: at, size };
-    at += size;
-    return out;
-  });
+  return w.map(x => { const size = x / total * 360; const out = { from: at, size }; at += size; return out; });
 }
 
 const sliceText = s => (s.pack ? PACK_SHORT[s.pack] || s.label : String(s.tokens));
@@ -133,7 +138,7 @@ function wheelSVG(slices) {
       if (size <= 0) return '';
       const mid = from + size / 2, large = size > 180 ? 1 : 0;
       // Words run out from the middle, so even a thin slice can carry one.
-      const fs = Math.max(7, Math.min(s.pack ? 15 : 22, size * 0.9));
+      const fs = s.pack ? 15 : 22;
       const ty = R - R * 0.6;
       return `<path d="M ${R} ${R} L ${pt(from)} A ${R} ${R} 0 ${large} 1 ${pt(from + size)} Z" fill="${fill(s, i)}" stroke="#0b0b0b" stroke-width="1.5"/>
         <g transform="rotate(${mid.toFixed(2)} ${R} ${R})"><text x="${R}" y="${ty}" transform="rotate(-90 ${R} ${ty})" text-anchor="middle" dominant-baseline="central"
@@ -153,23 +158,13 @@ const prizeText = r => (r.pack ? `a free ${PACK_NAME[r.pack] || 'pack'}` : `${to
 function drawWheel() {
   const box = app.querySelector('[data-wheel]');
   const W = D.wheel;
-  const total = W.slices.reduce((t, s) => t + Number(s.weight), 0) || 1;
-  // One row per prize, with duplicate slices added together.
-  const odds = [];
-  for (const s of W.slices) {
-    const name = s.pack ? PACK_NAME[s.pack] : `${tokens(s.tokens)} tokens`;
-    const row = odds.find(o => o.name === name);
-    if (row) row.w += Number(s.weight); else odds.push({ name, w: Number(s.weight), tier: s.tier });
-  }
-  const pct = w => { const v = w / total * 100; return `${v < 1 ? v.toFixed(1) : Math.round(v)}%`; };
   box.innerHTML = `<h2>Wheel spin</h2>
-    <p class="muted small">One free spin a day. The bigger the slice, the more likely it is. Packs you win are free to open on the cards page.</p>
+    <p class="muted small">One free spin a day. Packs you win are free to open on the cards page.</p>
     <div class="dg-wheel">
       <div class="dg-pointer" aria-hidden="true"></div>
       <div class="dg-spinner" data-spinner style="transform: rotate(${W.spun ? restAngle(W.slices, W.slice) : 0}deg)">${wheelSVG(W.slices)}</div>
     </div>
-    <div class="dg-wheelfoot" data-wheelfoot></div>
-    <ul class="dg-odds">${odds.map(o => `<li class="${o.tier}"><span>${esc(o.name)}</span><b>${pct(o.w)}</b></li>`).join('')}</ul>`;
+    <div class="dg-wheelfoot" data-wheelfoot></div>`;
   const foot = box.querySelector('[data-wheelfoot]');
   const el = box.querySelector('[data-spinner]');
   let turned = W.spun ? restAngle(W.slices, W.slice) : 0;
@@ -187,8 +182,9 @@ function drawWheel() {
     b.disabled = true;
     const { data, error } = await sb.rpc('card_wheel_spin');
     if (error) { toast(error.message); b.disabled = false; return; }
-    // Five more full turns, then stop somewhere inside the winning slice.
-    const target = restAngle(W.slices, data.slice, 0.15 + Math.random() * 0.7);
+    // Five more full turns, then stop at a random point inside the winning
+    // slice, never right on an edge, so every stop looks like a clean result.
+    const target = restAngle(W.slices, data.slice, 0.18 + Math.random() * 0.64);
     const base = Math.ceil((turned - target) / 360) * 360;
     turned = target + base + 360 * 5;
     el.style.transition = 'transform 4.8s cubic-bezier(0.12, 0.7, 0.12, 1)';
