@@ -33,7 +33,7 @@ async function init() {
   if (!enabled) {
     app.innerHTML = `<section class="panel narrow"><h1>DartBot</h1>
       <p class="muted">DartBot is switched off.</p>
-      <a href="/">Back to the match hub</a></section>`;
+      <a href="/match-hub/">Back to the match hub</a></section>`;
     return;
   }
   S.players = (list.data ?? []).map(p => ({ ...p, level: botLevel(p.career, p.provisional_avg, p.dbl_darts) }));
