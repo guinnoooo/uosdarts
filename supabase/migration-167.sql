@@ -1,9 +1,9 @@
 -- Daily games are only open to the accounts listed in card_settings
 -- 'daily_testers' while they're being tried out. To open them to everyone,
--- set 'daily_open' to true. Starts with Mikey Guinness's personal account.
+-- set 'daily_open' to true. Starts with Mikey's personal account (mikeyg999@outlook.com).
 
 insert into card_settings (key, value) values
-  ('daily_testers', '["5b998f47-e3cb-4015-933c-177915056489"]'),
+  ('daily_testers', '["b200eb76-d392-4c02-b814-47960527c1b7"]'),
   ('daily_open', 'false')
 on conflict (key) do nothing;
 
@@ -27,3 +27,6 @@ begin
 end $$;
 
 revoke all on function public._daily_allowed() from public, anon, authenticated;
+
+-- Already applied with the other account first, so switch it over.
+update card_settings set value = '["b200eb76-d392-4c02-b814-47960527c1b7"]' where key = 'daily_testers';
