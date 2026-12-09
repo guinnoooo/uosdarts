@@ -1,11 +1,13 @@
-// Trading cards trial: the pack shop and the pack opening. Only super admins
-// can use it for now, and the packs are free. The cards in a pack are rolled
-// by the database (card_open_pack) the moment a pack is opened; this page
-// only plays the opening.
+// Trading cards: the cards home page, the pack shop and the pack opening,
+// the market, trades, and the super admin pages. Each is its own address
+// (/cards/, /cards/packs/ and so on) served by this one script. The cards in
+// a pack are rolled by the database (card_open_pack) the moment a pack is
+// opened; this page only plays the opening.
 
 import { sb, esc, toast, toUsername, showLoadError } from '../db.js';
 import { loadCardImages } from '../card-images.js';
-import { drawTrades, incomingCount } from './cards-trades.js';
+import { drawTrades } from './cards-trades.js';
+import { navHTML, wireNav, setNavTokens, refreshNav } from '../cards-nav.js';
 import { PACKS, packName, CHASE, KINDS, KIND_LABEL, prestigeName, FILTER_DEFS, rank, loadStats, packHTML, packArt, cardHTML, cardFace, portraitFace, cardBack } from '../cards.js';
 
 const app = document.getElementById('app');
@@ -15,7 +17,7 @@ const ctx = { stats: {}, owner: '' };
 
 async function loadInner() {
   const { data: { session } } = await sb.auth.getSession();
-  if (!session || session.user.is_anonymous) { location.replace('/account/?next=/cards/'); return; }
+  if (!session || session.user.is_anonymous) { location.replace(`/account/?next=${encodeURIComponent(location.pathname)}`); return; }
   const { data: role } = await sb.rpc('my_admin_role');
   isSuper = role === 'super';
   // The name on the card is the account's username, never an email address.
@@ -26,40 +28,29 @@ async function loadInner() {
   drawShop();
 }
 
-let tab = ['market', 'trades', 'flash'].includes(new URLSearchParams(location.search).get('tab')) ? new URLSearchParams(location.search).get('tab') : 'packs';
+// Which page this is, from its address.
+const PAGES = { '/cards/': 'home', '/cards/packs/': 'packs', '/cards/market/': 'market', '/cards/trades/': 'trades', '/cards/drop-rates/': 'odds', '/cards/flash-sales/': 'flash' };
+const PATHS = Object.fromEntries(Object.entries(PAGES).map(([p, k]) => [k, p]));
+// Old links used /cards/?tab=market and so on.
+const oldTab = new URLSearchParams(location.search).get('tab');
+if (oldTab && PATHS[oldTab]) location.replace(PATHS[oldTab]);
+const tab = PAGES[location.pathname] || 'home';
 let isSuper = false;
 
 async function drawShop() {
+  const page = (tab === 'odds' || tab === 'flash') && !isSuper ? 'home' : tab;
+  const titles = { home: 'Trading cards', packs: 'Open packs', market: 'Market', trades: 'Trades', odds: 'Drop rates', flash: 'Flash sales' };
   app.innerHTML = `${FILTER_DEFS}<div class="tc-page tc-scope">
-    <div class="tc-head"><h1>Trading cards</h1><div class="tc-headlinks"><a class="tc-btn small gold" href="/daily/" data-dailylink hidden>Daily games<span class="tc-tabcount" data-dailycount hidden></span></a><a class="tc-btn small" href="/collection/">View collection</a></div></div>
-    <div class="tc-tabs" role="tablist">
-      <button role="tab" data-tab="packs" class="${tab === 'packs' ? 'on' : ''}" aria-selected="${tab === 'packs'}">Packs</button>
-      <button role="tab" data-tab="market" class="${tab === 'market' ? 'on' : ''}" aria-selected="${tab === 'market'}">Market</button>
-      <button role="tab" data-tab="trades" class="${tab === 'trades' ? 'on' : ''}" aria-selected="${tab === 'trades'}">Trades<span class="tc-tabcount" data-tradecount hidden></span></button>
-      ${isSuper ? `<button role="tab" data-tab="odds" class="${tab === 'odds' ? 'on' : ''}" aria-selected="${tab === 'odds'}">Drop rates</button>
-      <button role="tab" data-tab="flash" class="${tab === 'flash' ? 'on' : ''}" aria-selected="${tab === 'flash'}">Flash sales</button>` : ''}
-    </div>
+    ${navHTML(page, { isSuper })}
+    <h1 class="cn-title">${titles[page]}</h1>
     <div data-panel></div>
   </div>`;
-  app.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; drawShop(); }));
+  wireNav(app);
   const panel = app.querySelector('[data-panel]');
-  if (tab === 'odds' && isSuper) { drawOdds(panel); return; }
-  if (tab === 'flash' && isSuper) { drawFlash(panel); return; }
-  // How many daily games are still to play today, on the Daily games button.
-  sb.rpc('card_daily').then(({ data }) => {
-    // Only shown to accounts the daily games are open to.
-    const b = app.querySelector('[data-dailycount]');
-    if (!b || !data) return;
-    app.querySelector('[data-dailylink]').hidden = false;
-    const n = (data.login.claimed ? 0 : 1) + (data.wheel.spun ? 0 : 1) + (data.hl && data.hl.done ? 0 : 1);
-    if (n) { b.textContent = n; b.hidden = false; }
-  });
-  // How many trade offers are waiting for you, on the Trades tab.
-  incomingCount().then(n => {
-    const b = app.querySelector('[data-tradecount]');
-    if (b && n) { b.textContent = n; b.hidden = false; }
-  });
-  if (tab === 'market') { drawMarket(panel); return; }
+  if (page === 'home') { drawHome(panel); return; }
+  if (page === 'odds') { drawOdds(panel); return; }
+  if (page === 'flash') { drawFlash(panel); return; }
+  if (page === 'market') { drawMarket(panel); return; }
   if (tab === 'trades') { drawTrades(panel, ctx); return; }
   panel.innerHTML = '<p class="muted">Loading the packs…</p>';
   const { data: shop, error } = await sb.rpc('card_shop');
@@ -83,7 +74,6 @@ async function drawShop() {
   panel.innerHTML = `${open ? '' : '<div class="tc-banner"><span><b>Coming soon</b> · Packs go on sale shortly. Prices are below so you can save up.</span></div>'}
     ${Object.keys(shop?.vouchers || {}).length ? `<div class="tc-banner tc-pickwait"><span><b>Free packs</b> from the daily wheel, ready to open.</span><span class="tc-freepacks">${Object.entries(shop.vouchers).filter(([k]) => PACKS[k]).map(([k, n]) => `<button class="tc-btn gold small" data-free="${k}">Open ${esc(packName(k))}${n > 1 ? ` (${n})` : ''}</button>`).join('')}</span></div>` : ''}
     ${shop?.pick ? '<div class="tc-banner tc-pickwait"><span><b>Your Player Pick is waiting.</b> Choose which card to keep.</span><button class="tc-btn gold small" data-resume>Choose</button></div>' : ''}
-    <p class="tc-balance">You have <b>${tokens(bal)}</b> tokens</p>
     <div class="tc-shop">${packs.map(k => {
       const sale = sales.find(s => s.pack === k), use = saleFor(k), normal = Number(prices[k] ?? 0);
       return `
@@ -125,6 +115,39 @@ async function drawShop() {
 }
 
 let flashTick = null;
+
+// ------------------------------------------------------------ cards home
+
+async function drawHome(panel) {
+  panel.innerHTML = '<p class="muted">Loading…</p>';
+  const [shopR, dailyR, tradesR] = await Promise.all([sb.rpc('card_shop'), sb.rpc('card_daily'), sb.rpc('card_trades')]);
+  const shop = shopR.data || {}, daily = dailyR.data, trades = tradesR.data?.trades || [];
+  const offers = trades.filter(t => t.open && !t.mine && t.valid).length;
+  const left = daily ? (daily.login.claimed ? 0 : 1) + (daily.wheel.spun ? 0 : 1) + (daily.hl && daily.hl.done ? 0 : 1) : 0;
+  const sales = (shop.sales || []).filter(x => PACKS[x.pack]);
+  const free = Object.entries(shop.vouchers || {}).filter(([k, n]) => PACKS[k] && n > 0);
+  const prices = Object.entries(shop.prices || {}).filter(([k]) => PACKS[k] && !(shop.hidden || []).includes(k)).map(([, v]) => Number(v));
+  const from = prices.length ? Math.min(...prices) : 0;
+  const banners = [
+    shop.pick && '<a class="cn-banner" href="/cards/packs/"><b>Your Player Pick is waiting.</b> Choose which card to keep.</a>',
+    free.length && `<a class="cn-banner" href="/cards/packs/"><b>Free packs to open:</b> ${free.map(([k, n]) => `${n > 1 ? `${n} × ` : ''}${esc(packName(k))}`).join(', ')}</a>`,
+    ...sales.map(x => `<a class="cn-banner hot" href="/cards/packs/"><b>Flash sale:</b> ${esc(packName(x.pack))} for ${tokens(x.price)} tokens${x.stock ? `, ${tokens(x.stock - x.sold)} left` : ''}</a>`),
+  ].filter(Boolean).join('');
+  const tile = (href, title, sub, badge = '', cls = '') => `<a class="cn-tile${cls}" href="${href}">
+      <b>${title}</b><span>${sub}</span>${badge ? `<em class="tc-tabcount">${badge}</em>` : ''}</a>`;
+  panel.innerHTML = `${banners ? `<div class="cn-banners">${banners}</div>` : ''}
+    <div class="cn-tiles">
+      ${tile('/cards/packs/', 'Open packs', sales.length ? 'Flash sale on now' : from ? `From ${tokens(from)} tokens` : 'Standard, Premium and Gold', free.length ? free.reduce((t, [, n]) => t + n, 0) : '', ' gold')}
+      ${daily ? tile('/daily/', 'Daily games', left ? `${left} to play today` : 'All played. Back tomorrow', left || '') : ''}
+      ${tile('/collection/', 'My collection', 'Your cards, prestige and quick sell')}
+      ${tile('/cards/market/', 'Market', 'Buy and sell cards with tokens')}
+      ${tile('/cards/trades/', 'Trades', offers ? `${offers} offer${offers === 1 ? '' : 's'} waiting` : 'Swap cards with anyone', offers || '')}
+    </div>
+    ${isSuper ? `<h2 class="cn-sub">Admin</h2><div class="cn-tiles">
+      ${tile('/cards/drop-rates/', 'Drop rates', 'Odds, pack prices, quick sell and the wheel')}
+      ${tile('/cards/flash-sales/', 'Flash sales', 'Run a sale, show or hide packs')}
+    </div>` : ''}`;
+}
 // 1:02:05 or 4:09, from milliseconds.
 function clock(ms) {
   const t = Math.ceil(ms / 1000), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60;
@@ -408,6 +431,7 @@ async function drawMarket(panel) {
   };
 
   const sel = list.find(l => l.id === MK.sel);
+  if (data.tokens != null) setNavTokens(app, data.tokens);
   panel.innerHTML = `<div class="tc-market-top"><span>You have <b>${tokens(data.tokens ?? 0)}</b> tokens</span>
       <span class="muted small">Listings run for 24 hours or until someone pays the buy now price.</span></div>
     <div class="tc-mk-bar">
@@ -865,6 +889,7 @@ function closeOpening() {
   document.body.style.overflow = '';
   document.body.classList.remove('tc-opening');
   // The balance has changed, so redraw the shop under the opening.
+  refreshNav();
   if (tab === 'packs') drawShop();
 }
 

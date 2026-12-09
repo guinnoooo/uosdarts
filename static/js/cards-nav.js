@@ -1,0 +1,107 @@
+// The menu bar at the top of every trading cards page: a dropdown of every
+// section, and your token balance. Each section is its own page.
+
+import { sb, esc } from './db.js';
+
+export const SECTIONS = [
+  { key: 'home', label: 'Cards home', href: '/cards/' },
+  { key: 'packs', label: 'Open packs', href: '/cards/packs/' },
+  { key: 'daily', label: 'Daily games', href: '/daily/' },
+  { key: 'collection', label: 'My collection', href: '/collection/' },
+  { key: 'market', label: 'Market', href: '/cards/market/' },
+  { key: 'trades', label: 'Trades', href: '/cards/trades/' },
+];
+export const ADMIN = [
+  { key: 'odds', label: 'Drop rates', href: '/cards/drop-rates/' },
+  { key: 'flash', label: 'Flash sales', href: '/cards/flash-sales/' },
+];
+
+const all = () => [...SECTIONS, ...ADMIN];
+
+export function navHTML(current, { isSuper = false } = {}) {
+  const here = all().find(s => s.key === current) || SECTIONS[0];
+  const item = s => `<a href="${s.href}" class="${s.key === current ? 'on' : ''}"${s.key === current ? ' aria-current="page"' : ''}>${esc(s.label)}<span class="tc-tabcount" data-navcount="${s.key}" hidden></span></a>`;
+  return `<div class="cn-bar">
+    <div class="cn-menu">
+      <button class="cn-toggle" type="button" aria-expanded="false" aria-controls="cn-list" data-navtoggle>
+        <span>${esc(here.label)}</span><span class="tc-tabcount" data-navcount="all" hidden></span><span class="cn-caret" aria-hidden="true">▾</span>
+      </button>
+      <nav class="cn-list" id="cn-list" aria-label="Trading cards" hidden>
+        ${SECTIONS.map(item).join('')}
+        ${isSuper ? `<p class="cn-group">Admin</p>${ADMIN.map(item).join('')}` : ''}
+      </nav>
+    </div>
+    <span class="cn-bal"><b data-navtokens>…</b> tokens</span>
+  </div>`;
+}
+
+// The balance and counts are fetched once per page load; pages that redraw
+// often (the collection) just put them back.
+let info = null;
+let tokensNow = null;
+function load() {
+  if (!info) {
+    info = Promise.all([sb.rpc('card_shop'), sb.rpc('card_trades'), sb.rpc('card_daily')]).then(([shop, trades, daily]) => {
+      if (tokensNow == null && shop.data) tokensNow = Number(shop.data.tokens || 0);
+      const d = daily.data;
+      return {
+        trades: (trades.data?.trades || []).filter(t => t.open && !t.mine && t.valid).length,
+        daily: d ? (d.login.claimed ? 0 : 1) + (d.wheel.spun ? 0 : 1) + (d.hl && d.hl.done ? 0 : 1) : 0,
+      };
+    });
+  }
+  return info;
+}
+
+// One set of listeners closes whichever menu is on the page.
+let listening = false;
+function closeAll() {
+  document.querySelectorAll('.cn-list').forEach(l => { l.hidden = true; });
+  document.querySelectorAll('[data-navtoggle]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+}
+
+// Opens and closes the menu, and fills in the balance and the counts of
+// things waiting: trade offers, and daily games still to play today.
+export function wireNav(root) {
+  const btn = root.querySelector('[data-navtoggle]');
+  const list = root.querySelector('.cn-list');
+  if (!btn || !list) return;
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    const open = list.hidden;
+    closeAll();
+    list.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
+  });
+  if (!listening) {
+    listening = true;
+    document.addEventListener('click', e => { if (!e.target.closest('.cn-list')) closeAll(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); });
+  }
+  load().then(c => {
+    const b = root.querySelector('[data-navtokens]');
+    if (b && tokensNow != null) b.textContent = tokensNow.toLocaleString('en-GB');
+    let total = 0;
+    for (const [key, n] of Object.entries(c)) {
+      const el = root.querySelector(`[data-navcount="${key}"]`);
+      if (el && n) { el.textContent = n; el.hidden = false; }
+      total += n;
+    }
+    const a = root.querySelector('[data-navcount="all"]');
+    if (a && total) { a.textContent = total; a.hidden = false; }
+  });
+}
+
+// Forgets the balance and counts, so the next menu drawn fetches them again
+// (after opening a pack, say).
+export function refreshNav() {
+  info = null;
+  tokensNow = null;
+}
+
+// Updates the balance shown in the bar after something changes it.
+export function setNavTokens(root, n) {
+  tokensNow = Number(n || 0);
+  const b = root.querySelector('[data-navtokens]');
+  if (b) b.textContent = Number(n || 0).toLocaleString('en-GB');
+}

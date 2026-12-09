@@ -72,6 +72,10 @@ function photo(c, type, { style = '', size = 96, key = '', initials: place = '',
   return `<div class="tc-initials" aria-label="${esc(c.name)}" style="font-size: ${size}px; background: ${bg || INITIALS_BG[type] || INITIALS_BG.base}; ${tint} ${place}">${esc(initials(c.name))}</div>`;
 }
 
+// Base, Foil and Holo cards belong to no season. Every other card is from a
+// season, Season 1 unless its info says otherwise.
+const seasonText = c => `SEASON ${(c.info || {}).season || 1}`;
+
 const serialText = c => (c.serial && c.print_run ? `${String(c.serial).padStart(2, '0')} / ${c.print_run}` : c.print_run ? `/ ${c.print_run}` : '');
 
 function stats(st, { bg, label, value = '', border = '' }) {
@@ -174,7 +178,7 @@ function tierFace(c, st, kind) {
       <div class="tc-namerow"><div class="tc-name" ${t.name}>${esc(c.name)}</div>${chevrons(lvl, t.chev)}</div>
       <div class="tc-pic" style="${t.pic}">${photo(c, kind, { style: t.img || '', bg: t.initialsBg, ink: t.initialsInk })}${t.photo || ''}<div class="tc-recess" aria-hidden="true"></div></div>
       ${stats(st, t.chips)}
-      <div class="tc-foot" style="position: relative; color: ${t.foot}"><span>UoS Darts · Series 1</span><span style="color: ${t.tag}; font-weight: 600; letter-spacing: 0.3px">${label}</span></div>
+      <div class="tc-foot" style="position: relative; color: ${t.foot}"><span>UoS Darts</span><span style="color: ${t.tag}; font-weight: 600; letter-spacing: 0.3px">${label}</span></div>
     </div>
   </div>`;
 }
@@ -218,6 +222,7 @@ function signatureFace(c) {
           <div aria-hidden="true" style="position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 40%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.45) 100%)"></div>
         </div>
         <span class="tc-cond" style="position: absolute; left: 8px; top: 8px; padding: 2px 7px; border-radius: 2px; font-weight: 800; font-size: 11px; letter-spacing: 3px; color: #16181c; background: linear-gradient(100deg, #9aa0aa, #f4f6f9 40%, #b7bcc5 60%, #ffffff); box-shadow: 0 1px 3px rgba(0,0,0,0.6)">AUTO</span>
+        <span class="tc-cond" style="position: absolute; right: 8px; top: 9px; font-weight: 700; font-size: 10px; letter-spacing: 2px; color: #e6e9ee; text-shadow: 0 1px 2px rgba(0,0,0,0.9)">${seasonText(c)}</span>
         <div class="tc-seal-spin" aria-hidden="true" style="position: absolute; right: -6px; bottom: -10px; width: 30px; height: 30px; border-radius: 50%; background: conic-gradient(#ff8ad8, #8afcff, #fff38a, #9dffb0, #b99bff, #ff8ad8); box-shadow: 0 0 0 2px #111215, 0 0 0 3px rgba(233,236,241,0.7), 0 3px 6px rgba(0,0,0,0.7)">
           <div style="position: absolute; inset: 7px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, rgba(255,255,255,0.9), rgba(255,255,255,0.15) 60%); mix-blend-mode: screen"></div>
         </div>
@@ -246,12 +251,13 @@ function legendFace(c) {
       <div class="tc-cond" style="position: absolute; left: 0; right: 0; top: 19px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; font-size: 11px; letter-spacing: 5px; color: #9c7a2e">
         <span aria-hidden="true">★</span><span>UoS DARTS · LEGENDS</span><span aria-hidden="true">★</span>
       </div>
+      <div class="tc-cond" style="position: absolute; left: 0; right: 0; bottom: 13px; text-align: center; font-weight: 700; font-size: 9px; letter-spacing: 4px; color: #b8995a">${seasonText(c)}</div>
       <div style="position: absolute; left: 18px; right: 18px; top: 38px; height: 252px; -webkit-mask-image: linear-gradient(180deg, #000 80%, rgba(0,0,0,0) 100%); mask-image: linear-gradient(180deg, #000 80%, rgba(0,0,0,0) 100%)">
         ${photo(c, 'legend', { style: 'object-fit: contain; object-position: 50% 100%; filter: grayscale(1) contrast(1.1) drop-shadow(0 6px 10px rgba(0,0,0,0.18))' })}
       </div>
       <div aria-hidden="true" style="position: absolute; left: 40px; right: 40px; top: 298px; height: 1px; background: linear-gradient(90deg, rgba(201,162,74,0), #c9a24a, rgba(201,162,74,0))"></div>
       <div class="tc-cond" style="position: absolute; left: 12px; right: 12px; top: 306px; height: 40px; display: flex; align-items: center; justify-content: center; white-space: nowrap; font-weight: 800; font-size: ${size}px; letter-spacing: 2px; text-transform: uppercase; line-height: 1; ${gold} ${emboss}">${esc(c.name)}</div>
-      <div style="position: absolute; left: 0; right: 0; bottom: 20px; display: flex; justify-content: center">
+      <div style="position: absolute; left: 0; right: 0; bottom: 28px; display: flex; justify-content: center">
         <span class="tc-gold tc-cond" style="font-weight: 800; font-size: 15px; letter-spacing: 8px; padding: 3px 8px 3px 16px; border: 1px solid #c9b98a; border-radius: 2px">LEGEND</span>
       </div>
     </div>
@@ -281,6 +287,7 @@ function stageFace(c) {
     <div style="position: absolute; left: 16px; right: 16px; bottom: 16px">
       <div style="border-top: 1px solid rgba(169,138,240,0.35); padding-top: 10px; display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #b9aed0">
         <span>${esc((String(i.event || '').match(/\d{4}/) || [''])[0])}</span>
+        <span class="tc-cond" style="font-weight: 700; font-size: 10px; letter-spacing: 2px; color: #a98af0">${seasonText(c)}</span>
         ${i.result ? `<span class="tc-cond" style="border: 1px solid rgba(169,138,240,0.6); border-radius: 3px; padding: 2px 7px; color: #e3d9fa; font-weight: 700; letter-spacing: 1px">${esc(String(i.result).toUpperCase().replace(/\bUOS\b/, 'UoS'))}</span>` : ''}
       </div>
     </div>
@@ -297,6 +304,7 @@ function momentsFace(c) {
     <div aria-hidden="true" style="position: absolute; inset: 10px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.5)"></div>
     <div class="tc-cond" style="position: absolute; left: 26px; top: 24px; font-weight: 600; font-size: 12px; letter-spacing: 6px; color: #ffffff">MOMENTS</div>
     <div class="tc-cond" style="position: absolute; right: 26px; top: 22px; font-weight: 600; font-size: 15px; letter-spacing: 2px; color: #ffffff">${esc(serialText(c))}</div>
+    <div class="tc-cond" style="position: absolute; right: 26px; top: 42px; font-weight: 600; font-size: 10px; letter-spacing: 2px; color: rgba(255,255,255,0.75)">${seasonText(c)}</div>
     <div style="position: absolute; left: 26px; right: 26px; bottom: 24px; text-align: left">
       <div class="tc-cond" style="margin-bottom: 6px; font-weight: 700; font-size: 14px; letter-spacing: 3px; text-transform: uppercase; color: #d3d9e3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(c.name)}</div>
       <div class="tc-cond" style="max-width: 300px; font-weight: 800; font-size: 36px; line-height: 0.95; text-transform: uppercase; color: #ffffff">${esc(i.title || '')}</div>
@@ -328,7 +336,7 @@ function oneOfOneFace(c, ctx) {
       <div class="tc-cond" style="position: absolute; left: 0; right: 0; top: 342px; text-align: center; font-weight: 600; font-size: 12px; letter-spacing: 9px; color: #cdb578">ONE OF ONE</div>
       <div style="position: absolute; left: 38px; right: 38px; bottom: 16px; display: flex; justify-content: space-between; align-items: center">
         <div class="tc-seal-spin" aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 50%; background: conic-gradient(#ff8ad8, #8afcff, #fff38a, #9dffb0, #b99bff, #ff8ad8); box-shadow: 0 0 0 1px rgba(255,255,255,0.6), 0 1px 3px rgba(0,0,0,0.8)"></div>
-        <span style="min-width: 0; margin-left: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; letter-spacing: 1px; color: #bfa35a">${ctx.owner ? `Opened by ${esc(ctx.owner)}` : 'Series 1'}</span>
+        <span style="min-width: 0; margin-left: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; letter-spacing: 1px; color: #bfa35a">${ctx.owner ? `${seasonText(c)} · Opened by ${esc(ctx.owner)}` : seasonText(c)}</span>
       </div>
     </div>
   </div>`;
@@ -352,7 +360,10 @@ function tributeFace(c) {
       </div>
       <div style="position: absolute; left: 28px; right: 28px; bottom: 18px; display: flex; justify-content: space-between; align-items: center">
         <img src="${LOGO}" alt="UoS Darts" style="width: 26px; filter: grayscale(1) brightness(1.6) contrast(0.9)">
-        <span class="tc-silver tc-cond" style="font-weight: 700; font-size: 14px; letter-spacing: 3px">TRIBUTE · 1 / 1</span>
+        <span style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px">
+          <span class="tc-cond" style="font-weight: 600; font-size: 9px; letter-spacing: 2px; color: #9aa0aa">${seasonText(c)}</span>
+          <span class="tc-silver tc-cond" style="font-weight: 700; font-size: 14px; letter-spacing: 3px">TRIBUTE · 1 / 1</span>
+        </span>
       </div>
     </div>
   </div>`;
@@ -394,7 +405,7 @@ function locationFace(c) {
     <div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(6,18,14,0.55) 0%, rgba(6,18,14,0) 26%, rgba(6,18,14,0) 44%, rgba(6,18,14,0.95) 100%)"></div>
     <div aria-hidden="true" style="position: absolute; inset: 10px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(233,207,134,0.55)"></div>
     <div class="tc-cond" style="position: absolute; left: 26px; top: 22px; display: flex; align-items: center; gap: 7px; font-weight: 600; font-size: 12px; letter-spacing: 6px; color: #e9cf86">${pin}LOCATION</div>
-    <div class="tc-cond" style="position: absolute; right: 26px; top: 23px; font-weight: 600; font-size: 11px; letter-spacing: 3px; color: rgba(255,255,255,0.75)">UoS DARTS · VENUES</div>
+    <div class="tc-cond" style="position: absolute; right: 26px; top: 23px; font-weight: 600; font-size: 11px; letter-spacing: 3px; color: rgba(255,255,255,0.75)">VENUES · ${seasonText(c)}</div>
     <div style="position: absolute; left: 26px; right: 120px; bottom: 24px; text-align: left">
       <div class="tc-cond" style="font-weight: 800; font-size: 32px; line-height: 0.95; text-transform: uppercase; color: #ffffff">${esc(c.name)}</div>
       <div style="margin: 8px 0; width: 36px; border-top: 1px solid rgba(233,207,134,0.8)"></div>
