@@ -83,7 +83,7 @@ function drawLogin() {
       return `<li class="${done ? 'done' : ''}${today ? ' today' : ''}${n % 7 === 0 ? ' big' : ''}"><span>Day ${n}</span><b>${tokens(t)}</b></li>`;
     }).join('')}</ol>
     ${L.claimed
-      ? `<p class="dg-note">Day ${day} claimed. Come back tomorrow for day ${day >= 28 ? 1 : day + 1}.</p>`
+      ? `<p class="dg-note">Day ${day} claimed. Come back tomorrow for day ${day >= 28 ? 1 : day + 1}.</p>${D.replay ? `<button class="tc-btn small dg-again" data-claim>Claim day ${day >= 28 ? 1 : day + 1} now (testing)</button>` : ''}`
       : `<button class="tc-btn gold" data-claim>Claim day ${day} · ${tokens(L.rewards[day - 1])} tokens</button>`}`;
   box.querySelector('[data-claim]')?.addEventListener('click', async e => {
     e.currentTarget.disabled = true;
@@ -99,60 +99,108 @@ function drawLogin() {
 
 // ------------------------------------------------------------ wheel
 
-const WHEEL_COLOURS = ['#1d1b16', '#c9a961', '#2a2620', '#a8853f', '#1d1b16', '#d9bd7a', '#2a2620', '#ff7a3d'];
 const R = 150;
+const PACK_SHORT = { standard: 'STANDARD', premium: 'PREMIUM', mythical: 'GOLD' };
+const PACK_NAME = { standard: 'Standard pack', premium: 'Premium pack', mythical: 'Gold pack' };
+
+// Each slice's share of the wheel is its chance of coming up.
+function spans(slices) {
+  const total = slices.reduce((t, s) => t + Number(s.weight), 0) || 1;
+  let at = 0;
+  return slices.map(s => {
+    const size = Number(s.weight) / total * 360;
+    const out = { from: at, size };
+    at += size;
+    return out;
+  });
+}
+
+const sliceText = s => (s.pack ? PACK_SHORT[s.pack] || s.label : String(s.tokens));
 
 function wheelSVG(slices) {
-  const n = slices.length, a = 360 / n;
+  const sp = spans(slices);
   const pt = deg => { const r = (deg - 90) * Math.PI / 180; return `${(R + R * Math.cos(r)).toFixed(2)} ${(R + R * Math.sin(r)).toFixed(2)}`; };
+  // Black for the small prizes, gold for the better ones, holo for the best.
+  const fill = (s, i) => (s.tier === 'top' ? 'url(#dg-holo)' : s.tier === 'mid' ? 'url(#dg-gold)' : i % 2 ? '#24211b' : '#16140f');
+  const ink = s => (s.tier === 'mid' ? '#1a1205' : s.tier === 'top' ? '#fff' : '#d9c48e');
   return `<svg viewBox="0 0 ${R * 2} ${R * 2}" aria-hidden="true">
+    <defs>
+      <linearGradient id="dg-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3d98b"/><stop offset=".5" stop-color="#c9a961"/><stop offset="1" stop-color="#9c7a34"/></linearGradient>
+      <linearGradient id="dg-holo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7b5cff"/><stop offset=".35" stop-color="#c58cff"/><stop offset=".6" stop-color="#5fd3ff"/><stop offset="1" stop-color="#a24bff"/></linearGradient>
+    </defs>
     ${slices.map((s, i) => {
-      const from = i * a, to = from + a, mid = from + a / 2;
-      const dark = i % 2 === 0 && i !== n - 1;
-      return `<path d="M ${R} ${R} L ${pt(from)} A ${R} ${R} 0 0 1 ${pt(to)} Z" fill="${WHEEL_COLOURS[i % WHEEL_COLOURS.length]}" stroke="#0b0b0b" stroke-width="2"/>
-        <text x="${R}" y="34" transform="rotate(${mid} ${R} ${R})" text-anchor="middle" fill="${dark ? '#e8d6a6' : '#1a1205'}"
-          font-family="Barlow Condensed, sans-serif" font-weight="700" font-size="${s.tokens >= 100 ? 26 : 28}">${s.tokens}</text>`;
+      const { from, size } = sp[i];
+      if (size <= 0) return '';
+      const mid = from + size / 2, large = size > 180 ? 1 : 0;
+      // Words run out from the middle, so even a thin slice can carry one.
+      const fs = Math.max(7, Math.min(s.pack ? 15 : 22, size * 0.9));
+      const ty = R - R * 0.6;
+      return `<path d="M ${R} ${R} L ${pt(from)} A ${R} ${R} 0 ${large} 1 ${pt(from + size)} Z" fill="${fill(s, i)}" stroke="#0b0b0b" stroke-width="1.5"/>
+        <g transform="rotate(${mid.toFixed(2)} ${R} ${R})"><text x="${R}" y="${ty}" transform="rotate(-90 ${R} ${ty})" text-anchor="middle" dominant-baseline="central"
+          fill="${ink(s)}" font-family="Barlow Condensed, sans-serif" font-weight="700" font-size="${fs.toFixed(1)}" letter-spacing=".5">${esc(sliceText(s))}</text></g>`;
     }).join('')}
-    <circle cx="${R}" cy="${R}" r="28" fill="#0b0b0b" stroke="#c9a961" stroke-width="3"/>
+    <circle cx="${R}" cy="${R}" r="26" fill="#0b0b0b" stroke="#c9a961" stroke-width="3"/>
     <text x="${R}" y="${R + 6}" text-anchor="middle" fill="#c9a961" font-family="Barlow Condensed, sans-serif" font-weight="700" font-size="16">SPIN</text>
   </svg>`;
 }
 
-// The angle that leaves slice i under the pointer at the top.
-const restAngle = (i, n) => -(i * 360 / n + 180 / n);
+// The angle that leaves a point in slice i (frac of the way across) under the
+// pointer at the top.
+const restAngle = (slices, i, frac = 0.5) => { const sp = spans(slices)[i]; return -(sp.from + sp.size * frac); };
+
+const prizeText = r => (r.pack ? `a free ${PACK_NAME[r.pack] || 'pack'}` : `${tokens(r.tokens)} tokens`);
 
 function drawWheel() {
   const box = app.querySelector('[data-wheel]');
-  const W = D.wheel, n = W.slices.length;
+  const W = D.wheel;
+  const total = W.slices.reduce((t, s) => t + Number(s.weight), 0) || 1;
+  // One row per prize, with duplicate slices added together.
+  const odds = [];
+  for (const s of W.slices) {
+    const name = s.pack ? PACK_NAME[s.pack] : `${tokens(s.tokens)} tokens`;
+    const row = odds.find(o => o.name === name);
+    if (row) row.w += Number(s.weight); else odds.push({ name, w: Number(s.weight), tier: s.tier });
+  }
+  const pct = w => { const v = w / total * 100; return `${v < 1 ? v.toFixed(1) : Math.round(v)}%`; };
   box.innerHTML = `<h2>Wheel spin</h2>
-    <p class="muted small">One free spin a day. Land on the orange slice for the ${tokens(W.slices[n - 1]?.tokens || 0)} token jackpot.</p>
+    <p class="muted small">One free spin a day. The bigger the slice, the more likely it is. Packs you win are free to open on the cards page.</p>
     <div class="dg-wheel">
       <div class="dg-pointer" aria-hidden="true"></div>
-      <div class="dg-spinner" data-spinner style="transform: rotate(${W.spun ? restAngle(W.slice, n) : 0}deg)">${wheelSVG(W.slices)}</div>
+      <div class="dg-spinner" data-spinner style="transform: rotate(${W.spun ? restAngle(W.slices, W.slice) : 0}deg)">${wheelSVG(W.slices)}</div>
     </div>
-    <div class="dg-wheelfoot" data-wheelfoot>${W.spun
-      ? `<p class="dg-note">You won <b>${tokens(W.tokens)}</b> tokens today. Spin again tomorrow.</p>`
-      : '<button class="tc-btn gold" data-spin>Spin</button>'}</div>`;
-  const spin = box.querySelector('[data-spin]');
-  if (!spin) return;
-  const go = async () => {
-    spin.disabled = true;
-    const { data, error } = await sb.rpc('card_wheel_spin');
-    if (error) { toast(error.message); spin.disabled = false; return; }
-    const el = box.querySelector('[data-spinner]');
-    // Five full turns, then stop on the slice, a little off its middle so it
-    // doesn't look mechanical.
-    const wobble = (Math.random() - 0.5) * (360 / n) * 0.6;
-    el.style.transition = 'transform 4.6s cubic-bezier(0.12, 0.7, 0.12, 1)';
-    el.style.transform = `rotate(${360 * 5 + restAngle(data.slice, n) + wobble}deg)`;
-    setTimeout(() => {
-      D.wheel = { ...D.wheel, spun: true, slice: data.slice, tokens: data.tokens };
-      setBalance(data.balance);
-      box.querySelector('[data-wheelfoot]').innerHTML = `<p class="dg-note dg-win">+${tokens(data.tokens)} tokens${data.slice === n - 1 ? '. Jackpot!' : ''}</p>`;
-    }, 4700);
+    <div class="dg-wheelfoot" data-wheelfoot></div>
+    <ul class="dg-odds">${odds.map(o => `<li class="${o.tier}"><span>${esc(o.name)}</span><b>${pct(o.w)}</b></li>`).join('')}</ul>`;
+  const foot = box.querySelector('[data-wheelfoot]');
+  const el = box.querySelector('[data-spinner]');
+  let turned = W.spun ? restAngle(W.slices, W.slice) : 0;
+  const footer = won => {
+    const again = D.replay ? '<button class="tc-btn small" data-spin>Spin again (testing)</button>' : '';
+    if (!won) { foot.innerHTML = '<button class="tc-btn gold" data-spin>Spin</button>'; }
+    else {
+      foot.innerHTML = `<p class="dg-note${won.fresh ? ' dg-win' : ''}">${won.fresh ? 'You won' : 'Today you won'} <b>${prizeText(won)}</b>${won.pack ? '. <a href="/cards/">Open it on the cards page</a>' : ''}.${D.replay ? '' : ' Spin again tomorrow.'}</p>${again}`;
+    }
+    foot.querySelector('[data-spin]')?.addEventListener('click', go);
   };
-  spin.addEventListener('click', go);
-  box.querySelector('[data-spinner]').addEventListener('click', () => { if (!spin.disabled) go(); });
+  const go = async () => {
+    const b = foot.querySelector('[data-spin]');
+    if (!b || b.disabled) return;
+    b.disabled = true;
+    const { data, error } = await sb.rpc('card_wheel_spin');
+    if (error) { toast(error.message); b.disabled = false; return; }
+    // Five more full turns, then stop somewhere inside the winning slice.
+    const target = restAngle(W.slices, data.slice, 0.15 + Math.random() * 0.7);
+    const base = Math.ceil((turned - target) / 360) * 360;
+    turned = target + base + 360 * 5;
+    el.style.transition = 'transform 4.8s cubic-bezier(0.12, 0.7, 0.12, 1)';
+    el.style.transform = `rotate(${turned}deg)`;
+    setTimeout(() => {
+      D.wheel = { ...D.wheel, spun: true, slice: data.slice, tokens: data.tokens, pack: data.pack };
+      setBalance(data.balance);
+      footer({ ...data, fresh: true });
+    }, 4900);
+  };
+  footer(W.spun ? { tokens: W.tokens, pack: W.pack } : null);
+  el.addEventListener('click', go);
 }
 
 // ------------------------------------------------------------ higher or lower
@@ -201,7 +249,15 @@ function drawHL(reveal = null) {
     <div class="dg-vs">${face(left, left.value)}<span class="dg-vsmark">vs</span>${face(right, g.done ? right.value : null)}</div>
     ${g.done ? '' : `<p class="dg-q">Is ${esc(right.name)}'s ${esc(g.stat.toLowerCase())} higher or lower than ${esc(fmt(left.value))}?</p>
       <div class="dg-hlbtns"><button class="tc-btn gold" data-guess="1">Higher</button><button class="tc-btn gold" data-guess="0">Lower</button></div>`}
-    ${status}`;
+    ${status}
+    ${g.done && D.replay ? '<button class="tc-btn small dg-again" data-hlstart>Play again (testing)</button>' : ''}`;
+  box.querySelector('[data-hlstart]')?.addEventListener('click', async e => {
+    e.currentTarget.disabled = true;
+    const { data, error } = await sb.rpc('card_hl_start');
+    if (error) { toast(error.message); e.currentTarget.disabled = false; return; }
+    D.hl = data;
+    drawHL();
+  });
   if (reveal) box.querySelector('.dg-vs').classList.add(reveal);
   box.querySelectorAll('[data-guess]').forEach(b => b.addEventListener('click', async () => {
     box.querySelectorAll('[data-guess]').forEach(x => { x.disabled = true; });
