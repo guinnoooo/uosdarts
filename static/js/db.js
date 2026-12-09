@@ -4,6 +4,13 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY, LOGIN_DOMAIN } from './config.js';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+// A password reset link signs you in wherever it lands, which can be the home
+// page rather than /account/. Send it on to the account page so you're asked
+// for a new password instead of just being logged in with the old one.
+sb.auth.onAuthStateChange(event => {
+  if (event === 'PASSWORD_RECOVERY' && location.pathname !== '/account/') location.replace('/account/?reset=1');
+});
+
 export const MATCH_SELECT =
   '*, p1:players!matches_player1_id_fkey(id,name), p2:players!matches_player2_id_fkey(id,name)';
 
