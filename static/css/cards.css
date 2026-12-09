@@ -434,3 +434,10 @@ body.tc-opening > :not(.tc-open):not(#toast) { visibility: hidden; }
 @media (max-width: 420px) { .dg-days { gap: 4px; } .dg-days li { font-size: .6rem; } .dg-days li b { font-size: .75rem; } }
 .tc-headlinks { display: flex; gap: 8px; flex-wrap: wrap; }
 [data-hl] > p.muted.small:last-child { text-align: center; margin-top: 10px; }
+.dg-again { display: block; margin: 10px auto 0; }
+.dg-odds { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 14px; font-size: .82rem; }
+.dg-odds li { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px solid #23201a; color: #a7a39a; }
+.dg-odds li b { color: #ddd; font-variant-numeric: tabular-nums; }
+.dg-odds li.mid span { color: var(--gold); }
+.dg-odds li.top span { background: linear-gradient(90deg, #c58cff, #5fd3ff); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 700; }
+.tc-freepacks { display: flex; gap: 8px; flex-wrap: wrap; }
