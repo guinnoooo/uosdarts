@@ -101,7 +101,8 @@ function draw() {
 // Which one of a player's Stage Winner or Moments cards this is.
 const which = c => (c.kind === 'stage-winner' ? (c.info || {}).event : c.kind === 'moments' ? (c.info || {}).title : c.kind === 'location' ? (c.info || {}).town : '') || '';
 const label = (c, lvl = c.prestige) => esc(KIND_LABEL[c.kind]) + (lvl ? ` · ${prestigeName(lvl)}` : '') + (which(c) ? ` · ${esc(which(c))}` : '');
-const TIERED = ['base', 'foil', 'holo'];
+// The card types that can be prestiged: three of a level make one of the next.
+const TIERED = ['base', 'foil', 'holo', 'legend', 'stage-winner', 'location', 'full-art'];
 
 const numbers = c => (c.serials || []).map(n => `#${String(n).padStart(2, '0')}`).join(', ');
 
