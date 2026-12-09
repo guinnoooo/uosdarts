@@ -106,7 +106,10 @@ function chevrons(n, col) {
 
 const glint = (col, w = 70, delay = 0) => `<div class="tc-glint" aria-hidden="true" style="position: absolute; top: -40%; left: 0; width: ${w}px; height: 180%; background: linear-gradient(90deg, rgba(255,255,255,0), ${col}, rgba(255,255,255,0)); pointer-events: none${delay ? `; animation-delay: ${delay}s` : ''}"></div>`;
 const layer = bg => `<div aria-hidden="true" style="position: absolute; inset: 0; background: ${bg}; pointer-events: none"></div>`;
-const moving = (bg, extra = '') => `<div class="tc-holo-move" aria-hidden="true" style="position: absolute; inset: 0; background: ${bg}; background-size: 200% 100%; pointer-events: none; ${extra}"></div>`;
+// A holo sheen that drifts across. The gradient sits on a strip four cards
+// wide that slides sideways, which a phone can move without repainting it
+// (animating background-position repaints the whole sheen every frame).
+const moving = (bg, extra = '') => `<div aria-hidden="true" style="position: absolute; inset: 0; overflow: hidden; pointer-events: none; ${extra}"><div class="tc-holo-slide" style="position: absolute; top: 0; bottom: 0; left: 0; width: 400%; background: ${bg}; background-size: 50% 100%"></div></div>`;
 const hatch = col => layer(`repeating-linear-gradient(45deg, ${col} 0px, ${col} 1px, rgba(0,0,0,0) 1px, rgba(0,0,0,0) 10px), repeating-linear-gradient(-45deg, ${col} 0px, ${col} 1px, rgba(0,0,0,0) 1px, rgba(0,0,0,0) 10px)`);
 const kitStripes = a => layer(`repeating-linear-gradient(-28deg, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 34px, rgba(245,196,0,${a}) 34px, rgba(245,196,0,${a}) 46px, rgba(0,0,0,0) 46px, rgba(0,0,0,0) 58px, rgba(245,196,0,${a}) 58px, rgba(245,196,0,${a}) 62px)`);
 const carbon = layer('repeating-linear-gradient(45deg, rgba(255,255,255,0.035) 0px, rgba(255,255,255,0.035) 2px, rgba(0,0,0,0) 2px, rgba(0,0,0,0) 4px), repeating-linear-gradient(-45deg, rgba(0,0,0,0.35) 0px, rgba(0,0,0,0.35) 2px, rgba(0,0,0,0) 2px, rgba(0,0,0,0) 4px)');
