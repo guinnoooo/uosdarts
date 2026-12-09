@@ -109,10 +109,15 @@ const R = 150;
 const PACK_SHORT = { standard: 'STANDARD', premium: 'PREMIUM', mythical: 'GOLD' };
 const PACK_NAME = { standard: 'Standard pack', premium: 'Premium pack', mythical: 'Gold pack' };
 
-// Every slice is drawn the same size. Their chances are set separately.
+// Slice sizes go by colour, not chance: the gold slices are drawn a little
+// narrower than the black ones and the holo ones narrower again. Their
+// chances are set separately on the server.
+const TIER_SIZE = { low: 1, mid: 0.85, top: 0.7 };
 function spans(slices) {
-  const size = 360 / (slices.length || 1);
-  return slices.map((s, i) => ({ from: i * size, size }));
+  const w = slices.map(s => TIER_SIZE[s.tier] || 1);
+  const total = w.reduce((a, b) => a + b, 0) || 1;
+  let at = 0;
+  return w.map(x => { const size = x / total * 360; const out = { from: at, size }; at += size; return out; });
 }
 
 const sliceText = s => (s.pack ? PACK_SHORT[s.pack] || s.label : String(s.tokens));
