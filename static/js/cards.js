@@ -433,7 +433,7 @@ function vendorFace(c) {
   const iridescent = 'linear-gradient(115deg, #b8f5d0, #8fd8ff, #d9b8ff, #fff1a8, #b8f5d0, #8fd8ff, #d9b8ff)';
   const denom = (pos, size) => `<div aria-hidden="true" style="position: absolute; ${pos}; width: ${size}px; height: ${size}px; border-radius: 50%; background: repeating-conic-gradient(${ink} 0deg 4deg, ${mint} 4deg 8deg); padding: 3px; box-shadow: 0 1px 2px rgba(0,0,0,0.25)">
       <div style="width: 100%; height: 100%; border-radius: 50%; background: ${mint}; display: flex; align-items: center; justify-content: center">
-        <span class="tc-cond" style="display: block; font-weight: 700; font-size: ${Math.round(size * 0.36)}px; line-height: 1; letter-spacing: 0.5px; color: ${ink}; transform: translateY(1px)">1/1</span>
+        <span style="display: block; font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: ${Math.round(size * 0.38)}px; line-height: 1; color: ${ink}; transform: translateY(-1px)">1/1</span>
       </div>
     </div>`;
   const micro = Array.from({ length: 14 }, () => 'UoS DARTS RESERVE').join(' · ');
@@ -444,6 +444,9 @@ function vendorFace(c) {
       ${layer('repeating-linear-gradient(90deg, rgba(120,150,110,0) 0px, rgba(120,150,110,0) 37px, rgba(120,150,110,0.06) 37px, rgba(120,150,110,0.06) 38px)')}
       <div aria-hidden="true" style="position: absolute; right: -14px; top: 150px; font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: 220px; line-height: 1; color: rgba(15,74,48,0.07)">£</div>
       <div aria-hidden="true" style="position: absolute; inset: 6px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(15,74,48,0.6), inset 0 0 0 3px ${mint}, inset 0 0 0 4px rgba(15,74,48,0.35)"></div>
+      <div aria-hidden="true" style="position: absolute; left: 254px; top: 0; bottom: 0; width: 4px; overflow: hidden; -webkit-mask-image: repeating-linear-gradient(180deg, #000 0px, #000 22px, rgba(0,0,0,0.25) 22px, rgba(0,0,0,0.25) 30px); mask-image: repeating-linear-gradient(180deg, #000 0px, #000 22px, rgba(0,0,0,0.25) 22px, rgba(0,0,0,0.25) 30px); opacity: 0.75">
+        <div class="tc-holo-move" style="position: absolute; inset: 0; background: linear-gradient(180deg, #9fb5ad, #eef7f2, #8faaa0, #ffffff, #9fb5ad, #d9b8ff, #8fd8ff, #b8f5d0, #9fb5ad); background-size: 100% 300%"></div>
+      </div>
       <div aria-hidden="true" class="tc-cond" style="position: absolute; left: 12px; right: 12px; top: 63px; font-size: 4px; letter-spacing: 1px; line-height: 1; color: rgba(15,74,48,0.65); white-space: nowrap; overflow: hidden">${micro}</div>
       ${denom('left: 12px; top: 12px', 46)}
       ${denom('right: 12px; bottom: 12px', 46)}
@@ -460,9 +463,6 @@ function vendorFace(c) {
           ${layer('#d6ead2').replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: darken')}
           ${layer('repeating-linear-gradient(0deg, rgba(10,46,30,0.22) 0px, rgba(10,46,30,0.22) 1px, rgba(0,0,0,0) 1px, rgba(0,0,0,0) 3px)')}
         </div>
-      </div>
-      <div aria-hidden="true" style="position: absolute; left: 254px; top: 0; bottom: 0; width: 4px; overflow: hidden; -webkit-mask-image: repeating-linear-gradient(180deg, #000 0px, #000 22px, rgba(0,0,0,0.25) 22px, rgba(0,0,0,0.25) 30px); mask-image: repeating-linear-gradient(180deg, #000 0px, #000 22px, rgba(0,0,0,0.25) 22px, rgba(0,0,0,0.25) 30px); opacity: 0.75">
-        <div class="tc-holo-move" style="position: absolute; inset: 0; background: linear-gradient(180deg, #9fb5ad, #eef7f2, #8faaa0, #ffffff, #9fb5ad, #d9b8ff, #8fd8ff, #b8f5d0, #9fb5ad); background-size: 100% 300%"></div>
       </div>
       <div style="position: absolute; left: 14px; right: 14px; top: 296px; text-align: center">
         <div class="tc-cond" style="font-weight: 800; font-size: 24px; letter-spacing: 3px; text-transform: uppercase; color: ${deep}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 0 rgba(255,255,255,0.5)">${esc(c.name)}</div>
