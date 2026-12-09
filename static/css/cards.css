@@ -443,3 +443,40 @@ body.tc-opening > :not(.tc-open):not(#toast) { visibility: hidden; }
 .tc-freepacks { display: flex; gap: 8px; flex-wrap: wrap; }
 .dg-days li.pack { background: linear-gradient(135deg, rgba(123, 92, 255, .35), rgba(95, 211, 255, .25)); border-color: #a98bff; }
 .dg-days li.pack b { background: linear-gradient(90deg, #f3d98b, #fff1c1); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* ------------------------------------------------------------ cards menu */
+.cn-bar { position: relative; z-index: 40; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; }
+.cn-menu { position: relative; }
+.cn-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border-radius: 10px; border: 1px solid #3a352b; background: #15130f; color: #fff; font: inherit; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 1.05rem; letter-spacing: .5px; text-transform: uppercase; cursor: pointer; }
+.cn-toggle:hover, .cn-toggle[aria-expanded="true"] { border-color: var(--gold); }
+.cn-caret { color: var(--gold); font-size: .8rem; transition: transform .15s ease; }
+.cn-toggle[aria-expanded="true"] .cn-caret { transform: rotate(180deg); }
+.cn-toggle .tc-tabcount { margin-left: 0; }
+.cn-list { position: absolute; left: 0; top: calc(100% + 6px); min-width: 240px; padding: 6px; border-radius: 12px; border: 1px solid #3a352b; background: #15130f; box-shadow: 0 16px 40px rgba(0, 0, 0, .6); display: flex; flex-direction: column; }
+.cn-list[hidden] { display: none; }
+.cn-list a { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 8px 12px; border-radius: 8px; color: #ddd; text-decoration: none; font-weight: 500; }
+.cn-list a:hover { background: #221f19; color: #fff; }
+.cn-list a.on { background: rgba(201, 169, 97, .16); color: var(--gold); font-weight: 700; }
+.cn-group { margin: 6px 12px 2px; font-size: .7rem; letter-spacing: 2px; text-transform: uppercase; color: #8f8a7f; }
+.cn-bal { color: #c9c3b6; font-size: .9rem; white-space: nowrap; }
+.cn-bal b { color: #fff; font-variant-numeric: tabular-nums; }
+.cn-title { margin: 4px 0 14px; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 2rem; letter-spacing: .5px; text-transform: uppercase; }
+@media (max-width: 639px) {
+  .cn-list { position: fixed; left: 12px; right: 12px; top: auto; min-width: 0; margin-top: 6px; }
+  .cn-title { font-size: 1.7rem; }
+}
+.cn-banners { display: flex; flex-direction: column; gap: 8px; margin: 0 0 14px; }
+.cn-banner { display: block; padding: 12px 14px; border-radius: 10px; border: 1px solid #5a4a26; background: #1d1a12; color: #ddd; text-decoration: none; }
+.cn-banner b { color: var(--gold); }
+.cn-banner.hot { border-color: #ff8a3d; background: linear-gradient(90deg, rgba(255, 90, 61, .16), rgba(255, 177, 61, .08)); }
+.cn-banner.hot b { color: #ffb07a; }
+.cn-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.cn-tile { position: relative; display: flex; flex-direction: column; gap: 4px; min-height: 96px; padding: 16px; border-radius: 14px; border: 1px solid #2d2a23; background: #15130f; color: #ddd; text-decoration: none; transition: border-color .15s ease, transform .15s ease; }
+.cn-tile:hover { border-color: var(--gold); transform: translateY(-2px); }
+.cn-tile b { font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 1.45rem; text-transform: uppercase; letter-spacing: .5px; color: #fff; }
+.cn-tile span { color: #a7a39a; font-size: .9rem; }
+.cn-tile em { position: absolute; right: 14px; top: 14px; font-style: normal; }
+.cn-tile.gold { background: linear-gradient(160deg, #2a2416, #15130f); border-color: #5a4a26; }
+.cn-tile.gold b { color: var(--gold); }
+.cn-sub { margin: 22px 0 10px; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 1.1rem; letter-spacing: 2px; text-transform: uppercase; color: #8f8a7f; }
+@media (max-width: 639px) { .cn-tiles { grid-template-columns: 1fr 1fr; } .cn-tile { min-height: 88px; padding: 12px; } .cn-tile b { font-size: 1.2rem; } .cn-tile span { font-size: .8rem; } }
