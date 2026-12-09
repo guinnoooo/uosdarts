@@ -25,7 +25,10 @@ async function load() {
 
 async function refresh() {
   const { data, error } = await sb.rpc('card_daily');
-  if (error) { app.innerHTML = `<p class="error">${esc(error.message)}</p>`; return; }
+  if (error) {
+    app.innerHTML = `<div class="tc-page dg"><div class="tc-head"><h1>Daily games</h1><a class="tc-btn small" href="/cards/">Back to cards</a></div><p class="muted">${esc(error.message)}. Check back soon.</p></div>`;
+    return;
+  }
   D = data;
   skew = Date.parse(D.now) - Date.now();
   draw();
