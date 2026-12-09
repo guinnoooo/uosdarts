@@ -609,6 +609,8 @@ function openPack(kind, sale = null, preset = null, free = false) {
     if (O.phase === 'sealed') tear();
     else if (O.phase === 'stack') next();
   });
+  // Pictures on the pack and cards never get dragged off by the browser.
+  root.addEventListener('dragstart', e => e.preventDefault());
   // Or drag a finger across the top of the pack to tear it yourself.
   root.addEventListener('pointerdown', e => {
     if (!O || !O.ready || O.phase !== 'sealed' || !e.target.closest('[data-packfront]')) return;

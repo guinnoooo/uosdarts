@@ -189,9 +189,15 @@ function view(c, lvl = c.prestige || 0) {
   let start = null;
   const tilt = (rx, ry) => {
     el.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`;
+    // Foils that follow the tilt (the Vendor's security thread) read --tilt.
+    el.style.setProperty('--tilt', rx + ry);
     gloss.style.backgroundPosition = `${50 + ry * 2.5}% 0`;
   };
+  // Stop the browser picking up the card's photo and dragging it away
+  // instead of tilting the card.
+  stage.addEventListener('dragstart', e => e.preventDefault());
   stage.addEventListener('pointerdown', e => {
+    e.preventDefault();
     start = { x: e.clientX, y: e.clientY };
     el.classList.add('dragging');
     stage.setPointerCapture(e.pointerId);
