@@ -112,9 +112,11 @@ const kitStripes = a => layer(`repeating-linear-gradient(-28deg, rgba(0,0,0,0) 0
 const carbon = layer('repeating-linear-gradient(45deg, rgba(255,255,255,0.035) 0px, rgba(255,255,255,0.035) 2px, rgba(0,0,0,0) 2px, rgba(0,0,0,0) 4px), repeating-linear-gradient(-45deg, rgba(0,0,0,0.35) 0px, rgba(0,0,0,0.35) 2px, rgba(0,0,0,0) 2px, rgba(0,0,0,0) 4px)');
 const crest = '<svg aria-hidden="true" width="240" height="240" viewBox="0 0 100 100" style="position: absolute; right: -60px; bottom: -40px; opacity: 0.07; pointer-events: none"><circle cx="50" cy="50" r="46" fill="none" stroke="#f5c400" stroke-width="4"></circle><circle cx="50" cy="50" r="30" fill="none" stroke="#f5c400" stroke-width="4"></circle><circle cx="50" cy="50" r="12" fill="#f5c400"></circle></svg>';
 const STARS = [[12, 18, 1.5], [78, 9, 1], [88, 64, 1.5], [6, 72, 1], [52, 95, 1.5], [30, 6, 1], [95, 30, 1], [64, 40, 1], [20, 48, 1], [44, 22, 1.5], [72, 84, 1], [8, 90, 1.5]];
-const stars = n => layer(STARS.slice(0, n).map(([x, y, z]) => `radial-gradient(${z}px ${z}px at ${x}% ${y}%, #ffffff, rgba(255,255,255,0))`).join(', '));
+const stars = n => layer(STARS.slice(0, n).map(([x, y, z]) => `radial-gradient(${z}px ${z}px at ${x}% ${y}%, #ffffff, rgba(255,255,255,0))`).join(', ')).replace('<div ', '<div class="tc-stars" ');
 const nebula = a => moving(`linear-gradient(115deg, rgba(255,111,216,${a}), rgba(122,252,255,${(a * 0.8).toFixed(2)}), rgba(181,140,255,${(a * 1.1).toFixed(2)}), rgba(255,111,216,${a}))`, 'mix-blend-mode: screen');
-const spark = (x, y, z, d) => `<svg class="tc-twinkle" aria-hidden="true" width="${z}" height="${z}" viewBox="0 0 20 20" style="position: absolute; left: ${x}px; top: ${y}px; animation-delay: ${d}s; pointer-events: none"><path d="M10 0 L12 8 L20 10 L12 12 L10 20 L8 12 L0 10 L8 8 Z" fill="#ffffff"></path></svg>`;
+// --p is where the spark sits across the card, -1 (left) to 1 (right), so a
+// tilt lights the sparks up one side to the other.
+const spark = (x, y, z, d) => `<svg class="tc-twinkle" aria-hidden="true" width="${z}" height="${z}" viewBox="0 0 20 20" style="position: absolute; left: ${x}px; top: ${y}px; --p: ${(x / 150 - 1).toFixed(2)}; animation-delay: ${d}s; pointer-events: none"><path d="M10 0 L12 8 L20 10 L12 12 L10 20 L8 12 L0 10 L8 8 Z" fill="#ffffff"></path></svg>`;
 const HOLO_FRAME = 'linear-gradient(115deg, #ff6fd8, #7afcff, #fff57a, #8affa2, #b58cff, #ff6fd8)';
 const holoPhoto = o => moving('linear-gradient(115deg, rgba(255,111,216,0.55), rgba(122,252,255,0.5), rgba(255,245,122,0.5), rgba(138,255,162,0.5), rgba(181,140,255,0.55), rgba(255,111,216,0.55))', `mix-blend-mode: color-dodge; opacity: ${o}`);
 // Prestige on the special cards keeps each card's layout and changes its
@@ -330,9 +332,7 @@ function stageFace(c) {
         + layer('radial-gradient(ellipse 80% 40% at 50% 0%, rgba(190,150,255,0.35), rgba(190,150,255,0) 70%)').replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: screen')
         + stars(10) + spark(255, 70, 11, 0) + spark(22, 300, 9, 1.4) + glint('rgba(216,200,255,0.4)')
         + '<div aria-hidden="true" class="tc-aura" style="position: absolute; inset: 0; border-radius: 16px; box-shadow: inset 0 0 0 4px #b48cff, inset 0 0 22px rgba(180,140,255,0.9), inset 0 0 50px rgba(140,90,255,0.45); pointer-events: none"></div>'
-      : lvl === 2 ? layer('repeating-conic-gradient(from 180deg at 50% -10%, rgba(200,160,255,0.16) 0deg 4deg, rgba(0,0,0,0) 4deg 11deg)').replace('pointer-events: none', 'pointer-events: none; -webkit-mask-image: linear-gradient(180deg, #000, rgba(0,0,0,0) 70%); mask-image: linear-gradient(180deg, #000, rgba(0,0,0,0) 70%)')
-        + moving('linear-gradient(115deg, rgba(180,120,255,0.28), rgba(255,120,220,0.2), rgba(120,200,255,0.22), rgba(180,120,255,0.28))', 'mix-blend-mode: screen; top: 200px')
-        + stars(12) + spark(250, 60, 14, 0) + spark(20, 170, 11, 1.1) + spark(262, 330, 12, 2) + spark(150, 30, 9, 1.6)
+      : lvl === 2 ? stars(12) + spark(250, 60, 14, 0) + spark(20, 170, 11, 1.1) + spark(262, 330, 12, 2) + spark(150, 30, 9, 1.6)
         + glint('rgba(230,210,255,0.38)') + glint('rgba(255,200,240,0.22)', 40, 0.45)
         + ring('linear-gradient(100deg, #6a3cc8, #f0e2ff, #b48cff, #ff9be3, #8fd8ff, #d8c8ff, #6a3cc8)', 7)
       : '<div aria-hidden="true" style="position: absolute; inset: 0; border-radius: 16px; box-shadow: inset 0 0 0 2px #a98af0; pointer-events: none"></div>'}
