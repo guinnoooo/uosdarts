@@ -14,7 +14,7 @@
 // matching keyed file, the type's plain <slug> file is used, then the main
 // photo.
 
-export const CARD_TYPES = ['base', 'foil', 'holo', 'legend', 'moments', 'stage-winner', 'signature', 'one-of-one', 'tribute', 'location'];
+export const CARD_TYPES = ['base', 'foil', 'holo', 'legend', 'moments', 'stage-winner', 'signature', 'one-of-one', 'tribute', 'location', 'rivalry', 'captain', 'committee', 'full-art', 'alt-art'];
 
 // The types that never have their own picture.
 export const MAIN_PHOTO_TYPES = ['base', 'foil', 'holo'];
