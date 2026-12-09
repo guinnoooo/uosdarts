@@ -10,13 +10,13 @@ export const LOGO = '/images/trading-cards/logo.png';
 const PACK_PHOTO = '/images/players/oli-graham.jpg';
 
 // Order for sorting and for revealing a pack, commonest first.
-export const KINDS = ['base', 'foil', 'holo', 'location', 'stage-winner', 'alt-art', 'full-art', 'committee', 'moments', 'rivalry', 'captain', 'legend', 'signature', 'one-of-one', 'tribute'];
+export const KINDS = ['base', 'foil', 'holo', 'location', 'stage-winner', 'alt-art', 'full-art', 'committee', 'moments', 'rivalry', 'captain', 'legend', 'signature', 'one-of-one', 'tribute', 'special'];
 export const KIND_LABEL = {
   base: 'Base', foil: 'Foil', holo: 'Holo', legend: 'Legend', moments: 'Moments',
-  'stage-winner': 'Stage Winner', signature: 'Signature', 'one-of-one': '1 of 1', tribute: 'Tribute', location: 'Location',
+  'stage-winner': 'Stage Winner', signature: 'Signature', 'one-of-one': '1 of 1', tribute: 'Tribute', special: 'Special 1 of 1', location: 'Location',
   rivalry: 'Rivalry', committee: 'Committee', captain: 'A Team Captain', 'full-art': 'Full Art', 'alt-art': 'Alternate Art',
 };
-export const CHASE = ['legend', 'moments', 'stage-winner', 'signature', 'one-of-one', 'tribute', 'location', 'rivalry', 'committee', 'captain', 'full-art', 'alt-art'];
+export const CHASE = ['legend', 'moments', 'stage-winner', 'signature', 'one-of-one', 'tribute', 'special', 'location', 'rivalry', 'committee', 'captain', 'full-art', 'alt-art'];
 export const rank = kind => KINDS.indexOf(kind);
 
 // ------------------------------------------------------------ stats
@@ -413,6 +413,58 @@ function tributeFace(c) {
   </div>`;
 }
 
+// One-off cards made for one person, like the Tribute. Each has its own
+// design, named in info.design. They come up as 1 of 1s.
+function specialFace(c) {
+  const d = (c.info || {}).design;
+  if (d === 'vendor') return vendorFace(c);
+  return oneOfOneFace(c, {});
+}
+
+// The Vendor: a banknote. Mint paper with green guilloche, the player
+// engraved in an oval, denominations in the corners, a serial number and a
+// pound sign watermark.
+function vendorFace(c) {
+  const i = c.info || {};
+  const ink = '#0f4a30', deep = '#0a2e1e', mint = '#e3f0df';
+  const guilloche = 'repeating-radial-gradient(circle at 0% 0%, rgba(15,74,48,0) 0px, rgba(15,74,48,0) 5px, rgba(15,74,48,0.09) 5px, rgba(15,74,48,0.09) 6px), repeating-radial-gradient(circle at 100% 100%, rgba(15,74,48,0) 0px, rgba(15,74,48,0) 5px, rgba(15,74,48,0.09) 5px, rgba(15,74,48,0.09) 6px), repeating-linear-gradient(60deg, rgba(15,74,48,0) 0px, rgba(15,74,48,0) 3px, rgba(15,74,48,0.04) 3px, rgba(15,74,48,0.04) 4px)';
+  const denom = (pos, size) => `<div aria-hidden="true" style="position: absolute; ${pos}; width: ${size}px; height: ${size}px; border-radius: 50%; background: repeating-conic-gradient(${ink} 0deg 4deg, ${mint} 4deg 8deg); padding: 3px; box-shadow: 0 1px 2px rgba(0,0,0,0.25)">
+      <div style="width: 100%; height: 100%; border-radius: 50%; background: ${mint}; display: flex; align-items: center; justify-content: center">
+        <span style="font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: ${Math.round(size * 0.38)}px; color: ${ink}; line-height: 1">1/1</span>
+      </div>
+    </div>`;
+  return `<div class="tc-face tc-foil-move" style="padding: 6px; background: linear-gradient(100deg, #0a2e1e, #2f8a5a, #0f4a30, #7fcf9c, #0f4a30, #2f8a5a, #0a2e1e); background-size: 300% 100%; box-shadow: inset 0 1px 0 rgba(255,255,255,0.4), inset 0 -2px 0 rgba(0,0,0,0.5)">
+    <div style="position: relative; width: 100%; height: 100%; border-radius: 10px; overflow: hidden; background: ${mint}">
+      ${layer(guilloche)}
+      <div aria-hidden="true" style="position: absolute; right: -14px; top: 150px; font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: 220px; line-height: 1; color: rgba(15,74,48,0.07)">£</div>
+      <div aria-hidden="true" style="position: absolute; inset: 6px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(15,74,48,0.6), inset 0 0 0 3px ${mint}, inset 0 0 0 4px rgba(15,74,48,0.35)"></div>
+      ${denom('left: 12px; top: 12px', 46)}
+      ${denom('right: 12px; bottom: 12px', 46)}
+      <div style="position: absolute; left: 62px; right: 14px; top: 16px; text-align: right">
+        <div class="tc-cond" style="font-weight: 700; font-size: 9px; letter-spacing: 3px; color: ${ink}">UoS DARTS RESERVE</div>
+        <div style="margin-top: 2px; font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: 30px; line-height: 1; letter-spacing: 1px; color: ${deep}">${esc(String(i.title || 'The Vendor').toUpperCase())}</div>
+      </div>
+      <div style="position: absolute; left: 50%; top: 70px; width: 176px; height: 214px; margin-left: -88px; border-radius: 50%; padding: 5px; background: repeating-conic-gradient(${ink} 0deg 3deg, #3f9a6a 3deg 6deg); box-shadow: 0 0 0 3px ${mint}, 0 0 0 4px rgba(15,74,48,0.5)">
+        <div style="position: relative; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; isolation: isolate; background: ${mint}">
+          ${photo(c, 'special', { key: i.design || '', style: `object-position: ${i.pos || '50% 30%'}; filter: grayscale(1) contrast(1.25) brightness(1.08)` })}
+          ${layer(deep).replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: lighten')}
+          ${layer('#d6ead2').replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: darken')}
+          ${layer('repeating-linear-gradient(0deg, rgba(10,46,30,0.22) 0px, rgba(10,46,30,0.22) 1px, rgba(0,0,0,0) 1px, rgba(0,0,0,0) 3px)')}
+        </div>
+      </div>
+      <div style="position: absolute; left: 14px; right: 14px; top: 296px; text-align: center">
+        <div class="tc-cond" style="font-weight: 800; font-size: 24px; letter-spacing: 3px; text-transform: uppercase; color: ${deep}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(c.name)}</div>
+        ${i.nickname ? `<div style="margin-top: 2px; font-family: 'Cormorant Garamond', serif; font-style: italic; font-weight: 500; font-size: 16px; color: ${ink}">“${esc(i.nickname)}”</div>` : ''}
+      </div>
+      <div style="position: absolute; left: 70px; right: 70px; top: 352px; height: 1px; background: rgba(15,74,48,0.45)"></div>
+      <div style="position: absolute; left: 66px; right: 66px; top: 358px; text-align: center; font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 11px; color: ${ink}">Payable to the bearer · ${seasonText(c).replace('SEASON', 'Season')}</div>
+      <div class="tc-cond" style="position: absolute; left: 16px; bottom: 16px; font-weight: 700; font-size: 13px; letter-spacing: 2px; color: #9c2b20">UD 000001</div>
+      <div class="tc-seal-spin" aria-hidden="true" style="position: absolute; left: 124px; bottom: 17px; width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(#ff8ad8, #8afcff, #fff38a, #9dffb0, #b99bff, #ff8ad8); box-shadow: 0 0 0 1px rgba(15,74,48,0.6)"></div>
+      ${glint('rgba(255,255,255,0.35)')}
+    </div>
+  </div>`;
+}
+
 // A street map drawn from the venue's name, so each venue without a photo
 // still gets a map of its own. 420 x 300.
 function streetMap(seed) {
@@ -640,6 +692,7 @@ export function cardFace(c, ctx = {}) {
     case 'moments': return { html: momentsFace(c), land: true };
     case 'one-of-one': return { html: oneOfOneFace(c, ctx), land: false };
     case 'tribute': return { html: tributeFace(c), land: false };
+    case 'special': return { html: specialFace(c), land: false };
     case 'location': return { html: locationFace(c), land: true };
     case 'rivalry': return { html: rivalryFace(c), land: true };
     case 'captain': return { html: captainFace(c), land: false };
