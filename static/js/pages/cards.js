@@ -55,6 +55,7 @@ async function drawShop() {
   panel.innerHTML = '<p class="muted">Loading the packs…</p>';
   const { data: shop, error } = await sb.rpc('card_shop');
   if (error) { panel.innerHTML = `<p class="error">${esc(error.message)}</p>`; return; }
+  qsPrices = shop?.quicksell || {};
   const bal = Number(shop?.tokens ?? 0), prices = shop?.prices || {}, open = !!shop?.packs_open;
   const hidden = shop?.hidden || [], sales = shop?.sales || [];
   // The server's clock, so a countdown is right even if the phone's isn't.
@@ -115,6 +116,8 @@ async function drawShop() {
 }
 
 let flashTick = null;
+// What each kind of card quick sells for, from the shop.
+let qsPrices = {};
 
 // ------------------------------------------------------------ cards home
 
@@ -570,6 +573,7 @@ function openPack(kind, sale = null, preset = null, free = false) {
     <div class="tc-results-actions" data-actions>
       <button class="tc-btn" data-close>Back to packs</button>
       <a class="tc-btn" href="/collection/">View collection</a>
+      <button class="tc-btn" data-qsall hidden>Quick sell all</button>
       <button class="tc-btn gold" data-again>Open another</button>
     </div>`;
   document.body.appendChild(root);
@@ -839,7 +843,42 @@ function showResults() {
   O.els.results.classList.add('on');
   if (O.pick) { choosePick(s); return; }
   O.els.actions.classList.add('on');
+  offerQuickSell();
   O.root.querySelector('[data-again]').focus({ preventScroll: true });
+}
+
+// "Quick sell all": sells every card the pack gave straight back, at the
+// quick sell prices. Kinds priced at 0 can't be quick sold, so they're left.
+function offerQuickSell() {
+  const me = O;
+  const b = O.root.querySelector('[data-qsall]');
+  const worth = c => Number(qsPrices[c.kind] || 0);
+  const sell = O.cards.filter(c => c.pull_id && worth(c) > 0);
+  const total = sell.reduce((t, c) => t + worth(c), 0);
+  b.hidden = !sell.length;
+  if (!sell.length) return;
+  b.disabled = false;
+  b.textContent = `Quick sell all · ${tokens(total)} tokens`;
+  b.onclick = async () => {
+    const special = sell.filter(c => !['base', 'foil', 'holo'].includes(c.kind));
+    const named = special.map(c => `${c.name} (${KIND_LABEL[c.kind] || c.kind}${c.serial && c.print_run > 1 ? ` #${c.serial}` : ''})`);
+    const left = O.cards.length - sell.length;
+    if (!confirm(`Sell ${sell.length === O.cards.length ? 'every card in this pack' : `${sell.length} of these cards`} straight back for ${tokens(total)} tokens?`
+      + `${named.length ? `\n\nThat includes ${named.join(', ')}.` : ''}${left ? `\n\n${left} card${left === 1 ? '' : 's'} can't be quick sold and will be kept.` : ''}\n\nThey're gone for good.`)) return;
+    b.disabled = true;
+    const { data, error } = await sb.rpc('card_quicksell', { p_pulls: sell.map(c => c.pull_id) });
+    if (O !== me) return;
+    if (error) { toast(error.message); b.disabled = false; return; }
+    toast(`Sold ${data.sold} card${data.sold === 1 ? '' : 's'} for ${tokens(data.tokens)} tokens`, false);
+    b.hidden = true;
+    refreshNav();
+    const gone = new Set(sell.map(c => c.pull_id));
+    O.cards = O.cards.filter(c => !gone.has(c.pull_id));
+    O.els.hint.textContent = `Sold for ${tokens(data.tokens)} tokens`;
+    O.els.results.innerHTML = O.cards.length
+      ? O.cards.map(c => `<div style="display: flex; flex-direction: column; align-items: center; gap: 8px">${cardHTML(c, ctx, window.innerWidth < 640 ? 0.46 : 0.6)}<div style="font-size: 13px; color: #a7a39a">Kept</div></div>`).join('')
+      : `<p class="muted" style="grid-column: 1 / -1; text-align: center">${data.sold} card${data.sold === 1 ? '' : 's'} sold. You have ${tokens(data.balance)} tokens.</p>`;
+  };
 }
 
 // A Player Pick: tap a card, then keep it. The other three go back.
@@ -878,6 +917,7 @@ function choosePick(s) {
     O.els.results.innerHTML = `<div style="display: flex; flex-direction: column; align-items: center; gap: 8px">${cardHTML(data, ctx, s * 1.4)}
       <div style="font-size: 13px; color: #a7a39a">${esc(KIND_LABEL[data.kind] || data.kind)}${data.serial && data.print_run > 1 ? ` · ${data.serial} of ${data.print_run}` : ''}</div></div>`;
     O.els.actions.classList.add('on');
+    offerQuickSell();
   });
 }
 
