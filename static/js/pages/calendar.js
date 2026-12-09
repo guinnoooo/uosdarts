@@ -39,7 +39,7 @@ async function loadInner() {
     </div>`;
 
   app.innerHTML = `
-    <a class="back-link plain" href="/">‹ Match Hub</a>
+    <a class="back-link plain" href="/match-hub/">‹ Match Hub</a>
     <div class="page-head"><h1>Calendar</h1></div>
     ${months.map(m => `<section class="cal-month"><h2>${m.name}</h2>${m.days.map(dayRow).join('')}</section>`).join('')}
     ${undated.length ? `<section class="cal-month"><h2>Date to be confirmed</h2>

@@ -1,0 +1,74 @@
+# Every part of the site, used by the home page tiles and the menu at the
+# top of every page. "match" lists the address prefixes that count as being
+# in that part, so the menu can say where you are.
+- group: Live darts
+  links:
+    - label: Match Hub
+      url: /match-hub/
+      about: Live scores, today's matches and results
+      big: true
+      match: [/match-hub/, /match/, /tournament/, /friendly/]
+    - label: Calendar
+      url: /calendar/
+      about: Upcoming tournaments and society nights
+      match: [/calendar/]
+    - label: Results archive
+      url: /archive/
+      about: Every past tournament
+      match: [/archive/]
+- group: Rankings
+  links:
+    - label: Order of Merit
+      url: /order-of-merit/
+      about: The season rankings
+      match: [/order-of-merit/, /player/]
+    - label: PC Order of Merit
+      url: /pc-oom/
+      about: Player Championship rankings
+      match: [/pc-oom/]
+    - label: History
+      url: /history/
+      about: Past seasons and winners
+      match: [/history/]
+- group: Events
+  links:
+    - label: Dartsity
+      url: /dartsity/
+      about: The stage event and its winners
+      match: [/dartsity/]
+    - label: UDUK
+      url: /uduk/
+      about: Wednesday uni matches
+      match: [/uduk/]
+    - label: Franny
+      url: /franny/
+      about: Thursday Franchise League
+      match: [/franny/, /fixture/]
+- group: Play
+  links:
+    - label: Fantasy
+      url: /fantasy/
+      about: Pick your team for each event
+      match: [/fantasy/]
+    - label: Trading Cards
+      url: /cards/
+      about: Packs, your collection, market and trades
+      match: [/cards/, /collection/]
+    - label: Daily games
+      url: /daily/
+      about: Free tokens every day
+      match: [/daily/]
+    - label: GuinnessBet
+      url: /odds/
+      about: Bet tokens on matches
+      match: [/odds/, /futures/, /leaderboard/, /my-bets/]
+    - label: DartBot
+      url: /dartbot/
+      about: Play a match against the computer
+      match: [/dartbot/]
+- group: Account
+  links:
+    - label: Log in / account
+      url: /account/
+      about: Sign in, your username and settings
+      match: [/account/, /admin/, /super/]
