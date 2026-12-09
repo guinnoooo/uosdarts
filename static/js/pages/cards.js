@@ -753,7 +753,7 @@ function finishTear() {
 // is the last one turned over. 1 of 1s last, then Legends, then other
 // special cards.
 function tier(kind) {
-  return kind === 'one-of-one' || kind === 'tribute' ? 3 : kind === 'legend' ? 2 : CHASE.includes(kind) ? 1 : 0;
+  return kind === 'one-of-one' || kind === 'tribute' || kind === 'special' ? 3 : kind === 'legend' ? 2 : CHASE.includes(kind) ? 1 : 0;
 }
 
 function next() {
