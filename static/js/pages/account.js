@@ -11,7 +11,8 @@ const app = document.getElementById('app');
 const next = qs('next');
 const here = `${location.origin}/account/${next ? `?next=${encodeURIComponent(next)}` : ''}`;
 
-let S = { view: 'login', email: '', sent: null, recovering: false, scorer: false };
+// reset=1: arrived from a password reset link that landed on another page.
+let S = { view: 'login', email: '', sent: null, recovering: new URLSearchParams(location.search).has('reset'), scorer: false };
 
 const roleNow = async () => (await sb.rpc('my_admin_role')).data ?? null;
 
@@ -118,8 +119,10 @@ function accountHtml(a, email, role) {
 }
 
 async function render() {
-  if (S.recovering) { app.innerHTML = recoverHtml(); return; }
   const { data: { session } } = await sb.auth.getSession();
+  // A new password needs the session the reset link made.
+  if (S.recovering && session && !session.user.is_anonymous) { app.innerHTML = recoverHtml(); return; }
+  S.recovering = false;
   if (!session || session.user.is_anonymous) {
     S.scorer = !!session?.user?.is_anonymous;
     app.innerHTML = backLink() + formsHtml();
@@ -190,6 +193,7 @@ app.addEventListener('submit', async e => {
       const { error } = await sb.auth.updateUser({ password: f.elements.password.value });
       if (error) throw error;
       S.recovering = false;
+      history.replaceState(null, '', '/account/');
       toast('Password changed', false);
       render();
     }
