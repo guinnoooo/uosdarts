@@ -257,7 +257,7 @@ function snapshotSection() {
 }
 
 async function downloadSnapshot(pcOnly) {
-  const { data, error } = await sb.rpc('oom_table', { p_season: '2026/27', p_pc_only: pcOnly });
+  const { data, error } = await sb.rpc('oom_table', { p_season: '2026/27', p_pc_only: pcOnly, p_people_only: true });
   if (error) throw error;
   const esc = v => (/[",\n]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : v);
   const csv = ['player_name,total_points']
