@@ -3,19 +3,31 @@
     <a class="brand" href="{{ "/" | relURL }}">
       <span class="brand-name">{{ .Site.Params.societyName }}</span>
     </a>
-    <nav class="site-nav">
-      {{ $p := .RelPermalink }}
-      {{ $oom := or (hasPrefix $p (relURL "/order-of-merit/")) (hasPrefix $p (relURL "/pc-oom/")) }}
-      {{ $bet := or (hasPrefix $p (relURL "/odds/")) (hasPrefix $p (relURL "/futures/")) (hasPrefix $p (relURL "/leaderboard/")) (hasPrefix $p (relURL "/my-bets/")) }}
-      {{ $login := or (hasPrefix $p (relURL "/account/")) (hasPrefix $p (relURL "/admin/")) (hasPrefix $p (relURL "/super/")) }}
-      <a href="{{ "/" | relURL }}" class="nav-link{{ if .IsHome }} nav-link-active{{ end }}">Match Hub</a>
-      <a href="{{ "/order-of-merit/" | relURL }}" class="nav-link{{ if $oom }} nav-link-active{{ end }}"><span class="nav-full">Order of Merit</span><span class="nav-short">OoM</span></a>
-      <a href="{{ "/dartsity/" | relURL }}" class="nav-link{{ if hasPrefix $p (relURL "/dartsity/") }} nav-link-active{{ end }}">Dartsity</a>
-      <a href="{{ "/history/" | relURL }}" class="nav-link{{ if hasPrefix $p (relURL "/history/") }} nav-link-active{{ end }}">History</a>
-      <a href="{{ "/fantasy/" | relURL }}" class="nav-link{{ if hasPrefix $p (relURL "/fantasy/") }} nav-link-active{{ end }}">Fantasy</a>
-      <a href="{{ "/cards/" | relURL }}" class="nav-link{{ if or (hasPrefix $p (relURL "/cards/")) (hasPrefix $p (relURL "/collection/")) (hasPrefix $p (relURL "/daily/")) }} nav-link-active{{ end }}">Cards</a>
-      <a href="{{ "/odds/" | relURL }}" class="nav-link{{ if $bet }} nav-link-active{{ end }}">GuinnessBet</a>
-      <a href="{{ "/account/" | relURL }}" class="nav-link nav-link-quiet{{ if $login }} nav-link-active{{ end }}">Log in</a>
-    </nav>
+    {{/* Every part of the site in one dropdown, listed in data/sitemenu.yaml.
+         The button says which part you're in. */}}
+    {{ $p := .RelPermalink }}
+    {{ $.Scratch.Set "here" "Menu" }}
+    {{ range site.Data.sitemenu }}{{ range .links }}{{ $l := . }}{{ range .match }}{{ if hasPrefix $p (relURL .) }}{{ $.Scratch.Set "here" $l.label }}{{ end }}{{ end }}{{ end }}{{ end }}
+    <details class="site-menu" data-sitemenu>
+      <summary><span class="site-menu-here">{{ if .IsHome }}Menu{{ else }}{{ $.Scratch.Get "here" }}{{ end }}</span><span class="site-menu-caret" aria-hidden="true">▾</span></summary>
+      <nav class="site-menu-list" aria-label="Site">
+        <a href="{{ "/" | relURL }}" class="{{ if .IsHome }}on{{ end }}">Home</a>
+        {{ range site.Data.sitemenu }}
+        <p class="site-menu-group">{{ .group }}</p>
+        {{ range .links }}{{ $l := . }}{{ $on := false }}{{ range .match }}{{ if hasPrefix $p (relURL .) }}{{ $on = true }}{{ end }}{{ end }}
+        <a href="{{ $l.url | relURL }}"{{ if $on }} class="on" aria-current="page"{{ end }}>{{ $l.label }}</a>
+        {{ end }}
+        {{ end }}
+      </nav>
+    </details>
   </div>
 </header>
+<script>
+  // Close the menu on a tap outside it or on Escape.
+  (() => {
+    const m = document.querySelector("[data-sitemenu]");
+    if (!m) return;
+    document.addEventListener("click", e => { if (m.open && !m.contains(e.target)) m.open = false; });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && m.open) { m.open = false; m.querySelector("summary").focus(); } });
+  })();
+</script>

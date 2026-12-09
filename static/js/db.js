@@ -118,7 +118,7 @@ export function validId(v) { return typeof v === 'string' && UUID.test(v); }
 export function showMissing(el, what) {
   el.innerHTML = `<div class="panel center"><p>That ${esc(what)} link doesn't look right.</p>
     <p class="muted small">It may have been deleted, or the address was mistyped.</p>
-    <p><a href="/">Back to the Match Hub</a></p></div>`;
+    <p><a href="/match-hub/">Back to the Match Hub</a></p></div>`;
 }
 
 export function showLoadError(el, e) {

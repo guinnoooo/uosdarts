@@ -1,16 +1,23 @@
 {{ define "main" }}
+{{/* The home page: every part of the site in one place. */}}
 <section class="hero">
   <div class="wrap">
-    <h1>Match Hub</h1>
+    <h1>{{ .Site.Params.societyName }}</h1>
     <p class="hero-sub">{{ .Site.Params.season }}</p>
   </div>
 </section>
 
-<div class="wrap app-wrap">
-  <div id="app"><p class="muted">Loading…</p></div>
+<div class="wrap app-wrap home">
+  {{ range site.Data.sitemenu }}
+  <h2 class="home-group">{{ .group }}</h2>
+  <div class="home-tiles">
+    {{ range .links }}
+    <a class="home-tile{{ if .big }} big{{ end }}" href="{{ .url | relURL }}">
+      <b>{{ .label }}</b>
+      <span>{{ .about }}</span>
+    </a>
+    {{ end }}
+  </div>
+  {{ end }}
 </div>
-{{ end }}
-
-{{ define "scripts" }}
-<script type="module" src="{{ "js/pages/index.js" | relURL }}?v={{ now.Unix }}"></script>
 {{ end }}
