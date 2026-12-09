@@ -31,7 +31,7 @@ let isSuper = false;
 
 async function drawShop() {
   app.innerHTML = `${FILTER_DEFS}<div class="tc-page tc-scope">
-    <div class="tc-head"><h1>Trading cards</h1><a class="tc-btn small" href="/collection/">View collection</a></div>
+    <div class="tc-head"><h1>Trading cards</h1><div class="tc-headlinks"><a class="tc-btn small gold" href="/daily/" data-dailylink hidden>Daily games<span class="tc-tabcount" data-dailycount hidden></span></a><a class="tc-btn small" href="/collection/">View collection</a></div></div>
     <div class="tc-tabs" role="tablist">
       <button role="tab" data-tab="packs" class="${tab === 'packs' ? 'on' : ''}" aria-selected="${tab === 'packs'}">Packs</button>
       <button role="tab" data-tab="market" class="${tab === 'market' ? 'on' : ''}" aria-selected="${tab === 'market'}">Market</button>
@@ -45,6 +45,15 @@ async function drawShop() {
   const panel = app.querySelector('[data-panel]');
   if (tab === 'odds' && isSuper) { drawOdds(panel); return; }
   if (tab === 'flash' && isSuper) { drawFlash(panel); return; }
+  // How many daily games are still to play today, on the Daily games button.
+  sb.rpc('card_daily').then(({ data }) => {
+    // Only shown to accounts the daily games are open to.
+    const b = app.querySelector('[data-dailycount]');
+    if (!b || !data) return;
+    app.querySelector('[data-dailylink]').hidden = false;
+    const n = (data.login.claimed ? 0 : 1) + (data.wheel.spun ? 0 : 1) + (data.hl && data.hl.done ? 0 : 1);
+    if (n) { b.textContent = n; b.hidden = false; }
+  });
   // How many trade offers are waiting for you, on the Trades tab.
   incomingCount().then(n => {
     const b = app.querySelector('[data-tradecount]');
@@ -206,6 +215,7 @@ const GROUPS = {
   std: ['Normal cards', 'Every card in a Standard pack, and the first four in a Premium pack.'],
   hi: ['Holo or better', 'The last card of a Premium pack, and the first two of a Gold pack.'],
   chase: ['Special cards', 'Once a special card is drawn, which kind it is. Each kind\'s share is split evenly between its cards that are still available, so one Tribute drops as often as one 1 of 1.'],
+  wheel: ['Daily wheel', 'How likely each slice of the daily wheel spin is. Numbers are weights, like the rest of this page.'],
   quicksell: ['Quick sell prices', 'Tokens a player gets for selling one copy straight back. A Prestige I pays 3 times this and a Prestige II 9 times. 0 stops that kind being quick sold.'],
 };
 
