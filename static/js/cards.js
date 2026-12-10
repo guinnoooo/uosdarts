@@ -787,7 +787,7 @@ export const PACKS = {
   },
   // Hidden until a super admin shows it or puts it on a flash sale.
   jumbo: {
-    label: 'Jumbo', count: 15, blurb: 'Fifteen cards: two Standard packs and a Premium in one.',
+    label: 'Jumbo', count: 15, blurb: 'Fifteen cards, two of them Holo or better.',
     bg: 'linear-gradient(165deg, #6b1d12 0%, #2c0b07 50%, #4a150d 100%)',
     stripe: 'linear-gradient(90deg, #ff8a3d, #ffd36e, #ff5a3d, #ffd36e, #ff8a3d)', stripeMove: false,
     title: 'tc-gold', sub: '#f0b48c', chip: 'border: 1px solid rgba(255,190,120,0.8); color: #ffd3a8',
