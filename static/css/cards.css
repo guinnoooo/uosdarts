@@ -159,6 +159,7 @@
 .tc-btn.small { font-size: 14px; padding: 6px 12px; min-height: 36px; }
 
 .tc-shop { display: flex; flex-wrap: wrap; justify-content: center; gap: 28px 34px; padding: 8px 0 20px; }
+.tc-shop-sales { margin-bottom: 12px; border-bottom: 1px solid rgba(255, 176, 122, .25); }
 .tc-shop-item { display: flex; flex-direction: column; align-items: center; width: 240px; }
 .tc-shop-item .tc-pack-wrap { width: 208px; height: 312px; position: relative; }
 /* Scaled on its own wrapper: the bobbing animation sets transform on the pack itself. */
