@@ -12,7 +12,7 @@ const ago = at => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', mon
 // What the trades tab is showing, kept while you move about.
 // side: which collection the builder is showing. dir: whether the tokens are
 // added to your side ('give') or asked of them ('ask').
-const T = { view: 'list', with: null, withName: '', mine: [], theirs: [], pick: {}, kind: { mine: '', theirs: '' }, tokens: 0, side: 'theirs', dir: 'give' };
+const T = { view: 'list', with: null, withName: '', mine: [], theirs: [], pick: { mine: {}, theirs: {} }, kind: { mine: '', theirs: '' }, tokens: 0, side: 'theirs', dir: 'give' };
 
 // A card shrunk to a set width, portrait or landscape.
 function small(c, ctx, w) {
@@ -63,7 +63,7 @@ export async function drawTrades(panel, ctx) {
       ${past.length ? `<h3>Past trades</h3>${past.map(row).join('')}` : ''}
     </div>`;
 
-  panel.querySelector('[data-new]').addEventListener('click', () => { T.view = 'new'; T.with = null; T.pick = {}; T.tokens = 0; T.dir = 'give'; T.side = 'theirs'; drawTrades(panel, ctx); });
+  panel.querySelector('[data-new]').addEventListener('click', () => { T.view = 'new'; T.with = null; T.pick = { mine: {}, theirs: {} }; T.tokens = 0; T.dir = 'give'; T.side = 'theirs'; drawTrades(panel, ctx); });
   const act = async (b, fn, args, done) => {
     b.disabled = true;
     const { data: r, error: e } = await sb.rpc(fn, args);
@@ -116,7 +116,7 @@ async function drawNew(panel, ctx) {
       const hits = people.filter(p => !q || p.name.toLowerCase().includes(q.toLowerCase()));
       list.innerHTML = hits.length ? hits.map(p => `<button class="tc-reset tc-person" data-who="${esc(p.id)}" data-name="${esc(p.name)}"><b>${esc(p.name)}</b><span>${p.cards ? `${tokens(p.cards)} card${p.cards === 1 ? '' : 's'}` : 'No cards yet'}</span></button>`).join('')
         : '<p class="muted">Nobody by that name.</p>';
-      list.querySelectorAll('[data-who]').forEach(b => b.addEventListener('click', () => { T.with = b.dataset.who; T.withName = b.dataset.name; T.pick = {}; drawNew(panel, ctx); }));
+      list.querySelectorAll('[data-who]').forEach(b => b.addEventListener('click', () => { T.with = b.dataset.who; T.withName = b.dataset.name; T.pick = { mine: {}, theirs: {} }; drawNew(panel, ctx); }));
     };
     show('');
     panel.querySelector('[data-find]').addEventListener('input', e => show(e.target.value.trim()));
@@ -143,9 +143,9 @@ async function drawNew(panel, ctx) {
         ${kinds.map(x => `<button class="tc-filter${k === x ? ' on' : ''}" data-kind="${who}|${x}">${esc(KIND_LABEL[x])}</button>`).join('')}
       </div>
       ${shown.length ? `<div class="tc-tgrid tc-still">${shown.map(c => {
-        const n = T.pick[c.key] || 0;
+        const n = T.pick[who][c.key] || 0;
         return `<div class="tc-slot">
-          <button class="tc-reset tc-tpick${n ? ' on' : ''}" data-pick="${esc(c.key)}" aria-pressed="${!!n}" aria-label="${esc(c.name)}, ${what(c)}${c.pulls.length > 1 ? `, ${n} of ${c.pulls.length} picked` : ''}">
+          <button class="tc-reset tc-tpick${n ? ' on' : ''}" data-pick="${who}|${esc(c.key)}" aria-pressed="${!!n}" aria-label="${esc(c.name)}, ${what(c)}${c.pulls.length > 1 ? `, ${n} of ${c.pulls.length} picked` : ''}">
             ${small(c, { ...ctx, owner }, w)}${c.pulls.length > 1 ? `<span class="tc-count">${n ? `${n}/` : '×'}${c.pulls.length}</span>` : n ? '<span class="tc-count">✓</span>' : ''}
           </button>
           <div class="tc-meta"><b>${esc(c.name)}</b><span>${what(c)}</span></div>
@@ -153,9 +153,10 @@ async function drawNew(panel, ctx) {
       }).join('')}</div>` : `<p class="muted">${who === 'mine' ? 'You have no cards you can trade.' : 'They have no cards they can trade.'}</p>`}`;
   };
 
-  const picked = list => list.reduce((t, c) => t + (T.pick[c.key] || 0), 0);
+  // Picks are kept per side, so a card you both own isn't picked on both.
+  const picked = who => T[who].reduce((t, c) => t + (T.pick[who][c.key] || 0), 0);
   const render = () => {
-    const g = picked(T.mine), wnt = picked(T.theirs);
+    const g = picked('mine'), wnt = picked('theirs');
     const give = T.dir === 'give' ? T.tokens : 0, ask = T.dir === 'ask' ? T.tokens : 0;
     const tab = (who, label, n) => `<button role="tab" class="${T.side === who ? 'on' : ''}" aria-selected="${T.side === who}" data-side="${who}">${label}${n ? `<span class="tc-tabcount">${n}</span>` : ''}</button>`;
     panel.innerHTML = `<div class="tc-trades">
@@ -185,20 +186,22 @@ async function drawNew(panel, ctx) {
       render();
     }));
     panel.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', keep(() => {
-      const c = [...T.mine, ...T.theirs].find(x => x.key === b.dataset.pick);
-      const n = T.pick[c.key] || 0;
-      T.pick[c.key] = n >= c.pulls.length ? 0 : n + 1;
+      const i = b.dataset.pick.indexOf('|');
+      const who = b.dataset.pick.slice(0, i), key = b.dataset.pick.slice(i + 1);
+      const c = T[who].find(x => x.key === key);
+      const n = T.pick[who][key] || 0;
+      T.pick[who][key] = n >= c.pulls.length ? 0 : n + 1;
     })));
     panel.querySelector('[data-tokens]').addEventListener('change', keep(() => {
       const v = Math.floor(Number(panel.querySelector('[data-tokens]').value));
       T.tokens = Number.isFinite(v) && v > 0 ? Math.min(v, 10000000) : 0;
     }));
     panel.querySelector('[data-send]').addEventListener('click', async e => {
-      const take = list => list.flatMap(c => c.pulls.slice(0, T.pick[c.key] || 0));
+      const take = who => T[who].flatMap(c => c.pulls.slice(0, T.pick[who][c.key] || 0));
       if (give > balance) { toast(`You only have ${tokens(balance)} tokens`); return; }
       const b = e.currentTarget;
       b.disabled = true;
-      const { error: er } = await sb.rpc('card_trade_offer', { p_to: T.with, p_give: take(T.mine), p_want: take(T.theirs), p_tokens: give, p_ask: ask });
+      const { error: er } = await sb.rpc('card_trade_offer', { p_to: T.with, p_give: take('mine'), p_want: take('theirs'), p_tokens: give, p_ask: ask });
       if (er) { toast(er.message); b.disabled = false; return; }
       toast(`Offer sent to ${T.withName}`, false);
       T.view = 'list';
