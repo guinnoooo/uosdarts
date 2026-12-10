@@ -587,7 +587,7 @@ function futuresPanel() {
       <td class="l"><input type="text" data-fc-name="${c.id}" value="${esc(c.name)}"></td>
       <td class="small muted">${c.markets} market${c.markets === 1 ? '' : 's'}</td>
       <td class="fut-move"><button data-fcmove="${c.id}" data-dir="-1"${i ? '' : ' disabled'} title="Up">↑</button><button data-fcmove="${c.id}" data-dir="1"${i < cats.length - 1 ? '' : ' disabled'} title="Down">↓</button></td>
-      <td><button data-fcsave="${c.id}">Rename</button>${c.markets ? '' : ` <button class="link" data-fcdel="${c.id}" title="Delete">✕</button>`}</td>
+      <td><button data-fcsave="${c.id}">Rename</button> <button class="link" data-fcdel="${c.id}" title="Delete">✕</button></td>
     </tr>`).join('')}</tbody></table>
     <div class="row"><input type="text" id="fc-new" placeholder="New category, e.g. Ham Cup specials" style="flex:1">
       <button data-act="fc-create">Add category</button></div>
@@ -688,7 +688,7 @@ function futureMarketHtml(m, { first = true, last = true, catOpts = null } = {})
            <button data-futadd="${m.id}">Add</button>`}
       ${matchup ? '' : `<button class="danger" data-futrest="${m.id}" data-as="lost">Settle everyone left as lost</button>`}
       <button data-futrest="${m.id}" data-as="void">Void everyone left</button>
-      ${!m.selections.some(x => x.bets) ? `<button class="danger" data-spdel="${m.id}">Delete</button>` : ''}
+      ${m.selections.some(x => x.open_bets) ? '' : `<button class="danger" data-spdel="${m.id}">Delete</button>`}
     </div>
   </div>`;
 }
@@ -1219,7 +1219,14 @@ async function futuresClick(el) {
   }
   if (el.dataset.fcdel) {
     const c = S.futCats.find(x => x.id === Number(el.dataset.fcdel));
-    if (!confirm(`Delete the "${c?.name}" category? It has no markets.`)) return true;
+    // Markets in it go too: ones with bets are hidden rather than deleted, so
+    // the bets stay in people's history. Open bets have to be settled first.
+    const inCat = (S.futures ?? []).filter(m => m.category_id === c.id);
+    const open = inCat.reduce((t, m) => t + m.selections.reduce((u, x) => u + (x.open_bets || 0), 0), 0);
+    if (open) { toast(`"${c.name}" still has ${open} open bet${open === 1 ? '' : 's'}. Settle or void them before deleting it.`); return true; }
+    if (!confirm(inCat.length
+      ? `Delete the "${c?.name}" category and its ${inCat.length} market${inCat.length === 1 ? '' : 's'}? Bets on them stay in people's bet history.`
+      : `Delete the "${c?.name}" category? It has no markets.`)) return true;
     await run(async () => check(await sb.rpc('super_future_category_delete', { p_id: c.id })), 'Category deleted');
     return true;
   }
@@ -1324,8 +1331,11 @@ async function futuresClick(el) {
     return true;
   }
   if (el.dataset.spdel) {
-    if (!confirm(`Delete "${market?.title}"? Nobody has bet on it.`)) return true;
-    await run(async () => check(await sb.rpc('super_special_delete', { p_market: mid })), 'Market deleted');
+    const bets = market?.selections.reduce((t, x) => t + (x.bets || 0), 0) ?? 0;
+    if (!confirm(bets
+      ? `Delete "${market?.title}"? It goes from the Futures page and here. Its ${bets} bet${bets === 1 ? '' : 's'} stay in people's bet history.`
+      : `Delete "${market?.title}"? Nobody has bet on it.`)) return true;
+    await run(async () => check(await sb.rpc('super_future_delete', { p_market: mid })), 'Market deleted');
     return true;
   }
   if (el.dataset.futrest) {
