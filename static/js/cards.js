@@ -429,7 +429,8 @@ function specialFace(c) {
 
 // The banknote 1 of 1s: one layout, each in its own currency. The Vendor is
 // a green pound note; The Gambler is an oxblood casino note with a spade
-// watermark and poker-chip denominations.
+// watermark and poker-chip denominations. The spade is drawn rather than
+// typed, because some phones show the ♠ character as a solid emoji.
 const NOTES = {
   vendor: { ink: '#0f4a30', deep: '#0a2e1e', paper: '#e3f0df', paperHi: '#eaf4e6', paperLo: '#d3e4cd', tint: '#d6ead2', accent: '#3f9a6a',
     rgb: '15,74,48', deepRgb: '10,46,30', lines: '120,150,110', mark: '£', serial: 'UD 000001', serialInk: '#9c2b20',
@@ -464,7 +465,9 @@ function noteFace(c, t) {
       ${layer(guilloche)}
       ${layer('url(/images/packs/tex/grain.jpg) 0 0 / 288px 408px').replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: multiply; opacity: 0.28')}
       ${layer(`repeating-linear-gradient(90deg, rgba(${t.lines},0) 0px, rgba(${t.lines},0) 37px, rgba(${t.lines},0.06) 37px, rgba(${t.lines},0.06) 38px)`)}
-      <div aria-hidden="true" style="position: absolute; right: -14px; top: 150px; font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: 220px; line-height: 1; color: rgba(${rgb},0.07)">${t.mark}</div>
+      ${t.mark === '♠'
+        ? `<svg aria-hidden="true" viewBox="0 0 100 110" style="position: absolute; right: 2px; top: 178px; width: 136px; height: 150px"><path fill="rgba(${rgb},0.07)" d="M50 0C50 0 0 40 0 65c0 17 14 27 28 27 10 0 17-5 20-10-1 10-6 20-16 26h36c-10-6-15-16-16-26 3 5 10 10 20 10 14 0 28-10 28-27C100 40 50 0 50 0z"/></svg>`
+        : `<div aria-hidden="true" style="position: absolute; right: -14px; top: 150px; font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: 220px; line-height: 1; color: rgba(${rgb},0.07)">${t.mark}</div>`}
       <div aria-hidden="true" style="position: absolute; inset: 6px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(${rgb},0.6), inset 0 0 0 3px ${mint}, inset 0 0 0 4px rgba(${rgb},0.35)"></div>
       <div aria-hidden="true" style="position: absolute; left: 254px; top: 0; bottom: 0; width: 4px; overflow: hidden; -webkit-mask-image: repeating-linear-gradient(180deg, #000 0px, #000 22px, rgba(0,0,0,0.25) 22px, rgba(0,0,0,0.25) 30px); mask-image: repeating-linear-gradient(180deg, #000 0px, #000 22px, rgba(0,0,0,0.25) 22px, rgba(0,0,0,0.25) 30px); opacity: 0.75">
         <div class="tc-thread" style="position: absolute; left: 0; right: 0; top: -80px; bottom: -80px; background: ${t.thread}; background-size: 100% 240px"></div>
