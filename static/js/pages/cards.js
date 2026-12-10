@@ -72,12 +72,11 @@ async function drawShop() {
     if (s.per_user) bits.push(`${s.per_user} each${s.mine ? ` (you've had ${s.mine})` : ''}`);
     return bits.join(' · ');
   };
-  panel.innerHTML = `${open ? '' : '<div class="tc-banner"><span><b>Coming soon</b> · Packs go on sale shortly. Prices are below so you can save up.</span></div>'}
-    ${Object.keys(shop?.vouchers || {}).length ? `<div class="tc-banner tc-pickwait"><span><b>Free packs</b> from the daily wheel, ready to open.</span><span class="tc-freepacks">${Object.entries(shop.vouchers).filter(([k]) => PACKS[k]).map(([k, n]) => `<button class="tc-btn gold small" data-free="${k}">Open ${esc(packName(k))}${n > 1 ? ` (${n})` : ''}</button>`).join('')}</span></div>` : ''}
-    ${shop?.pick ? '<div class="tc-banner tc-pickwait"><span><b>Your Player Pick is waiting.</b> Choose which card to keep.</span><button class="tc-btn gold small" data-resume>Choose</button></div>' : ''}
-    <div class="tc-shop">${packs.map(k => {
-      const sale = sales.find(s => s.pack === k), use = saleFor(k), normal = Number(prices[k] ?? 0);
-      return `
+  // Packs on a flash sale get their own row at the top, above the usual packs.
+  const onSale = packs.filter(k => sales.some(s => s.pack === k)), regular = packs.filter(k => !onSale.includes(k));
+  const item = k => {
+    const sale = sales.find(s => s.pack === k), use = saleFor(k), normal = Number(prices[k] ?? 0);
+    return `
       <div class="tc-shop-item${sale ? ' tc-onsale' : ''}">
         ${sale ? `<div class="tc-flash"><b>Flash sale</b>${sale.ends_at ? `<span data-ends="${Date.parse(sale.ends_at) - skew}"></span>` : ''}</div>` : ''}
         <button class="tc-reset" data-open="${k}" aria-label="Open a ${esc(packName(k))}">
@@ -90,8 +89,12 @@ async function drawShop() {
         <button class="tc-btn gold" data-open="${k}"${can(k) ? '' : ' disabled'}>${!use && hidden.includes(k) ? 'Sale limit reached' : `${open ? 'Open' : 'Soon'} · ${use && use.price < normal && !hidden.includes(k) ? `<s>${tokens(normal)}</s> ` : ''}${cost(k) ? `${tokens(cost(k))} tokens` : 'Free'}`}</button>
         ${open && can(k) === false && cost(k) > bal ? `<p class="muted small">You need ${tokens(cost(k) - bal)} more tokens</p>` : ''}
       </div>`;
-    }).join('')}
-    </div>`;
+  };
+  panel.innerHTML = `${open ? '' : '<div class="tc-banner"><span><b>Coming soon</b> · Packs go on sale shortly. Prices are below so you can save up.</span></div>'}
+    ${Object.keys(shop?.vouchers || {}).length ? `<div class="tc-banner tc-pickwait"><span><b>Free packs</b> from the daily wheel, ready to open.</span><span class="tc-freepacks">${Object.entries(shop.vouchers).filter(([k]) => PACKS[k]).map(([k, n]) => `<button class="tc-btn gold small" data-free="${k}">Open ${esc(packName(k))}${n > 1 ? ` (${n})` : ''}</button>`).join('')}</span></div>` : ''}
+    ${shop?.pick ? '<div class="tc-banner tc-pickwait"><span><b>Your Player Pick is waiting.</b> Choose which card to keep.</span><button class="tc-btn gold small" data-resume>Choose</button></div>' : ''}
+    ${onSale.length ? `<div class="tc-shop tc-shop-sales">${onSale.map(item).join('')}</div>` : ''}
+    <div class="tc-shop">${regular.map(item).join('')}</div>`;
   panel.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.open;
     if (can(k) && (saleFor(k) || !hidden.includes(k))) openPack(k, saleFor(k)?.id || null);
