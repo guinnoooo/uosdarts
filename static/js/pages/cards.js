@@ -244,7 +244,7 @@ async function drawFlash(panel) {
 const GROUPS = {
   price: ['Pack prices', 'Tokens it costs to open each pack. Whole numbers.'],
   std: ['Normal cards', 'Every card in a Standard pack, and the first four in a Premium pack.'],
-  hi: ['Holo or better', 'The last card of a Premium pack, and the first two of a Gold pack.'],
+  hi: ['Holo or better', 'The last card of a Premium pack, the last two of a Jumbo, the first two of a Gold pack, and all four in a Player Pick.'],
   chase: ['Special cards', 'Once a special card is drawn, which kind it is. Each kind\'s share is split evenly between its cards that are still available, so one Tribute drops as often as one 1 of 1.'],
   wheel: ['Daily wheel', 'How likely each slice of the daily wheel spin is. Every slice is drawn the same size and players aren\'t shown these chances. The two Standard pack and two 50 token slices are separate slices.'],
   quicksell: ['Quick sell prices', 'Tokens a player gets for selling one copy straight back. A Prestige I pays 3 times this and a Prestige II 9 times. 0 stops that kind being quick sold.'],
