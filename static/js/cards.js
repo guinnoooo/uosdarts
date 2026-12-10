@@ -437,7 +437,7 @@ const NOTES = {
     rgb: '110,20,32', deepRgb: '61,10,18', lines: '150,110,90', mark: '♠', serial: 'UD 000002', serialInk: '#1d1a17',
     frame: 'linear-gradient(100deg, #2a070c, #8a1d2a, #4a0e16, #e0b45a, #4a0e16, #8a1d2a, #2a070c)',
     thread: 'linear-gradient(180deg, #b9a58a, #f6eedd, #a8916f, #ffffff, #b9a58a, #ffb3c2, #ffd98a, #d9b8ff, #b9a58a)',
-    title: 'The Gambler', role: 'High Roller' },
+    title: 'The Gambler', role: '£500 Profit' },
 };
 
 // A banknote: paper with grain and guilloche, the player engraved in an
