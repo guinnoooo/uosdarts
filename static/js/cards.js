@@ -487,10 +487,10 @@ function noteFace(c, t) {
         <div class="tc-cond" style="font-weight: 800; font-size: 24px; letter-spacing: 3px; text-transform: uppercase; color: ${deep}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 0 rgba(255,255,255,0.5)">${esc(c.name)}</div>
         ${i.nickname ? `<div style="margin-top: 2px; font-family: 'Cormorant Garamond', serif; font-style: italic; font-weight: 500; font-size: 16px; color: ${ink}">“${esc(i.nickname)}”</div>` : ''}
       </div>
-      <div style="position: absolute; left: 70px; right: 70px; top: 352px; height: 1px; background: rgba(${rgb},0.45)"></div>
-      <div style="position: absolute; left: 66px; right: 66px; top: 358px; text-align: center; font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 12px; color: ${ink}">${esc(i.role || t.role)} · ${seasonText(c).replace('SEASON', 'Season')}</div>
+      <div style="position: absolute; left: 70px; right: 70px; top: 348px; height: 1px; background: rgba(${rgb},0.45)"></div>
+      <div style="position: absolute; left: 66px; right: 66px; top: 352px; text-align: center; font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 12px; line-height: 14px; color: ${ink}">${esc(i.role || t.role)} · ${seasonText(c).replace('SEASON', 'Season')}</div>
       <div class="tc-cond" style="position: absolute; left: 16px; bottom: 16px; font-weight: 700; font-size: 13px; letter-spacing: 2px; color: ${t.serialInk}">${t.serial}</div>
-      <div class="tc-seal-spin" aria-hidden="true" style="position: absolute; left: 50%; bottom: 18px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: conic-gradient(#ff8ad8, #8afcff, #fff38a, #9dffb0, #b99bff, #ff8ad8); box-shadow: 0 0 0 1px rgba(${rgb},0.6)"></div>
+      <div class="tc-seal-spin" aria-hidden="true" style="position: absolute; left: 50%; bottom: 14px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: conic-gradient(#ff8ad8, #8afcff, #fff38a, #9dffb0, #b99bff, #ff8ad8); box-shadow: 0 0 0 1px rgba(${rgb},0.6)"></div>
       ${glint('rgba(255,255,255,0.35)')}
     </div>
   </div>`;
