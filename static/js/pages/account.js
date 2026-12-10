@@ -4,15 +4,16 @@
 // Committee members log in here too, with their username, and are taken
 // straight to the admin (or super admin) page.
 
-import { sb, esc, toast, qs, toLoginEmail } from '../db.js';
+import { sb, esc, toast, qs, toLoginEmail, FROM_RESET_LINK } from '../db.js';
 import { loadAccount, fmtTokens } from '../betting.js';
 
 const app = document.getElementById('app');
 const next = qs('next');
 const here = `${location.origin}/account/${next ? `?next=${encodeURIComponent(next)}` : ''}`;
 
-// reset=1: arrived from a password reset link that landed on another page.
-let S = { view: 'login', email: '', sent: null, recovering: new URLSearchParams(location.search).has('reset'), scorer: false };
+// Arrived from a password reset link: straight here (its details are in the
+// address), or sent on from another page (reset=1).
+let S = { view: 'login', email: '', sent: null, recovering: FROM_RESET_LINK || new URLSearchParams(location.search).has('reset'), scorer: false };
 
 const roleNow = async () => (await sb.rpc('my_admin_role')).data ?? null;
 
@@ -118,8 +119,15 @@ function accountHtml(a, email, role) {
     </section>`;
 }
 
+// Only the newest render draws the page. Without this, a render started
+// before the reset link was spotted could finish later and cover the new
+// password form with the normal account page.
+let renderGen = 0;
+
 async function render() {
+  const gen = ++renderGen;
   const { data: { session } } = await sb.auth.getSession();
+  if (gen !== renderGen) return;
   // A new password needs the session the reset link made.
   if (S.recovering && session && !session.user.is_anonymous) { app.innerHTML = recoverHtml(); return; }
   S.recovering = false;
@@ -129,6 +137,7 @@ async function render() {
     return;
   }
   const [a, role] = await Promise.all([loadAccount(true), roleNow()]);
+  if (gen !== renderGen) return;
   // Fresh from the confirmation link, with somewhere to go back to.
   if (a && next && sessionStorage.getItem('uosdarts:justConfirmed')) {
     sessionStorage.removeItem('uosdarts:justConfirmed');
@@ -206,7 +215,7 @@ app.addEventListener('submit', async e => {
 
 sb.auth.onAuthStateChange((event) => {
   if (event === 'PASSWORD_RECOVERY') { S.recovering = true; render(); }
-  if (event === 'SIGNED_IN' && /type=signup|access_token/.test(location.hash)) {
+  if (event === 'SIGNED_IN' && !S.recovering && /type=signup|access_token/.test(location.hash)) {
     sessionStorage.setItem('uosdarts:justConfirmed', '1');
   }
 });

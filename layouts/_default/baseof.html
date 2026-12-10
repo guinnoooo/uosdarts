@@ -27,6 +27,12 @@
   {{- end }}
   {{ printf "<script type=\"importmap\">%s</script>" (dict "imports" $map | jsonify) | safeHTML }}
 
+  {{/* A password reset link can land on any page (the home page if Supabase
+       doesn't accept /account/ as the place to send it). Pass it straight on
+       to the account page, which asks for the new password. Inline so it
+       works on pages with no scripts of their own. */}}
+  <script>if (/(^|[#&])type=recovery(&|$)/.test(location.hash) && location.pathname !== '/account/') location.replace('/account/?reset=1' + location.hash);</script>
+
   <link rel="stylesheet" href="{{ "css/main.css" | relURL }}?v={{ now.Unix }}">
   <link rel="stylesheet" href="{{ "css/app.css" | relURL }}?v={{ now.Unix }}">
 </head>
