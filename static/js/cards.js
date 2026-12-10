@@ -316,7 +316,7 @@ function stageFace(c) {
       <span class="tc-sw" style="color: #d9ccf5">${esc(String(i.event || '').toUpperCase())}</span>
     </div>
     ${lvl ? `<div aria-hidden="true" style="position: absolute; right: 16px; top: 220px">${chevrons(lvl, lvl === 2 ? '#f0e2ff' : '#d8c8ff')}</div>` : ''}
-    <div class="tc-cond" style="position: absolute; left: 16px; right: ${lvl ? 46 : 16}px; top: 214px; font-weight: 800; font-size: ${String(c.name).length > 14 ? 29 : 34}px; line-height: 1; letter-spacing: 1px; text-transform: uppercase; text-shadow: 0 2px 8px rgba(0,0,0,0.8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(c.name)}</div>
+    <div class="tc-cond" style="position: absolute; left: 16px; right: ${lvl ? 46 : 16}px; top: 214px; font-weight: 800; font-size: ${String(c.name).length > 14 ? 29 : 34}px; line-height: 1; letter-spacing: 1px; text-transform: uppercase; ${lvl === 2 ? 'background: linear-gradient(90deg, #ffffff 0%, #eadcff 30%, #ffc9ef 55%, #c9f0ff 80%, #ffffff 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.85)) drop-shadow(0 0 10px rgba(200,160,255,0.55))' : 'text-shadow: 0 2px 8px rgba(0,0,0,0.8)'}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(c.name)}</div>
     <div style="position: absolute; left: 16px; right: 16px; top: 262px; display: flex; align-items: center; gap: 14px">
       <div class="tc-cond" style="flex: none; white-space: nowrap; font-weight: 900; font-size: 64px; line-height: 1; ${lvl === 2 ? 'background: linear-gradient(180deg, #ffffff 0%, #f0e2ff 35%, #b48cff 70%, #e0c8ff 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 12px rgba(180,140,255,0.8))' : lvl === 1 ? 'color: #ffffff; text-shadow: 0 0 14px rgba(180,140,255,0.9), 0 0 30px rgba(140,90,255,0.6)' : 'color: #ffffff; text-shadow: 0 0 18px rgba(169,138,240,0.6)'}">${esc(i.score || '')}</div>
       <div style="min-width: 0; display: flex; flex-direction: column; gap: 2px">
@@ -335,8 +335,11 @@ function stageFace(c) {
         + layer('radial-gradient(ellipse 80% 40% at 50% 0%, rgba(190,150,255,0.35), rgba(190,150,255,0) 70%)').replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: screen')
         + stars(10) + spark(255, 70, 11, 0) + spark(22, 300, 9, 1.4) + glint('rgba(216,200,255,0.4)')
         + '<div aria-hidden="true" class="tc-aura" style="position: absolute; inset: 0; border-radius: 16px; box-shadow: inset 0 0 0 4px #b48cff, inset 0 0 22px rgba(180,140,255,0.9), inset 0 0 50px rgba(140,90,255,0.45); pointer-events: none"></div>'
-      : lvl === 2 ? stars(12) + spark(250, 60, 14, 0) + spark(20, 170, 11, 1.1) + spark(262, 330, 12, 2) + spark(150, 30, 9, 1.6)
-        + glint('rgba(230,210,255,0.38)') + glint('rgba(255,200,240,0.22)', 40, 0.45)
+      : lvl === 2 ? layer('linear-gradient(180deg, rgba(170,110,255,0.45) 0%, rgba(150,90,255,0.16) 45%, rgba(110,50,230,0.45) 100%)').replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: overlay')
+        + layer('radial-gradient(ellipse 90% 45% at 50% 0%, rgba(220,190,255,0.5), rgba(220,190,255,0) 70%)').replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: screen')
+        + stars(16) + spark(250, 60, 15, 0) + spark(20, 170, 12, 1.1) + spark(262, 330, 13, 2) + spark(150, 30, 10, 1.6) + spark(40, 52, 9, 0.6) + spark(232, 250, 10, 1.9)
+        + glint('rgba(240,225,255,0.45)') + glint('rgba(255,200,240,0.28)', 40, 0.45)
+        + '<div aria-hidden="true" class="tc-aura" style="position: absolute; inset: 7px; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.55), inset 0 0 24px rgba(200,160,255,0.95), inset 0 0 60px rgba(255,140,220,0.35); pointer-events: none"></div>'
         + ring('linear-gradient(100deg, #6a3cc8, #f0e2ff, #b48cff, #ff9be3, #8fd8ff, #d8c8ff, #6a3cc8)', 7)
       : '<div aria-hidden="true" style="position: absolute; inset: 0; border-radius: 16px; box-shadow: inset 0 0 0 2px #a98af0; pointer-events: none"></div>'}
   </div>`;
