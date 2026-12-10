@@ -2,11 +2,17 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { roundName } from './fixtures.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, LOGIN_DOMAIN } from './config.js';
 
+// A password reset link signs you in wherever it lands, which can be the home
+// page rather than /account/. Send it on to the account page, with the link's
+// details still in the address, so you're asked for a new password instead of
+// just being logged in with the old one. This runs before the database client
+// starts, so it doesn't depend on when the client reports the reset.
+export const FROM_RESET_LINK = /(^|[#&])type=recovery(&|$)/.test(location.hash);
+if (FROM_RESET_LINK && location.pathname !== '/account/') location.replace(`/account/?reset=1${location.hash}`);
+
 export const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-// A password reset link signs you in wherever it lands, which can be the home
-// page rather than /account/. Send it on to the account page so you're asked
-// for a new password instead of just being logged in with the old one.
+// The same, for a reset link the check above didn't spot.
 sb.auth.onAuthStateChange(event => {
   if (event === 'PASSWORD_RECOVERY' && location.pathname !== '/account/') location.replace('/account/?reset=1');
 });
