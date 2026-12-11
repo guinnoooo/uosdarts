@@ -18,13 +18,15 @@ const ctx = { stats: {}, owner: '' };
 async function loadInner() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session || session.user.is_anonymous) { location.replace(`/account/?next=${encodeURIComponent(location.pathname)}`); return; }
-  const { data: role } = await sb.rpc('my_admin_role');
+  // Everything the page needs at once, rather than one request after another.
+  const [{ data: role }, { data: me }, stats] = await Promise.all([sb.rpc('my_admin_role'), sb.rpc('my_account'), loadStats(), loadCardImages()]);
   isSuper = role === 'super';
   // The name on the card is the account's username, never an email address.
-  const { data: me } = await sb.rpc('my_account');
   ctx.owner = String(me?.display_name || toUsername(session.user.email)).split('@')[0];
-  const [stats] = await Promise.all([loadStats(), loadCardImages(), isSuper ? sb.rpc('card_sync_roster') : null]);
   ctx.stats = stats;
+  // Super admins keep the card list in step with the roster. Nothing on the
+  // page waits for it.
+  if (isSuper) sb.rpc('card_sync_roster').then(() => {});
   drawShop();
 }
 

@@ -26,6 +26,16 @@
     {{- end -}}
   {{- end }}
   {{ printf "<script type=\"importmap\">%s</script>" (dict "imports" $map | jsonify) | safeHTML }}
+  {{/* Every page with a script talks to the database through db.js and the
+       bundled Supabase client. Fetch both, and open the connection to the
+       database, while the page itself is still loading, rather than one
+       after another once the page script asks for them. */}}
+  {{- if and (not .IsHome) (ne .Kind "404") }}
+  <link rel="preconnect" href="https://nexwoylohbahntjappaq.supabase.co" crossorigin>
+  <link rel="modulepreload" href="{{ "js/vendor/supabase-2.120.0.js" | relURL }}">
+  <link rel="modulepreload" href="{{ index $map ("js/db.js" | relURL) }}">
+  <link rel="modulepreload" href="{{ index $map ("js/config.js" | relURL) }}">
+  {{- end }}
 
   {{/* A password reset link can land on any page (the home page if Supabase
        doesn't accept /account/ as the place to send it). Pass it straight on
