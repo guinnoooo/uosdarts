@@ -582,3 +582,4 @@ html.tc-opening, html.tc-opening body, .tc-open, .tc-open button { touch-action:
 .sbc-edit-dates label { flex: 1 1 200px; }
 .sbc-edit-tier { border: 1px solid #2d2a23; border-radius: 10px; padding: 10px 12px; margin: 0 0 12px; }
 .sbc-edit code { word-break: break-all; }
+.sbc-sub { margin: 18px 0 8px; font-size: 1rem; }
