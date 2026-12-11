@@ -321,12 +321,13 @@ async function sellBox(c, box, lvl = null, sold = () => {}, serial = null) {
     </form><p class="muted small">Listed for 24 hours, or until someone pays the buy now price.</p>` : ''}
     ${pick && each ? `<div class="tc-qs">
       <button class="tc-btn small" data-qs="1">Quick sell${free.length > 1 && pick.serial ? ` #${pick.serial}` : ''} for ${each.toLocaleString('en-GB')} tokens</button>
-      ${free.length > 1 ? `<button class="tc-btn small" data-qs="${free.length - 1}">Quick sell ${free.length - 1}, keep 1, for ${(each * (free.length - 1)).toLocaleString('en-GB')} tokens</button>` : ''}
+      ${free.length > 1 ? `<button class="tc-btn small" data-qs="${free.length - 1}">Quick sell ${free.length - 1}, keep 1, for ${(each * (free.length - 1)).toLocaleString('en-GB')} tokens</button>
+      <button class="tc-btn small" data-qs="all">Quick sell all ${free.length} for ${(each * free.length).toLocaleString('en-GB')} tokens</button>` : ''}
     </div>` : ''}`;
   box.querySelectorAll('[data-qs]').forEach(b => b.addEventListener('click', async () => {
-    const n = Number(b.dataset.qs);
-    // Keep the lowest number, sell the rest.
-    const go = n === 1 ? [pick] : free.slice(1);
+    // One copy, all but the lowest number, or every copy that can be sold.
+    const go = b.dataset.qs === 'all' ? free : b.dataset.qs === '1' ? [pick] : free.slice(1);
+    const n = go.length;
     if (!confirm(`Sell ${n === 1 ? 'this card' : `${n} copies`} straight back for ${(each * n).toLocaleString('en-GB')} tokens? ${n === 1 ? 'It\'s' : 'They\'re'} gone for good.`)) return;
     box.querySelectorAll('button').forEach(x => { x.disabled = true; });
     const { data: r, error: err } = await sb.rpc('card_quicksell', { p_pulls: go.map(x => x.id) });
