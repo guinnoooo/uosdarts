@@ -542,4 +542,3 @@ html.tc-opening, html.tc-opening body, .tc-open, .tc-open button { touch-action:
 .cn-tile.gold b { color: var(--gold); }
 .cn-sub { margin: 22px 0 10px; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 1.1rem; letter-spacing: 2px; text-transform: uppercase; color: #8f8a7f; }
 @media (max-width: 639px) { .cn-tiles { grid-template-columns: 1fr 1fr; } .cn-tile { min-height: 88px; padding: 12px; } .cn-tile b { font-size: 1.2rem; } .cn-tile span { font-size: .8rem; } }
-
