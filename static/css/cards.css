@@ -529,7 +529,8 @@ html.tc-opening, html.tc-opening body, .tc-open, .tc-open button { touch-action:
 .sbc-head { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: flex-start; }
 .sbc-head h2 { margin: 0 0 4px; font-size: 1.3rem; }
 .sbc-head p { margin: 0; }
-.sbc-time { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.sbc-time { display: flex; flex-direction: column; }
+@media (min-width: 640px) { .sbc-time { align-items: flex-end; text-align: right; } }
 .sbc-time b { color: var(--gold); }
 .sbc-tiers { list-style: none; margin: 14px 0 12px; padding: 0; display: grid; gap: 10px; }
 .sbc-tier { border: 1px solid #2d2a23; border-radius: 10px; padding: 10px 12px; background: #0f0e0b; }
@@ -549,7 +550,7 @@ html.tc-opening, html.tc-opening body, .tc-open, .tc-open button { touch-action:
 .sbc-slot.full span { color: var(--gold); }
 .sbc-slot.full span::after { content: ' ✓'; }
 .sbc-picked { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
-.sbc-chip { padding: 4px 10px; border-radius: 999px; border: 1px solid #2d2a23; background: #15130f; font-size: .75rem; }
+.sbc-picked .sbc-chip { color: inherit; font-family: inherit; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; padding: 4px 10px; border-radius: 999px; border: 1px solid #2d2a23; background: #15130f; font-size: .75rem; }
 .sbc-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
 .sbc-used { opacity: .35; }
 .sbc-confirm p { margin: 0 0 8px; }

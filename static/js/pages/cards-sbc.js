@@ -174,7 +174,7 @@ async function drawBuild(panel, ctx) {
       </button>`).join('')}</div>
       ${S.slots[S.at].length ? `<div class="sbc-picked">${S.slots[S.at].map(p => {
         const c = byPull.get(p);
-        return `<button class="tc-reset sbc-chip" data-drop="${p}" aria-label="Take out ${esc(c.name)}">${esc(c.name)} <span class="muted">${what(c)}</span> ✕</button>`;
+        return `<button class="sbc-chip" data-drop="${p}" aria-label="Take out ${esc(c.name)}">${esc(c.name)} <span class="muted">${what(c)}</span> ✕</button>`;
       }).join('')}</div>` : ''}
       <div class="sbc-tools">
         <button class="tc-btn small" data-auto>Fill for me</button>
