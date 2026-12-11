@@ -277,14 +277,18 @@ function legendFace(c) {
   const ink = dark ? '#e9cf86' : '#9c7a2e';
   // Prestige I puts a gold glow behind the player on the white card; Prestige
   // II turns the card black with a stronger glow and more sparkle.
-  const extra = lvl === 1
-    ? layer('radial-gradient(ellipse at 50% 45%, rgba(246,227,161,0.45) 0%, rgba(246,227,161,0) 55%)') + glint('rgba(255,244,207,0.55)')
-    : dark ? layer('radial-gradient(ellipse at 50% 42%, rgba(255,214,90,0.32) 0%, rgba(255,214,90,0) 55%)') + hatch('rgba(233,207,134,0.05)')
-      + glint('rgba(255,246,207,0.35)') + glint('rgba(255,246,207,0.2)', 40, 0.45)
+  // The glow sits behind the player; the sliding shine and the sparkle go
+  // over the photo, so they cross the cut-out player too.
+  const back = lvl === 1
+    ? layer('radial-gradient(ellipse at 50% 45%, rgba(246,227,161,0.45) 0%, rgba(246,227,161,0) 55%)')
+    : dark ? layer('radial-gradient(ellipse at 50% 42%, rgba(255,214,90,0.32) 0%, rgba(255,214,90,0) 55%)') + hatch('rgba(233,207,134,0.05)') : '';
+  const front = lvl === 1
+    ? glint('rgba(255,244,207,0.55)')
+    : dark ? glint('rgba(255,246,207,0.35)') + glint('rgba(255,246,207,0.2)', 40, 0.45)
       + spark(24, 52, 14, 0) + spark(252, 110, 16, 0.9) + spark(30, 250, 11, 1.6) + spark(250, 300, 12, 2.2) + spark(140, 40, 9, 1.2) + spark(60, 150, 8, 2.6) : '';
   return `<div class="tc-face${lvl ? ' tc-foil-move' : ''}" style="padding: ${[5, 7, 9][lvl]}px; background: ${frame}; ${lvl ? 'background-size: 300% 100%;' : ''} box-shadow: inset 0 1px 0 rgba(255,255,255,0.7), inset 0 -2px 0 rgba(80,55,10,0.5)">
     <div style="position: relative; width: 100%; height: 100%; border-radius: 12px; overflow: hidden; background: ${ground}">
-      ${extra}
+      ${back}
       <div aria-hidden="true" style="position: absolute; inset: 7px; border-radius: 8px; box-shadow: inset 0 0 0 1px #c9a24a, inset 0 0 0 3px ${dark ? '#0f0c06' : '#fffaf0'}, inset 0 0 0 4px rgba(201,162,74,0.55)"></div>
       <div class="tc-cond" style="position: absolute; left: 0; right: 0; top: 19px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; font-size: 11px; letter-spacing: 5px; color: ${ink}">
         <span aria-hidden="true">★</span><span>UoS DARTS · LEGENDS</span><span aria-hidden="true">★</span>
@@ -293,6 +297,7 @@ function legendFace(c) {
       <div style="position: absolute; left: 18px; right: 18px; top: 38px; height: 252px; -webkit-mask-image: linear-gradient(180deg, #000 80%, rgba(0,0,0,0) 100%); mask-image: linear-gradient(180deg, #000 80%, rgba(0,0,0,0) 100%)">
         ${photo(c, 'legend', { style: `object-fit: contain; object-position: 50% 100%; filter: grayscale(1) contrast(1.1) ${dark ? 'sepia(0.35) brightness(1.05)' : ''} drop-shadow(0 6px 10px rgba(0,0,0,${dark ? 0.5 : 0.18}))` })}
       </div>
+      ${front}
       <div aria-hidden="true" style="position: absolute; left: 40px; right: 40px; top: 298px; height: 1px; background: linear-gradient(90deg, rgba(201,162,74,0), #c9a24a, rgba(201,162,74,0))"></div>
       <div class="tc-cond" style="position: absolute; left: 12px; right: 12px; top: 306px; height: 40px; display: flex; align-items: center; justify-content: center; white-space: nowrap; font-weight: 800; font-size: ${size}px; letter-spacing: 2px; text-transform: uppercase; line-height: 1; ${gold} ${emboss}">${esc(c.name)}</div>
       <div style="position: absolute; left: 0; right: 0; bottom: 28px; display: flex; justify-content: center; align-items: center">
