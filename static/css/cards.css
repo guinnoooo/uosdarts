@@ -415,6 +415,28 @@ html.tc-opening, html.tc-opening body, .tc-open, .tc-open button { touch-action:
 .tc-sort select { width: auto; margin: 0; }
 .tc-sort select { font: inherit; font-size: 16px; padding: 6px 10px; min-height: 40px; border-radius: 8px; border: 1px solid #3a3a3a; background: #111; color: #eee; }
 @media (max-width: 639px) { .tc-sort { margin-left: 0; display: flex; } }
+/* Collection toolbar */
+.tc-colstat { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; align-items: baseline; color: #c9c3b6; }
+.tc-linkbtn { background: none; border: 0; padding: 4px 0; font: inherit; font-size: .85rem; color: var(--gold); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.tc-linkbtn:disabled { opacity: .5; cursor: default; }
+.tc-coltools { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 0 0 12px; }
+.tc-coltools .tc-own { margin: 0; }
+.tc-coltools .tc-own .tc-reset { padding: 6px 12px; min-height: 36px; font-size: 14px; }
+.tc-sortsel { width: auto; flex: none; font: inherit; font-size: 16px; padding: 6px 10px; min-height: 40px; border-radius: 8px; border: 1px solid #3a3a3a; background: #111; color: #eee; }
+.tc-supertools { margin: 0 0 14px; padding: 8px 12px; border: 1px solid #4a3d1c; border-radius: 10px; background: rgba(201, 169, 97, .06); font-size: .9rem; }
+.tc-supertools summary { cursor: pointer; color: var(--gold); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; font-size: .78rem; }
+.tc-supertools label { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; text-transform: none; letter-spacing: normal; font-size: .9rem; color: #c9c3b6; }
+.tc-supertools select { width: auto; min-height: 34px; }
+
+/* Selling in the viewer */
+.tc-sellbox { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.tc-selltabs { margin: 0; }
+.tc-selltabs .tc-reset { padding: 6px 14px; min-height: 36px; font-size: 14px; }
+.tc-sellbox .tc-qs { margin: 0; align-items: center; }
+.tc-sellbox .tc-qs select { width: auto; font: inherit; font-size: 16px; padding: 6px 10px; min-height: 40px; border-radius: 8px; border: 1px solid #3a3a3a; background: #111; color: #eee; }
+.tc-sellbox .tc-sellform p { flex-basis: 100%; margin: 2px 0 0; }
+[data-pane][hidden] { display: none !important; }
+
 
 /* Super admins get five tabs: on a phone they scroll sideways rather than
    pushing the page wider than the screen. */
@@ -521,24 +543,3 @@ html.tc-opening, html.tc-opening body, .tc-open, .tc-open button { touch-action:
 .cn-sub { margin: 22px 0 10px; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 1.1rem; letter-spacing: 2px; text-transform: uppercase; color: #8f8a7f; }
 @media (max-width: 639px) { .cn-tiles { grid-template-columns: 1fr 1fr; } .cn-tile { min-height: 88px; padding: 12px; } .cn-tile b { font-size: 1.2rem; } .cn-tile span { font-size: .8rem; } }
 
-/* Collection toolbar */
-.tc-colstat { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; align-items: baseline; color: #c9c3b6; }
-.tc-linkbtn { background: none; border: 0; padding: 4px 0; font: inherit; font-size: .85rem; color: var(--gold); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-.tc-linkbtn:disabled { opacity: .5; cursor: default; }
-.tc-coltools { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 0 0 12px; }
-.tc-coltools .tc-own { margin: 0; }
-.tc-coltools .tc-own .tc-reset { padding: 6px 12px; min-height: 36px; font-size: 14px; }
-.tc-sortsel { width: auto; flex: none; font: inherit; font-size: 16px; padding: 6px 10px; min-height: 40px; border-radius: 8px; border: 1px solid #3a3a3a; background: #111; color: #eee; }
-.tc-supertools { margin: 0 0 14px; padding: 8px 12px; border: 1px solid #4a3d1c; border-radius: 10px; background: rgba(201, 169, 97, .06); font-size: .9rem; }
-.tc-supertools summary { cursor: pointer; color: var(--gold); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; font-size: .78rem; }
-.tc-supertools label { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; text-transform: none; letter-spacing: normal; font-size: .9rem; color: #c9c3b6; }
-.tc-supertools select { width: auto; min-height: 34px; }
-
-/* Selling in the viewer */
-.tc-sellbox { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.tc-selltabs { margin: 0; }
-.tc-selltabs .tc-reset { padding: 6px 14px; min-height: 36px; font-size: 14px; }
-.tc-sellbox .tc-qs { margin: 0; align-items: center; }
-.tc-sellbox .tc-qs select { width: auto; font: inherit; font-size: 16px; padding: 6px 10px; min-height: 40px; border-radius: 8px; border: 1px solid #3a3a3a; background: #111; color: #eee; }
-.tc-sellbox .tc-sellform p { flex-basis: 100%; margin: 2px 0 0; }
-[data-pane][hidden] { display: none !important; }
