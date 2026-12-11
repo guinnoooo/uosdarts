@@ -325,7 +325,7 @@ async function sellBox(c, box, lvl = null, sold = () => {}, serial = null) {
   // Quick sell or put on the market, one at a time. Cheap cards open on
   // quick sell, the rest on the market, and the last one you used is kept.
   const mode = !each ? 'market' : sellMode || (['base', 'foil', 'holo'].includes(c.kind) ? 'qs' : 'market');
-  const counts = { 1: 1, spare: free.length - 1, all: free.length };
+  const counts = { 1: 1, all: free.length };
   const fmt = n => n.toLocaleString('en-GB');
   // Stepping through numbered copies shows only the one on screen's listing.
   box.innerHTML = `${copies.filter(x => x.listing && (!shown || x === shown)).map(x => `<p class="small">${x.serial ? `#${x.serial} ` : ''}On the market${x.listing.bid ? `, top bid ${fmt(x.listing.bid)}` : ''}. <a href="/cards/market/">See it</a></p>`).join('')}
@@ -337,7 +337,6 @@ async function sellBox(c, box, lvl = null, sold = () => {}, serial = null) {
       <div class="tc-qs" data-pane="qs"${mode === 'qs' ? '' : ' hidden'}>
         ${free.length > 1 ? `<select data-qsn aria-label="How many to sell">
           <option value="1">${pick.serial ? `#${pick.serial} only` : '1 copy'}</option>
-          <option value="spare">${free.length - 1}, keep 1</option>
           <option value="all">All ${free.length}</option>
         </select>` : ''}
         <button class="tc-btn gold small" data-qs>Sell for ${fmt(each)} tokens</button>
@@ -357,9 +356,9 @@ async function sellBox(c, box, lvl = null, sold = () => {}, serial = null) {
   const qsn = box.querySelector('[data-qsn]');
   qsn?.addEventListener('change', () => { box.querySelector('[data-qs]').textContent = `Sell for ${fmt(each * counts[qsn.value])} tokens`; });
   box.querySelector('[data-qs]')?.addEventListener('click', async () => {
-    // One copy, all but the lowest number, or every copy that can be sold.
+    // One copy, or every copy that can be sold.
     const how = qsn ? qsn.value : '1';
-    const go = how === 'all' ? free : how === '1' ? [pick] : free.slice(1);
+    const go = how === 'all' ? free : [pick];
     const n = go.length;
     if (!confirm(`Sell ${n === 1 ? 'this card' : `${n} copies`} straight back for ${fmt(each * n)} tokens? ${n === 1 ? 'It\'s' : 'They\'re'} gone for good.`)) return;
     box.querySelectorAll('button').forEach(x => { x.disabled = true; });
