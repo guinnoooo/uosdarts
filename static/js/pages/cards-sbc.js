@@ -7,7 +7,7 @@ import { sb, esc, toast } from '../db.js';
 import { KINDS, KIND_LABEL, prestigeName, cardHTML, cardFace } from '../cards.js';
 
 const tokens = n => Number(n).toLocaleString('en-GB');
-const S = { view: 'list', sbc: null, tier: null, mine: [], slots: [], at: 0, kind: '' };
+const S = { view: 'list', sbc: null, tier: null, mine: [], slots: [], at: 0, kind: '', choice: [] };
 
 function small(c, ctx, w) {
   const land = cardFace(c, ctx).land;
@@ -21,7 +21,7 @@ function fits(slot, c) {
   const has = (list, v) => !list || !list.length || list.includes(v);
   const p = c.prestige || 0;
   return has(slot.kinds, c.kind) && has(slot.players, c.player_slug) && has(slot.cards, c.id)
-    && p >= (slot.min_prestige ?? 0) && p <= (slot.max_prestige ?? 2)
+    && p >= (slot.min_prestige ?? 0) && p <= (slot.max_prestige ?? 2) && (slot.prestige == null || p === Number(slot.prestige))
     && (slot.season == null || Number(c.info?.season || 1) === Number(slot.season))
     && (!slot.numbered || c.serial != null);
 }
@@ -32,7 +32,8 @@ function slotText(slot) {
   const n = slot.count || 1;
   const kinds = (slot.kinds || []).map(k => KIND_LABEL[k] || k).join(' or ');
   const bits = [`${n} ${kinds || 'card'}${kinds ? (n === 1 ? ' card' : ' cards') : (n === 1 ? '' : 's')}`];
-  if (slot.min_prestige) bits.push(`${prestigeName(slot.min_prestige)} or better`);
+  if (slot.prestige != null) bits.push(slot.prestige ? prestigeName(slot.prestige) : 'not prestiged');
+  else if (slot.min_prestige) bits.push(`${prestigeName(slot.min_prestige)} or better`);
   if (slot.season) bits.push(`Season ${slot.season}`);
   if (slot.numbered) bits.push('numbered');
   if (slot.different_players) bits.push('all different players');
@@ -43,8 +44,10 @@ function rewardText(t) {
   const r = t.reward || {};
   if (r.label) return esc(r.label);
   const bits = [];
-  for (const c of t.reward_cards || []) bits.push(`${esc(c.name)} (${esc(KIND_LABEL[c.kind] || c.kind)})`);
-  for (const x of r.random || []) bits.push(`${x.count > 1 ? `${x.count} random` : 'A random'} ${(x.kinds || []).map(k => esc(KIND_LABEL[k] || k)).join(' or ') || 'card'}${x.count > 1 ? 's' : ''}`);
+  for (const c of t.reward_cards || []) bits.push(`${esc(c.name)} (${what(c)})`);
+  const pick = t.choice_cards || [];
+  if (pick.length) { const n = Math.min(r.choose?.count || 1, pick.length); bits.push(`your choice of ${n} from ${pick.length} cards`); }
+  for (const x of r.random || []) bits.push(`${x.count > 1 ? `${x.count} random` : 'A random'} ${(x.kinds || []).map(k => esc(KIND_LABEL[k] || k)).join(' or ') || 'card'}${x.count > 1 ? 's' : ''}${x.prestige ? ` (${prestigeName(x.prestige)})` : ''}`);
   if (r.tokens) bits.push(`${tokens(r.tokens)} tokens`);
   return bits.join(' + ') || 'To be announced';
 }
@@ -81,6 +84,7 @@ export async function drawSbc(panel, ctx, isSuper) {
       ${open ? `<p class="small"><span class="muted">Hand in:</span> ${t.requirements.map(r => esc(slotText(r))).join('; ')}</p>` : ''}
       <p class="small"><span class="muted">Reward:</span> ${rewardText(t)}</p>
       ${(t.reward_cards || []).length ? `<div class="sbc-rewards tc-still">${t.reward_cards.map(c => small(c, ctx, w)).join('')}</div>` : ''}
+      ${(t.choice_cards || []).length ? `<p class="small muted">Pick ${Math.min(t.reward.choose?.count || 1, t.choice_cards.length)} of these:</p><div class="sbc-rewards tc-still">${t.choice_cards.map(c => small(c, ctx, w)).join('')}</div>` : ''}
     </li>`;
   };
 
@@ -104,6 +108,7 @@ export async function drawSbc(panel, ctx, isSuper) {
     S.slots = S.tier.requirements.map(() => []);
     S.at = 0;
     S.kind = '';
+    S.choice = [];
     drawSbc(panel, ctx, isSuper);
   }));
   panel.querySelector('[data-new]')?.addEventListener('click', () => { S.view = 'edit'; S.sbc = null; drawSbc(panel, ctx, isSuper); });
@@ -163,7 +168,9 @@ async function drawBuild(panel, ctx) {
     const kinds = KINDS.slice().reverse().filter(k => fitting.some(c => c.kind === k));
     const k = kinds.includes(S.kind) ? S.kind : '';
     const shown = fitting.filter(c => !k || c.kind === k);
-    const full = reqs.every((x, i) => S.slots[i].length === (x.count || 1));
+    const options = S.tier.choice_cards || [];
+    const need = options.length ? Math.min(S.tier.reward.choose?.count || 1, options.length) : 0;
+    const full = reqs.every((x, i) => S.slots[i].length === (x.count || 1)) && S.choice.length === need;
     const total = reqs.reduce((t, x) => t + (x.count || 1), 0);
 
     panel.innerHTML = `<div class="sbc sbc-build">
@@ -193,6 +200,16 @@ async function drawBuild(panel, ctx) {
           <div class="tc-meta"><b>${esc(c.name)}</b><span>${what(c)}</span></div>
         </div>`;
       }).join('')}</div>` : '<p class="muted">You have no cards that fit this slot. Free copies and cards on the market can\'t be handed in.</p>'}
+      ${need ? `<h4 class="sbc-sub">Pick your reward${need > 1 ? `: ${need} cards` : ''} <span class="muted small">${S.choice.length}/${need}</span></h4>
+      <div class="tc-tgrid tc-still">${options.map(c => {
+        const on = S.choice.includes(c.option);
+        return `<div class="tc-slot">
+          <button class="tc-reset tc-tpick${on ? ' on' : ''}" data-choose="${c.option}" aria-pressed="${on}" aria-label="${esc(c.name)}, ${what(c)}">
+            ${small(c, ctx, w)}${on ? '<span class="tc-count">✓</span>' : ''}
+          </button>
+          <div class="tc-meta"><b>${esc(c.name)}</b><span>${what(c)}</span></div>
+        </div>`;
+      }).join('')}</div>` : ''}
       <div class="tc-tsend">
         <p class="small">Cards you hand in are gone for good.</p>
         <button class="tc-btn gold" data-go${full ? '' : ' disabled'}>Hand in ${plural(total, 'card')}</button>
@@ -223,6 +240,11 @@ async function drawBuild(panel, ctx) {
         if (next >= 0) { S.at = next; S.kind = ''; }
       }
     })));
+    panel.querySelectorAll('[data-choose]').forEach(b => b.addEventListener('click', keep(() => {
+      const o = Number(b.dataset.choose);
+      if (S.choice.includes(o)) S.choice = S.choice.filter(x => x !== o);
+      else { if (S.choice.length >= need) S.choice.shift(); S.choice.push(o); }
+    })));
     panel.querySelector('[data-go]').addEventListener('click', e => confirmHandIn(panel, ctx, e.currentTarget, total));
   };
   render();
@@ -231,13 +253,14 @@ async function drawBuild(panel, ctx) {
 function confirmHandIn(panel, ctx, btn, total) {
   const box = document.createElement('div');
   box.className = 'sbc-confirm';
-  box.innerHTML = `<p>Hand in ${plural(total, 'card')} for <b>${rewardText(S.tier)}</b>? You won't get them back.</p>
+  const chosen = (S.tier.choice_cards || []).filter(c => S.choice.includes(c.option)).map(c => `${esc(c.name)} (${what(c)})`);
+  box.innerHTML = `<p>Hand in ${plural(total, 'card')} for <b>${rewardText(S.tier)}</b>?${chosen.length ? ` You picked ${chosen.join(', ')}.` : ''} You won't get them back.</p>
     <div><button class="tc-btn gold small" data-yes>Hand in</button> <button class="tc-btn small" data-no>Cancel</button></div>`;
   btn.replaceWith(box);
   box.querySelector('[data-no]').addEventListener('click', () => box.replaceWith(btn));
   box.querySelector('[data-yes]').addEventListener('click', async e => {
     e.currentTarget.disabled = true;
-    const { data: r, error } = await sb.rpc('card_sbc_submit', { p_sbc: S.sbc.id, p_tier: S.tier.tier, p_slots: S.slots });
+    const { data: r, error } = await sb.rpc('card_sbc_submit', { p_sbc: S.sbc.id, p_tier: S.tier.tier, p_slots: S.slots, p_choice: S.choice });
     if (error) { toast(error.message); box.replaceWith(btn); return; }
     showReward(panel, ctx, r);
   });
@@ -280,8 +303,8 @@ function drawEdit(panel, ctx, isSuper) {
     <div data-tiers>${s.tiers.map(tierBox).join('')}</div>
     <div class="sbc-tools"><button class="tc-btn small" data-add>Add a tier</button><button class="tc-btn small" data-remove>Remove the last tier</button></div>
     <details class="small"><summary>What can go in a slot or a reward?</summary>
-      <p>A slot: <code>{"label": "3 Holo cards", "count": 3, "kinds": ["holo"], "min_prestige": 0, "max_prestige": 2, "players": ["slug"], "cards": ["card id"], "season": 2, "numbered": true, "different_players": true}</code>. Leave out anything you don't need.</p>
-      <p>A reward: <code>{"label": "...", "tokens": 500, "cards": ["card id"], "random": [{"kinds": ["legend"], "count": 1}]}</code>. A reward card can be inactive, so it only comes from the SBC.</p>
+      <p>A slot: <code>{"label": "3 Holo cards", "count": 3, "kinds": ["holo"], "prestige": 1, "min_prestige": 1, "max_prestige": 2, "players": ["slug"], "cards": ["card id"], "season": 2, "numbered": true, "different_players": true}</code>. Leave out anything you don't need. Prestige: 0 normal, 1 Prestige I, 2 Prestige II.</p>
+      <p>A reward: <code>{"label": "...", "tokens": 500, "cards": ["card id", {"card": "card id", "prestige": 2}], "choose": {"count": 1, "from": ["card id", {"card": "card id", "prestige": 1}]}, "random": [{"kinds": ["legend"], "count": 1, "prestige": 0}]}</code>. A reward card can be inactive, so it only comes from the SBC.</p>
       <p>Kinds: ${KINDS.map(k => `<code>${k}</code>`).join(' ')}</p>
     </details>
     <div class="sbc-tools">
