@@ -720,10 +720,8 @@ function altArtFace(c) {
 // in the club's black and yellow. The photo fills the top, a yellow foil
 // frame moves round the edge, and a ribbon says how far they got. Only in
 // packs from the PC until the Sunday after.
-const TOTW_RESULT = { winner: 'PC Winner', 'runner-up': 'Runner-up', 'semi-final': 'Semi-finalist' };
 function totwFace(c) {
   const i = c.info || {};
-  const result = TOTW_RESULT[i.result] || 'Semi-finalist';
   const day = d => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Europe/London' }).toUpperCase();
   const week = i.from && i.to ? `${day(i.from)} – ${day(i.to)}` : '';
   const len = String(c.name).length;
@@ -742,9 +740,6 @@ function totwFace(c) {
       <span class="tc-cond" style="font-weight: 700; font-size: 11px; line-height: 1.15; letter-spacing: 3px; color: #ffffff; text-shadow: 0 1px 4px rgba(0,0,0,0.8)">TEAM OF<br>THE WEEK</span>
     </div>
     <div class="tc-cond" style="position: absolute; right: 24px; top: 26px; font-weight: 800; font-size: 13px; letter-spacing: 2px; color: #0b0b0c; background: #f5c518; padding: 3px 8px; border-radius: 3px">PC ${esc(String(i.pc ?? ''))}</div>
-    <div style="position: absolute; left: 0; right: 0; top: 262px; display: flex; justify-content: center">
-      <div class="tc-cond" style="padding: 5px 18px; background: ${win ? 'linear-gradient(90deg, #f5c518, #fff2b0, #f5c518)' : '#f5c518'}; color: #0b0b0c; font-weight: 800; font-size: 14px; letter-spacing: 4px; text-transform: uppercase; clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%)">${esc(result)}</div>
-    </div>
     <div class="tc-cond" style="position: absolute; left: 18px; right: 18px; top: 304px; text-align: center; font-weight: 900; font-size: ${len > 16 ? 30 : len > 12 ? 34 : 38}px; line-height: 1; text-transform: uppercase; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(c.name)}</div>
     <div style="position: absolute; left: 70px; right: 70px; top: 352px; height: 2px; background: linear-gradient(90deg, rgba(245,197,24,0), #f5c518, rgba(245,197,24,0))"></div>
     <div style="position: absolute; left: 24px; right: 24px; bottom: 22px; display: flex; justify-content: space-between; align-items: center">
