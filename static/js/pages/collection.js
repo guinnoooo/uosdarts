@@ -10,9 +10,8 @@ import { KINDS, KIND_LABEL, CHASE, loadStats, cardHTML, cardFace, rank, prestige
 const app = document.getElementById('app');
 const ctx = { stats: {}, owner: '' };
 // who: whose collection is showing (null is your own). all: show every card
-// face, owned or not. preview: show the cards that aren't live yet instead.
-// All three are for super admins.
-const S = { cards: [], filter: 'all', owned: null, who: null, whoName: '', all: false, preview: false, people: [], qs: {}, sort: 'rare' };
+// face, owned or not, and who owns each one. Both are for super admins.
+const S = { cards: [], filter: 'all', owned: null, who: null, whoName: '', all: false, people: [], qs: {}, sort: 'rare' };
 let isSuper = false;
 let myName = '';
 
@@ -32,8 +31,7 @@ async function loadInner() {
 }
 
 async function refresh() {
-  const { data, error } = S.preview ? await sb.rpc('super_card_preview')
-    : S.who ? await sb.rpc('super_card_collection', { p_user: S.who }) : await sb.rpc('card_collection');
+  const { data, error } = S.who ? await sb.rpc('super_card_collection', { p_user: S.who }) : await sb.rpc('card_collection');
   ctx.owner = S.who ? S.whoName : myName;
   if (error) throw error;
   S.cards = (data || []).sort((a, b) => rank(b.kind) - rank(a.kind) || a.name.localeCompare(b.name));
@@ -46,13 +44,12 @@ function draw() {
   const pct = S.cards.length ? Math.round(100 * owned.length / S.cards.length) : 0;
   const count = k => {
     const all = S.cards.filter(c => k === 'all' || c.kind === k);
-    return S.preview ? `${all.length}` : `${all.filter(c => c.copies > 0).length}/${all.length}`;
+    return `${all.filter(c => c.copies > 0).length}/${all.length}`;
   };
-  // The preview only has filters for the kinds it holds.
-  const order = ['all', ...KINDS.slice().reverse().filter(k => !S.preview || S.cards.some(c => c.kind === k))];
+  const order = ['all', ...KINDS.slice().reverse()];
   // Start on the cards you own, once you own any.
   if (S.owned === null) S.owned = owned.length > 0;
-  const shown = S.cards.filter(c => (S.filter === 'all' || c.kind === S.filter) && (S.preview || !S.owned || c.copies > 0));
+  const shown = S.cards.filter(c => (S.filter === 'all' || c.kind === S.filter) && (S.all || !S.owned || c.copies > 0));
   // Most copies first puts your duplicates at the top; ties keep the usual
   // rarest-first order.
   if (S.sort === 'copies') shown.sort((a, b) => b.copies - a.copies || rank(b.kind) - rank(a.kind) || a.name.localeCompare(b.name));
@@ -64,20 +61,19 @@ function draw() {
   app.innerHTML = `<div class="tc-page tc-scope">
     ${navHTML('collection', { isSuper })}
     ${isSuper ? `<div class="tc-banner tc-superbar"><span><b>Super admin</b></span>
-      ${S.preview ? '' : `<label>Collection of <select data-who>
+      <label>Collection of <select data-who>
         <option value="">Me</option>
         ${S.people.map(p => `<option value="${esc(p.user_id)}"${p.user_id === S.who ? ' selected' : ''}>${esc(p.display_name || 'Unnamed')} (${p.cards})</option>`).join('')}
       </select></label>
-      <label class="tc-check"><input type="checkbox" data-all${S.all ? ' checked' : ''}> Show every card face</label>`}
-      <label class="tc-check"><input type="checkbox" data-preview${S.preview ? ' checked' : ''}> Season 2 preview</label></div>` : ''}
-    ${S.preview ? `<h1 class="cn-title">Season 2 preview</h1>
-    <div style="color: #c9c3b6">${S.cards.length} cards waiting for launch. Only super admins can see these until Season 2 goes live.</div>` : `<h1 class="cn-title">${S.who ? `${esc(S.whoName)}'s collection` : 'My collection'}</h1>
+      <label class="tc-check"><input type="checkbox" data-all${S.all ? ' checked' : ''}> Preview every card</label></div>` : ''}
+    <h1 class="cn-title">${S.who ? `${esc(S.whoName)}'s collection` : 'My collection'}</h1>
     <div style="color: #c9c3b6">${owned.length} of ${S.cards.length} cards (${pct}%) · ${pulled} in all</div>
     <div class="tc-progress" aria-hidden="true"><div style="width: ${pct}%"></div></div>
     <div class="tc-own" role="group" aria-label="Which cards to show">
       <button class="tc-reset${S.owned ? ' on' : ''}" data-owned="1" aria-pressed="${S.owned}">${S.who ? 'Their cards' : 'My cards'}<span>${owned.length}</span></button>
       <button class="tc-reset${S.owned ? '' : ' on'}" data-owned="0" aria-pressed="${!S.owned}">Whole set<span>${S.cards.length}</span></button>
-    </div>`}
+    </div>
+    ${S.who ? '' : '<button class="tc-btn small tc-dupes" data-dupes>Quick sell duplicates</button>'}
     <label class="tc-sort">Sort <select data-sort>
       <option value="rare"${S.sort === 'rare' ? ' selected' : ''}>Rarest first</option>
       <option value="copies"${S.sort === 'copies' ? ' selected' : ''}>Most copies first</option>
@@ -101,11 +97,24 @@ function draw() {
     await refresh();
   });
   app.querySelector('[data-all]')?.addEventListener('change', e => { S.all = e.target.checked; draw(); });
-  app.querySelector('[data-preview]')?.addEventListener('change', async e => {
-    S.preview = e.target.checked;
-    S.filter = 'all';
-    await refresh();
-  });
+  app.querySelector('[data-dupes]')?.addEventListener('click', quicksellDupes);
+}
+
+// Quick sell every spare normal Base, Foil and Holo card, keeping one of
+// each. The server works out which; this asks first and says what it'll pay.
+async function quicksellDupes(e) {
+  const b = e.currentTarget;
+  b.disabled = true;
+  const { data: d, error } = await sb.rpc('card_quicksell_dupes', { p_go: false });
+  if (error) { toast(error.message); b.disabled = false; return; }
+  if (!d.count) { toast('No spare Base, Foil or Holo cards to sell', false); b.disabled = false; return; }
+  const ok = confirm(`Quick sell ${d.count} spare card${d.count === 1 ? '' : 's'} (${d.cards} different Base, Foil and Holo card${d.cards === 1 ? '' : 's'}) for ${Number(d.tokens).toLocaleString('en-GB')} tokens?`
+    + '\n\nYou keep one of each. Prestiged cards, free copies and cards on the market aren\'t touched. Sold cards are gone for good.');
+  if (!ok) { b.disabled = false; return; }
+  const { data: r, error: err } = await sb.rpc('card_quicksell_dupes', { p_go: true });
+  if (err) { toast(err.message); b.disabled = false; return; }
+  toast(`Sold ${r.sold} card${r.sold === 1 ? '' : 's'} for ${Number(r.tokens).toLocaleString('en-GB')} tokens`, false);
+  await refresh();
 }
 
 // Which one of a player's Stage Winner or Moments cards this is.
@@ -114,26 +123,17 @@ const label = (c, lvl = c.prestige) => esc(KIND_LABEL[c.kind]) + (lvl ? ` · ${p
 // The card types that can be prestiged: three of a level make one of the next.
 const TIERED = ['base', 'foil', 'holo', 'legend', 'stage-winner', 'location', 'full-art'];
 
-// How many of a card can exist, for the Season 2 preview.
-const runText = c => c.print_run === 1 ? ' · only one exists' : c.print_run ? ` · ${c.print_run} exist` : '';
-
 const numbers = c => (c.serials || []).map(n => `#${String(n).padStart(2, '0')}`).join(', ');
 
 function slot(c, s) {
   const land = cardFace(c, ctx).land;
   const card = { ...c, serial: (c.serials || [])[0] || null };
-  // Season 2 cards that aren't live yet, for super admins to check.
-  if (S.preview) {
-    return `<div class="tc-slot${land ? ' wide' : ''}">
-      <button class="tc-reset" data-view="${esc(c.id)}" aria-label="Look at ${esc(c.name)}, ${esc(KIND_LABEL[c.kind])}">${cardHTML(card, ctx, s)}</button>
-      <div class="tc-meta"><b>${esc(c.name)}</b><span>${label(c)}${runText(c)}</span></div>
-    </div>`;
-  }
-  // Super admins can look at every card face, owned or not.
+  // Super admins can look at every card face, owned or not, with how many
+  // have been pulled in all. Tap one to see who owns it.
   if (S.all && !c.copies) {
     return `<div class="tc-slot${land ? ' wide' : ''}">
       <button class="tc-reset tc-unowned" data-view="${esc(c.id)}" aria-label="Look at ${esc(c.name)}, ${esc(KIND_LABEL[c.kind])}">${cardHTML(card, ctx, s)}</button>
-      <div class="tc-meta"><b>${esc(c.name)}</b><span>${label(c)} · not owned</span></div>
+      <div class="tc-meta"><b>${esc(c.name)}</b><span>${label(c)} · ${c.pulled_total ? `${c.pulled_total} pulled` : 'none pulled'}</span></div>
     </div>`;
   }
   if (c.copies > 0) {
@@ -154,15 +154,19 @@ function slot(c, s) {
 
 // ------------------------------------------------------------ one card, large
 
-function view(c, lvl = c.prestige || 0) {
+// idx: which of your numbered copies is showing, when you have more than one.
+function view(c, lvl = c.prestige || 0, idx = 0) {
   if (!c) return;
+  const serials = c.serials || [];
+  idx = Math.max(0, Math.min(idx, serials.length - 1));
+  const many = serials.length > 1;
   const tiered = TIERED.includes(c.kind);
   const levels = c.levels || [c.copies, 0, 0], spare = c.spare || [0, 0, 0];
   const land = cardFace(c, ctx).land;
   const w = land ? 420 : 300, h = land ? 300 : 420;
   // Leave room under the card for its details and the sell form.
   const s = Math.min(1.15, (window.innerWidth - 40) / w, (window.innerHeight - (tiered ? 450 : 360)) / h);
-  const card = { ...c, serial: (c.serials || [])[0] || null, prestige: lvl };
+  const card = { ...c, serial: serials[idx] || null, prestige: lvl };
   const root = document.createElement('div');
   root.className = 'tc-viewer tc-scope';
   root.setAttribute('role', 'dialog');
@@ -174,11 +178,15 @@ function view(c, lvl = c.prestige || 0) {
         ${cardHTML(card, ctx, s)}<div class="tc-gloss" data-gloss style="background-position: 50% 0"></div>
       </div>
     </div>
+    ${many ? `<div class="tc-numnav"><button class="tc-btn small" data-step="-1" aria-label="Previous number"${idx ? '' : ' disabled'}>‹</button>
+      <span>#${String(serials[idx]).padStart(2, '0')} · ${idx + 1} of ${serials.length}</span>
+      <button class="tc-btn small" data-step="1" aria-label="Next number"${idx < serials.length - 1 ? '' : ' disabled'}>›</button></div>` : ''}
     <div class="tc-viewer-info"><h2>${esc(c.name)}</h2>
-      ${S.preview ? `${label(c, lvl)}${runText(c)}<br>Season 2 preview. Not in packs until Season 2 launches.` : `${label(c, lvl)}${c.print_run > 1 ? ` · numbered to ${c.print_run}<br>Your ${c.serials.length === 1 ? 'number' : 'numbers'}: ${numbers(c)}` : ''}
-      <br>${S.who ? (tiered ? `They have ${levels[lvl]}` : `They have ${c.copies}`) : tiered ? (levels[lvl] ? `You have ${levels[lvl]}` : 'You don\'t have this one yet') : c.copies === 1 ? 'You have 1' : `You have ${c.copies}`}${first && !tiered ? ` · first pulled ${esc(first)}` : ''}`}
-      <br><span style="color: #8f8f8f; font-size: .85rem">Drag the card to tilt it</span></div>
-    ${tiered ? prestigeBox(levels, spare, lvl, !!S.who || S.preview) : ''}
+      ${label(c, lvl)}${c.print_run > 1 && serials.length ? ` · numbered to ${c.print_run}<br>${S.who ? 'Their' : 'Your'} ${serials.length === 1 ? 'number' : 'numbers'}: ${numbers(c)}` : c.print_run > 1 ? ` · numbered to ${c.print_run}` : ''}
+      <br>${S.who ? (tiered ? `They have ${levels[lvl]}` : `They have ${c.copies}`) : tiered ? (levels[lvl] ? `You have ${levels[lvl]}` : 'You don\'t have this one yet') : !c.copies ? 'You don\'t have this one' : c.copies === 1 ? 'You have 1' : `You have ${c.copies}`}${first && !tiered ? ` · first pulled ${esc(first)}` : ''}
+      <br><span style="color: #8f8f8f; font-size: .85rem">Drag the card to tilt it${many ? ', or swipe for your other numbers' : ''}</span></div>
+    ${tiered ? prestigeBox(levels, spare, lvl, !!S.who) : ''}
+    ${isSuper && S.all ? '<div class="tc-owners" data-owners><p class="muted small">Loading who owns it…</p></div>' : ''}
     <div class="tc-sell" data-sell></div>`;
   document.body.appendChild(root);
   document.body.style.overflow = 'hidden';
@@ -198,7 +206,7 @@ function view(c, lvl = c.prestige || 0) {
   stage.addEventListener('dragstart', e => e.preventDefault());
   stage.addEventListener('pointerdown', e => {
     e.preventDefault();
-    start = { x: e.clientX, y: e.clientY };
+    start = { x: e.clientX, y: e.clientY, t: Date.now() };
     el.classList.add('dragging');
     stage.setPointerCapture(e.pointerId);
   });
@@ -208,11 +216,25 @@ function view(c, lvl = c.prestige || 0) {
     tilt(clamp(-(e.clientY - start.y) / 6), clamp((e.clientX - start.x) / 6));
   });
   const end = () => { start = null; el.classList.remove('dragging'); tilt(0, 0); };
-  stage.addEventListener('pointerup', end);
+  // A quick sideways flick moves to your next or previous numbered copy;
+  // anything slower is just a tilt.
+  stage.addEventListener('pointerup', e => {
+    const s0 = start;
+    end();
+    if (!many || !s0) return;
+    const dx = e.clientX - s0.x, dy = e.clientY - s0.y;
+    if (Math.abs(dx) > 70 && Math.abs(dy) < 50 && Date.now() - s0.t < 500) step(dx < 0 ? 1 : -1);
+  });
   stage.addEventListener('pointercancel', end);
 
   const close = () => { root.remove(); document.body.style.overflow = ''; document.removeEventListener('keydown', onKey); };
-  const onKey = e => { if (e.key === 'Escape') close(); };
+  const step = d => { const j = idx + d; if (j < 0 || j >= serials.length) return; close(); view(c, lvl, j); };
+  const onKey = e => {
+    if (e.key === 'Escape') close();
+    if (many && e.key === 'ArrowRight') step(1);
+    if (many && e.key === 'ArrowLeft') step(-1);
+  };
+  root.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => step(Number(b.dataset.step))));
   document.addEventListener('keydown', onKey);
   root.querySelector('[data-close]').addEventListener('click', close);
   root.addEventListener('click', e => { if (e.target === root) close(); });
@@ -234,9 +256,25 @@ function view(c, lvl = c.prestige || 0) {
     close();
     await refresh();
     const left = S.cards.find(x => x.id === c.id);
-    if (left && left.copies) view(left, tiered && (left.levels || [])[lvl] ? lvl : left.prestige || 0);
+    if (left && left.copies) view(left, tiered && (left.levels || [])[lvl] ? lvl : left.prestige || 0, idx);
   };
-  if (!S.who && !S.preview) sellBox(c, root.querySelector('[data-sell]'), tiered ? lvl : null, sold);
+  if (!S.who && c.copies) sellBox(c, root.querySelector('[data-sell]'), tiered ? lvl : null, sold, serials[idx] ?? null);
+  if (isSuper && S.all) ownersBox(c, root.querySelector('[data-owners]'), tiered);
+}
+
+// Super admins: everyone who owns this card, how many, at which prestige
+// levels and with which numbers.
+async function ownersBox(c, box, tiered) {
+  const { data, error } = await sb.rpc('super_card_owners', { p_card: c.id });
+  if (error) { box.innerHTML = `<p class="muted small">${esc(error.message)}</p>`; return; }
+  const list = data || [];
+  const total = list.reduce((t, o) => t + o.copies, 0);
+  if (!list.length) { box.innerHTML = '<p class="muted small">Nobody owns this card yet.</p>'; return; }
+  const lv = o => tiered && (o.levels[1] || o.levels[2])
+    ? ` (${[o.levels[0] && `${o.levels[0]} normal`, o.levels[1] && `${o.levels[1]} ${prestigeName(1)}`, o.levels[2] && `${o.levels[2]} ${prestigeName(2)}`].filter(Boolean).join(', ')})` : '';
+  const nums = o => o.serials.length ? ` · ${o.serials.map(n => `#${String(n).padStart(2, '0')}`).join(', ')}` : '';
+  box.innerHTML = `<p class="small"><b>${total} owned by ${list.length} ${list.length === 1 ? 'person' : 'people'}</b></p>
+    <ul class="tc-owner-list">${list.map(o => `<li><span>${esc(o.name)}</span><span>×${o.copies}${lv(o)}${nums(o)}</span></li>`).join('')}</ul>`;
 }
 
 // Prestige: pick a level to look at, and combine three of a level into one
@@ -263,16 +301,19 @@ const qsValue = (kind, lvl) => Number(S.qs[kind] || 0) * [1, 3, 9][lvl || 0];
 // Selling: each copy you pulled (not the free ones) can go on the market
 // with a starting bid and, if you like, a buy now price, or be quick sold
 // straight back for a fixed number of tokens.
-async function sellBox(c, box, lvl = null, sold = () => {}) {
+// serial: the numbered copy showing in the viewer, which is the one to sell.
+async function sellBox(c, box, lvl = null, sold = () => {}, serial = null) {
   const { data: all, error } = await sb.rpc('card_my_copies', { p_card: c.id });
   if (error || !all) return;
   const data = lvl === null ? all : all.filter(x => (x.prestige || 0) === lvl);
   const copies = data.filter(x => !x.gift);
   if (!copies.length) { box.innerHTML = data.length ? '<p class="muted small">Your copy was free, so it can\'t be sold.</p>' : ''; return; }
-  const pick = copies.find(x => !x.listing);
+  const shown = serial === null ? null : copies.find(x => x.serial === serial);
+  const pick = shown ? (shown.listing ? null : shown) : copies.find(x => !x.listing);
   const free = copies.filter(x => !x.listing);
   const each = qsValue(c.kind, lvl || 0);
-  box.innerHTML = `${copies.filter(x => x.listing).map(x => `<p class="small">${x.serial ? `#${x.serial} ` : ''}On the market${x.listing.bid ? `, top bid ${x.listing.bid.toLocaleString('en-GB')}` : ''}. <a href="/cards/market/">See it</a></p>`).join('')}
+  // Stepping through numbered copies shows only the one on screen's listing.
+  box.innerHTML = `${copies.filter(x => x.listing && (!shown || x === shown)).map(x => `<p class="small">${x.serial ? `#${x.serial} ` : ''}On the market${x.listing.bid ? `, top bid ${x.listing.bid.toLocaleString('en-GB')}` : ''}. <a href="/cards/market/">See it</a></p>`).join('')}
     ${pick ? `<form class="tc-sellform" data-sellform>
       <label>Starting bid <input type="number" min="10" step="1" value="100" name="start" required></label>
       <label>Buy now <input type="number" min="11" step="1" placeholder="optional" name="buy"></label>
@@ -303,7 +344,7 @@ async function sellBox(c, box, lvl = null, sold = () => {}) {
     const { error: err } = await sb.rpc('card_list', { p_pull: pick.id, p_start: start, p_buy_now: buy });
     if (err) { toast(err.message); btn.disabled = false; return; }
     toast('On the market for 24 hours', false);
-    sellBox(c, box, lvl);
+    sellBox(c, box, lvl, sold, serial);
   });
 }
 

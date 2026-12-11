@@ -349,6 +349,14 @@ html.tc-opening, html.tc-opening body, .tc-open, .tc-open button { touch-action:
   .tc-mk-close { display: none; }
 }
 .tc-sell { text-align: center; color: #c9c3b6; }
+/* Stepping through your numbered copies of a card in the viewer. */
+.tc-numnav { display: flex; align-items: center; justify-content: center; gap: 12px; color: #e9cf86; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 1.1rem; letter-spacing: 1px; }
+.tc-numnav .tc-btn { min-width: 44px; font-size: 1.2rem; }
+/* Super admins: who owns the card in the viewer. */
+.tc-owners { width: min(420px, 100%); color: #c9c3b6; text-align: center; }
+.tc-owner-list { list-style: none; margin: 6px 0 0; padding: 0; max-height: 180px; overflow-y: auto; text-align: left; font-size: .9rem; }
+.tc-owner-list li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 10px; border-bottom: 1px solid #2d2a23; }
+.tc-owner-list li span:last-child { color: #a7a39a; text-align: right; }
 .tc-sellform { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: flex-end; }
 .tc-sellform label { display: flex; flex-direction: column; gap: 2px; font-size: .8rem; color: #a7a39a; text-align: left; }
 .tc-sellform input { width: 110px; }
@@ -403,6 +411,8 @@ html.tc-opening, html.tc-opening body, .tc-open, .tc-open button { touch-action:
 }
 
 /* Collection sort */
+.tc-dupes { margin: 0 0 12px 10px; vertical-align: top; }
+@media (max-width: 639px) { .tc-dupes { margin-left: 0; } }
 .tc-sort { display: inline-flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; margin: 0 0 12px 10px; font-size: .85rem; color: #a7a39a; vertical-align: top; text-transform: none; letter-spacing: normal; text-align: left; }
 .tc-sort select { width: auto; margin: 0; }
 .tc-sort select { font: inherit; font-size: 16px; padding: 6px 10px; min-height: 40px; border-radius: 8px; border: 1px solid #3a3a3a; background: #111; color: #eee; }
