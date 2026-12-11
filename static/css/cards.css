@@ -522,3 +522,43 @@ html.tc-opening, html.tc-opening body, .tc-open, .tc-open button { touch-action:
 .cn-tile.gold b { color: var(--gold); }
 .cn-sub { margin: 22px 0 10px; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 1.1rem; letter-spacing: 2px; text-transform: uppercase; color: #8f8a7f; }
 @media (max-width: 639px) { .cn-tiles { grid-template-columns: 1fr 1fr; } .cn-tile { min-height: 88px; padding: 12px; } .cn-tile b { font-size: 1.2rem; } .cn-tile span { font-size: .8rem; } }
+
+/* Squad Building Challenges */
+.sbc-admin { margin: 0 0 12px; }
+.sbc-card { background: #15130f; border: 1px solid #2d2a23; border-radius: 12px; padding: 16px; margin: 0 0 16px; }
+.sbc-head { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: flex-start; }
+.sbc-head h2 { margin: 0 0 4px; font-size: 1.3rem; }
+.sbc-head p { margin: 0; }
+.sbc-time { display: flex; flex-direction: column; }
+@media (min-width: 640px) { .sbc-time { align-items: flex-end; text-align: right; } }
+.sbc-time b { color: var(--gold); }
+.sbc-tiers { list-style: none; margin: 14px 0 12px; padding: 0; display: grid; gap: 10px; }
+.sbc-tier { border: 1px solid #2d2a23; border-radius: 10px; padding: 10px 12px; background: #0f0e0b; }
+.sbc-tier p { margin: 6px 0 0; }
+.sbc-tier.is-locked { opacity: .6; }
+.sbc-tier.is-done { border-color: rgba(201, 169, 97, .5); }
+.sbc-tier-head { display: flex; gap: 10px; justify-content: space-between; align-items: center; }
+.sbc-state { font-size: .75rem; color: #a7a39a; }
+.sbc-state.done { color: var(--gold); font-weight: 700; }
+.sbc-state.done::before { content: '✓ '; }
+.sbc-rewards { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.sbc-rewards.big { justify-content: center; gap: 18px; text-align: center; }
+.sbc-slots { display: flex; gap: 8px; overflow-x: auto; margin: 12px 0 8px; padding-bottom: 2px; }
+.sbc-slot { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; border-radius: 8px; border: 1px solid #2d2a23; background: #15130f; color: inherit; font: inherit; font-size: .8rem; cursor: pointer; }
+.sbc-slot span { color: #a7a39a; }
+.sbc-slot.on { border-color: var(--gold); }
+.sbc-slot.full span { color: var(--gold); }
+.sbc-slot.full span::after { content: ' ✓'; }
+.sbc-picked { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.sbc-picked .sbc-chip { color: inherit; font-family: inherit; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; padding: 4px 10px; border-radius: 999px; border: 1px solid #2d2a23; background: #15130f; font-size: .75rem; }
+.sbc-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+.sbc-used { opacity: .35; }
+.sbc-confirm p { margin: 0 0 8px; }
+.sbc-done { text-align: center; }
+.sbc-edit label { display: block; margin: 0 0 10px; font-size: .85rem; }
+.sbc-edit input, .sbc-edit textarea { display: block; width: 100%; margin-top: 4px; }
+.sbc-edit textarea { font-family: ui-monospace, monospace; font-size: .8rem; }
+.sbc-edit-dates { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.sbc-edit-dates label { flex: 1 1 200px; }
+.sbc-edit-tier { border: 1px solid #2d2a23; border-radius: 10px; padding: 10px 12px; margin: 0 0 12px; }
+.sbc-edit code { word-break: break-all; }

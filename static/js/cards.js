@@ -10,13 +10,13 @@ export const LOGO = '/images/trading-cards/logo.png';
 const PACK_PHOTO = '/images/players/oli-graham.jpg';
 
 // Order for sorting and for revealing a pack, commonest first.
-export const KINDS = ['base', 'foil', 'holo', 'location', 'stage-winner', 'alt-art', 'full-art', 'committee', 'moments', 'rivalry', 'captain', 'legend', 'signature', 'one-of-one', 'tribute', 'special'];
+export const KINDS = ['base', 'foil', 'holo', 'location', 'stage-winner', 'alt-art', 'full-art', 'totw', 'committee', 'moments', 'rivalry', 'captain', 'legend', 'signature', 'one-of-one', 'tribute', 'special'];
 export const KIND_LABEL = {
   base: 'Base', foil: 'Foil', holo: 'Holo', legend: 'Legend', moments: 'Moments',
   'stage-winner': 'Stage Winner', signature: 'Signature', 'one-of-one': '1 of 1', tribute: 'Tribute', special: 'Special 1 of 1', location: 'Location',
-  rivalry: 'Rivalry', committee: 'Committee', captain: 'A Team Captain', 'full-art': 'Full Art', 'alt-art': 'Alternate Art',
+  rivalry: 'Rivalry', committee: 'Committee', captain: 'A Team Captain', 'full-art': 'Full Art', 'alt-art': 'Alternate Art', totw: 'Team of the Week',
 };
-export const CHASE = ['legend', 'moments', 'stage-winner', 'signature', 'one-of-one', 'tribute', 'special', 'location', 'rivalry', 'committee', 'captain', 'full-art', 'alt-art'];
+export const CHASE = ['legend', 'moments', 'stage-winner', 'signature', 'one-of-one', 'tribute', 'special', 'location', 'rivalry', 'committee', 'captain', 'full-art', 'alt-art', 'totw'];
 export const rank = kind => KINDS.indexOf(kind);
 
 // ------------------------------------------------------------ stats
@@ -716,6 +716,42 @@ function altArtFace(c) {
 }
 
 
+// Team of the Week: the four semi-finalists (or better) of that week's PC,
+// in the club's black and yellow. The photo fills the top, a yellow foil
+// frame moves round the edge, and a ribbon says how far they got. Only in
+// packs from the PC until the Sunday after.
+function totwFace(c) {
+  const i = c.info || {};
+  const day = d => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Europe/London' }).toUpperCase();
+  const week = i.from && i.to ? `${day(i.from)} – ${day(i.to)}` : '';
+  const len = String(c.name).length;
+  const win = i.result === 'winner';
+  return `<div class="tc-face" style="background: #0b0b0c">
+    ${layer('repeating-linear-gradient(135deg, rgba(245,197,24,0) 0px, rgba(245,197,24,0) 14px, rgba(245,197,24,0.06) 14px, rgba(245,197,24,0.06) 16px)')}
+    <div style="position: absolute; left: 12px; right: 12px; top: 12px; height: 286px; border-radius: 10px 10px 0 0; overflow: hidden">
+      ${photo(c, 'totw', { style: `object-position: ${i.pos || '50% 25%'}; filter: contrast(1.08) saturate(1.05)` })}
+      ${moving('linear-gradient(115deg, rgba(245,197,24,0) 32%, rgba(245,197,24,0.28) 44%, rgba(255,255,255,0.22) 50%, rgba(245,197,24,0.28) 56%, rgba(245,197,24,0) 68%)', 'mix-blend-mode: screen')}
+      ${layer('linear-gradient(180deg, rgba(11,11,12,0.55) 0%, rgba(11,11,12,0) 24%, rgba(11,11,12,0) 60%, #0b0b0c 100%)')}
+    </div>
+    <div style="position: absolute; left: 24px; top: 24px; display: flex; align-items: center; gap: 8px">
+      <div style="width: 44px; height: 46px; background: #f5c518; clip-path: polygon(50% 0, 100% 14%, 100% 62%, 50% 100%, 0 62%, 0 14%); display: flex; align-items: center; justify-content: center">
+        <span class="tc-cond" style="font-weight: 900; font-size: 12px; letter-spacing: 0.5px; color: #0b0b0c; margin-top: -6px">TOTW</span>
+      </div>
+      <span class="tc-cond" style="font-weight: 700; font-size: 11px; line-height: 1.15; letter-spacing: 3px; color: #ffffff; text-shadow: 0 1px 4px rgba(0,0,0,0.8)">TEAM OF<br>THE WEEK</span>
+    </div>
+    <div class="tc-cond" style="position: absolute; right: 24px; top: 26px; font-weight: 800; font-size: 13px; letter-spacing: 2px; color: #0b0b0c; background: #f5c518; padding: 3px 8px; border-radius: 3px">PC ${esc(String(i.pc ?? ''))}</div>
+    <div class="tc-cond" style="position: absolute; left: 18px; right: 18px; top: 304px; text-align: center; font-weight: 900; font-size: ${len > 16 ? 30 : len > 12 ? 34 : 38}px; line-height: 1; text-transform: uppercase; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(c.name)}</div>
+    <div style="position: absolute; left: 70px; right: 70px; top: 352px; height: 2px; background: linear-gradient(90deg, rgba(245,197,24,0), #f5c518, rgba(245,197,24,0))"></div>
+    <div style="position: absolute; left: 24px; right: 24px; bottom: 22px; display: flex; justify-content: space-between; align-items: center">
+      <img src="${LOGO}" alt="UoS Darts" style="width: 20px">
+      <span class="tc-cond" style="font-weight: 700; font-size: 12px; letter-spacing: 2px; color: #f5c518">${esc(week)}</span>
+      <span class="tc-cond" style="font-weight: 700; font-size: 10px; letter-spacing: 2px; color: #a7a39a">${seasonText(c)}</span>
+    </div>
+    ${win ? spark(250, 70, 13, 0) + spark(36, 200, 10, 1.2) + spark(232, 236, 11, 2) : ''}
+    ${ring('linear-gradient(100deg, #8a6a00, #f5c518, #fff6c9, #f5c518, #3a2c00, #f5c518, #8a6a00)', 4)}
+  </div>`;
+}
+
 // The face of a card: its markup, and whether it lies on its side.
 // ctx: { stats: { slug: {avg, f9, co} }, owner: 'username' }
 export function cardFace(c, ctx = {}) {
@@ -736,6 +772,7 @@ export function cardFace(c, ctx = {}) {
     case 'committee': return { html: committeeFace(c), land: false };
     case 'full-art': return { html: fullArtFace(c), land: false };
     case 'alt-art': return { html: altArtFace(c), land: false };
+    case 'totw': return { html: totwFace(c), land: false };
     default: return { html: tierFace(c, st, 'base'), land: false };
   }
 }
