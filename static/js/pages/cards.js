@@ -130,7 +130,10 @@ let qsPrices = {};
 
 async function drawHome(panel) {
   panel.innerHTML = '<p class="muted">Loading…</p>';
-  const [shopR, dailyR, tradesR] = await Promise.all([sb.rpc('card_shop'), sb.rpc('card_daily'), sb.rpc('card_trades')]);
+  const [shopR, dailyR, tradesR, sbcR] = await Promise.all([sb.rpc('card_shop'), sb.rpc('card_daily'), sb.rpc('card_trades'), sb.rpc('card_sbc_list')]);
+  // Squad Building Challenges running now, with tiers still to do.
+  const sbcs = (sbcR.data || []).filter(x => x.live);
+  const ends = at => new Date(at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
   const shop = shopR.data || {}, daily = dailyR.data, trades = tradesR.data?.trades || [];
   const offers = trades.filter(t => t.open && !t.mine && t.valid).length;
   const left = daily ? (daily.login.claimed ? 0 : 1) + (daily.wheel.spun ? 0 : 1) + (daily.hl && daily.hl.done ? 0 : 1) : 0;
@@ -141,6 +144,7 @@ async function drawHome(panel) {
   const banners = [
     shop.pick && '<a class="cn-banner" href="/cards/packs/"><b>Your Player Pick is waiting.</b> Choose which card to keep.</a>',
     free.length && `<a class="cn-banner" href="/cards/packs/"><b>Free packs to open:</b> ${free.map(([k, n]) => `${n > 1 ? `${n} × ` : ''}${esc(packName(k))}`).join(', ')}</a>`,
+    ...sbcs.map(x => `<a class="cn-banner" href="/cards/sbc/"><b>${esc(x.title)} is live.</b> ${x.tiers.filter(t => t.done).length} of ${x.tiers.length} tiers done. Ends ${esc(ends(x.ends_at))}</a>`),
     ...sales.map(x => `<a class="cn-banner hot" href="/cards/packs/"><b>Flash sale:</b> ${esc(packName(x.pack))} for ${tokens(x.price)} tokens${x.stock ? `, ${tokens(x.stock - x.sold)} left` : ''}</a>`),
   ].filter(Boolean).join('');
   const tile = (href, title, sub, badge = '', cls = '') => `<a class="cn-tile${cls}" href="${href}">
@@ -151,6 +155,7 @@ async function drawHome(panel) {
       ${daily ? tile('/daily/', 'Daily games', left ? `${left} to play today` : 'All played. Back tomorrow', left || '') : ''}
       ${tile('/collection/', 'My collection', 'Your cards, prestige and quick sell')}
       ${tile('/cards/market/', 'Market', 'Buy and sell cards with tokens')}
+      ${tile('/cards/sbc/', 'SBCs', sbcs.length ? `${sbcs.length} running now` : 'None running right now', sbcs.length || '')}
       ${tile('/cards/trades/', 'Trades', offers ? `${offers} offer${offers === 1 ? '' : 's'} waiting` : 'Swap cards with anyone', offers || '')}
     </div>
     ${isSuper ? `<h2 class="cn-sub">Admin</h2><div class="cn-tiles">
