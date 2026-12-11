@@ -10,6 +10,7 @@ export const SECTIONS = [
   { key: 'collection', label: 'My collection', href: '/collection/' },
   { key: 'market', label: 'Market', href: '/cards/market/' },
   { key: 'trades', label: 'Trades', href: '/cards/trades/' },
+  { key: 'sbc', label: 'SBCs', href: '/cards/sbc/' },
 ];
 export const ADMIN = [
   { key: 'odds', label: 'Drop rates', href: '/cards/drop-rates/' },
