@@ -18,22 +18,29 @@ let myName = '';
 async function loadInner() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session || session.user.is_anonymous) { location.replace('/account/?next=/collection/'); return; }
-  const { data: role } = await sb.rpc('my_admin_role');
+  // Everything the page needs at once, rather than one request after another.
+  const [{ data: role }, { data: me }, stats, , shop, col] = await Promise.all([
+    sb.rpc('my_admin_role'), sb.rpc('my_account'), loadStats(), loadCardImages(), sb.rpc('card_shop'), sb.rpc('card_collection'),
+  ]);
   isSuper = role === 'super';
   // The name on the card is the account's username, never an email address.
-  const { data: me } = await sb.rpc('my_account');
   ctx.owner = myName = String(me?.display_name || toUsername(session.user.email)).split('@')[0];
-  const [stats, , people, shop] = await Promise.all([loadStats(), loadCardImages(), isSuper ? sb.rpc('super_card_collectors') : null, sb.rpc('card_shop')]);
-  S.people = people?.data || [];
   S.qs = shop?.data?.quicksell || {};
   ctx.stats = stats;
-  await refresh();
+  if (col.error) throw col.error;
+  show(col.data);
+  // Only super admins need the list of collectors, and it can arrive after.
+  if (isSuper) sb.rpc('super_card_collectors').then(({ data }) => { S.people = data || []; if (!S.who) draw(); });
 }
 
 async function refresh() {
   const { data, error } = S.who ? await sb.rpc('super_card_collection', { p_user: S.who }) : await sb.rpc('card_collection');
-  ctx.owner = S.who ? S.whoName : myName;
   if (error) throw error;
+  show(data);
+}
+
+function show(data) {
+  ctx.owner = S.who ? S.whoName : myName;
   S.cards = (data || []).sort((a, b) => rank(b.kind) - rank(a.kind) || a.name.localeCompare(b.name));
   draw();
 }
