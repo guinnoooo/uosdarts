@@ -1,22 +1,27 @@
 import { sb, esc, matchLabel, hasPlayers, winnerSide } from './db.js';
 
-// Order of merit seeds (top 32 on the main order of merit) used to show after
-// names on match cards, brackets and the match page. They're hidden for now:
-// set SHOW_SEEDS to true to bring them back. Seeding the draw itself is
-// unchanged.
-const SHOW_SEEDS = false;
+// Seeds shown after names on match cards, brackets and the match page. On a
+// PC it's the player's PC order of merit rank; anywhere else only a seed an
+// admin typed in. Fetched once per tournament (or match).
 let seeds = new Map();
+let seedsKey = null;
 let seedsLoading = null;
-export function loadSeeds() {
-  if (!SHOW_SEEDS) return Promise.resolve();
-  seedsLoading ??= sb.rpc('oom_seeds').then(({ data }) => {
-    seeds = new Map((data ?? []).map(r => [r.player_id, r.seed]));
+export function loadSeeds({ tournament, match } = {}) {
+  const args = match ? { p_match: match } : tournament ? { p_tournament: tournament } : null;
+  const key = JSON.stringify(args);
+  if (key === seedsKey && seedsLoading) return seedsLoading;
+  seedsKey = key;
+  if (!args) { seeds = new Map(); seedsLoading = Promise.resolve(); return seedsLoading; }
+  seedsLoading = sb.rpc('tournament_seeds', args).then(({ data }) => {
+    seeds = new Map((data ?? []).map(r => [r.player_id, r]));
   }, () => {});
   return seedsLoading;
 }
 export function seedTag(playerId) {
-  const n = seeds.get(playerId);
-  return n ? ` <span class="seed" title="#${n} on the order of merit">(${n})</span>` : '';
+  const s = seeds.get(playerId);
+  if (!s) return '';
+  const title = s.source === 'pc-oom' ? `#${s.seed} on the PC order of merit` : `Seed ${s.seed}`;
+  return ` <span class="seed" title="${title}">(${s.seed})</span>`;
 }
 
 function playerName(m, n) {

@@ -30,7 +30,7 @@ async function loadInner() {
     sb.from('matches').select(`${MATCH_SELECT}, tournament:tournaments(*)`).eq('id', id).single(),
     sb.from('legs').select('*').eq('match_id', id).order('leg_no'),
     sb.from('visits').select('*').eq('match_id', id).order('id'),
-    loadSeeds(),
+    loadSeeds({ match: id }),
   ]);
   // Gone: deleted by whoever set it up, or a DartBot game left too long.
   if (m.error?.code === 'PGRST116' || (!m.error && !m.data)) {

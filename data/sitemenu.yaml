@@ -24,6 +24,10 @@
       url: /pc-oom/
       about: Player Championship rankings
       match: [/pc-oom/]
+    - label: Premier League
+      url: /premier-league/
+      about: Groups, games and finals night
+      match: [/premier-league/]
 - group: Dartsity and history
   links:
     - label: Dartsity
