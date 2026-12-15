@@ -1855,3 +1855,6 @@ button.link.danger { color: #d27a72; }
 .req-row .req-who { flex: 1 1 200px; }
 .req-photos { display: flex; gap: 8px; align-items: center; }
 .req-photos img { width: 64px; height: 64px; border-radius: 8px; object-fit: cover; background: var(--surface-2); }
+.profile-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 0 0 1rem; }
+.profile-stats div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+.profile-stats b { font-size: 1.25rem; color: var(--accent); font-variant-numeric: tabular-nums; }
