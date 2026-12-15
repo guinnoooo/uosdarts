@@ -1,3 +1,5 @@
+import { loadPlayerPhotos } from './player-photos.js';
+
 // Card images: Base, Foil and Holo cards always use the player's main photo
 // (the one on the Order of Merit), from static/images/players/. Every other
 // card type can have its own picture: drop it into
@@ -27,8 +29,16 @@ export function loadCardImages() {
   if (manifest) return Promise.resolve(manifest);
   if (!loading) {
     const url = document.body.dataset.cardImages;
-    loading = (url ? fetch(url).then(r => (r.ok ? r.json() : null)).catch(() => null) : Promise.resolve(null))
-      .then(m => (manifest = m || EMPTY));
+    loading = Promise.all([
+      url ? fetch(url).then(r => (r.ok ? r.json() : null)).catch(() => null) : null,
+      loadPlayerPhotos(),
+    ]).then(([m, photos]) => {
+      manifest = m || { cards: {}, players: {} };
+      // A photo a player sent in (and a super admin approved) is their main
+      // photo now, so it beats the one in static/images/players/.
+      manifest.players = { ...manifest.players, ...photos };
+      return manifest;
+    });
   }
   return loading;
 }

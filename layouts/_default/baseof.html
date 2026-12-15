@@ -53,5 +53,10 @@
   </main>
   {{ partial "footer.html" . }}
   {{ block "scripts" . }}{{ end }}
+  {{/* Photos players sent in from their account, swapped in wherever a
+       player photo shows. */}}
+  {{- if and (not .IsHome) (ne .Kind "404") }}
+  <script type="module" src="{{ index $map ("js/player-photos.js" | relURL) }}"></script>
+  {{- end }}
 </body>
 </html>

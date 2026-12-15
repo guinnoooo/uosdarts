@@ -17,6 +17,67 @@ let S = { view: 'login', email: '', sent: null, recovering: FROM_RESET_LINK || n
 
 const roleNow = async () => (await sb.rpc('my_admin_role')).data ?? null;
 
+// The player this account belongs to: linking one, and sending in a photo
+// for their order of merit profile and cards. Both wait for a super admin.
+async function loadProfile() {
+  const { data: prof } = await sb.rpc('my_profile');
+  if (!prof) return null;
+  if (!prof.player && !prof.link_request) prof.players = (await sb.rpc('unlinked_players')).data ?? [];
+  if (prof.photo_request) {
+    const { data } = await sb.storage.from('photo-submissions').createSignedUrl(prof.photo_request.path, 3600);
+    prof.photo_request.url = data?.signedUrl ?? null;
+  }
+  return prof;
+}
+
+function profileHtml(p) {
+  if (!p) return '';
+  if (!p.player) {
+    return `<section class="panel account-box profile-box">
+      <h2>Your player</h2>
+      ${p.link_request ? `<p>Waiting for approval to link to <b>${esc(p.link_request.name)}</b>.</p>
+        <button class="link" data-act="cancel-link">Cancel request</button>`
+      : `${p.last_link?.status === 'rejected' ? `<p class="muted small">Your request for ${esc(p.last_link.name)} wasn't approved.</p>` : ''}
+        <div class="profile-link">
+          <select id="link-player" aria-label="Player"><option value="">Pick yourself…</option>${(p.players ?? []).map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select>
+          <button class="primary" data-act="request-link">Request</button>
+        </div>`}
+    </section>`;
+  }
+  const pl = p.player;
+  const pic = pl.photo ? `<img class="profile-photo" src="${esc(pl.photo)}" alt="">`
+    : `<img class="profile-photo" src="/images/players/${esc(pl.slug)}.jpg" alt="" onerror="this.outerHTML='&lt;span class=&quot;profile-photo blank&quot;&gt;&lt;/span&gt;'">`;
+  return `<section class="panel account-box profile-box">
+    <h2>Your player</h2>
+    <div class="profile-head">${pic}<div><b>${esc(pl.name)}</b><a href="/player/?p=${esc(pl.slug)}">View profile ›</a></div></div>
+    ${p.photo_request ? `<div class="profile-pending">
+        ${p.photo_request.url ? `<img class="profile-photo" src="${esc(p.photo_request.url)}" alt="">` : ''}
+        <div><p>New photo waiting for approval.</p><button class="link" data-act="cancel-photo">Cancel</button></div>
+      </div>`
+    : `${p.last_photo?.status === 'rejected' ? '<p class="muted small">Your last photo wasn\'t approved.</p>' : ''}
+      <label class="profile-upload"><span>${pl.photo ? 'Send a new photo' : 'Send a photo'}</span>
+        <input type="file" accept="image/*" id="photo-file"></label>`}
+  </section>`;
+}
+
+// Photos go up as a JPEG no bigger than 1200px, so a phone's 10MB picture
+// doesn't take an age to send.
+function shrink(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1200 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src);
+      c.toBlob(b => (b ? resolve(b) : reject(new Error('Couldn\'t read that photo'))), 'image/jpeg', 0.88);
+    };
+    img.onerror = () => reject(new Error('Couldn\'t read that photo'));
+    img.src = URL.createObjectURL(file);
+  });
+}
+
 const when = d => new Date(d).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 function backLink() {
@@ -86,7 +147,7 @@ function staffHtml(role) {
   </section>`;
 }
 
-function accountHtml(a, email, role) {
+function accountHtml(a, email, role, prof) {
   if (!a && role) {
     return `${staffHtml(role)}<section class="panel account-box">
       <p class="muted small">${email ? `${esc(email)} · ` : ''}<button class="link" data-act="logout">Log out</button></p>
@@ -104,7 +165,7 @@ function accountHtml(a, email, role) {
       <h2>${esc(a.display_name)}</h2>
       <p class="muted">Admin account: chat only.</p>
       <p class="muted small">${a.email ? `${esc(a.email)} · ` : ''}<button class="link" data-act="logout">Log out</button></p>
-    </section>`;
+    </section>${profileHtml(prof)}`;
   }
   return `${backLink()}${staffHtml(role)}<section class="panel account-box">
       <h2>${esc(a.display_name)}</h2>
@@ -116,7 +177,7 @@ function accountHtml(a, email, role) {
       ${a.next_topup ? `<p class="muted small">+250 on ${when(a.next_topup)}</p>` : ''}
       <p><a href="/my-bets/">My bets ›</a></p>
       <p class="muted small">${a.email ? `${esc(a.email)} · ` : ''}<button class="link" data-act="logout">Log out</button></p>
-    </section>`;
+    </section>${profileHtml(prof)}`;
 }
 
 // Only the newest render draws the page. Without this, a render started
@@ -136,7 +197,7 @@ async function render() {
     app.innerHTML = backLink() + formsHtml();
     return;
   }
-  const [a, role] = await Promise.all([loadAccount(true), roleNow()]);
+  const [a, role, prof] = await Promise.all([loadAccount(true), roleNow(), loadProfile().catch(() => null)]);
   if (gen !== renderGen) return;
   // Fresh from the confirmation link, with somewhere to go back to.
   if (a && next && sessionStorage.getItem('uosdarts:justConfirmed')) {
@@ -144,7 +205,7 @@ async function render() {
     location.replace(next);
     return;
   }
-  app.innerHTML = accountHtml(a, session.user.email, role);
+  app.innerHTML = accountHtml(a, session.user.email, role, prof);
 }
 
 app.addEventListener('click', async e => {
@@ -153,10 +214,53 @@ app.addEventListener('click', async e => {
   const act = b.dataset.act;
   if (act === 'view') { S.view = b.dataset.v; S.sent = null; render(); return; }
   if (act === 'logout') { await sb.auth.signOut(); toast('Logged out', false); render(); return; }
+  if (act === 'request-link') {
+    const id = app.querySelector('#link-player')?.value;
+    if (!id) { toast('Pick a player'); return; }
+    b.disabled = true;
+    const { error } = await sb.rpc('account_request_link', { p_player: id });
+    toast(error ? error.message : 'Request sent', !!error);
+    render();
+    return;
+  }
+  if (act === 'cancel-link') {
+    await sb.rpc('account_cancel_link');
+    render();
+    return;
+  }
+  if (act === 'cancel-photo') {
+    const { data: path } = await sb.rpc('account_cancel_photo');
+    if (path) await sb.storage.from('photo-submissions').remove([path]);
+    render();
+    return;
+  }
   if (act === 'resend' && S.sent) {
     const { error } = await sb.auth.resend({ type: 'signup', email: S.sent, options: { emailRedirectTo: here } });
     toast(error ? error.message : 'Sent again', !!error);
   }
+});
+
+app.addEventListener('change', async e => {
+  if (e.target.id !== 'photo-file' || !e.target.files?.[0]) return;
+  const label = e.target.closest('label');
+  label.classList.add('busy');
+  label.querySelector('span').textContent = 'Sending…';
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    const blob = await shrink(e.target.files[0]);
+    const path = `${session.user.id}/${Date.now()}.jpg`;
+    const up = await sb.storage.from('photo-submissions').upload(path, blob, { contentType: 'image/jpeg' });
+    if (up.error) throw up.error;
+    // A photo still waiting is replaced, so its file goes.
+    const old = (await sb.rpc('my_profile')).data?.photo_request?.path;
+    const { error } = await sb.rpc('account_submit_photo', { p_path: path });
+    if (error) throw error;
+    if (old && old !== path) await sb.storage.from('photo-submissions').remove([old]);
+    toast('Photo sent for approval', false);
+  } catch (err) {
+    toast(err.message);
+  }
+  render();
 });
 
 app.addEventListener('submit', async e => {

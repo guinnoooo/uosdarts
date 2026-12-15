@@ -37,7 +37,7 @@ async function loadInner() {
   // Everything the page shows, fetched at once rather than one after another.
   const rpc = (fn, args) => sb.rpc(fn, args);
   const [players, admins, friendliesOn, hubsOn, friendlies, openFriendlies, accounts, futures, fantasy,
-    fxScoring, fxTeams, allBets, accBets, seeds, futCats, boosts, comps] = await Promise.all([
+    fxScoring, fxTeams, allBets, accBets, seeds, futCats, boosts, comps, profileReqs] = await Promise.all([
     sb.from('players').select('*').order('name'),
     rpc('super_list_admins'),
     rpc('friendlies_enabled'),
@@ -56,6 +56,7 @@ async function loadInner() {
     rpc('super_boosts'),
     sb.from('tournaments').select('id, name, starts_at, status, kind, outright_odds').is('deleted_at', null).eq('is_friendly', false)
       .neq('status', 'complete').order('starts_at', { ascending: true, nullsFirst: false }).limit(40),
+    rpc('super_profile_requests'),
   ]);
   // Doubles and triples teams are player rows too, but only matter inside
   // their tournament, so they're left out of every list on this page.
@@ -76,6 +77,13 @@ async function loadInner() {
   S.allBets = check(allBets) ?? [];
   if (S.accBetsFor) S.accBets = check(accBets) ?? [];
   S.seeds = new Map((check(seeds) ?? []).map(r => [r.player_id, Number(r.rating)]));
+  S.profileReqs = check(profileReqs) ?? { links: [], photos: [] };
+  // Submitted photos are private, so each gets a short-lived link to look at.
+  const paths = S.profileReqs.photos.map(x => x.path);
+  if (paths.length) {
+    const { data } = await sb.storage.from('photo-submissions').createSignedUrls(paths, 3600);
+    for (const x of S.profileReqs.photos) x.preview = data?.find(d => d.path === x.path)?.signedUrl ?? null;
+  }
   if (S.sel) {
     S.sel = S.players.find(p => p.id === S.sel.id) ?? null;
   }
@@ -726,6 +734,33 @@ function hubPanel() {
   </section>`;
 }
 
+// Accounts asking to be linked to a player, and photos sent in for a player's
+// profile and cards. A photo is copied into the public player-photos bucket
+// when it's approved.
+function requestsPanel() {
+  const { links = [], photos = [] } = S.profileReqs ?? {};
+  if (!links.length && !photos.length) return '';
+  const day = d => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return `<section class="panel">
+    <h2>Requests (${links.length + photos.length})</h2>
+    ${links.map(r => `<div class="req-row">
+      <span class="req-who"><b>${esc(r.account)}</b> wants to be <a href="/player/?p=${esc(r.slug)}">${esc(r.player)}</a>
+        <span class="muted small" style="display:block">${esc(r.email ?? '')} · ${day(r.created_at)}</span></span>
+      <button class="primary" data-linkok="${r.id}">Link</button><button data-linkno="${r.id}">Turn down</button>
+    </div>`).join('')}
+    ${photos.map(r => `<div class="req-row">
+      <span class="req-photos">
+        <img src="${esc(r.current ?? `/images/players/${r.slug}.jpg`)}" alt="Now" onerror="this.style.visibility='hidden'">
+        <span class="muted">›</span>
+        ${r.preview ? `<a href="${esc(r.preview)}" target="_blank" rel="noopener"><img src="${esc(r.preview)}" alt="New"></a>` : '<span class="muted small">No preview</span>'}
+      </span>
+      <span class="req-who"><b>${esc(r.player)}</b>: new photo from ${esc(r.account)}
+        <span class="muted small" style="display:block">${day(r.created_at)}</span></span>
+      <button class="primary" data-photook="${r.id}">Use it</button><button data-photono="${r.id}">Turn down</button>
+    </div>`).join('')}
+  </section>`;
+}
+
 function adminsPanel() {
   return `<section class="panel">
     <h2>Admin logins</h2>
@@ -764,7 +799,8 @@ app.addEventListener('toggle', e => {
   if (k) e.target.open ? KEPT.add(k) : KEPT.delete(k);
 }, true);
 const TABS = [
-  { key: 'players', label: 'Players', panels: () => [playersPanel, playerPanel, accountsPanel, adminsPanel] },
+  { key: 'players', label: 'Players', panels: () => [requestsPanel, playersPanel, playerPanel, accountsPanel, adminsPanel],
+    todo: () => (S.profileReqs?.links.length ?? 0) + (S.profileReqs?.photos.length ?? 0) },
   { key: 'betting', label: 'Betting', panels: () => [futuresPanel, boostsPanel, womPanel, outrightPanel, allBetsPanel],
     todo: () => (S.futures ?? []).reduce((t, m) => t + m.selections.filter(x => x.proposed).length, 0) },
   { key: 'fantasy', label: 'Fantasy', panels: () => [fantasyTeamsPanel, fantasyPanel, fantasyScoringPanel] },
@@ -928,6 +964,32 @@ app.addEventListener('click', async e => {
   if (el.dataset.linkfor !== undefined) {
     S.linkFor = el.dataset.linkfor || null;
     render();
+    return;
+  }
+  if (el.dataset.linkok || el.dataset.linkno) {
+    const ok = !!el.dataset.linkok;
+    await run(async () => check(await sb.rpc('super_decide_link', { p_id: Number(el.dataset.linkok || el.dataset.linkno), p_approve: ok })), ok ? 'Linked' : 'Turned down');
+    return;
+  }
+  if (el.dataset.photook || el.dataset.photono) {
+    const ok = !!el.dataset.photook;
+    const r = S.profileReqs.photos.find(x => String(x.id) === (el.dataset.photook || el.dataset.photono));
+    if (!r) return;
+    await run(async () => {
+      let url = null;
+      if (ok) {
+        // Copy it into the public bucket under the player's name.
+        const dl = await sb.storage.from('photo-submissions').download(r.path);
+        if (dl.error) throw dl.error;
+        const name = `${r.slug}-${Date.now()}.jpg`;
+        const up = await sb.storage.from('player-photos').upload(name, dl.data, { contentType: 'image/jpeg' });
+        if (up.error) throw up.error;
+        url = sb.storage.from('player-photos').getPublicUrl(name).data.publicUrl;
+      }
+      check(await sb.rpc('super_decide_photo', { p_id: r.id, p_approve: ok, p_url: url }));
+      await sb.storage.from('photo-submissions').remove([r.path]);
+      try { sessionStorage.removeItem('uosdarts:player-photos'); } catch { /* private mode */ }
+    }, ok ? 'Photo in use' : 'Turned down');
     return;
   }
   if (el.dataset.linksave || el.dataset.linkquick) {

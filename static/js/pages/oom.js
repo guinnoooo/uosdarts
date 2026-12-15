@@ -65,7 +65,7 @@ function modalHtml(p) {
     <div class="player-modal-top">
       <img class="player-modal-photo" loading="lazy" decoding="async"
            src="/images/players/${slug}.jpg" alt="${esc(p.name)}"
-           onerror="this.onerror=null;this.outerHTML='&lt;div class=&quot;player-modal-placeholder&quot;&gt;&lt;/div&gt;'">
+           onerror="this.onerror=null;this.outerHTML='&lt;div class=&quot;player-modal-placeholder&quot; data-photo-slug=&quot;${slug}&quot;&gt;&lt;/div&gt;'">
       <div class="player-modal-heading">
         <p class="player-modal-name" data-name-for="${slug}">${esc(p.name)}</p>
         ${p.nickname ? `<p class="player-modal-nickname">${esc(p.nickname)}</p>` : ''}
