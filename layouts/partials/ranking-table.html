@@ -33,9 +33,9 @@
         <img class="player-modal-photo" loading="lazy" decoding="async"
              src="{{ $info.image | relURL }}"
              alt="{{ humanize (replace $slug "-" " ") }}"
-             onerror="this.onerror=null;this.outerHTML='&lt;div class=&quot;player-modal-placeholder&quot;&gt;&lt;/div&gt;'">
+             onerror="this.onerror=null;this.outerHTML='&lt;div class=&quot;player-modal-placeholder&quot; data-photo-slug=&quot;{{ $slug }}&quot;&gt;&lt;/div&gt;'">
       {{ else }}
-        <div class="player-modal-placeholder"></div>
+        <div class="player-modal-placeholder" data-photo-slug="{{ $slug }}"></div>
       {{ end }}
       <div class="player-modal-heading">
         <p class="player-modal-name" data-name-for="{{ $slug }}">{{ humanize (replace $slug "-" " ") }}</p>

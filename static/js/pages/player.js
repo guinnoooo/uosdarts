@@ -163,7 +163,7 @@ async function run() {
   const honours = H ? honoursHtml(honoursFor(H, slug), esc).replace('<details class="honours-box">', '<details class="honours-box" open>') : '';
   app.innerHTML = `
     <section class="panel pp-head">
-      <img class="pp-photo" src="/images/players/${esc(slug)}.jpg" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'pp-photo pp-blank'}))">
+      <img class="pp-photo" src="/images/players/${esc(slug)}.jpg" alt="" onerror="const d=Object.assign(document.createElement('div'),{className:'pp-photo pp-blank'});d.dataset.photoSlug='${esc(slug)}';this.replaceWith(d)">
       <div>
         <h1>${esc(p.name)}</h1>
         ${p.nickname || y.nickname ? `<p class="pp-nick">${esc(p.nickname || y.nickname)}</p>` : ''}
