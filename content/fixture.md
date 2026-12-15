@@ -1,4 +1,4 @@
 ---
-title: "UDUK / Franny match"
+title: "UDUK / Franny Match"
 layout: "fixture"
 ---

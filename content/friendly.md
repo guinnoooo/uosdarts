@@ -1,4 +1,4 @@
 ---
-title: "Start a friendly"
+title: "Start a Friendly"
 layout: "friendly"
 ---

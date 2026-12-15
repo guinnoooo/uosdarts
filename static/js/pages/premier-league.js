@@ -131,7 +131,7 @@ function drawCreate(extra = '') {
 
 function draw() {
   const l = S.view.league;
-  const tabs = [['table', 'Table'], ['fixtures', 'Games'], ['finals', 'Finals night'], ...(S.isAdmin ? [['manage', 'Manage']] : [])];
+  const tabs = [['table', 'Table'], ['fixtures', 'Games'], ['finals', 'Finals Night'], ...(S.isAdmin ? [['manage', 'Manage']] : [])];
   if (!tabs.some(([k]) => k === S.tab)) S.tab = 'table';
   const y = window.scrollY;
   app.innerHTML = `

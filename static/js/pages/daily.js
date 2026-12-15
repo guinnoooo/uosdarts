@@ -27,7 +27,7 @@ async function load() {
 async function refresh() {
   const { data, error } = await sb.rpc('card_daily');
   if (error) {
-    app.innerHTML = `<div class="tc-page dg">${navHTML('daily')}<h1 class="cn-title">Daily games</h1><p class="muted">${esc(error.message)}. Check back soon.</p></div>`;
+    app.innerHTML = `<div class="tc-page dg">${navHTML('daily')}<h1 class="cn-title">Daily Games</h1><p class="muted">${esc(error.message)}. Check back soon.</p></div>`;
     wireNav(app);
     return;
   }
@@ -49,7 +49,7 @@ function setBalance(n) {
 function draw() {
   app.innerHTML = `<div class="tc-page dg">
     ${navHTML('daily')}
-    <h1 class="cn-title">Daily games</h1>
+    <h1 class="cn-title">Daily Games</h1>
     <p class="tc-balance muted">New games in <span data-reset></span></p>
     <section class="dg-card" data-login></section>
     <section class="dg-card" data-wheel></section>

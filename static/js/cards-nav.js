@@ -4,17 +4,17 @@
 import { sb, esc } from './db.js';
 
 export const SECTIONS = [
-  { key: 'home', label: 'Cards home', href: '/cards/' },
-  { key: 'packs', label: 'Open packs', href: '/cards/packs/' },
-  { key: 'daily', label: 'Daily games', href: '/daily/' },
-  { key: 'collection', label: 'My collection', href: '/collection/' },
+  { key: 'home', label: 'Cards Home', href: '/cards/' },
+  { key: 'packs', label: 'Open Packs', href: '/cards/packs/' },
+  { key: 'daily', label: 'Daily Games', href: '/daily/' },
+  { key: 'collection', label: 'My Collection', href: '/collection/' },
   { key: 'market', label: 'Market', href: '/cards/market/' },
   { key: 'trades', label: 'Trades', href: '/cards/trades/' },
   { key: 'sbc', label: 'SBCs', href: '/cards/sbc/' },
 ];
 export const ADMIN = [
-  { key: 'odds', label: 'Drop rates', href: '/cards/drop-rates/' },
-  { key: 'flash', label: 'Flash sales', href: '/cards/flash-sales/' },
+  { key: 'odds', label: 'Drop Rates', href: '/cards/drop-rates/' },
+  { key: 'flash', label: 'Flash Sales', href: '/cards/flash-sales/' },
 ];
 
 const all = () => [...SECTIONS, ...ADMIN];

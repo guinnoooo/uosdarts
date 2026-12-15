@@ -42,7 +42,7 @@ let isSuper = false;
 
 async function drawShop() {
   const page = (tab === 'odds' || tab === 'flash') && !isSuper ? 'home' : tab;
-  const titles = { home: 'Trading cards', packs: 'Open packs', market: 'Market', trades: 'Trades', sbc: 'Squad Building Challenges', odds: 'Drop rates', flash: 'Flash sales' };
+  const titles = { home: 'Trading Cards', packs: 'Open Packs', market: 'Market', trades: 'Trades', sbc: 'Squad Building Challenges', odds: 'Drop Rates', flash: 'Flash Sales' };
   app.innerHTML = `${FILTER_DEFS}<div class="tc-page tc-scope">
     ${navHTML(page, { isSuper })}
     <h1 class="cn-title">${titles[page]}</h1>
@@ -151,16 +151,16 @@ async function drawHome(panel) {
       <b>${title}</b><span>${sub}</span>${badge ? `<em class="tc-tabcount">${badge}</em>` : ''}</a>`;
   panel.innerHTML = `${banners ? `<div class="cn-banners">${banners}</div>` : ''}
     <div class="cn-tiles">
-      ${tile('/cards/packs/', 'Open packs', sales.length ? 'Flash sale on now' : from ? `From ${tokens(from)} tokens` : 'Standard, Premium and Gold', free.length ? free.reduce((t, [, n]) => t + n, 0) : '', ' gold')}
-      ${daily ? tile('/daily/', 'Daily games', left ? `${left} to play today` : 'All played. Back tomorrow', left || '') : ''}
-      ${tile('/collection/', 'My collection', 'Your cards, prestige and quick sell')}
+      ${tile('/cards/packs/', 'Open Packs', sales.length ? 'Flash sale on now' : from ? `From ${tokens(from)} tokens` : 'Standard, Premium and Gold', free.length ? free.reduce((t, [, n]) => t + n, 0) : '', ' gold')}
+      ${daily ? tile('/daily/', 'Daily Games', left ? `${left} to play today` : 'All played. Back tomorrow', left || '') : ''}
+      ${tile('/collection/', 'My Collection', 'Your cards, prestige and quick sell')}
       ${tile('/cards/market/', 'Market', 'Buy and sell cards with tokens')}
       ${tile('/cards/sbc/', 'SBCs', sbcs.length ? `${sbcs.length} running now` : 'None running right now', sbcs.length || '')}
       ${tile('/cards/trades/', 'Trades', offers ? `${offers} offer${offers === 1 ? '' : 's'} waiting` : 'Swap cards with anyone', offers || '')}
     </div>
     ${isSuper ? `<h2 class="cn-sub">Admin</h2><div class="cn-tiles">
-      ${tile('/cards/drop-rates/', 'Drop rates', 'Odds, pack prices, quick sell and the wheel')}
-      ${tile('/cards/flash-sales/', 'Flash sales', 'Run a sale, show or hide packs')}
+      ${tile('/cards/drop-rates/', 'Drop Rates', 'Odds, pack prices, quick sell and the wheel')}
+      ${tile('/cards/flash-sales/', 'Flash Sales', 'Run a sale, show or hide packs')}
     </div>` : ''}`;
 }
 // 1:02:05 or 4:09, from milliseconds.

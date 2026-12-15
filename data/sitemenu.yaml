@@ -38,7 +38,7 @@
       url: /cards/
       about: Packs, your collection, market and trades
       match: [/cards/, /collection/]
-    - label: Daily games
+    - label: Daily Games
       url: /daily/
       about: Free tokens every day
       match: [/daily/]
@@ -48,7 +48,7 @@
       match: [/odds/, /futures/, /leaderboard/, /my-bets/]
 - group: Account
   links:
-    - label: Log in / account
+    - label: Log In / Account
       url: /account/
       about: Sign in, your username and settings
       match: [/account/, /admin/, /super/]
