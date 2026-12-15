@@ -23,7 +23,7 @@ async function init() {
   }
   const names = (players.data ?? []).map(p => `<option value="${esc(p.name)}">`).join('');
   app.innerHTML = `<form class="panel narrow friendly-form" data-form="friendly">
-    <h1>Start a friendly</h1>
+    <h1>Start a Friendly</h1>
     <div class="seg friendly-format" role="radiogroup" aria-label="Singles or pairs">
       <label><input type="radio" name="kind" value="singles" checked> Singles</label>
       <label><input type="radio" name="kind" value="pairs"> Pairs</label>

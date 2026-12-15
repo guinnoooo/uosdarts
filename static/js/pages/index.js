@@ -72,7 +72,7 @@ async function loadInner() {
     (upcoming.length > 3 ? '<p><a class="button-link" href="/calendar/">View more</a></p>' : '') +
     `<section class="hub-links"><h2>Friendlies &amp; DartBot</h2>
       ${friendlyOn.data ? `<div class="hub-buttons">
-        <a class="hub-button" href="/friendly/"><b>Start a friendly</b><span>Singles or pairs</span></a>
+        <a class="hub-button" href="/friendly/"><b>Start a Friendly</b><span>Singles or pairs</span></a>
         <a class="hub-button" href="/dartbot/"><b>Play DartBot</b><span>Play a bot of a UoS player</span></a>
       </div>` : '<p class="muted small">Friendlies are switched off.</p>'}
     </section>` +
