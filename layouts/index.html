@@ -10,12 +10,11 @@
 <div class="wrap app-wrap home">
   {{ range site.Data.sitemenu }}
   <h2 class="home-group">{{ .group }}</h2>
-  <div class="home-tiles">
+  {{/* Each group's tiles share its row evenly, so no row ends half empty. */}}
+  {{ $n := 0 }}{{ range .links }}{{ if not .big }}{{ $n = add $n 1 }}{{ end }}{{ end }}
+  <div class="home-tiles" style="--n: {{ if gt $n 4 }}4{{ else if lt $n 1 }}1{{ else }}{{ $n }}{{ end }}">
     {{ range .links }}
-    <a class="home-tile{{ if .big }} big{{ end }}" href="{{ .url | relURL }}">
-      <b>{{ .label }}</b>
-      <span>{{ .about }}</span>
-    </a>
+    <a class="home-tile{{ if .big }} big{{ end }}" href="{{ .url | relURL }}"><b>{{ .label }}</b></a>
     {{ end }}
   </div>
   {{ end }}

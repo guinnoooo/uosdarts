@@ -104,7 +104,6 @@ function drawSoon() {
     <p class="pl-kicker">UoS Darts</p>
     <h1>Premier League</h1>
     <p class="pl-soon-tag">Coming soon</p>
-    <p class="muted">A league running from January to April. Players are split into groups and play one best of 8 a week, with the best going through to a finals night.</p>
   </section>`;
 }
 
@@ -113,7 +112,6 @@ function drawCreate(extra = '') {
     ${extra}
     <section class="panel pl-create">
       <h2>Set up a league</h2>
-      <p class="muted small">Only admins can see it until you choose to show it to everyone.</p>
       <label>Name <input data-c="name" value="UoS Premier League"></label>
       <label>Season <input data-c="season" value="2026/27"></label>
       <label>First week starts <input type="date" data-c="starts"></label>
@@ -137,10 +135,10 @@ function draw() {
   if (!tabs.some(([k]) => k === S.tab)) S.tab = 'table';
   const y = window.scrollY;
   app.innerHTML = `
-    ${S.isAdmin && !l.is_public ? '<p class="pl-admin-note">Only admins can see this. Everyone else sees a "coming soon" page until you show it to everyone in Manage.</p>' : ''}
+    ${S.isAdmin && !l.is_public ? '<p class="pl-admin-note">Hidden: only admins can see this</p>' : ''}
     <div class="page-head pl-head">
       <h1>${esc(l.name)}</h1>
-      <p class="muted">${esc(l.season)}${l.starts_on ? ` · starts w/c ${fmtDay(`${l.starts_on}T12:00:00`)}` : ''} · best of 8 · win 2, draw 1</p>
+      <p class="muted">${esc(l.season)}</p>
       ${S.leagues.length > 1 ? `<select class="pl-pick" data-league aria-label="League">${S.leagues.map(x => `<option value="${x.id}"${x.id === l.id ? ' selected' : ''}>${esc(x.name)} (${esc(x.season)})</option>`).join('')}</select>` : ''}
     </div>
     <nav class="tabs" role="tablist">${tabs.map(([k, t]) => `<button role="tab" class="${S.tab === k ? 'active' : ''}" aria-selected="${S.tab === k}" data-tab="${k}">${t}</button>`).join('')}</nav>
@@ -164,7 +162,7 @@ function tableTab() {
         <td>${i + 1}</td><td class="l">${esc(r.name)}</td><td>${r.P}</td><td>${r.W}</td><td>${r.D}</td><td>${r.L}</td>
         <td>${r.LF - r.LA > 0 ? '+' : ''}${r.LF - r.LA}</td><td><b>${r.Pts}</b></td></tr>`).join('')}</tbody></table>
     </section>`).join('')}</div>
-    <p class="pl-key"><span class="pl-dot q"></span>Top ${AUTO} go to finals night <span class="pl-dot p"></span>4th and 5th play off for one more place</p>`;
+    <p class="pl-key"><span class="pl-dot q"></span>Finals night <span class="pl-dot p"></span>Play-off</p>`;
 }
 
 // ------------------------------------------------------------ games
@@ -185,7 +183,6 @@ function fixtureRow(f) {
       <label>Average <input type="number" step="0.01" min="0" data-r="ha" value="${f.home_avg ?? ''}" placeholder="optional"></label>
       <label>Average <input type="number" step="0.01" min="0" data-r="aa" value="${f.away_avg ?? ''}" placeholder="optional"></label>
       <label>Played <input type="date" data-r="on" value="${f.played_on ?? new Date().toISOString().slice(0, 10)}"></label>
-      <p class="muted small">${f.stage === 'group' ? 'Best of 8: the legs add up to 8, and 4–4 is a draw.' : 'A play-off needs a winner.'}</p>
       <div class="pl-result-btns"><button class="primary" data-save="${f.id}">Save</button>${done ? `<button data-clear="${f.id}">Clear result</button>` : ''}<button data-cancel>Cancel</button></div>
     </div>` : ''}
   </div>`;
@@ -208,7 +205,7 @@ function gamesTab() {
       </select>
       ${pick === 'mine' ? `<select data-who aria-label="Player"><option value="">Pick a player</option>${S.view.entries.map(e => `<option value="${e.player_id}"${e.player_id === you ? ' selected' : ''}>${esc(e.name)}</option>`).join('')}</select>` : ''}
     </div>
-    <p class="muted small pl-guide">Each game has a week as a guide. Play them whenever suits you both, a few in one night is fine.${list.length ? ` ${done} of ${list.length} played.` : ''}</p>
+    ${list.length ? `<p class="muted small pl-guide">${done} of ${list.length} played</p>` : ''}
     ${pick === 'mine' && !you ? '<p class="muted">Pick a player to see their games.</p>' : weeks.map(w => {
       const games = list.filter(f => (f.week ?? 0) === w);
       const d = weekStart(w);
@@ -271,7 +268,7 @@ function finalsTab() {
   const label = k => (k[0] === 'P' ? `${k[1]} play-off` : `${k[0]}${k[1]}`);
   const when = l.finals_at ? new Date(l.finals_at).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }) : null;
   return `<p class="pl-finals-when">${when ? `<b>${esc(when)}</b>` : 'Date to be confirmed'}${l.finals_venue ? ` · ${esc(l.finals_venue)}` : ''}</p>
-    <p class="muted small">Provisional: drawn from the tables as they stand, and it changes as results come in.</p>
+    <p class="muted small">Provisional</p>
     <section class="pl-po"><h2>Play-offs</h2>
       <div class="pl-po-list">${groups.map(g => {
         const f = po(g);
@@ -311,7 +308,7 @@ function manageTab() {
         <label>Finals night <input type="datetime-local" data-s="finals_at" value="${local(l.finals_at)}"></label>
         <label>Finals venue <input data-s="finals_venue" value="${esc(l.finals_venue ?? '')}"></label>
       </div>
-      <label class="pl-check"><input type="checkbox" data-s="is_public"${l.is_public ? ' checked' : ''}> Show it to everyone (otherwise they see "coming soon")</label>
+      <label class="pl-check"><input type="checkbox" data-s="is_public"${l.is_public ? ' checked' : ''}> Show to everyone</label>
       <button class="primary" data-save-settings>Save settings</button>
     </section>
     <section class="panel pl-manage">
@@ -321,14 +318,13 @@ function manageTab() {
         <select data-add-group>${groups.map(g => `<option>${g}</option>`).join('')}</select>
         <button data-add>Add</button>
       </div>
-      <p class="muted small">Players can be moved between groups until they have games, and removed or replaced until they've played one. Someone added to a group that already has its games gets a game against everyone there, under "To arrange".</p>
       ${groups.map(g => {
         const es = S.view.entries.filter(e => e.group_label === g);
         return `<h3 class="pl-mg">Group ${g} <span class="muted small">${es.length}</span></h3>
           ${es.length ? es.map(e => {
             const locked = playedBy(e.player_id);
             return `<div class="pl-entry" data-entry="${e.player_id}">
-              <span class="pl-entry-name">${esc(e.name)}${locked ? ' <span class="muted small">has played</span>' : ''}</span>
+              <span class="pl-entry-name">${esc(e.name)}</span>
               <select data-move aria-label="Group"${hasGames(e.player_id) ? ' disabled title="Has games: remake the schedule or remove and add them again"' : ''}>${groups.map(x => `<option${x === g ? ' selected' : ''}>${x}</option>`).join('')}</select>
               ${locked ? '' : `<select data-replace aria-label="Replace with"><option value="">Replace with…</option>${opts(free)}</select>
               <button class="link" data-remove>Remove</button>`}
@@ -338,12 +334,11 @@ function manageTab() {
     </section>
     <section class="panel pl-manage">
       <h2>Schedule</h2>
-      <p class="muted small">${groupGames.length ? `${groupGames.length} games over ${weeks} week${weeks === 1 ? '' : 's'}.` : 'No games yet.'} Everyone plays everyone in their group once, one game a week, in a random order. It can be remade until a group game has a result.</p>
+      ${groupGames.length ? `<p class="muted small">${groupGames.length} games over ${weeks} week${weeks === 1 ? '' : 's'}</p>` : ''}
       <button data-schedule${groupGames.some(played) ? ' disabled' : ''}>${groupGames.length ? 'Remake the schedule' : 'Make the schedule'}</button>
     </section>
     <section class="panel pl-manage">
       <h2>Play-offs</h2>
-      <p class="muted small">Sets 4th v 5th in a group from the table as it stands now. Do it once the group's games are done.</p>
       <div class="pl-po-btns">${groups.map(g => {
         const t = standings(g);
         const f = S.view.fixtures.find(x => x.stage === 'playoff' && x.group_label === g);

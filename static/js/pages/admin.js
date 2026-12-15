@@ -494,7 +494,7 @@ function manageSection() {
 
           <div class="row">
             <span class="muted small">${t.is_doubles ? 'Team seeds are optional; 1 is the top seed, any team without one is drawn at random.' : 'Seeds are optional; 1 is the top seed, anyone without one is drawn at random.'}</span>
-            <button data-act="save-entrants">Save selection</button>
+            <span class="muted small entrant-saved" data-entrant-state>${esc(S.entrantState ?? '')}</span>
           </div>
         </div>
       </div>`}
@@ -945,14 +945,55 @@ function accountsSection() {
 // ---------------------------------------------------------------- entrants
 
 // Reads the tick boxes on screen. If the panel isn't rendered, everyone plays.
-async function saveEntrants(t) {
-  if (t.is_doubles) return saveDoubles(t);
+async function saveEntrants(t, { min = 2 } = {}) {
+  if (t.is_doubles) return saveDoubles(t, { min });
   syncSeeds();
   const rows = (S.picked ?? S.entrants.map(e => ({ player_id: e.player_id, seed: e.seed })))
     .map(e => ({ tournament_id: t.id, player_id: e.player_id, seed: e.seed ?? null }));
-  if (rows.length < 2) throw new Error('Add at least 2 players');
+  if (rows.length < min) throw new Error('Add at least 2 players');
   check(await sb.from('tournament_players').delete().eq('tournament_id', t.id));
-  check(await sb.from('tournament_players').insert(rows));
+  if (rows.length) check(await sb.from('tournament_players').insert(rows));
+}
+
+// Entrants save themselves a moment after any change (adding, removing,
+// pairing or a seed), so there's no Save button to forget. A doubles event
+// only saves once everyone is in a team, since loose players aren't a team
+// yet; the draw saves too.
+let entrantTimer = null;
+let entrantSaving = Promise.resolve();
+function setEntrantState(msg) {
+  S.entrantState = msg;
+  const el = app.querySelector('[data-entrant-state]');
+  if (el) el.textContent = msg;
+}
+function autosaveEntrants() {
+  const t = S.sel;
+  if (!t) return;
+  clearTimeout(entrantTimer);
+  setEntrantState('Saving…');
+  entrantTimer = setTimeout(async () => {
+    entrantTimer = null;
+    // One save at a time: each one deletes and rewrites the list.
+    const before = entrantSaving;
+    let done;
+    entrantSaving = new Promise(r => { done = r; });
+    await before;
+    try {
+      if (t.is_doubles) {
+        syncTeamSeeds();
+        const paired = pairedIds();
+        if (currentPicked().some(e => !paired.has(e.player_id))) { setEntrantState('Saves once everyone is in a team'); return; }
+        await saveDoubles(t, { min: 0 });
+      } else {
+        await saveEntrants(t, { min: 0 });
+      }
+      setEntrantState('Saved');
+    } catch (e) {
+      setEntrantState(`Not saved: ${e.message}`);
+    } finally {
+      done();
+    }
+  }, 500);
 }
 
 // Seeds live in the inputs until something needs them.
@@ -1035,19 +1076,19 @@ function pairRandom() {
 
 // Saves a doubles event's entrants: each pair becomes (or reuses) its team,
 // and the teams are what's drawn.
-async function saveDoubles(t) {
+async function saveDoubles(t, { min = 2 } = {}) {
   syncTeamSeeds();
   const paired = pairedIds();
   const loose = currentPicked().filter(e => !paired.has(e.player_id));
   if (loose.length) throw new Error(`${loose.map(e => nameOf(e.player_id)).join(', ')} ${loose.length === 1 ? 'isn\'t' : 'aren\'t'} in a team yet`);
-  if (S.teams.length < 2) throw new Error('Make at least 2 teams');
+  if (S.teams.length < min) throw new Error('Make at least 2 teams');
   const rows = [];
   for (const x of S.teams) {
     const id = check(await sb.rpc('admin_make_team', { p_a: x.a, p_b: x.b }));
     rows.push({ tournament_id: t.id, player_id: id, seed: x.seed ?? null });
   }
   check(await sb.from('tournament_players').delete().eq('tournament_id', t.id));
-  check(await sb.from('tournament_players').insert(rows));
+  if (rows.length) check(await sb.from('tournament_players').insert(rows));
   // The new teams are players now, so load them before anything draws.
   S.players = check(await sb.from('players').select('*').order('name'));
 }
@@ -1077,6 +1118,7 @@ async function addEntrant() {
   }
   picked.push({ player_id: id, seed: null });
   render();
+  autosaveEntrants();
   app.querySelector('#player-search')?.focus();
 }
 
@@ -1244,6 +1286,7 @@ app.addEventListener('submit', async e => {
       const picked = currentPicked();
       if (!picked.some(e => e.player_id === id)) picked.push({ player_id: id, seed: null });
       S.newPlayer = null;
+      autosaveEntrants();
     }, `${name} created and added`);
     return;
   }
@@ -1287,6 +1330,7 @@ app.addEventListener('click', async e => {
   if (el.dataset.manage) {
     S.sel = S.tournaments.find(x => x.id === el.dataset.manage);
     S.picked = null;   // rebuilt from whatever that tournament already has
+    S.entrantState = '';
     S.teams = null;
     await refresh();
     window.scrollTo(0, 0);
@@ -1329,12 +1373,14 @@ app.addEventListener('click', async e => {
     S.picked = currentPicked().filter(e => e.player_id !== el.dataset.drop);
     S.teams = (S.teams ?? []).filter(x => x.a !== el.dataset.drop && x.b !== el.dataset.drop);
     render();
+    autosaveEntrants();
     return;
   }
   if (el.dataset.unteam != null) {
     syncTeamSeeds();
     S.teams.splice(Number(el.dataset.unteam), 1);
     render();
+    autosaveEntrants();
     return;
   }
   if (el.dataset.remove) {
@@ -1423,15 +1469,16 @@ app.addEventListener('click', async e => {
       break;
     case 'pair-ticked':
       pairTicked();
+      autosaveEntrants();
       break;
     case 'pair-random':
       pairRandom();
-      break;
-    case 'save-entrants':
-      await run(() => saveEntrants(t), 'Selection saved');
+      autosaveEntrants();
       break;
     case 'draw':
       if (confirm('Draw fixtures now? This locks in who is playing.')) {
+        clearTimeout(entrantTimer);
+        await entrantSaving;
         await run(async () => {
           await saveEntrants(t);   // whatever is ticked on screen, including the default of everyone
           const legs = S.editLegs ?? legsFrom('adv-manage');
@@ -1672,6 +1719,7 @@ app.addEventListener('change', async e => {
     if (help) help.textContent = FORMAT_HELP[e.target.value];
     return;
   }
+  if (e.target.matches('[data-seed], [data-tseed]')) { autosaveEntrants(); return; }
   if (e.target.matches('[name=group_count]')) e.target.dataset.touched = '1';
   if (e.target.matches('[name=format]')) {
     syncFormatFields(e.target.closest('form'));

@@ -1757,25 +1757,31 @@ body.theme-villain button.primary, body.theme-villain .button-link.primary { col
 /* ---------------------------------------------------------------- home page */
 .home-group { margin: 22px 0 10px; font-size: .78rem; letter-spacing: 2px; text-transform: uppercase; color: var(--text-3); font-weight: 600; }
 .home-group:first-child { margin-top: 0; }
-.home-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.home-tiles { display: grid; grid-template-columns: repeat(var(--n, 2), 1fr); gap: 10px; }
 .home-tile {
-  display: flex; flex-direction: column; gap: 4px; min-height: 84px; padding: 14px 16px;
+  display: flex; align-items: center; min-height: 72px; padding: 14px 16px;
   border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--text); text-decoration: none;
   transition: border-color .15s ease, transform .15s ease;
 }
 .home-tile:hover { border-color: var(--accent); transform: translateY(-2px); }
 .home-tile b { font-size: 1.1rem; }
-.home-tile span { color: var(--text-3); font-size: .88rem; }
-.home-tile.big { grid-column: 1 / -1; min-height: 100px; border-color: var(--accent-dim, #5a4a26); background: linear-gradient(160deg, rgba(201, 169, 97, .12), var(--surface)); }
+.home-tile.big { grid-column: 1 / -1; min-height: 92px; border-color: var(--accent-dim, #5a4a26); background: linear-gradient(160deg, rgba(201, 169, 97, .12), var(--surface)); }
 .home-tile.big b { font-size: 1.5rem; color: var(--accent); }
-@media (max-width: 560px) { .home-tiles { grid-template-columns: 1fr 1fr; } .home-tile { min-height: 78px; padding: 12px; } .home-tile b { font-size: 1rem; } .home-tile span { font-size: .8rem; } }
+/* Phones: two a row, and a last tile on its own takes the whole row. */
+@media (max-width: 560px) {
+  .home-tiles { grid-template-columns: 1fr 1fr; }
+  .home-tile:not(.big):last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .home-tiles:has(.big) .home-tile:not(.big):last-child:nth-child(even) { grid-column: 1 / -1; }
+  .home-tile { min-height: 64px; padding: 12px; }
+  .home-tile b { font-size: 1rem; }
+}
 
 /* Premier League */
 .pl-soon { max-width: 520px; margin: 4rem auto; text-align: center; }
 .pl-soon h1 { font-size: 2.4rem; margin: .2rem 0 .6rem; }
 .pl-kicker { color: var(--accent); letter-spacing: .2em; text-transform: uppercase; font-size: .75rem; margin: 0; }
 .pl-soon-tag { display: inline-block; border: 1px solid var(--accent); color: var(--accent); border-radius: 999px; padding: .25rem .9rem; font-size: .85rem; margin: 0 0 1.2rem; }
-.pl-admin-note { border: 1px dashed var(--accent-dim); color: var(--text-2); border-radius: 8px; padding: .5rem .8rem; font-size: .85rem; }
+.pl-admin-note { display: inline-block; border: 1px dashed var(--accent-dim); color: var(--text-2); border-radius: 999px; padding: .2rem .7rem; font-size: .75rem; margin: 0 0 .6rem; }
 .pl-head p { margin: .2rem 0 0; }
 .pl-pick { width: auto; margin-top: .6rem; }
 .pl-body { margin-top: 1.2rem; }

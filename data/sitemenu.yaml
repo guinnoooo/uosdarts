@@ -28,16 +28,6 @@
       url: /premier-league/
       about: Groups, games and finals night
       match: [/premier-league/]
-- group: Dartsity and history
-  links:
-    - label: Dartsity
-      url: /dartsity/
-      about: The stage event and its winners
-      match: [/dartsity/]
-    - label: History
-      url: /history/
-      about: Past seasons and winners
-      match: [/history/]
 - group: Play
   links:
     - label: Fantasy
@@ -62,3 +52,13 @@
       url: /account/
       about: Sign in, your username and settings
       match: [/account/, /admin/, /super/]
+- group: Dartsity and history
+  links:
+    - label: Dartsity
+      url: /dartsity/
+      about: The stage event and its winners
+      match: [/dartsity/]
+    - label: History
+      url: /history/
+      about: Past seasons and winners
+      match: [/history/]
