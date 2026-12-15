@@ -897,7 +897,7 @@ function finishBlock() {
 
 function render() {
   app.innerHTML = `<div class="admin-head"><h1>Admin</h1>
-    <span>${S.role === 'super' ? '<a href="/super/" class="muted small">Super admin</a> · ' : ''}<button data-act="signout" class="link">Sign out</button></span>
+    <span>${S.role === 'super' ? '<a href="/super/" class="muted small">Super Admin</a> · ' : ''}<button data-act="signout" class="link">Sign out</button></span>
     </div>${switcher()}${manageSection()}<div id="t-lists">${tournamentsSection()}</div>${newTournamentSection()}${accountsSection()}${bettingSummarySection()}${snapshotSection()}`;
   const form = app.querySelector('[data-form="tournament"]');
   if (form) syncFormatFields(form);

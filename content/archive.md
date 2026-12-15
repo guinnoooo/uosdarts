@@ -1,4 +1,4 @@
 ---
-title: "Results archive"
+title: "Results Archive"
 layout: "archive"
 ---

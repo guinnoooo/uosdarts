@@ -95,7 +95,23 @@ function gain(id) {
 function squadHtml() {
   const t = S.team;
   if (!S.account) return `<section class="panel"><div class="fan-head"><h2>Your team</h2>${scoringButton}</div><p><a href="/account/?next=/fantasy/">Log in</a> to pick a team.</p></section>`;
-  if (!t?.next_gw) return `<section class="panel"><div class="fan-head"><h2>Your team</h2>${scoringButton}</div><p class="muted">No PC or major coming up.</p></section>`;
+  // Between PCs (over a break, say) the team still shows, as it stands. It
+  // carries over, and changes open once the next PC or major is on the
+  // calendar.
+  if (!t?.next_gw) {
+    const sq = t?.squad ?? [];
+    return `<section class="panel"><div class="fan-head"><h2>Your team</h2>${scoringButton}</div>
+      ${sq.length ? `${t.name ? `<p class="fx-team-name"><b>${esc(t.name)}</b></p>` : ''}
+      <ol class="fx-squad fx-locked">${ROLES.map((role, i) => {
+        const x = sq.find(y => y.slot === i + 1);
+        return `<li class="fx-slot${i === 5 ? ' bench' : ''}">${photo(x?.slug, x?.name ?? '?')}
+          <span class="fx-role"><b>${role.name}</b><span class="muted small">${role.note}</span></span>
+          <span class="fx-who"><b>${esc(x?.name ?? 'Empty')}</b>${x ? ` <span class="muted">${money(x.price)}</span>` : ''}</span></li>`;
+      }).join('')}</ol>
+      <p class="small muted">Your team carries over. Changes open once the next PC is on the calendar.</p>`
+      : '<p class="muted">Teams open once the next PC is on the calendar.</p>'}
+    </section>`;
+  }
   const left = bank();
   const ch = changes();
   const chips = S.chips ?? {};

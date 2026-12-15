@@ -82,7 +82,7 @@ function staffHtml(role) {
   if (!role) return '';
   return `<section class="panel account-box">
     <h2>Committee</h2>
-    <p><a href="/admin/">Admin page</a>${role === 'super' ? ' · <a href="/super/">Super admin</a>' : ''}</p>
+    <p><a href="/admin/">Admin Page</a>${role === 'super' ? ' · <a href="/super/">Super Admin</a>' : ''}</p>
   </section>`;
 }
 

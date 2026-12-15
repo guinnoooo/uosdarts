@@ -26,7 +26,7 @@ async function loadInner() {
   S.role = check(await sb.rpc('my_admin_role'));
   if (S.role !== 'super') {
     app.innerHTML = `<div class="panel narrow center">
-      <h2>Super admin</h2>
+      <h2>Super Admin</h2>
       <p class="muted">Signed in as ${esc(toUsername(session.user.email))}${S.role ? ` (${esc(S.role)})` : ''}.
         This page is for super admins.</p>
       <p><a href="/admin/">Back to the admin page</a></p>
@@ -779,7 +779,7 @@ function render() {
   if (S.role !== 'super') return;
   const tab = TABS.find(t => t.key === TAB);
   app.innerHTML = `<div class="admin-head">
-      <h1>Super admin</h1>
+      <h1>Super Admin</h1>
       <a href="/admin/" class="muted small">Tournament admin</a>
     </div>
     <nav class="tabs super-tabs">${TABS.map(t => {

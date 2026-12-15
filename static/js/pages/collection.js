@@ -67,7 +67,7 @@ function draw() {
 
   app.innerHTML = `<div class="tc-page tc-scope">
     ${navHTML('collection', { isSuper })}
-    <h1 class="cn-title">${S.who ? `${esc(S.whoName)}'s collection` : 'My collection'}</h1>
+    <h1 class="cn-title">${S.who ? `${esc(S.whoName)}'s Collection` : 'My Collection'}</h1>
     <div class="tc-colstat"><span>${owned.length} of ${S.cards.length} cards (${pct}%) · ${pulled} in all</span>
       ${S.who ? '' : '<button class="tc-linkbtn" data-dupes>Quick sell duplicates</button>'}</div>
     <div class="tc-progress" aria-hidden="true"><div style="width: ${pct}%"></div></div>
