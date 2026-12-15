@@ -273,7 +273,9 @@ app.addEventListener('change', async e => {
     const blob = await shrink(e.target.files[0]);
     const path = `${session.user.id}/${Date.now()}.jpg`;
     const up = await sb.storage.from('photo-submissions').upload(path, blob, { contentType: 'image/jpeg' });
-    if (up.error) throw up.error;
+    // Storage refuses more than a couple waiting, or an account that isn't
+    // linked to a player; say so in plain words.
+    if (up.error) throw new Error(/row-level|policy|security/i.test(up.error.message) ? 'You can\'t send another one yet. Cancel the one waiting first' : up.error.message);
     // A photo still waiting is replaced, so its file goes.
     const old = (await sb.rpc('my_profile')).data?.photo_request?.path;
     const { error } = await sb.rpc('account_submit_photo', { p_path: path });
