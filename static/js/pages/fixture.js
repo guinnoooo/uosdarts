@@ -303,7 +303,7 @@ async function loadInner() {
   const [t, g] = await Promise.all([
     sb.from('tournaments').select('*').eq('id', id).maybeSingle(),
     sb.from('matches').select(MATCH_SELECT).eq('tournament_id', id).order('slot'),
-    loadSeeds(),
+    loadSeeds({ tournament: id }),
   ]);
   if (t.error) throw t.error;
   if (g.error) throw g.error;

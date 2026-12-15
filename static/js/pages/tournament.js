@@ -22,7 +22,7 @@ async function loadInner() {
     sb.from('matches').select(MATCH_SELECT).eq('tournament_id', id)
       .order('stage').order('round').order('slot'),
     sb.from('tournaments').select('id,name,status').eq('parent_id', id),
-    loadSeeds(),
+    loadSeeds({ tournament: id }),
   ]);
   const err = t.error || e.error || m.error;
   if (err) {
