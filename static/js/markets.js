@@ -13,7 +13,7 @@ import { legChance, legFor, careerOf, ability } from './winprob.js';
 import { LADDER, ladderValue, decimalOf, fewDarts } from './prices.js';
 
 export const MK = {
-  version: 2,
+  version: 3,
   newAvg: 39.5,        // expected average of someone with no record at all
   avgLift: 1.2,        // players with a record have thrown a little above their expected average
   visitsA: 1.1,        // visits each player throws per leg:
@@ -32,7 +32,7 @@ export const MK = {
   // site to 30 Nov (472): the middle result fell this far from the expected
   // average, so lines set here split the overs and unders about evenly.
   // Short matches come in lowest.
-  avgLine: { 1: -1.9, 2: -1.1, 3: -0.6 },
+  avgLine: { 1: -1.9, 2: -1.4, 3: -0.6 },
   book2: 1.09,         // margin on two-way markets (the winner market has 1.045)
   bookAvg: 1.15,       // margin on the player average markets
   bookMulti: 0.2,      // total margin on correct score, spread over the scores
