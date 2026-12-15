@@ -23,6 +23,16 @@ async function loadProfile() {
   const { data: prof } = await sb.rpc('my_profile');
   if (!prof) return null;
   if (!prof.player && !prof.link_request) prof.players = (await sb.rpc('unlinked_players')).data ?? [];
+  // A taste of their numbers: order of merit place and their averages.
+  if (prof.player) {
+    const [oom, pc, avgs] = await Promise.all([sb.rpc('oom_table'), sb.rpc('oom_table', { p_pc_only: true, p_people_only: true }), sb.rpc('player_averages')]);
+    const slug = prof.player.slug;
+    prof.stats = {
+      oom: (oom.data ?? []).find(r => r.player_slug === slug && Number(r.total_points) > 0) ?? null,
+      pc: (pc.data ?? []).find(r => r.player_slug === slug && Number(r.total_points) > 0) ?? null,
+      avg: (avgs.data ?? []).find(r => r.player_slug === slug) ?? null,
+    };
+  }
   if (prof.photo_request) {
     const { data } = await sb.storage.from('photo-submissions').createSignedUrl(prof.photo_request.path, 3600);
     prof.photo_request.url = data?.signedUrl ?? null;
@@ -50,14 +60,27 @@ function profileHtml(p) {
   return `<section class="panel account-box profile-box">
     <h2>Your player</h2>
     <div class="profile-head">${pic}<div><b>${esc(pl.name)}</b><a href="/player/?p=${esc(pl.slug)}">View profile ›</a></div></div>
+    ${statsHtml(p.stats)}
     ${p.photo_request ? `<div class="profile-pending">
         ${p.photo_request.url ? `<img class="profile-photo" src="${esc(p.photo_request.url)}" alt="">` : ''}
-        <div><p>New photo waiting for approval.</p><button class="link" data-act="cancel-photo">Cancel</button></div>
+        <div><p>New profile picture waiting for approval.</p><button class="link" data-act="cancel-photo">Cancel</button></div>
       </div>`
-    : `${p.last_photo?.status === 'rejected' ? '<p class="muted small">Your last photo wasn\'t approved.</p>' : ''}
-      <label class="profile-upload"><span>${pl.photo ? 'Send a new photo' : 'Send a photo'}</span>
+    : `${p.last_photo?.status === 'rejected' ? '<p class="muted small">Your last profile picture wasn\'t approved.</p>' : ''}
+      <label class="profile-upload"><span>Set profile picture</span>
         <input type="file" accept="image/*" id="photo-file"></label>`}
   </section>`;
+}
+
+function statsHtml(st) {
+  if (!st) return '';
+  const cells = [
+    ['Order of Merit', st.oom ? `#${st.oom.rank}` : null, st.oom ? `${Number(st.oom.total_points).toLocaleString('en-GB')} pts` : null],
+    ['PC Order of Merit', st.pc ? `#${st.pc.rank}` : null, st.pc ? `${Number(st.pc.total_points).toLocaleString('en-GB')} pts` : null],
+    ['Average', st.avg?.avg, st.avg?.first9 ? `First 9: ${st.avg.first9}` : null],
+    ['Checkout', st.avg?.dbl_pct, null],
+  ].filter(c => c[1]);
+  if (!cells.length) return '';
+  return `<div class="profile-stats">${cells.map(([k, v, sub]) => `<div><span class="muted small">${k}</span><b>${esc(String(v))}</b>${sub ? `<span class="muted small">${esc(sub)}</span>` : ''}</div>`).join('')}</div>`;
 }
 
 // Photos go up as a JPEG no bigger than 1200px, so a phone's 10MB picture
@@ -256,7 +279,7 @@ app.addEventListener('change', async e => {
     const { error } = await sb.rpc('account_submit_photo', { p_path: path });
     if (error) throw error;
     if (old && old !== path) await sb.storage.from('photo-submissions').remove([old]);
-    toast('Photo sent for approval', false);
+    toast('Profile picture sent for approval', false);
   } catch (err) {
     toast(err.message);
   }
