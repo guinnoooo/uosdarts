@@ -48,7 +48,7 @@ function swap(root) {
     // Each placeholder becomes the photo class it stood in for.
     img.className = el.classList.contains('player-modal-placeholder') ? 'player-modal-photo'
       : el.classList.contains('pp-blank') ? 'pp-photo'
-      : el.className.replace(/\bfx-initials\b/, '').trim();
+      : el.className.replace(/\b(fx|pf)-initials\b/, '').trim();
     img.src = url;
     img.alt = '';
     el.replaceWith(img);
