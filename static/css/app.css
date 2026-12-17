@@ -1396,12 +1396,12 @@ button.chat-who:hover { text-decoration: underline; }
 .pp-tip { margin-top: .4rem; min-height: 1.3em; }
 .pp-adv { margin-top: .9rem; border-top: 1px solid var(--line); padding-top: .7rem; }
 .pp-adv[open] summary { margin-bottom: .6rem; }
-.pp-adv .pp-tiles { grid-template-columns: repeat(4, 1fr); }
+.pp-adv-cols { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.pp-adv-cols > div { display: grid; gap: .5rem; align-content: start; }
 .pp-sub { margin: 1rem 0 .3rem; }
 .pp-bar { fill: var(--accent); pointer-events: none; }
 .pp-col.on .pp-bar, .pp-col:hover .pp-bar { fill: var(--text); }
 .pp-col:focus { outline: none; }
-@media (max-width: 520px) { .pp-adv .pp-tiles { grid-template-columns: repeat(2, 1fr); } }
 .pp-scroll { overflow-x: auto; }
 .pp-events th, .pp-events td:not(.l) { white-space: nowrap; }
 .pp-events { font-size: .9rem; }
