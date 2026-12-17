@@ -19,7 +19,7 @@ async function render() {
       <thead><tr><th></th><th class="l">Name</th><th>Profit</th><th>Bets</th><th>Won</th></tr></thead>
       <tbody>${rows.map((r, i) => `<tr class="${r.me ? 'me' : ''}">
         <td class="muted">${i + 1}</td>
-        <td class="l">${esc(r.name)}</td>
+        <td class="l"><a href="/profile/?u=${encodeURIComponent(r.name)}">${esc(r.name)}</a></td>
         <td><b class="${r.profit > 0 ? 'lb-up' : r.profit < 0 ? 'lb-down' : ''}">${r.profit > 0 ? '+' : r.profit < 0 ? '−' : ''}${fmtTokens(Math.abs(r.profit))}</b></td>
         <td>${r.placed}</td>
         <td>${r.won}</td>

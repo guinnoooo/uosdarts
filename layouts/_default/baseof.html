@@ -52,6 +52,19 @@
     {{ block "main" . }}{{ end }}
   </main>
   {{ partial "footer.html" . }}
+  <script>
+    // Logged in (not just a scorer's silent session): the account link reads
+    // My Profile, in the menu and on the home page.
+    (() => { try {
+      const k = Object.keys(localStorage).find(k => /^sb-.+-auth-token$/.test(k));
+      const s = k && JSON.parse(localStorage.getItem(k));
+      if (!s?.user || s.user.is_anonymous) return;
+      document.querySelectorAll('a[href="/account/"], .site-menu-here').forEach(el => {
+        const t = el.querySelector("b") ?? el;
+        if (t.textContent.trim() === "Log In / Account") t.textContent = "My Profile";
+      });
+    } catch {} })();
+  </script>
   {{ block "scripts" . }}{{ end }}
   {{/* Photos players sent in from their account, swapped in wherever a
        player photo shows. */}}
