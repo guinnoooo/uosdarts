@@ -1954,3 +1954,25 @@ a.fx-row { color: inherit; text-decoration: none; }
 .crop-img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; pointer-events: none; }
 .crop-zoom { width: 100%; accent-color: var(--accent); padding: 0; border: 0; background: none; }
 .crop-btns { display: flex; gap: 1rem; align-self: flex-end; align-items: center; }
+.pf-real { margin: .1rem 0 0; color: var(--text-3); font-size: .95rem; }
+/* Profile sections fold away by their heading. */
+details.pf-sec > summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+details.pf-sec > summary::-webkit-details-marker { display: none; }
+details.pf-sec > summary::after { content: '▾'; color: var(--accent-mid); transition: transform .15s; }
+details.pf-sec[open] > summary { margin-bottom: .8rem; }
+details.pf-sec[open] > summary::after { transform: rotate(180deg); }
+details.pf-sec > summary h2 { margin: 0; }
+/* Edit Profile: the sections to show, in order. */
+.pf-edit h1 { margin: 0 0 .4rem; font-size: 1.4rem; }
+.pf-under { margin: -.6rem 0 0; }
+.pf-secs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
+.pf-sec-edit { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface-2); padding: .6rem .75rem; display: flex; flex-direction: column; gap: .5rem; }
+.pf-sec-top { display: flex; justify-content: space-between; align-items: center; gap: .6rem; }
+.pf-toggle { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
+.pf-move { display: flex; gap: .2rem; }
+.pf-move button { font-size: 1.1rem; padding: .1rem .45rem; text-decoration: none; }
+.pf-sec-edit:has(input[type=checkbox]:not(:checked)) .pf-sec-body { opacity: .5; }
+label.pf-toggle { flex-direction: row; align-items: center; gap: .55rem; margin: 0; font-size: .95rem; letter-spacing: 0; text-transform: none; color: var(--text); }
+label.pf-toggle input { width: auto; flex: none; }
+.pf-sec-body select, .pf-sec-body input { width: 100%; box-sizing: border-box; }
+.pf-sec-body { display: flex; flex-direction: column; gap: .4rem; }

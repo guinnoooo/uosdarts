@@ -1,0 +1,9 @@
+{{ define "main" }}
+<div class="wrap app-wrap">
+  <div id="app" class="pf-page" data-season="{{ site.Params.season }}"><p class="muted">Loading…</p></div>
+</div>
+{{ end }}
+
+{{ define "scripts" }}
+<script type="module" src="{{ "js/pages/edit-profile.js" | relURL }}?v={{ now.Unix }}"></script>
+{{ end }}

@@ -7,7 +7,7 @@ import { sb, esc, qs } from '../db.js';
 import { loadHistory } from '../history.js';
 import { loadStats } from '../cards.js';
 import { loadCardImages } from '../card-images.js';
-import { profileHtml, fitCards, fillFantasyRank, extrasFrom } from '../profile-card.js';
+import { profileHtml, fitCards, fillFantasyRank, extrasFrom, shownSections } from '../profile-card.js';
 import { playerStatsHtml, wirePlayerStats } from '../player-stats.js';
 
 const app = document.getElementById('app');
@@ -36,13 +36,13 @@ async function run() {
   const stars = (n, label, cls) => Number(n) > 0 ? `<span class="award ${cls}">${'<span class="award-star">★</span>'.repeat(Number(n))} ${label}</span>` : '';
   const awards = stars(y.national_champion, 'National Champion', 'award-gold') + stars(y.stage_winner, 'Stage Winner', 'award-purple');
   const actions = [
-    acct?.me ? '<a class="pf-btn" href="/account/">Edit Profile</a>' : '',
+    acct?.me ? '<a class="pf-btn" href="/edit-profile/">Edit Profile</a>' : '',
     role === 'super' && acct?.banner ? '<button class="pf-btn ghost" data-act="clear-banner">Remove banner</button>' : '',
   ].join('');
   const meta = [p.nickname || y.nickname ? `<span class="pp-nick">${esc(p.nickname || y.nickname)}</span>` : null,
     p.year || y.year ? `<span>${esc(p.year || y.year)}</span>` : null];
   // Advanced Stats starts open when there's nothing else on the profile.
-  const open = !acct || (!acct.cards.length && !acct.match && !acct.fantasy);
+  const open = !shownSections(acct).length;
   app.innerHTML = `<div class="pf-page">
     ${profileHtml(view, extrasFrom(d, cardStats), actions, { title: p.name, meta, awards: awards ? `<div class="pp-awards">${awards}</div>` : '' })}
     ${d.linked ? `<p class="small muted">Account: ${esc(d.linked.name)} · ${esc(d.linked.email ?? '')}</p>` : ''}
