@@ -63,12 +63,12 @@ function playerBoxHtml(p) {
   return `<div class="pf-field"><span class="pf-label">Profile picture</span>
     ${p.photo_request ? `<div class="profile-pending">
         ${p.photo_request.url ? `<img class="profile-photo" src="${esc(p.photo_request.url)}" alt="">` : ''}
-        <div><p>New profile picture waiting for approval.</p><button class="link" type="button" data-act="cancel-photo">Cancel</button></div>
+        <div><p>Waiting for approval.</p><button class="link" type="button" data-act="cancel-photo">Cancel</button></div>
       </div>`
-    : `${p.last_photo?.status === 'rejected' ? '<p class="muted small">Your last profile picture wasn\'t approved.</p>' : ''}
+    : `${p.last_photo?.status === 'rejected' ? '<p class="muted small">Last one wasn\'t approved.</p>' : ''}
       <label class="profile-upload"><span>Set profile picture</span>
         <input type="file" accept="image/*" id="photo-file"></label>
-      <p class="muted small">A super admin checks it first. It shows on the order of merit and your cards.</p>`}
+      <p class="muted small">Square</p>`}
   </div>`;
 }
 
@@ -86,12 +86,12 @@ function editHtml(v, prof) {
         <label class="profile-upload"><span>${v.banner ? 'Change banner' : 'Add a banner'}</span><input type="file" accept="image/*" id="banner-file"></label>
         ${v.banner ? '<button class="link" type="button" data-act="banner-off">Remove</button>' : ''}
       </div>
-      <p class="muted small">Wide pictures work best. It goes live straight away.</p>
+      <p class="muted small">4:1, e.g. 1600 × 400</p>
     </div>
     ${playerBoxHtml(prof)}
     <form id="f-profile">
-      <label>Bio <textarea name="bio" maxlength="200" rows="3" placeholder="A line or two about you">${esc(v.bio ?? '')}</textarea></label>
-      <label>Hometown <input name="hometown" maxlength="40" value="${esc(v.hometown ?? '')}" placeholder="e.g. Sheffield"></label>
+      <label>Bio <textarea name="bio" maxlength="200" rows="3">${esc(v.bio ?? '')}</textarea></label>
+      <label>Hometown <input name="hometown" maxlength="40" value="${esc(v.hometown ?? '')}"></label>
       <div class="pf-field"><span class="pf-label">Pinned cards</span>
         ${P ? (P.cards.length ? `<div class="pf-picks">${[0, 1, 2].map(cardSelect).join('')}</div>` : '<p class="muted small">Open some packs first.</p>') : '<p class="muted small">Loading…</p>'}
       </div>
@@ -100,7 +100,7 @@ function editHtml(v, prof) {
           ${cur && !mine.some(m => m.id === cur) ? `<option value="${esc(cur)}" selected>${esc(v.match.p1)} v ${esc(v.match.p2)} · ${esc(v.match.event ?? '')}</option>` : ''}
           ${mine.map(m => `<option value="${esc(m.id)}"${m.id === cur ? ' selected' : ''}>v ${esc(m.opponent ?? '?')} · ${esc(m.event)} · ${m.legs_for ?? 0}–${m.legs_against ?? 0}</option>`).join('')}
         </select>
-        <input name="match_link" placeholder="Or paste any match link from the site" autocapitalize="none" spellcheck="false">` : '<p class="muted small">Loading…</p>'}
+        <input name="match_link" placeholder="Or paste a match link" autocapitalize="none" spellcheck="false">` : '<p class="muted small">Loading…</p>'}
       </div>
       <div class="pf-row"><button class="primary">Save</button><button class="link" type="button" data-act="edit-done">Cancel</button></div>
     </form>
