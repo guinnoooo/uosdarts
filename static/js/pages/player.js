@@ -123,8 +123,9 @@ function oomHtml(events, oom, from, to) {
 }
 
 // Advanced stats: from every leg scored live on the site, loaded the first
-// time the box is opened. Visit bands count upwards, so a 180 is also a 140+
-// and a 100+.
+// time the box is opened. Visit bands only count scoring visits (left 51 or
+// more, or a 100+ that wasn't a checkout; never a bust) and count upwards, so
+// a 180 is also a 140+ and a 100+.
 const pct = (n, of) => of ? `${(n / of * 100).toFixed(1)}%` : '–';
 let dtwBars = [];
 
@@ -134,12 +135,12 @@ function advancedHtml(a) {
   // Legs of 501 won in that many darts or fewer.
   const dtw = (a.dtw ?? []).map(([d, n]) => [Number(d), Number(n)]);
   const won = dtw.reduce((t, [, n]) => t + n, 0);
-  const within = max => { const n = dtw.filter(([d]) => d <= max).reduce((t, [, c]) => t + c, 0); return tile(`Legs in ≤${max} darts`, pct(n, won), `${n} of ${won} legs won`); };
+  const within = max => { const n = dtw.filter(([d]) => d <= max).reduce((t, [, c]) => t + c, 0); return tile(`Legs in ≤${max} darts`, pct(n, won)); };
   return `<div class="pp-adv-cols">
       <div>
-        ${tile('180 visits', pct(a.v180, a.visits), `${a.v180} of ${a.visits}`)}
-        ${tile('140+ visits', pct(a.v140, a.visits), `${a.v140} of ${a.visits}`)}
-        ${tile('100+ visits', pct(a.v100, a.visits), `${a.v100} of ${a.visits}`)}
+        ${tile('180 visits', pct(a.v180, a.visits))}
+        ${tile('140+ visits', pct(a.v140, a.visits))}
+        ${tile('100+ visits', pct(a.v100, a.visits))}
       </div>
       <div>${within(18)}${within(21)}${within(24)}</div>
     </div>
