@@ -1,7 +1,8 @@
-// A member's profile, as everyone sees it: their banner and picture, the
-// player they're linked to, a bio and hometown, a strip of numbers, up to
-// three pinned cards and a favourite match. Used by the public profile page
-// and by My Profile, which adds an Edit button.
+// A profile, as everyone sees it: banner and picture, name, the account's
+// username, hometown and bio, a strip of numbers, up to three pinned cards,
+// a favourite match and their fantasy team. Player pages, account-only
+// profiles and My Profile all draw it; a player with no account just gets
+// the header and numbers.
 
 import { sb, esc } from './db.js';
 import { loadStats, cardHTML, KIND_LABEL, prestigeName } from './cards.js';
@@ -33,9 +34,17 @@ export async function loadExtras(p) {
   };
 }
 
+// The same numbers, from what player_profile already gives.
+export const extrasFrom = (d, cardStats = {}) => ({
+  oom: d?.oom ? { rank: d.oom.rank } : null,
+  pc: d?.pc_oom ? { rank: d.pc_oom.rank } : null,
+  avg: d?.career ?? null,
+  cardStats,
+});
+
 function avatarHtml(p) {
   const pl = p.player;
-  const blank = `<span class="pf-avatar pf-initials">${esc(initials(pl?.name || p.name))}</span>`;
+  const blank = `<span class="pf-avatar pf-initials"${pl ? ` data-photo-slug="${esc(pl.slug)}"` : ''}>${esc(initials(pl?.name || p.name))}</span>`;
   if (!pl) return blank;
   if (pl.photo) return `<img class="pf-avatar" src="${esc(pl.photo)}" alt="">`;
   return `<img class="pf-avatar" src="/images/players/${esc(pl.slug)}.jpg" alt="" onerror="this.outerHTML=this.dataset.blank" data-blank="${esc(blank)}">`;
@@ -80,11 +89,50 @@ function matchHtml(m) {
   </section>`;
 }
 
-// The whole profile. actions is extra markup for the buttons by the name.
-export function profileHtml(p, x, actions = '') {
+const ptsWeek = d => `w/c ${new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
+const thumb = (slug, name) => slug
+  ? `<img class="fx-thumb" src="/images/players/${esc(slug)}.jpg" alt="" loading="lazy" onerror="this.onerror=null;this.outerHTML='&lt;span class=&quot;fx-thumb fx-initials&quot;&gt;${esc(initials(name))}&lt;/span&gt;'">`
+  : `<span class="fx-thumb fx-initials">${esc(initials(name))}</span>`;
+
+// Their fantasy team in the latest week that has started. rank and total
+// arrive later from the leaderboard (data-fx-rank).
+function fantasyHtml(f) {
+  if (!f) return '';
+  const w = f.week;
+  const row = (slug, name, role, pts) => `<li><a class="fx-row" href="/player/?p=${esc(slug)}">
+      ${thumb(slug, name)}
+      <span class="fx-row-text"><span class="fx-row-role">${esc(role)}</span><span class="fx-row-name">${esc(name)}</span></span>
+      <span class="fx-row-pts">${pts}</span></a></li>`;
+  return `<section class="panel pf-sec"><h2>Fantasy</h2>
+    <p class="pf-fx-head"><b>${esc(f.name)}</b><span class="muted small" data-fx-rank>${w ? `${ptsWeek(w.gw)} · ${w.total} pts` : ''}</span></p>
+    ${w?.starters?.length ? `<ul class="fx-rows">
+      ${w.starters.map(s => row(s.slug, s.name, s.role, s.played ? s.points : '–')).join('')}
+      ${w.bench_name ? row(w.bench_slug, w.bench_name, w.bench_came_on ? `Bench, on as ${w.bench_role}` : 'Bench',
+          w.bench_came_on ? w.bench_points : w.bench_boost ? w.bench_boost : '–') : ''}
+    </ul>` : '<p class="muted small">No team in a week that has started yet.</p>'}
+  </section>`;
+}
+
+// Rank and season total, from the leaderboard. After the page is drawn, as
+// the leaderboard takes a moment.
+export async function fillFantasyRank(root, f) {
+  const el = root.querySelector('[data-fx-rank]');
+  if (!el || !f) return;
+  const { data } = await sb.rpc('fantasy_leaderboard');
+  const i = (data ?? []).findIndex(r => r.user_id === f.user_id);
+  if (i < 0) return;
+  el.textContent = [`#${i + 1} of ${data.length}`, `${data[i].total} pts`, f.week ? `${ptsWeek(f.week.gw)}: ${f.week.total}` : null].filter(Boolean).join(' · ');
+}
+
+// The whole profile. actions is extra markup for the buttons by the picture.
+// o.title replaces the name (a player's full name), o.meta adds to the line
+// under it and o.awards goes under that.
+export function profileHtml(p, x, actions = '', o = {}) {
   const banner = bannerUrl(p.banner);
   const meta = [
-    p.player ? `<a href="/player/?p=${esc(p.player.slug)}">${esc(p.player.name)}</a>` : null,
+    ...(o.meta ?? []),
+    o.title && p.joined ? `<span class="pf-handle">@${esc(p.name)}</span>` : null,
+    !o.title && p.player ? `<a href="/player/?p=${esc(p.player.slug)}">${esc(p.player.name)}</a>` : null,
     p.hometown ? `<span>${esc(p.hometown)}</span>` : null,
     p.joined ? `<span>Joined ${esc(joined(p.joined))}</span>` : null,
   ].filter(Boolean);
@@ -95,14 +143,16 @@ export function profileHtml(p, x, actions = '') {
         <div class="pf-actions">${actions}</div>
       </div>
       <div class="pf-body">
-        <h1>${esc(p.name)}</h1>
+        <h1>${esc(o.title ?? p.name)}</h1>
         ${meta.length ? `<p class="pf-meta">${meta.join('<span class="pf-dot">·</span>')}</p>` : ''}
+        ${o.awards ?? ''}
         ${p.bio ? `<p class="pf-bio">${esc(p.bio)}</p>` : ''}
         ${statsHtml(p, x)}
       </div>
     </section>
     ${cardsHtml(p, x)}
-    ${matchHtml(p.match)}`;
+    ${matchHtml(p.match)}
+    ${fantasyHtml(p.fantasy)}`;
 }
 
 // Cards are drawn 300 x 420; fit three across the space there is.

@@ -8,8 +8,11 @@
 
 import { sb, esc, toast, qs, toLoginEmail, FROM_RESET_LINK } from '../db.js';
 import { loadAccount, fmtTokens } from '../betting.js';
-import { profileHtml, loadExtras, fitCards, setAccountLabel } from '../profile-card.js';
-import { KIND_LABEL, rank } from '../cards.js';
+import { profileHtml, loadExtras, extrasFrom, fitCards, setAccountLabel, fillFantasyRank } from '../profile-card.js';
+import { KIND_LABEL, rank, loadStats } from '../cards.js';
+import { loadCardImages } from '../card-images.js';
+import { loadHistory } from '../history.js';
+import { playerStatsHtml, wirePlayerStats } from '../player-stats.js';
 
 const app = document.getElementById('app');
 const next = qs('next');
@@ -36,16 +39,27 @@ async function loadProfile() {
 
 // What the edit form picks from: the cards you own and your matches this
 // season. Fetched the first time you open it.
-async function loadPicks(view) {
-  const [col, pp] = await Promise.all([
-    sb.rpc('card_collection'),
-    view.player ? sb.rpc('player_profile', { p_slug: view.player.slug, p_season: app.dataset.season || undefined }) : null,
-  ]);
+async function loadPicks(d) {
+  const { data } = await sb.rpc('card_collection');
   return {
-    cards: (col.data ?? []).filter(c => c.copies > 0).sort((x, y) => rank(y.kind) - rank(x.kind) || x.name.localeCompare(y.name)),
-    matches: pp?.data?.matches ?? [],
+    cards: (data ?? []).filter(c => c.copies > 0).sort((x, y) => rank(y.kind) - rank(x.kind) || x.name.localeCompare(y.name)),
+    matches: d?.matches ?? [],
   };
 }
+
+// Your player's season, for the numbers strip and Advanced Stats.
+async function loadPlayer(view) {
+  const slug = view?.player?.slug;
+  if (!slug) return { d: null, H: null };
+  const [{ data: d }, H] = await Promise.all([
+    sb.rpc('player_profile', { p_slug: slug, p_season: app.dataset.season || undefined }),
+    loadHistory(app.dataset.history).catch(() => null),
+  ]);
+  return { d, H };
+}
+
+let YAML = {};
+try { YAML = JSON.parse(document.getElementById('yaml-players')?.textContent || '{}') ?? {}; } catch { YAML = {}; }
 
 // Linking a player and the profile picture, inside the edit form.
 function playerBoxHtml(p) {
@@ -194,7 +208,7 @@ function staffHtml(role) {
   </section>`;
 }
 
-function accountHtml(a, email, role, prof, view, x) {
+function accountHtml(a, email, role, prof, view, x, pl) {
   if (!a && role) {
     return `${staffHtml(role)}<section class="panel account-box">
       <p class="muted small">${email ? `${esc(email)} · ` : ''}<button class="link" data-act="logout">Log out</button></p>
@@ -208,7 +222,7 @@ function accountHtml(a, email, role, prof, view, x) {
     </section>`;
   }
   const actions = S.editing ? '' : `<button class="pf-btn" data-act="edit">Edit Profile</button>
-    <a class="pf-btn ghost" href="/profile/?u=${encodeURIComponent(a.display_name)}">View</a>`;
+    <a class="pf-btn ghost" href="${view?.player ? `/player/?p=${encodeURIComponent(view.player.slug)}` : `/profile/?u=${encodeURIComponent(a.display_name)}`}">View</a>`;
   const tokens = a.can_bet === false ? `<section class="panel account-box"><p class="muted">Admin account: chat only.</p></section>`
     : `<section class="panel account-box">
       <h2>Tokens</h2>
@@ -221,8 +235,9 @@ function accountHtml(a, email, role, prof, view, x) {
       <p><a href="/my-bets/">My bets ›</a></p>
     </section>`;
   return `<div class="pf-page">${backLink()}
-    ${view ? profileHtml(view, x, actions) : ''}
+    ${view ? profileHtml(view, x, actions, view.player ? { title: view.player.name } : {}) : ''}
     ${S.editing && view ? editHtml(view, prof) : ''}
+    ${pl?.d ? `<details class="pf-more"><summary><h2>Advanced Stats</h2></summary>${playerStatsHtml(pl.d, view.player.slug, YAML, pl.H)}</details>` : ''}
     ${tokens}
     ${staffHtml(role)}
     <p class="muted small pf-foot">${a.email ? `${esc(a.email)} · ` : ''}<button class="link" data-act="logout">Log out</button></p></div>`;
@@ -248,8 +263,13 @@ async function render() {
   }
   setAccountLabel(true);
   const [a, role, prof, view] = await Promise.all([loadAccount(true), roleNow(), loadProfile().catch(() => null), sb.rpc('profile_view').then(r => r.data).catch(() => null)]);
-  const x = view ? await loadExtras(view).catch(() => ({})) : {};
-  if (S.editing && view && !S.picks) S.picks = await loadPicks(view).catch(() => ({ cards: [], matches: [] }));
+  const [pl, cardStats] = await Promise.all([
+    loadPlayer(view).catch(() => ({ d: null, H: null })),
+    view?.cards?.length ? loadStats() : {},
+    view?.cards?.length ? loadCardImages() : null,
+  ]);
+  const x = pl.d ? extrasFrom(pl.d, cardStats) : view ? await loadExtras(view).catch(() => ({})) : {};
+  if (S.editing && view && !S.picks) S.picks = await loadPicks(pl.d).catch(() => ({ cards: [], matches: [] }));
   if (gen !== renderGen) return;
   // Fresh from the confirmation link, with somewhere to go back to.
   if (a && next && sessionStorage.getItem('uosdarts:justConfirmed')) {
@@ -258,8 +278,10 @@ async function render() {
     return;
   }
   if (a) document.title = `My Profile · ${document.title.split(' · ').at(-1)}`;
-  app.innerHTML = accountHtml(a, session.user.email, role, prof, view, x);
+  app.innerHTML = accountHtml(a, session.user.email, role, prof, view, x, pl);
   fitCards(app);
+  if (pl.d) wirePlayerStats(app, pl.d, view.player.slug);
+  fillFantasyRank(app, view?.fantasy);
 }
 
 addEventListener('resize', () => fitCards(app));

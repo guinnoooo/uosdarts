@@ -1,8 +1,9 @@
-// Someone's profile: /profile/?u=<username>. Your own has a link to edit it
-// on My Profile; super admins can take a banner down.
+// An account's profile: /profile/?u=<username>. An account linked to a
+// player has its profile on the player's page, so this goes there. Your own
+// has a link to edit it on My Profile; super admins can take a banner down.
 
 import { sb, esc, qs, toast } from '../db.js';
-import { profileHtml, loadExtras, fitCards } from '../profile-card.js';
+import { profileHtml, loadExtras, fitCards, fillFantasyRank } from '../profile-card.js';
 
 const app = document.getElementById('app');
 const name = qs('u') ?? '';
@@ -12,6 +13,7 @@ async function render() {
   const [{ data: p, error }, { data: role }] = await Promise.all([sb.rpc('profile_view', { p_name: name }), sb.rpc('my_admin_role')]);
   if (error) throw error;
   if (!p) { app.innerHTML = `<p class="muted">No one called "${esc(name)}".</p>`; return; }
+  if (p.player) { location.replace(`/player/?p=${encodeURIComponent(p.player.slug)}`); return; }
   const x = await loadExtras(p).catch(() => ({}));
   document.title = `${p.name} · ${document.title.split(' · ').at(-1)}`;
   const actions = [
@@ -20,6 +22,7 @@ async function render() {
   ].join('');
   app.innerHTML = `<div class="pf-page">${profileHtml(p, x, actions)}</div>`;
   fitCards(app);
+  fillFantasyRank(app, p.fantasy);
 }
 
 addEventListener('resize', () => fitCards(app));
