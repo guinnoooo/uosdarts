@@ -17,7 +17,7 @@ async function render() {
   const x = await loadExtras(p).catch(() => ({}));
   document.title = `${p.name} · ${document.title.split(' · ').at(-1)}`;
   const actions = [
-    p.me ? '<a class="pf-btn" href="/account/">Edit Profile</a>' : '',
+    p.me ? '<a class="pf-btn" href="/edit-profile/">Edit Profile</a>' : '',
     role === 'super' && p.banner ? '<button class="pf-btn ghost" data-act="clear-banner">Remove banner</button>' : '',
   ].join('');
   app.innerHTML = `<div class="pf-page">${profileHtml(p, x, actions)}</div>`;

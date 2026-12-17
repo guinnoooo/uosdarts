@@ -70,9 +70,9 @@ function cardsHtml(p, x) {
   if (!p.cards?.length) return '';
   const ctx = { stats: x.cardStats, owner: p.name };
   const tag = c => esc(KIND_LABEL[c.kind] ?? c.kind) + (c.prestige ? ` · ${esc(prestigeName(c.prestige))}` : '') + (c.serial && c.print_run > 1 ? ` · #${String(c.serial).padStart(2, '0')}/${c.print_run}` : '');
-  return `<section class="panel pf-sec"><h2>Pinned Cards</h2>
+  return `<details class="panel pf-sec" open><summary><h2>Pinned Cards</h2></summary>
     <div class="pf-cards">${p.cards.map(c => `<figure class="pf-card">${cardHTML(c, ctx, 1)}<figcaption>${tag(c)}</figcaption></figure>`).join('')}</div>
-  </section>`;
+  </details>`;
 }
 
 function matchHtml(m) {
@@ -82,14 +82,14 @@ function matchHtml(m) {
       <span class="pf-avg">${avg(a)}</span>
       <b>${m.sets ? `${sets ?? 0}<small> (${legs ?? 0})</small>` : (legs ?? 0)}</b>
     </div>`;
-  return `<section class="panel pf-sec"><h2>Favourite Match</h2>
+  return `<details class="panel pf-sec" open><summary><h2>Favourite Match</h2></summary>
     <div class="pf-match">
       <p class="pf-match-head"><span>${esc(m.event ?? '')}</span><span>${esc(day(m.at))}</span></p>
       ${side(m.p1, m.p1_slug, m.p1_legs, m.p1_sets, m.p1_avg, m.winner === 1)}
       ${side(m.p2, m.p2_slug, m.p2_legs, m.p2_sets, m.p2_avg, m.winner === 2)}
       <p class="pf-match-foot"><span>Match average</span><a href="/match/?id=${esc(m.id)}">Open the match ›</a></p>
     </div>
-  </section>`;
+  </details>`;
 }
 
 const ptsWeek = d => `w/c ${new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
@@ -106,14 +106,14 @@ function fantasyHtml(f) {
       ${thumb(slug, name)}
       <span class="fx-row-text"><span class="fx-row-role">${esc(role)}</span><span class="fx-row-name">${esc(name)}</span></span>
       <span class="fx-row-pts">${pts}</span></a></li>`;
-  return `<section class="panel pf-sec"><h2>Fantasy</h2>
+  return `<details class="panel pf-sec" open><summary><h2>Fantasy</h2></summary>
     <p class="pf-fx-head"><b>${esc(f.name)}</b><span class="muted small" data-fx-rank>${w ? `${ptsWeek(w.gw)} · ${w.total} pts` : ''}</span></p>
     ${w?.starters?.length ? `<ul class="fx-rows">
       ${w.starters.map(s => row(s.slug, s.name, s.role, s.played ? s.points : '–')).join('')}
       ${w.bench_name ? row(w.bench_slug, w.bench_name, w.bench_came_on ? `Bench, on as ${w.bench_role}` : 'Bench',
           w.bench_came_on ? w.bench_points : w.bench_boost ? w.bench_boost : '–') : ''}
     </ul>` : '<p class="muted small">No team in a week that has started yet.</p>'}
-  </section>`;
+  </details>`;
 }
 
 // Rank and season total, from the leaderboard. After the page is drawn, as
@@ -127,15 +127,23 @@ export async function fillFantasyRank(root, f) {
   el.textContent = [`#${i + 1} of ${data.length}`, `${data[i].total} pts`, f.week ? `${ptsWeek(f.week.gw)}: ${f.week.total}` : null].filter(Boolean).join(' · ');
 }
 
+// The sections they've turned on, in their order, that have something in.
+export const shownSections = p => (p?.sections ?? []).filter(k =>
+  (k === 'cards' && p.cards?.length) || (k === 'match' && p.match) || (k === 'fantasy' && p.fantasy));
+
 // The whole profile. actions is extra markup for the buttons by the picture.
 // o.title replaces the name (a player's full name), o.meta adds to the line
 // under it and o.awards goes under that.
 export function profileHtml(p, x, actions = '', o = {}) {
   const banner = bannerUrl(p.banner);
+  // Their own display name big, with their real name (the player's) small
+  // and grey under it.
+  const real = o.title ?? p.player?.name ?? null;
+  const big = p.title || real || p.name;
+  const under = p.title && real && p.title !== real ? real : null;
   const meta = [
     ...(o.meta ?? []),
-    o.title && p.joined ? `<span class="pf-handle">@${esc(p.name)}</span>` : null,
-    !o.title && p.player ? `<a href="/player/?p=${esc(p.player.slug)}">${esc(p.player.name)}</a>` : null,
+    p.joined ? `<span class="pf-handle">@${esc(p.name)}</span>` : null,
     p.hometown ? `<span>${esc(p.hometown)}</span>` : null,
     p.joined ? `<span>Joined ${esc(joined(p.joined))}</span>` : null,
   ].filter(Boolean);
@@ -146,16 +154,15 @@ export function profileHtml(p, x, actions = '', o = {}) {
         <div class="pf-actions">${actions}</div>
       </div>
       <div class="pf-body">
-        <h1>${esc(o.title ?? p.name)}</h1>
+        <h1>${esc(big)}</h1>
+        ${under ? `<p class="pf-real">${esc(under)}</p>` : ''}
         ${meta.length ? `<p class="pf-meta">${meta.join('<span class="pf-dot">·</span>')}</p>` : ''}
         ${o.awards ?? ''}
         ${p.bio ? `<p class="pf-bio">${esc(p.bio)}</p>` : ''}
         ${statsHtml(p, x)}
       </div>
     </section>
-    ${cardsHtml(p, x)}
-    ${matchHtml(p.match)}
-    ${fantasyHtml(p.fantasy)}`;
+    ${shownSections(p).map(k => k === 'cards' ? cardsHtml(p, x) : k === 'match' ? matchHtml(p.match) : fantasyHtml(p.fantasy)).join('')}`;
 }
 
 // Cards are drawn 300 x 420; fit three across the space there is.
