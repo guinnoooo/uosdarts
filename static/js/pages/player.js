@@ -124,7 +124,8 @@ function oomHtml(events, oom, from, to) {
 
 // Advanced stats: from every leg scored live on the site, loaded the first
 // time the box is opened. Visit bands only count scoring visits (left 51 or
-// more, not a bust) and count upwards, so a 180 is also a 140+ and a 100+.
+// more, or a 100+ that wasn't a checkout; never a bust) and count upwards, so
+// a 180 is also a 140+ and a 100+.
 const pct = (n, of) => of ? `${(n / of * 100).toFixed(1)}%` : '–';
 let dtwBars = [];
 
