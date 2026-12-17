@@ -13,6 +13,7 @@ import { KIND_LABEL, rank, loadStats } from '../cards.js';
 import { loadCardImages } from '../card-images.js';
 import { loadHistory } from '../history.js';
 import { playerStatsHtml, wirePlayerStats } from '../player-stats.js';
+import { cropImage } from '../cropper.js';
 
 const app = document.getElementById('app');
 const next = qs('next');
@@ -61,28 +62,36 @@ async function loadPlayer(view) {
 let YAML = {};
 try { YAML = JSON.parse(document.getElementById('yaml-players')?.textContent || '{}') ?? {}; } catch { YAML = {}; }
 
-// Linking a player and the profile picture, inside the edit form.
-function playerBoxHtml(p) {
-  if (!p) return '';
-  if (!p.player) {
-    return `<div class="pf-field"><span class="pf-label">Your player</span>
-      ${p.link_request ? `<p>Waiting for approval to link to <b>${esc(p.link_request.name)}</b>. <button class="link" data-act="cancel-link">Cancel request</button></p>`
-      : `${p.last_link?.status === 'rejected' ? `<p class="muted small">Your request for ${esc(p.last_link.name)} wasn't approved.</p>` : ''}
-        <div class="profile-link">
-          <select id="link-player" aria-label="Player"><option value="">Pick yourself…</option>${(p.players ?? []).map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select>
-          <button class="primary" type="button" data-act="request-link">Request</button>
-        </div>`}
-    </div>`;
-  }
+// Linking a player, inside the edit form.
+function linkHtml(p) {
+  if (!p || p.player) return '';
+  return `<div class="pf-field"><span class="pf-label">Your player</span>
+    ${p.link_request ? `<p>Waiting for approval to link to <b>${esc(p.link_request.name)}</b>. <button class="link" data-act="cancel-link">Cancel request</button></p>`
+    : `${p.last_link?.status === 'rejected' ? `<p class="muted small">Your request for ${esc(p.last_link.name)} wasn't approved.</p>` : ''}
+      <div class="profile-link">
+        <select id="link-player" aria-label="Player"><option value="">Pick yourself…</option>${(p.players ?? []).map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select>
+        <button class="primary" type="button" data-act="request-link">Request</button>
+      </div>`}
+  </div>`;
+}
+
+// One upload: it's your profile picture straight away, and if you're linked
+// to a player it also goes to a super admin to be your card photo.
+function pictureHtml(v, p) {
+  const card = p?.player ? (p.photo_request
+      ? `<div class="profile-pending">
+          ${p.photo_request.url ? `<img class="profile-photo" src="${esc(p.photo_request.url)}" alt="">` : ''}
+          <div><p>Card photo waiting for approval.</p><button class="link" type="button" data-act="cancel-photo">Cancel</button></div>
+        </div>`
+      : p.last_photo?.status === 'rejected' ? '<p class="muted small">Last card photo wasn\'t approved.</p>' : '')
+    : '';
   return `<div class="pf-field"><span class="pf-label">Profile picture</span>
-    ${p.photo_request ? `<div class="profile-pending">
-        ${p.photo_request.url ? `<img class="profile-photo" src="${esc(p.photo_request.url)}" alt="">` : ''}
-        <div><p>Waiting for approval.</p><button class="link" type="button" data-act="cancel-photo">Cancel</button></div>
-      </div>`
-    : `${p.last_photo?.status === 'rejected' ? '<p class="muted small">Last one wasn\'t approved.</p>' : ''}
-      <label class="profile-upload"><span>Set profile picture</span>
-        <input type="file" accept="image/*" id="photo-file"></label>
-      <p class="muted small">Square</p>`}
+    <div class="pf-row">
+      <label class="profile-upload"><span>${v.avatar ? 'Change picture' : 'Set profile picture'}</span><input type="file" accept="image/*" id="photo-file"></label>
+      ${v.avatar ? '<button class="link" type="button" data-act="avatar-off">Remove</button>' : ''}
+    </div>
+    <p class="muted small">Square</p>
+    ${card}
   </div>`;
 }
 
@@ -102,7 +111,8 @@ function editHtml(v, prof) {
       </div>
       <p class="muted small">4:1, e.g. 1600 × 400</p>
     </div>
-    ${playerBoxHtml(prof)}
+    ${pictureHtml(v, prof)}
+    ${linkHtml(prof)}
     <form id="f-profile">
       <label>Bio <textarea name="bio" maxlength="200" rows="3">${esc(v.bio ?? '')}</textarea></label>
       <label>Hometown <input name="hometown" maxlength="40" value="${esc(v.hometown ?? '')}"></label>
@@ -119,24 +129,6 @@ function editHtml(v, prof) {
       <div class="pf-row"><button class="primary">Save</button><button class="link" type="button" data-act="edit-done">Cancel</button></div>
     </form>
   </section>`;
-}
-
-// Photos go up as a JPEG no bigger than 1200px, so a phone's 10MB picture
-// doesn't take an age to send.
-function shrink(file, max = 1200) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => {
-      const k = Math.min(1, max / Math.max(img.width, img.height));
-      const c = document.createElement('canvas');
-      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(img.src);
-      c.toBlob(b => (b ? resolve(b) : reject(new Error('Couldn\'t read that photo'))), 'image/jpeg', 0.88);
-    };
-    img.onerror = () => reject(new Error('Couldn\'t read that photo'));
-    img.src = URL.createObjectURL(file);
-  });
 }
 
 const when = d => new Date(d).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -288,11 +280,10 @@ addEventListener('resize', () => fitCards(app));
 
 // A banner goes up shrunk to 1600px wide; the old one is deleted once the
 // new one is in place.
-async function setBanner(file) {
+async function setBanner(blob) {
   const { data: { session } } = await sb.auth.getSession();
   let path = null;
-  if (file) {
-    const blob = await shrink(file, 1600);
+  if (blob) {
     path = `${session.user.id}/${Date.now()}.jpg`;
     const up = await sb.storage.from('profile-banners').upload(path, blob, { contentType: 'image/jpeg' });
     if (up.error) throw new Error(/row-level|policy|security/i.test(up.error.message) ? 'Couldn\'t save that banner. Try again in a moment' : up.error.message);
@@ -300,6 +291,33 @@ async function setBanner(file) {
   const { data: old, error } = await sb.rpc('profile_set_banner', { p_path: path });
   if (error) { if (path) await sb.storage.from('profile-banners').remove([path]); throw error; }
   if (old) await sb.storage.from('profile-banners').remove([old]);
+}
+
+// Your profile picture, live straight away; the old file is deleted.
+async function setAvatar(blob) {
+  const { data: { session } } = await sb.auth.getSession();
+  let path = null;
+  if (blob) {
+    path = `${session.user.id}/${Date.now()}.jpg`;
+    const up = await sb.storage.from('profile-avatars').upload(path, blob, { contentType: 'image/jpeg' });
+    if (up.error) throw new Error(/row-level|policy|security/i.test(up.error.message) ? 'Couldn\'t save that picture. Try again in a moment' : up.error.message);
+  }
+  const { data: old, error } = await sb.rpc('profile_set_avatar', { p_path: path });
+  if (error) { if (path) await sb.storage.from('profile-avatars').remove([path]); throw error; }
+  if (old) await sb.storage.from('profile-avatars').remove([old]);
+}
+
+// The same picture, sent to a super admin to be your player photo on cards
+// and the order of merit. A photo still waiting is replaced.
+async function sendCardPhoto(blob) {
+  const { data: { session } } = await sb.auth.getSession();
+  const path = `${session.user.id}/${Date.now()}.jpg`;
+  const up = await sb.storage.from('photo-submissions').upload(path, blob, { contentType: 'image/jpeg' });
+  if (up.error) throw new Error(/row-level|policy|security/i.test(up.error.message) ? 'Couldn\'t send it for your card. Cancel the one waiting first' : up.error.message);
+  const old = (await sb.rpc('my_profile')).data?.photo_request?.path;
+  const { error } = await sb.rpc('account_submit_photo', { p_path: path });
+  if (error) { await sb.storage.from('photo-submissions').remove([path]); throw error; }
+  if (old && old !== path) await sb.storage.from('photo-submissions').remove([old]);
 }
 
 // A match link: /match/?id=<uuid>, or just the id.
@@ -312,6 +330,11 @@ app.addEventListener('click', async e => {
   if (act === 'view') { S.view = b.dataset.v; S.sent = null; render(); return; }
   if (act === 'edit') { S.editing = true; b.disabled = true; await render(); app.querySelector('.pf-edit')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   if (act === 'edit-done') { S.editing = false; render(); return; }
+  if (act === 'avatar-off') {
+    try { await setAvatar(null); toast('Picture removed', false); } catch (err) { toast(err.message); }
+    render();
+    return;
+  }
   if (act === 'banner-off') {
     try { await setBanner(null); toast('Banner removed', false); } catch (err) { toast(err.message); }
     render();
@@ -345,35 +368,34 @@ app.addEventListener('click', async e => {
 });
 
 app.addEventListener('change', async e => {
-  if (e.target.id === 'banner-file' && e.target.files?.[0]) {
-    const label = e.target.closest('label');
-    label.classList.add('busy');
-    label.querySelector('span').textContent = 'Uploading…';
-    try { await setBanner(e.target.files[0]); toast('Banner updated', false); } catch (err) { toast(err.message); }
-    render();
-    return;
-  }
-  if (e.target.id !== 'photo-file' || !e.target.files?.[0]) return;
-  const label = e.target.closest('label');
-  label.classList.add('busy');
-  label.querySelector('span').textContent = 'Sending…';
+  const input = e.target;
+  const file = input.files?.[0];
+  if (!file || (input.id !== 'banner-file' && input.id !== 'photo-file')) return;
+  const banner = input.id === 'banner-file';
+  const label = input.closest('label');
+  let blob;
   try {
-    const { data: { session } } = await sb.auth.getSession();
-    const blob = await shrink(e.target.files[0]);
-    const path = `${session.user.id}/${Date.now()}.jpg`;
-    const up = await sb.storage.from('photo-submissions').upload(path, blob, { contentType: 'image/jpeg' });
-    // Storage refuses more than a couple waiting, or an account that isn't
-    // linked to a player; say so in plain words.
-    if (up.error) throw new Error(/row-level|policy|security/i.test(up.error.message) ? 'You can\'t send another one yet. Cancel the one waiting first' : up.error.message);
-    // A photo still waiting is replaced, so its file goes.
-    const old = (await sb.rpc('my_profile')).data?.photo_request?.path;
-    const { error } = await sb.rpc('account_submit_photo', { p_path: path });
-    if (error) throw error;
-    if (old && old !== path) await sb.storage.from('photo-submissions').remove([old]);
-    toast('Profile picture sent for approval', false);
-  } catch (err) {
-    toast(err.message);
-  }
+    blob = await cropImage(file, banner
+      ? { aspect: 4, out: [1600, 400], title: 'Crop banner' }
+      : { aspect: 1, out: [600, 600], round: true, title: 'Crop picture' });
+  } catch (err) { toast(err.message); }
+  input.value = '';
+  if (!blob) return;
+  label.classList.add('busy');
+  label.querySelector('span').textContent = 'Uploading…';
+  try {
+    if (banner) {
+      await setBanner(blob);
+      toast('Banner updated', false);
+    } else {
+      await setAvatar(blob);
+      const linked = !!(await sb.rpc('my_profile')).data?.player;
+      if (linked) {
+        try { await sendCardPhoto(blob); toast('Picture updated. Sent for approval for your card', false); }
+        catch (err) { toast(`Picture updated. ${err.message}`); }
+      } else toast('Picture updated', false);
+    }
+  } catch (err) { toast(err.message); }
   render();
 });
 

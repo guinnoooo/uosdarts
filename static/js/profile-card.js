@@ -9,6 +9,7 @@ import { loadStats, cardHTML, KIND_LABEL, prestigeName } from './cards.js';
 import { loadCardImages } from './card-images.js';
 
 export const bannerUrl = path => path ? sb.storage.from('profile-banners').getPublicUrl(path).data.publicUrl : null;
+export const avatarUrl = path => path ? sb.storage.from('profile-avatars').getPublicUrl(path).data.publicUrl : null;
 
 const initials = name => String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
 const day = d => d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
@@ -45,6 +46,8 @@ export const extrasFrom = (d, cardStats = {}) => ({
 function avatarHtml(p) {
   const pl = p.player;
   const blank = `<span class="pf-avatar pf-initials"${pl ? ` data-photo-slug="${esc(pl.slug)}"` : ''}>${esc(initials(pl?.name || p.name))}</span>`;
+  // Their own profile picture first, then the player's approved photo.
+  if (p.avatar) return `<img class="pf-avatar" src="${esc(avatarUrl(p.avatar))}" alt="">`;
   if (!pl) return blank;
   if (pl.photo) return `<img class="pf-avatar" src="${esc(pl.photo)}" alt="">`;
   return `<img class="pf-avatar" src="/images/players/${esc(pl.slug)}.jpg" alt="" onerror="this.outerHTML=this.dataset.blank" data-blank="${esc(blank)}">`;

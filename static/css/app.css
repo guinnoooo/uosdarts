@@ -1944,3 +1944,13 @@ a.fx-row { color: inherit; text-decoration: none; }
 .pf-more > summary::after { content: '▾'; color: var(--accent-mid); transition: transform .15s; }
 .pf-more[open] > summary::after { transform: rotate(180deg); }
 .pf-more > summary:hover { border-color: var(--accent-dim); }
+/* Cropping a profile picture or banner before it goes up. */
+.crop-back { position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, .82); display: flex; align-items: center; justify-content: center; padding: 1rem; }
+.crop-box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: .8rem; align-items: center; max-width: 100%; }
+.crop-box h2 { margin: 0; align-self: flex-start; }
+.crop-frame { position: relative; overflow: hidden; background: #000; touch-action: none; cursor: grab; border-radius: var(--r); user-select: none; }
+.crop-frame:active { cursor: grabbing; }
+.crop-frame.round::after { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 999px rgba(0, 0, 0, .55); pointer-events: none; }
+.crop-img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; pointer-events: none; }
+.crop-zoom { width: 100%; accent-color: var(--accent); padding: 0; border: 0; background: none; }
+.crop-btns { display: flex; gap: 1rem; align-self: flex-end; align-items: center; }
