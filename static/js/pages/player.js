@@ -131,13 +131,19 @@ let dtwBars = [];
 function advancedHtml(a) {
   if (!a?.legs) return '<p class="muted small">No live-scored legs yet.</p>';
   const tile = (label, value, note = '') => `<div class="pp-tile"><span>${label}</span><b>${value}</b>${note ? `<small>${note}</small>` : ''}</div>`;
-  return `<div class="pp-tiles">
-      ${tile('Legs with a 180', pct(a.legs_180, a.legs), `${a.legs_180} of ${a.legs}`)}
-      ${tile('100+ visits', pct(a.v100, a.visits), `${a.v100} of ${a.visits}`)}
-      ${tile('140+ visits', pct(a.v140, a.visits), `${a.v140} of ${a.visits}`)}
-      ${tile('180 visits', pct(a.v180, a.visits), `${a.v180} of ${a.visits}`)}
+  // Legs of 501 won in that many darts or fewer.
+  const dtw = (a.dtw ?? []).map(([d, n]) => [Number(d), Number(n)]);
+  const won = dtw.reduce((t, [, n]) => t + n, 0);
+  const within = max => { const n = dtw.filter(([d]) => d <= max).reduce((t, [, c]) => t + c, 0); return tile(`Legs in ≤${max} darts`, pct(n, won), `${n} of ${won} legs won`); };
+  return `<div class="pp-adv-cols">
+      <div>
+        ${tile('180 visits', pct(a.v180, a.visits), `${a.v180} of ${a.visits}`)}
+        ${tile('140+ visits', pct(a.v140, a.visits), `${a.v140} of ${a.visits}`)}
+        ${tile('100+ visits', pct(a.v100, a.visits), `${a.v100} of ${a.visits}`)}
+      </div>
+      <div>${within(18)}${within(21)}${within(24)}</div>
     </div>
-    ${dtwHtml(a.dtw ?? [])}`;
+    ${dtwHtml(dtw)}`;
 }
 
 // Darts taken in each 501 leg they won, one bar per dart count from their
