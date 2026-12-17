@@ -211,9 +211,10 @@ function matchesHtml(list) {
 
 async function run() {
   if (!slug) { app.innerHTML = '<p class="muted">No player chosen. Pick one from the <a href="/order-of-merit/">order of merit</a>.</p>'; return; }
-  const [{ data: d, error }, H] = await Promise.all([
+  const [{ data: d, error }, H, { data: member }] = await Promise.all([
     sb.rpc('player_profile', { p_slug: slug, p_season: season }),
     loadHistory(app.dataset.history).catch(() => null),
+    sb.rpc('player_account_name', { p_slug: slug }).then(r => r, () => ({ data: null })),
   ]);
   if (error) throw error;
   if (!d) { app.innerHTML = `<p class="muted">No player called "${esc(slug)}".</p>`; return; }
@@ -232,6 +233,7 @@ async function run() {
         <p class="muted small">${[p.year || y.year,
           d.oom ? `#${d.oom.rank} on the OoM (${Number(d.oom.points)} pts)` : null,
           d.pc_oom ? `#${d.pc_oom.rank} on the PC OoM` : null].filter(Boolean).map(esc).join(' · ')}</p>
+        ${member ? `<p class="small"><a href="/profile/?u=${encodeURIComponent(member)}">${esc(member)}'s profile ›</a></p>` : ''}
         <div class="pp-awards">${stars(y.national_champion, 'National Champion', 'award-gold')}${stars(y.stage_winner, 'Stage Winner', 'award-purple')}</div>
         ${d.linked ? `<p class="small muted">Account: ${esc(d.linked.name)} · ${esc(d.linked.email ?? '')}</p>` : ''}
       </div>

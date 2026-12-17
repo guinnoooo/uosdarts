@@ -1,11 +1,15 @@
-// Account: sign up with an email, log in, reset a password, and see your
-// tokens. Bets are on GuinnessBet › My Bets. An account only exists once the email is confirmed (the
+// Account: sign up with an email, log in and reset a password. Once logged in
+// it's My Profile: your profile as others see it, with an Edit form for the
+// banner, bio, hometown, pinned cards and favourite match, then your tokens.
+// Bets are on GuinnessBet › My Bets. An account only exists once the email is confirmed (the
 // database makes it then), and it's what the chat and betting need.
 // Committee members log in here too, with their username, and are taken
 // straight to the admin (or super admin) page.
 
 import { sb, esc, toast, qs, toLoginEmail, FROM_RESET_LINK } from '../db.js';
 import { loadAccount, fmtTokens } from '../betting.js';
+import { profileHtml, loadExtras, fitCards, setAccountLabel } from '../profile-card.js';
+import { KIND_LABEL, rank } from '../cards.js';
 
 const app = document.getElementById('app');
 const next = qs('next');
@@ -13,7 +17,7 @@ const here = `${location.origin}/account/${next ? `?next=${encodeURIComponent(ne
 
 // Arrived from a password reset link: straight here (its details are in the
 // address), or sent on from another page (reset=1).
-let S = { view: 'login', email: '', sent: null, recovering: FROM_RESET_LINK || new URLSearchParams(location.search).has('reset'), scorer: false };
+let S = { view: 'login', email: '', sent: null, recovering: FROM_RESET_LINK || new URLSearchParams(location.search).has('reset'), scorer: false, editing: false, picks: null };
 
 const roleNow = async () => (await sb.rpc('my_admin_role')).data ?? null;
 
@@ -23,16 +27,6 @@ async function loadProfile() {
   const { data: prof } = await sb.rpc('my_profile');
   if (!prof) return null;
   if (!prof.player && !prof.link_request) prof.players = (await sb.rpc('unlinked_players')).data ?? [];
-  // A taste of their numbers: order of merit place and their averages.
-  if (prof.player) {
-    const [oom, pc, avgs] = await Promise.all([sb.rpc('oom_table'), sb.rpc('oom_table', { p_pc_only: true, p_people_only: true }), sb.rpc('player_averages')]);
-    const slug = prof.player.slug;
-    prof.stats = {
-      oom: (oom.data ?? []).find(r => r.player_slug === slug && Number(r.total_points) > 0) ?? null,
-      pc: (pc.data ?? []).find(r => r.player_slug === slug && Number(r.total_points) > 0) ?? null,
-      avg: (avgs.data ?? []).find(r => r.player_slug === slug) ?? null,
-    };
-  }
   if (prof.photo_request) {
     const { data } = await sb.storage.from('photo-submissions').createSignedUrl(prof.photo_request.path, 3600);
     prof.photo_request.url = data?.signedUrl ?? null;
@@ -40,56 +34,86 @@ async function loadProfile() {
   return prof;
 }
 
-function profileHtml(p) {
+// What the edit form picks from: the cards you own and your matches this
+// season. Fetched the first time you open it.
+async function loadPicks(view) {
+  const [col, pp] = await Promise.all([
+    sb.rpc('card_collection'),
+    view.player ? sb.rpc('player_profile', { p_slug: view.player.slug, p_season: app.dataset.season || undefined }) : null,
+  ]);
+  return {
+    cards: (col.data ?? []).filter(c => c.copies > 0).sort((x, y) => rank(y.kind) - rank(x.kind) || x.name.localeCompare(y.name)),
+    matches: pp?.data?.matches ?? [],
+  };
+}
+
+// Linking a player and the profile picture, inside the edit form.
+function playerBoxHtml(p) {
   if (!p) return '';
   if (!p.player) {
-    return `<section class="panel account-box profile-box">
-      <h2>Your player</h2>
-      ${p.link_request ? `<p>Waiting for approval to link to <b>${esc(p.link_request.name)}</b>.</p>
-        <button class="link" data-act="cancel-link">Cancel request</button>`
+    return `<div class="pf-field"><span class="pf-label">Your player</span>
+      ${p.link_request ? `<p>Waiting for approval to link to <b>${esc(p.link_request.name)}</b>. <button class="link" data-act="cancel-link">Cancel request</button></p>`
       : `${p.last_link?.status === 'rejected' ? `<p class="muted small">Your request for ${esc(p.last_link.name)} wasn't approved.</p>` : ''}
         <div class="profile-link">
           <select id="link-player" aria-label="Player"><option value="">Pick yourself…</option>${(p.players ?? []).map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select>
-          <button class="primary" data-act="request-link">Request</button>
+          <button class="primary" type="button" data-act="request-link">Request</button>
         </div>`}
-    </section>`;
+    </div>`;
   }
-  const pl = p.player;
-  const pic = pl.photo ? `<img class="profile-photo" src="${esc(pl.photo)}" alt="">`
-    : `<img class="profile-photo" src="/images/players/${esc(pl.slug)}.jpg" alt="" onerror="this.outerHTML='&lt;span class=&quot;profile-photo blank&quot;&gt;&lt;/span&gt;'">`;
-  return `<section class="panel account-box profile-box">
-    <h2>Your player</h2>
-    <div class="profile-head">${pic}<div><b>${esc(pl.name)}</b><a href="/player/?p=${esc(pl.slug)}">View profile ›</a></div></div>
-    ${statsHtml(p.stats)}
+  return `<div class="pf-field"><span class="pf-label">Profile picture</span>
     ${p.photo_request ? `<div class="profile-pending">
         ${p.photo_request.url ? `<img class="profile-photo" src="${esc(p.photo_request.url)}" alt="">` : ''}
-        <div><p>New profile picture waiting for approval.</p><button class="link" data-act="cancel-photo">Cancel</button></div>
+        <div><p>New profile picture waiting for approval.</p><button class="link" type="button" data-act="cancel-photo">Cancel</button></div>
       </div>`
     : `${p.last_photo?.status === 'rejected' ? '<p class="muted small">Your last profile picture wasn\'t approved.</p>' : ''}
       <label class="profile-upload"><span>Set profile picture</span>
-        <input type="file" accept="image/*" id="photo-file"></label>`}
-  </section>`;
+        <input type="file" accept="image/*" id="photo-file"></label>
+      <p class="muted small">A super admin checks it first. It shows on the order of merit and your cards.</p>`}
+  </div>`;
 }
 
-function statsHtml(st) {
-  if (!st) return '';
-  const cells = [
-    ['Order of Merit', st.oom ? `#${st.oom.rank}` : null, st.oom ? `${Number(st.oom.total_points).toLocaleString('en-GB')} pts` : null],
-    ['PC Order of Merit', st.pc ? `#${st.pc.rank}` : null, st.pc ? `${Number(st.pc.total_points).toLocaleString('en-GB')} pts` : null],
-    ['Average', st.avg?.avg, st.avg?.first9 ? `First 9: ${st.avg.first9}` : null],
-    ['Checkout', st.avg?.dbl_pct, null],
-  ].filter(c => c[1]);
-  if (!cells.length) return '';
-  return `<div class="profile-stats">${cells.map(([k, v, sub]) => `<div><span class="muted small">${k}</span><b>${esc(String(v))}</b>${sub ? `<span class="muted small">${esc(sub)}</span>` : ''}</div>`).join('')}</div>`;
+function editHtml(v, prof) {
+  const P = S.picks;
+  const pinned = v.cards.map(c => c.id);
+  const cardSelect = i => `<select name="card${i}" aria-label="Pinned card ${i + 1}"><option value="">None</option>
+      ${(P?.cards ?? []).map(c => `<option value="${esc(c.id)}"${pinned[i] === c.id ? ' selected' : ''}>${esc(c.name)} · ${esc(KIND_LABEL[c.kind] ?? c.kind)}</option>`).join('')}</select>`;
+  const mine = (P?.matches ?? []).filter(m => m.event);
+  const cur = v.match?.id;
+  return `<section class="panel pf-edit">
+    <h2>Edit Profile</h2>
+    <div class="pf-field"><span class="pf-label">Banner</span>
+      <div class="pf-row">
+        <label class="profile-upload"><span>${v.banner ? 'Change banner' : 'Add a banner'}</span><input type="file" accept="image/*" id="banner-file"></label>
+        ${v.banner ? '<button class="link" type="button" data-act="banner-off">Remove</button>' : ''}
+      </div>
+      <p class="muted small">Wide pictures work best. It goes live straight away.</p>
+    </div>
+    ${playerBoxHtml(prof)}
+    <form id="f-profile">
+      <label>Bio <textarea name="bio" maxlength="200" rows="3" placeholder="A line or two about you">${esc(v.bio ?? '')}</textarea></label>
+      <label>Hometown <input name="hometown" maxlength="40" value="${esc(v.hometown ?? '')}" placeholder="e.g. Sheffield"></label>
+      <div class="pf-field"><span class="pf-label">Pinned cards</span>
+        ${P ? (P.cards.length ? `<div class="pf-picks">${[0, 1, 2].map(cardSelect).join('')}</div>` : '<p class="muted small">Open some packs first.</p>') : '<p class="muted small">Loading…</p>'}
+      </div>
+      <div class="pf-field"><span class="pf-label">Favourite match</span>
+        ${P ? `<select name="match" aria-label="Favourite match"><option value="">None</option>
+          ${cur && !mine.some(m => m.id === cur) ? `<option value="${esc(cur)}" selected>${esc(v.match.p1)} v ${esc(v.match.p2)} · ${esc(v.match.event ?? '')}</option>` : ''}
+          ${mine.map(m => `<option value="${esc(m.id)}"${m.id === cur ? ' selected' : ''}>v ${esc(m.opponent ?? '?')} · ${esc(m.event)} · ${m.legs_for ?? 0}–${m.legs_against ?? 0}</option>`).join('')}
+        </select>
+        <input name="match_link" placeholder="Or paste any match link from the site" autocapitalize="none" spellcheck="false">` : '<p class="muted small">Loading…</p>'}
+      </div>
+      <div class="pf-row"><button class="primary">Save</button><button class="link" type="button" data-act="edit-done">Cancel</button></div>
+    </form>
+  </section>`;
 }
 
 // Photos go up as a JPEG no bigger than 1200px, so a phone's 10MB picture
 // doesn't take an age to send.
-function shrink(file) {
+function shrink(file, max = 1200) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
-      const k = Math.min(1, 1200 / Math.max(img.width, img.height));
+      const k = Math.min(1, max / Math.max(img.width, img.height));
       const c = document.createElement('canvas');
       c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
@@ -170,7 +194,7 @@ function staffHtml(role) {
   </section>`;
 }
 
-function accountHtml(a, email, role, prof) {
+function accountHtml(a, email, role, prof, view, x) {
   if (!a && role) {
     return `${staffHtml(role)}<section class="panel account-box">
       <p class="muted small">${email ? `${esc(email)} · ` : ''}<button class="link" data-act="logout">Log out</button></p>
@@ -183,15 +207,11 @@ function accountHtml(a, email, role, prof) {
       <button data-act="logout">Log out</button>
     </section>`;
   }
-  if (a.can_bet === false) {
-    return `${backLink()}${staffHtml(role)}<section class="panel account-box">
-      <h2>${esc(a.display_name)}</h2>
-      <p class="muted">Admin account: chat only.</p>
-      <p class="muted small">${a.email ? `${esc(a.email)} · ` : ''}<button class="link" data-act="logout">Log out</button></p>
-    </section>${profileHtml(prof)}`;
-  }
-  return `${backLink()}${staffHtml(role)}<section class="panel account-box">
-      <h2>${esc(a.display_name)}</h2>
+  const actions = S.editing ? '' : `<button class="pf-btn" data-act="edit">Edit Profile</button>
+    <a class="pf-btn ghost" href="/profile/?u=${encodeURIComponent(a.display_name)}">View</a>`;
+  const tokens = a.can_bet === false ? `<section class="panel account-box"><p class="muted">Admin account: chat only.</p></section>`
+    : `<section class="panel account-box">
+      <h2>Tokens</h2>
       ${a.banned ? '<p class="error">Blocked from chat and betting.</p>' : ''}
       <div class="token-row">
         <div><span class="muted small">Tokens</span><b>${fmtTokens(a.tokens)}</b></div>
@@ -199,8 +219,13 @@ function accountHtml(a, email, role, prof) {
       </div>
       ${a.next_topup ? `<p class="muted small">+250 on ${when(a.next_topup)}</p>` : ''}
       <p><a href="/my-bets/">My bets ›</a></p>
-      <p class="muted small">${a.email ? `${esc(a.email)} · ` : ''}<button class="link" data-act="logout">Log out</button></p>
-    </section>${profileHtml(prof)}`;
+    </section>`;
+  return `<div class="pf-page">${backLink()}
+    ${view ? profileHtml(view, x, actions) : ''}
+    ${S.editing && view ? editHtml(view, prof) : ''}
+    ${tokens}
+    ${staffHtml(role)}
+    <p class="muted small pf-foot">${a.email ? `${esc(a.email)} · ` : ''}<button class="link" data-act="logout">Log out</button></p></div>`;
 }
 
 // Only the newest render draws the page. Without this, a render started
@@ -217,10 +242,14 @@ async function render() {
   S.recovering = false;
   if (!session || session.user.is_anonymous) {
     S.scorer = !!session?.user?.is_anonymous;
+    setAccountLabel(false);
     app.innerHTML = backLink() + formsHtml();
     return;
   }
-  const [a, role, prof] = await Promise.all([loadAccount(true), roleNow(), loadProfile().catch(() => null)]);
+  setAccountLabel(true);
+  const [a, role, prof, view] = await Promise.all([loadAccount(true), roleNow(), loadProfile().catch(() => null), sb.rpc('profile_view').then(r => r.data).catch(() => null)]);
+  const x = view ? await loadExtras(view).catch(() => ({})) : {};
+  if (S.editing && view && !S.picks) S.picks = await loadPicks(view).catch(() => ({ cards: [], matches: [] }));
   if (gen !== renderGen) return;
   // Fresh from the confirmation link, with somewhere to go back to.
   if (a && next && sessionStorage.getItem('uosdarts:justConfirmed')) {
@@ -228,14 +257,44 @@ async function render() {
     location.replace(next);
     return;
   }
-  app.innerHTML = accountHtml(a, session.user.email, role, prof);
+  if (a) document.title = `My Profile · ${document.title.split(' · ').at(-1)}`;
+  app.innerHTML = accountHtml(a, session.user.email, role, prof, view, x);
+  fitCards(app);
 }
+
+addEventListener('resize', () => fitCards(app));
+
+// A banner goes up shrunk to 1600px wide; the old one is deleted once the
+// new one is in place.
+async function setBanner(file) {
+  const { data: { session } } = await sb.auth.getSession();
+  let path = null;
+  if (file) {
+    const blob = await shrink(file, 1600);
+    path = `${session.user.id}/${Date.now()}.jpg`;
+    const up = await sb.storage.from('profile-banners').upload(path, blob, { contentType: 'image/jpeg' });
+    if (up.error) throw new Error(/row-level|policy|security/i.test(up.error.message) ? 'Couldn\'t save that banner. Try again in a moment' : up.error.message);
+  }
+  const { data: old, error } = await sb.rpc('profile_set_banner', { p_path: path });
+  if (error) { if (path) await sb.storage.from('profile-banners').remove([path]); throw error; }
+  if (old) await sb.storage.from('profile-banners').remove([old]);
+}
+
+// A match link: /match/?id=<uuid>, or just the id.
+const matchId = t => (String(t).match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i) ?? [])[0] ?? null;
 
 app.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]');
   if (!b) return;
   const act = b.dataset.act;
   if (act === 'view') { S.view = b.dataset.v; S.sent = null; render(); return; }
+  if (act === 'edit') { S.editing = true; b.disabled = true; await render(); app.querySelector('.pf-edit')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  if (act === 'edit-done') { S.editing = false; render(); return; }
+  if (act === 'banner-off') {
+    try { await setBanner(null); toast('Banner removed', false); } catch (err) { toast(err.message); }
+    render();
+    return;
+  }
   if (act === 'logout') { await sb.auth.signOut(); toast('Logged out', false); render(); return; }
   if (act === 'request-link') {
     const id = app.querySelector('#link-player')?.value;
@@ -264,6 +323,14 @@ app.addEventListener('click', async e => {
 });
 
 app.addEventListener('change', async e => {
+  if (e.target.id === 'banner-file' && e.target.files?.[0]) {
+    const label = e.target.closest('label');
+    label.classList.add('busy');
+    label.querySelector('span').textContent = 'Uploading…';
+    try { await setBanner(e.target.files[0]); toast('Banner updated', false); } catch (err) { toast(err.message); }
+    render();
+    return;
+  }
   if (e.target.id !== 'photo-file' || !e.target.files?.[0]) return;
   const label = e.target.closest('label');
   label.classList.add('busy');
@@ -295,6 +362,24 @@ app.addEventListener('submit', async e => {
   const v = n => f.elements[n]?.value?.trim() ?? '';
   btn.disabled = true;
   try {
+    if (f.id === 'f-profile') {
+      const link = v('match_link');
+      const match = link ? matchId(link) : (v('match') || null);
+      if (link && !match) throw new Error('That doesn\'t look like a match link');
+      const cards = ['card0', 'card1', 'card2'].map(v).filter(Boolean);
+      const results = await Promise.all([
+        sb.rpc('profile_save', { p_bio: f.elements.bio.value, p_hometown: v('hometown') }),
+        f.elements.card0 ? sb.rpc('profile_pin_cards', { p_cards: cards }) : { error: null },
+        sb.rpc('profile_pin_match', { p_match: match }),
+      ]);
+      const err = results.find(r => r.error)?.error;
+      if (err) throw err;
+      S.editing = false;
+      toast('Profile saved', false);
+      await render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     if (f.id === 'f-signup') {
       const name = v('name').replace(/\s+/g, ' ');
       const { data: free } = await sb.rpc('name_available', { p_name: name });
