@@ -122,6 +122,61 @@ function oomHtml(events, oom, from, to) {
   </figure>`;
 }
 
+// Advanced stats: from every leg scored live on the site, loaded the first
+// time the box is opened. Visit bands count upwards, so a 180 is also a 140+
+// and a 100+.
+const pct = (n, of) => of ? `${(n / of * 100).toFixed(1)}%` : '–';
+let dtwBars = [];
+
+function advancedHtml(a) {
+  if (!a?.legs) return '<p class="muted small">No live-scored legs yet.</p>';
+  const tile = (label, value, note = '') => `<div class="pp-tile"><span>${label}</span><b>${value}</b>${note ? `<small>${note}</small>` : ''}</div>`;
+  return `<div class="pp-tiles">
+      ${tile('Legs with a 180', pct(a.legs_180, a.legs), `${a.legs_180} of ${a.legs}`)}
+      ${tile('100+ visits', pct(a.v100, a.visits), `${a.v100} of ${a.visits}`)}
+      ${tile('140+ visits', pct(a.v140, a.visits), `${a.v140} of ${a.visits}`)}
+      ${tile('180 visits', pct(a.v180, a.visits), `${a.v180} of ${a.visits}`)}
+    </div>
+    ${dtwHtml(a.dtw ?? [])}`;
+}
+
+// Darts taken in each 501 leg they won, one bar per dart count from their
+// quickest leg up to 50, with everything over 50 in one bar at the end.
+function dtwHtml(rows) {
+  if (!rows.length) return '';
+  const counts = new Map(rows.map(([d, n]) => [Number(d), Number(n)]));
+  const lo = Math.min(...counts.keys());
+  dtwBars = [];
+  for (let d = lo; d <= 50; d++) dtwBars.push({ label: String(d), darts: d, n: counts.get(d) ?? 0 });
+  const over = [...counts].filter(([d]) => d > 50).reduce((t, [, n]) => t + n, 0);
+  dtwBars.push({ label: '51+', darts: 51, n: over });
+  const won = rows.reduce((t, [, n]) => t + Number(n), 0);
+  const mean = rows.reduce((t, [d, n]) => t + Number(d) * Number(n), 0) / won;
+  const W = Math.max(300, Math.min(760, (app.clientWidth || 640) - 40)), H = 200, L = 30, R = 8, T = 10, B = 24;
+  const top = Math.max(...dtwBars.map(b => b.n));
+  const step = top > 20 ? 10 : top > 8 ? 5 : top > 4 ? 2 : 1;
+  const hi = Math.ceil(top / step) * step;
+  const bw = (W - L - R) / dtwBars.length;
+  const y = v => T + (hi - v) * (H - T - B) / (hi || 1);
+  const ticks = [];
+  for (let v = 0; v <= hi; v += step) ticks.push(v);
+  return `<h3 class="honours-head pp-sub">Darts to win a leg</h3>
+    <p class="small muted">${won} legs of 501 won · ${mean.toFixed(1)} darts on average</p>
+    <figure class="pp-chart" data-chart="dtw">
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="How many darts they took in each 501 leg they won">
+      ${ticks.map(v => `<g><line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="pp-grid"/>
+        <text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" class="pp-axis">${v}</text></g>`).join('')}
+      ${dtwBars.map((b, i) => `<g class="pp-pt pp-col" tabindex="0" data-i="${i}">
+        <rect x="${L + i * bw}" y="${T}" width="${bw}" height="${H - T - B}" class="pp-hit"/>
+        ${b.n ? `<rect x="${(L + i * bw + 1).toFixed(1)}" y="${y(b.n).toFixed(1)}" width="${Math.max(1, bw - 2).toFixed(1)}" height="${(y(0) - y(b.n)).toFixed(1)}" rx="${Math.min(3, bw / 3).toFixed(1)}" class="pp-bar"/>` : ''}
+        <title>${b.label} darts: ${b.n} leg${b.n === 1 ? '' : 's'}</title></g>`).join('')}
+      ${dtwBars.map((b, i) => (b.darts % 3 === 0 && b.darts <= 48) || b.darts === 51
+        ? `<text x="${(L + (i + .5) * bw).toFixed(1)}" y="${H - 6}" text-anchor="middle" class="pp-axis">${b.label}</text>` : '').join('')}
+    </svg>
+    <figcaption class="pp-tip small muted">Tap a bar to see the count.</figcaption>
+  </figure>`;
+}
+
 // Events and matches show the latest five, with a link to show the rest.
 const SHOW = 5;
 const more = (i) => i >= SHOW ? ' class="pp-more"' : '';
@@ -174,7 +229,9 @@ async function run() {
         ${d.linked ? `<p class="small muted">Account: ${esc(d.linked.name)} · ${esc(d.linked.email ?? '')}</p>` : ''}
       </div>
     </section>
-    <section class="panel"><h2>Season Stats</h2>${statsHtml(d)}</section>
+    <section class="panel"><h2>Season Stats</h2>${statsHtml(d)}
+      <details class="honours-box pp-adv"><summary class="honours-head">Advanced Stats <span class="muted">All live-scored legs</span></summary>
+        <div data-adv><p class="muted small">Loading…</p></div></details></section>
     ${oomChart ? `<section class="panel"><h2>Order of merit points</h2>${oomChart}</section>` : ''}
     ${chartHtml(d.events, d.career?.avg) ? `<section class="panel"><h2>Average by event</h2>${chartHtml(d.events, d.career?.avg)}</section>` : ''}
     <section class="panel"><h2>Events</h2>${eventsHtml(d.events)}</section>
@@ -184,6 +241,16 @@ async function run() {
     const open = b.closest('.pp-list').classList.toggle('open');
     b.textContent = open ? 'Show fewer' : `Show all ${b.dataset.n}`;
   }));
+  const adv = app.querySelector('.pp-adv');
+  adv.addEventListener('toggle', async () => {
+    if (!adv.open || adv.dataset.loaded) return;
+    adv.dataset.loaded = '1';
+    const box = adv.querySelector('[data-adv]');
+    const { data: a, error: e } = await sb.rpc('player_advanced', { p_slug: slug });
+    if (e) { box.innerHTML = `<p class="error">${esc(e.message)}</p>`; delete adv.dataset.loaded; return; }
+    box.innerHTML = advancedHtml(a);
+    box.querySelectorAll('.pp-chart').forEach(wireChart);
+  });
   // Tap or hover a point to see what it was. Each chart has its own caption.
   const avgPts = d.events.filter(e => e.avg != null && e.day);
   const tips = {
@@ -195,8 +262,9 @@ async function run() {
         : `w/c ${wc} · <b>no points</b> (${e.total.toLocaleString('en-GB')} total)`;
     },
     avg: i => { const e = avgPts[i]; return `<b>${esc(e.name)}</b> · ${day(e.day)} · average <b>${Number(e.avg).toFixed(2)}</b>`; },
+    dtw: i => { const b = dtwBars[i]; return `<b>${b.label} darts</b> · ${b.n} leg${b.n === 1 ? '' : 's'}`; },
   };
-  app.querySelectorAll('.pp-chart').forEach(fig => {
+  function wireChart(fig) {
     const tip = tips[fig.dataset.chart ?? 'avg'];
     fig.querySelectorAll('.pp-pt').forEach(g => {
       const show = () => {
@@ -208,7 +276,8 @@ async function run() {
       g.addEventListener('mouseenter', show);
       g.addEventListener('focus', show);
     });
-  });
+  }
+  app.querySelectorAll('.pp-chart').forEach(wireChart);
 }
 
 run().catch(err => { app.innerHTML = `<p class="error">${esc(err.message ?? String(err))}</p>`; });
