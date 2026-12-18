@@ -180,9 +180,6 @@ async function render() {
   if (pl.d) wirePlayerStats(app, pl.d, view.player.slug);
   fillFantasyRank(app, view?.fantasy);
   wireBadges(app, {});
-  // Brings your badges up to date for next time (they're refreshed for
-  // everyone every five minutes too).
-  sb.rpc('refresh_my_badges').then(() => {}, () => {});
 }
 
 addEventListener('resize', () => fitCards(app));
