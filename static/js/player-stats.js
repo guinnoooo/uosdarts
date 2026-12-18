@@ -1,7 +1,8 @@
 // Everything the site knows about how a player has done: season stats,
 // scoring and legs from live-scored matches, order of merit points and
 // average by event as charts, every event this season, recent matches and
-// honours. Drawn into a profile's Advanced Stats section.
+// honours. Drawn into a profile's Advanced Stats section, with a filter for
+// just the last week, 2 weeks, month or 3 months.
 
 import { sb, esc } from './db.js';
 import { honoursFor, honoursHtml } from './history.js';
@@ -184,8 +185,8 @@ const SHOW = 5;
 const more = (i) => i >= SHOW ? ' class="pp-more"' : '';
 const moreBtn = n => n > SHOW ? `<button class="link" data-act="pp-more" data-n="${n}">Show all ${n}</button>` : '';
 
-function eventsHtml(events) {
-  if (!events.length) return '<p class="muted">No events this season yet.</p>';
+function eventsHtml(events, none = 'No events this season yet.') {
+  if (!events.length) return `<p class="muted">${none}</p>`;
   return `<div class="pp-list"><div class="pp-scroll"><table class="lb-table pp-events"><thead><tr>
       <th class="l">Event</th><th>Avg</th><th>W–L</th><th class="l">Reached</th></tr></thead>
     <tbody>${[...events].reverse().map((e, i) => `<tr${more(i)}>
@@ -195,8 +196,8 @@ function eventsHtml(events) {
       <td class="l">${esc(reached(e.reached))}${e.points ? `<span class="muted small" style="display:block">${Number(e.points)} pts</span>` : ''}</td></tr>`).join('')}</tbody></table></div>${moreBtn(events.length)}</div>`;
 }
 
-function matchesHtml(list) {
-  if (!list.length) return '<p class="muted">No matches on the site yet.</p>';
+function matchesHtml(list, none = 'No matches on the site yet.') {
+  if (!list.length) return `<p class="muted">${none}</p>`;
   return `<div class="pp-list"><table class="lb-table pp-matches"><tbody>${list.map((m, i) => `<tr${more(i)}>
       <td><span class="pp-res ${m.won ? 'pp-w' : 'pp-l'}">${m.won ? 'W' : 'L'}</span></td>
       <td class="l">v ${esc(m.opponent ?? '?')}<span class="muted small" style="display:block">${esc(m.event)} · <span style="white-space:nowrap">${day(m.at)}</span></span></td>
@@ -204,24 +205,77 @@ function matchesHtml(list) {
       <td class="muted small">${m.avg != null ? Number(m.avg).toFixed(2) : ''}</td></tr>`).join('')}</tbody></table>${moreBtn(list.length)}</div>`;
 }
 
-// The panels. d is player_profile's answer; H the history file (or null);
-// YAML the counts from before live scoring.
-export function playerStatsHtml(d, slug, YAML = {}, H = null) {
-  const oomChart = oomHtml(d.events, d.oom, d.oom_from, d.oom_to);
+// The time filter at the top: everything (this season's events, all
+// live-scored legs) or just the last week, fortnight, month or 3 months.
+const RANGES = [[0, 'All'], [7, '1 week'], [14, '2 weeks'], [30, '1 month'], [91, '3 months']];
+const LAST = { 7: 'last week', 14: 'last 2 weeks', 30: 'last month', 91: 'last 3 months' };
+const views = new Map();   // slug -> { d, YAML, H, days, cache }
+
+function rangeHtml(days) {
+  return `<div class="chips pp-range" role="group" aria-label="Time period">${RANGES.map(([n, l]) =>
+    `<button type="button" class="chip${n === days ? ' on' : ''}" data-days="${n}" aria-pressed="${n === days}">${l}</button>`).join('')}</div>`;
+}
+
+// The panels. d is player_profile's answer, or player_period's for a time
+// filter (days); H the history file (or null); YAML the counts from before
+// live scoring.
+function bodyHtml(d, slug, YAML, H, days) {
+  const last = LAST[days];
+  const oomChart = last ? oomHtml(d.events, null, d.since, new Date().toISOString().slice(0, 10)) : oomHtml(d.events, d.oom, d.oom_from, d.oom_to);
   const avgChart = chartHtml(d.events, d.career?.avg);
-  const honours = H ? honoursHtml(honoursFor(H, slug), esc).replace('<details class="honours-box">', '<details class="honours-box" open>') : '';
-  return `<section class="panel"><h2>Season Stats</h2>${statsHtml(d, slug, YAML)}</section>
-    <section class="panel pp-scoring"><h2>Scoring <span class="muted small">All live-scored legs</span></h2>
-      <div data-adv><p class="muted small">Loading…</p></div></section>
+  const honours = !last && H ? honoursHtml(honoursFor(H, slug), esc).replace('<details class="honours-box">', '<details class="honours-box" open>') : '';
+  const note = t => `<span class="muted small">${t}</span>`;
+  return `<section class="panel pp-scoring"><h2>${last ? `Stats ${note(`The ${last}`)}` : 'Season Stats'}</h2>${statsHtml(d, slug, last ? {} : YAML)}</section>
+    <section class="panel pp-scoring"><h2>Scoring ${note(last ? `Live-scored legs, the ${last}` : 'All live-scored legs')}</h2>
+      <div data-adv>${last ? advancedHtml(d.adv) : '<p class="muted small">Loading…</p>'}</div></section>
     ${oomChart ? `<section class="panel"><h2>Order of merit points</h2>${oomChart}</section>` : ''}
     ${avgChart ? `<section class="panel"><h2>Average by event</h2>${avgChart}</section>` : ''}
-    <section class="panel"><h2>Events</h2>${eventsHtml(d.events)}</section>
-    <section class="panel"><h2>Recent matches</h2>${matchesHtml(d.matches)}</section>
+    <section class="panel"><h2>Events</h2>${eventsHtml(d.events, last ? `No events in the ${last}.` : undefined)}</section>
+    <section class="panel"><h2>${last ? 'Matches' : 'Recent matches'}</h2>${matchesHtml(d.matches, last ? `No matches in the ${last}.` : undefined)}</section>
     ${honours ? `<section class="panel">${honours}</section>` : ''}`;
 }
 
+export function playerStatsHtml(d, slug, YAML = {}, H = null) {
+  const v = views.get(slug);
+  views.set(slug, { d, YAML, H, days: 0, cache: v?.d === d ? v.cache : new Map() });
+  return `${rangeHtml(0)}<div data-pp-body>${bodyHtml(d, slug, YAML, H, 0)}</div>`;
+}
+
 // Buttons, chart tips and the scoring panel, which loads its numbers now.
+// The time filter redraws everything under it.
 export function wirePlayerStats(root, d, slug) {
+  const v = views.get(slug) ?? { d, YAML: {}, H: null, days: 0, cache: new Map() };
+  views.set(slug, v);
+  const chips = root.querySelector('.pp-range');
+  if (chips && !chips.dataset.wired) {
+    chips.dataset.wired = '1';
+    chips.addEventListener('click', async e => {
+      const b = e.target.closest('[data-days]');
+      if (!b) return;
+      const days = Number(b.dataset.days);
+      if (days === v.days) return;
+      v.days = days;
+      chips.querySelectorAll('[data-days]').forEach(c => { c.classList.toggle('on', c === b); c.setAttribute('aria-pressed', String(c === b)); });
+      const body = root.querySelector('[data-pp-body]');
+      body.classList.add('pp-loading');
+      let pd = days ? v.cache.get(days) : v.d;
+      if (!pd) {
+        const { data, error } = await sb.rpc('player_period', { p_slug: slug, p_days: days });
+        if (v.days !== days) return;   // another chip was picked meanwhile
+        body.classList.remove('pp-loading');
+        if (error || !data) { body.innerHTML = `<p class="error">${esc(error?.message ?? 'Couldn\'t load those stats')}</p>`; return; }
+        pd = data;
+        v.cache.set(days, pd);
+      }
+      body.classList.remove('pp-loading');
+      body.innerHTML = bodyHtml(pd, slug, v.YAML, v.H, days);
+      wireBody(body, pd, slug, days);
+    });
+  }
+  wireBody(root, d, slug, 0);
+}
+
+function wireBody(root, d, slug, days) {
   const loadAdv = async () => {
     const box = root.querySelector('[data-adv]');
     if (!box) return;
@@ -236,9 +290,10 @@ export function wirePlayerStats(root, d, slug) {
   }));
   // Tap or hover a point to see what it was. Each chart has its own caption.
   const avgPts = d.events.filter(e => e.avg != null && e.day);
+  const from = days ? d.since : d.oom_from, to = days ? new Date().toISOString().slice(0, 10) : d.oom_to;
   const tips = {
     oom: i => {
-      const e = oomWeeks(d.events, d.oom_from, d.oom_to)[i];
+      const e = oomWeeks(d.events, from, to)[i];
       const wc = new Date(e.w).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
       return e.pts
         ? `<b>${e.names.map(n => esc(n) + (e.won.includes(n) ? ' (won)' : '')).join(', ')}</b> · w/c ${wc} · +${e.pts.toLocaleString('en-GB')} points (${e.total.toLocaleString('en-GB')} total)`
@@ -261,5 +316,5 @@ export function wirePlayerStats(root, d, slug) {
     });
   }
   root.querySelectorAll('.pp-chart').forEach(wireChart);
-  loadAdv();
+  if (!days) loadAdv();
 }
