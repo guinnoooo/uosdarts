@@ -303,6 +303,8 @@ async function setAvatar(blob) {
   const { data: old, error } = await sb.rpc('profile_set_avatar', { p_path: path });
   if (error) { if (path) await sb.storage.from('profile-avatars').remove([path]); throw error; }
   if (old) await sb.storage.from('profile-avatars').remove([old]);
+  // The site shows it in place of their player photo: load it afresh.
+  try { sessionStorage.removeItem('uosdarts:player-photos'); } catch { /* private mode */ }
 }
 
 // The same picture, sent to a super admin to be your player photo on cards
