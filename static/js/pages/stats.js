@@ -77,6 +77,7 @@ const S = {
   period: PERIODS.some(([k]) => k === q.get('period')) ? q.get('period') : 'season',
   min: MINS.includes(Number(q.get('min'))) && q.get('min') !== null ? Number(q.get('min')) : 10,
   sort: BY[q.get('sort')] ? q.get('sort') : 'avg',
+  dir: q.get('dir') === 'worst' ? 'worst' : 'best',
   group: GROUPS.some(([k]) => k === q.get('group')) ? q.get('group') : 'scoring',
   a: q.get('a') || '', b: q.get('b') || '',
 };
@@ -97,10 +98,10 @@ async function load() {
   const { data, error } = await sb.rpc('stats_table', args);
   if (error) throw error;
   const rows = data ?? [];
-  // All time also counts what players did before live scoring, kept in
-  // their yaml files, as their profiles do: 180s, 100+ checkouts, sheet
-  // legs and a best checkout.
-  if (S.period === 'all') rows.forEach(r => {
+  // All time and this season also count what players did before live
+  // scoring (this season's early PCs), kept in their yaml files, as their
+  // profiles do: 180s, 100+ checkouts, sheet legs and a best checkout.
+  if (S.period === 'all' || S.period === 'season') rows.forEach(r => {
     const y = YAML[r.slug];
     if (!y) return;
     r.c180 = (r.c180 ?? 0) + (Number(y.hit_180s) || 0);
@@ -155,22 +156,27 @@ function tableHtml(rows) {
   // Columns stay in the same order whatever you sort by; the sorted one is
   // highlighted, and scrolled into view on a phone (showSorted).
   const cols = M.filter(c => c.g === S.group);
-  const list = ranked(rows, m);
+  // Best first, or worst first after a second tap. Ranks stay the same
+  // either way, and players with nothing for the stat stay at the bottom.
+  let list = ranked(rows, m);
+  if (S.dir === 'worst') { const has = list.filter(x => x.rank); list = [...has.reverse(), ...list.filter(x => !x.rank)]; }
+  const arrow = S.dir === 'worst' ? ' ▲' : ' ▼';
   return `${chips('group', GROUPS, S.group)}
     <div class="st-sortline">
       <span class="st-label">Sort by</span>
       <select data-sortsel aria-label="Sort by">${GROUPS.map(([g, gl]) => `<optgroup label="${gl}">${M.filter(c => c.g === g).map(c =>
         `<option value="${c.k}"${c.k === S.sort ? ' selected' : ''}>${c.l}</option>`).join('')}</optgroup>`).join('')}</select>
+      <button type="button" class="st-dir" data-dir>${S.dir === 'worst' ? 'Worst first' : 'Best first'}${arrow}</button>
     </div>
     ${m.note ? `<p class="st-note st-sortnote">${m.l}: ${m.note.toLowerCase()}</p>` : ''}
     <div class="st-scroll"><table class="st-table">
       <thead><tr><th class="st-rk">#</th><th class="st-pl l">Player</th>
-        ${cols.map(c => `<th class="${c.k === m.k ? 'on' : ''}" data-sort="${c.k}" title="${esc(c.l)}">${c.s}${c.k === m.k ? (m.lower ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead>
+        ${cols.map(c => `<th class="${c.k === m.k ? 'on' : ''}" data-sort="${c.k}" title="${esc(c.l)}">${c.s}${c.k === m.k ? arrow : ''}</th>`).join('')}</tr></thead>
       <tbody>${list.map(x => `<tr${x.rank && x.rank <= 3 ? ' class="top"' : ''}>
         <td class="st-rk">${x.rank ?? '–'}</td><td class="st-pl l">${who(x.r)}</td>
         ${cols.map(c => `<td class="${c.k === m.k ? 'on' : ''}">${c.fmt(c.v(x.r))}</td>`).join('')}</tr>`).join('')}</tbody>
     </table></div>
-    <p class="muted small">${list.length} players. Tap a column to sort by it.</p>`;
+    <p class="muted small">${list.length} players. Tap a column to sort by it, and again to flip it.</p>`;
 }
 
 function compareHtml(rows) {
@@ -250,8 +256,11 @@ app.addEventListener('click', e => {
     render();
     return;
   }
+  if (e.target.closest('[data-dir]')) { S.dir = S.dir === 'worst' ? 'best' : 'worst'; render(); return; }
   const sort = e.target.closest('[data-sort]');
   if (sort) {
+    // Tapping the column already sorted on flips it to worst first and back.
+    S.dir = sort.matches('th') && sort.dataset.sort === S.sort && S.view === 'table' ? (S.dir === 'worst' ? 'best' : 'worst') : 'best';
     S.sort = sort.dataset.sort;
     S.group = BY[S.sort].g;
     S.view = 'table';
@@ -260,7 +269,7 @@ app.addEventListener('click', e => {
   }
 });
 app.addEventListener('change', e => {
-  if (e.target.matches('[data-sortsel]')) { S.sort = e.target.value; S.group = BY[S.sort].g; render(); }
+  if (e.target.matches('[data-sortsel]')) { S.sort = e.target.value; S.group = BY[S.sort].g; S.dir = 'best'; render(); }
   if (e.target.matches('[data-cmp]')) { S[e.target.dataset.cmp] = e.target.value; render(); }
 });
 
