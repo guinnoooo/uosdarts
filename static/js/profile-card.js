@@ -73,7 +73,10 @@ function cardsHtml(p, x) {
   const ctx = { stats: x.cardStats, owner: p.name };
   const tag = c => esc(KIND_LABEL[c.kind] ?? c.kind) + (c.prestige ? ` · ${esc(prestigeName(c.prestige))}` : '') + (c.serial && c.print_run > 1 ? ` · #${String(c.serial).padStart(2, '0')}/${c.print_run}` : '');
   return `<details class="panel pf-sec" open><summary><h2>Pinned Cards</h2></summary>
-    <div class="pf-carousel">${p.cards.map(c => `<figure class="pf-slide">${cardHTML(c, ctx, 1)}<figcaption>${tag(c)}</figcaption></figure>`).join('')}</div>
+    <div class="pf-carousel-wrap">
+      <div class="pf-carousel">${p.cards.map(c => `<figure class="pf-slide">${cardHTML(c, ctx, 1)}<figcaption>${tag(c)}</figcaption></figure>`).join('')}</div>
+      ${p.cards.length > 1 ? '<button type="button" class="pf-arrow prev" data-step="-1" aria-label="Previous card">‹</button><button type="button" class="pf-arrow next" data-step="1" aria-label="Next card">›</button>' : ''}
+    </div>
     ${p.cards.length > 1 ? `<div class="pf-dots">${p.cards.map((_, i) => `<span${i ? '' : ' class="on"'}></span>`).join('')}</div>` : ''}
   </details>`;
 }
@@ -152,10 +155,40 @@ export function wireCarousel(root) {
     });
     dots.forEach((d, i) => d.classList.toggle('on', i === best));
   };
+  // On a computer: arrows, clicking a side card, or dragging with the mouse.
+  const centre = i => {
+    const el = slides[Math.max(0, Math.min(slides.length - 1, i))];
+    row.scrollTo({ left: el.offsetLeft + el.offsetWidth / 2 - row.clientWidth / 2, behavior: 'smooth' });
+  };
+  const current = () => dots.findIndex(d => d.classList.contains('on'));
   if (!row.dataset.wired) {
     row.dataset.wired = '1';
     let raf = 0;
     row.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); }, { passive: true });
+    root.querySelectorAll('.pf-arrow').forEach(b => b.addEventListener('click', () => centre(Math.max(0, current()) + Number(b.dataset.step))));
+    let drag = null, moved = false;
+    row.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      drag = { x: e.clientX, left: row.scrollLeft };
+      moved = false;
+    });
+    addEventListener('pointermove', e => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x;
+      if (Math.abs(dx) > 4 && !moved) { moved = true; row.classList.add('dragging'); }
+      if (moved) row.scrollLeft = drag.left - dx;
+    });
+    addEventListener('pointerup', () => {
+      if (!drag) return;
+      drag = null;
+      row.classList.remove('dragging');
+      if (moved) centre(current());
+    });
+    row.addEventListener('click', e => {
+      if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; return; }
+      const i = slides.indexOf(e.target.closest('.pf-slide'));
+      if (i >= 0 && i !== current()) { e.preventDefault(); centre(i); }
+    }, true);
   }
   draw();
 }
