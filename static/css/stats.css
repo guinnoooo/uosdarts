@@ -51,12 +51,15 @@
 .st-table th.on { color: var(--accent); }
 .st-table td.on { color: var(--accent-soft); font-weight: 700; }
 .st-table .l { text-align: left; }
-.st-table .st-rk { width: 2rem; color: var(--text-3); text-align: left; cursor: default; }
-.st-table .st-pl { position: sticky; left: 0; background: var(--surface); z-index: 1; max-width: 11rem; overflow: hidden; text-overflow: ellipsis; }
+.st-table .st-rk { width: 2.2rem; min-width: 2.2rem; max-width: 2.2rem; box-sizing: border-box; color: var(--text-3); text-align: left; cursor: default;
+  position: sticky; left: 0; background: var(--surface); z-index: 1; }
+.st-table th.st-rk { z-index: 2; }
+.st-table .st-pl { box-shadow: 6px 0 6px -6px rgba(0, 0, 0, .8), 1px 0 0 var(--line); position: sticky; left: 2.2rem; background: var(--surface); z-index: 1; max-width: 11rem; overflow: hidden; text-overflow: ellipsis; }
 .st-table th.st-pl { z-index: 2; cursor: default; }
 .st-table td.st-pl a { color: var(--text); text-decoration: none; }
 .st-table td.st-pl a:hover { color: var(--accent-soft); }
 .st-table tbody tr:hover td { background: var(--surface-2); }
+.st-table tbody tr:hover td.st-rk, .st-table tbody tr:hover td.st-pl { background: var(--surface-2); }
 .st-table tbody tr.top .st-rk { color: var(--accent-mid); font-weight: 700; }
 
 /* Compare */

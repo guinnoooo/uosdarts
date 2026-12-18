@@ -133,8 +133,9 @@ function leadersHtml(rows) {
 
 function tableHtml(rows) {
   const m = BY[S.sort];
-  // The stat you sort by comes first, so it's in view on a phone.
-  const cols = [m, ...M.filter(c => c.g === S.group && c.k !== m.k)];
+  // Columns stay in the same order whatever you sort by; the sorted one is
+  // highlighted, and scrolled into view on a phone (showSorted).
+  const cols = M.filter(c => c.g === S.group);
   const list = ranked(rows, m);
   return `${chips('group', GROUPS, S.group)}
     <div class="st-sortline">
@@ -206,8 +207,24 @@ async function render() {
   app.querySelector('.st-controls').outerHTML = controlsHtml();
   const el = app.querySelector('[data-st-body]');
   el.classList.remove('st-loading');
+  const scroll = app.querySelector('.st-scroll')?.scrollLeft ?? 0;
   el.innerHTML = !rows.length ? '<p class="muted">Nobody has played enough legs for these filters.</p>'
     : S.view === 'leaders' ? leadersHtml(rows) : S.view === 'table' ? tableHtml(rows) : compareHtml(rows);
+  showSorted(scroll);
+}
+
+// Keeps the table where it was scrolled, unless the sorted column is out of
+// sight past the player names, then scrolls just enough to show it.
+function showSorted(left) {
+  const box = app.querySelector('.st-scroll');
+  const th = box?.querySelector('th.on');
+  if (!th) return;
+  box.scrollLeft = left;
+  const name = box.querySelector('th.st-pl');
+  const from = box.scrollLeft + (name ? name.offsetLeft + name.offsetWidth : 0);
+  const to = box.scrollLeft + box.clientWidth;
+  if (th.offsetLeft < from) box.scrollLeft = th.offsetLeft - (name ? name.offsetLeft + name.offsetWidth : 0);
+  else if (th.offsetLeft + th.offsetWidth > to) box.scrollLeft = th.offsetLeft + th.offsetWidth - box.clientWidth;
 }
 
 app.addEventListener('click', e => {
