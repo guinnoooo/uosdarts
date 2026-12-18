@@ -122,7 +122,7 @@ export function badgeTile(b, locked = false) {
 function badgesHtml(p) {
   return `<details class="panel pf-sec" open><summary><h2>Badges (${p.badge_count})</h2>
       <button type="button" class="pf-badges-all" data-act="badges-all">See all ›</button></summary>
-    ${p.badges.length ? `<div class="pf-badges-row">${p.badges.map(b => badgeTile(b)).join('')}</div>` : ''}
+    ${p.badges.length ? `<div class="pf-badges-row">${p.badges.map(b => `<button type="button" class="pf-badge" data-tip="${esc(JSON.stringify({ l: b.label, c: b.stacks && b.count > 1 ? b.count : null, p: b.pct }))}" aria-label="${esc(b.label)}">${badgeTile(b)}</button>`).join('')}</div>` : ''}
   </details>`;
 }
 
@@ -173,29 +173,37 @@ export function wireCarousel(root) {
   const pad = Math.max(0, (row.clientWidth - 300 * s) / 2);
   row.style.paddingInline = `${pad}px`;
   const dots = [...(root.querySelector('.pf-dots')?.children ?? [])];
+  // Where each card's middle is, measured once (and again on resize) so
+  // scrolling only ever writes styles, never reads layout.
+  let mids = [], width = 1, half = 0, shown = -1;
+  const measure = () => {
+    mids = slides.map(el => el.offsetLeft + el.offsetWidth / 2);
+    width = slides[0]?.offsetWidth || 1;
+    half = row.clientWidth / 2;
+  };
   const draw = () => {
-    const mid = row.scrollLeft + row.clientWidth / 2;
+    const mid = row.scrollLeft + half;
     let best = 0, bestD = Infinity;
     slides.forEach((el, i) => {
-      const c = el.offsetLeft + el.offsetWidth / 2;
-      const d = Math.abs(c - mid);
-      const k = Math.min(1, d / (el.offsetWidth || 1));
+      const d = Math.abs(mids[i] - mid);
+      const k = Math.min(1, d / width);
       el.style.transform = `scale(${(1 - 0.2 * k).toFixed(3)})`;
       el.style.opacity = (1 - 0.35 * k).toFixed(2);
       if (d < bestD) { bestD = d; best = i; }
     });
-    dots.forEach((d, i) => d.classList.toggle('on', i === best));
+    if (best !== shown) { shown = best; dots.forEach((d, i) => d.classList.toggle('on', i === best)); }
   };
   // On a computer: arrows, clicking a side card, or dragging with the mouse.
   const centre = i => {
-    const el = slides[Math.max(0, Math.min(slides.length - 1, i))];
-    row.scrollTo({ left: el.offsetLeft + el.offsetWidth / 2 - row.clientWidth / 2, behavior: 'smooth' });
+    const j = Math.max(0, Math.min(slides.length - 1, i));
+    row.scrollTo({ left: mids[j] - half, behavior: 'smooth' });
   };
-  const current = () => dots.findIndex(d => d.classList.contains('on'));
+  const current = () => shown;
   if (!row.dataset.wired) {
     row.dataset.wired = '1';
     let raf = 0;
-    row.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); }, { passive: true });
+    row.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); }, { passive: true });
+    addEventListener('resize', () => { measure(); draw(); }, { passive: true });
     root.querySelectorAll('.pf-arrow').forEach(b => b.addEventListener('click', () => centre(Math.max(0, current()) + Number(b.dataset.step))));
     let drag = null, moved = false;
     row.addEventListener('pointerdown', e => {
@@ -221,6 +229,7 @@ export function wireCarousel(root) {
       if (i >= 0 && i !== current()) { e.preventDefault(); centre(i); }
     }, true);
   }
+  measure();
   draw();
 }
 
@@ -283,7 +292,7 @@ export const shownSections = p => (p?.sections ?? []).filter(k =>
 
 // The whole profile. actions is extra markup for the buttons by the picture.
 // o.title replaces the name (a player's full name), o.meta adds to the line
-// under it and o.awards goes under that.
+// under it, o.sub goes under that (your tokens) and o.awards under that.
 export function profileHtml(p, x, actions = '', o = {}) {
   const banner = bannerUrl(p.banner);
   // Their own display name big, with their real name (the player's) small
@@ -307,6 +316,7 @@ export function profileHtml(p, x, actions = '', o = {}) {
         <h1>${esc(big)}</h1>
         ${under ? `<p class="pf-real">${esc(under)}</p>` : ''}
         ${meta.length ? `<p class="pf-meta">${meta.join('<span class="pf-dot">·</span>')}</p>` : ''}
+        ${o.sub ?? ''}
         ${o.awards ?? ''}
         ${p.bio ? `<p class="pf-bio">${esc(p.bio)}</p>` : ''}
         ${statsHtml(p, x)}
@@ -321,10 +331,54 @@ export function fitCards(root) {
   wireCarousel(root);
 }
 
-// The See all button on the badges section opens every badge.
+// The See all button on the badges section opens every badge. Hovering on
+// a pinned badge, or tapping it, says what it's for.
 export function wireBadges(root, who) {
   root.querySelector('[data-act="badges-all"]')?.addEventListener('click', e => { e.preventDefault(); openBadges(who); });
+  const row = root.querySelector('.pf-badges-row');
+  if (!row) return;
+  let tip = null, on = null;
+  const hide = () => { tip?.remove(); tip = null; on = null; };
+  const show = btn => {
+    if (on === btn) return;
+    hide();
+    let d;
+    try { d = JSON.parse(btn.dataset.tip); } catch { return; }
+    on = btn;
+    tip = document.createElement('div');
+    tip.className = 'bdg-tip';
+    tip.setAttribute('role', 'tooltip');
+    const bits = [d.c ? `Done ${d.c} times` : null, d.p != null ? `${d.p}% of accounts have this` : null].filter(Boolean);
+    tip.innerHTML = `<b>${esc(d.l)}</b>${bits.length ? `<small>${esc(bits.join(' · '))}</small>` : ''}`;
+    document.body.append(tip);
+    const r = btn.getBoundingClientRect(), t = tip.getBoundingClientRect();
+    const left = Math.max(8, Math.min(innerWidth - t.width - 8, r.left + r.width / 2 - t.width / 2));
+    const above = r.top - t.height - 8 > 8;
+    tip.style.left = `${left + scrollX}px`;
+    tip.style.top = `${(above ? r.top - t.height - 8 : r.bottom + 8) + scrollY}px`;
+    tip.style.setProperty('--x', `${r.left + r.width / 2 - left}px`);
+    tip.classList.add(above ? 'above' : 'below');
+  };
+  row.addEventListener('pointerover', e => { const b = e.target.closest('.pf-badge'); if (b && e.pointerType === 'mouse') show(b); });
+  row.addEventListener('pointerout', e => { const b = e.target.closest('.pf-badge'); if (b && e.pointerType === 'mouse' && !b.contains(e.relatedTarget)) hide(); });
+  row.addEventListener('click', e => {
+    const b = e.target.closest('.pf-badge');
+    if (!b) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (on === b && e.pointerType !== 'mouse' && e.detail) hide(); else show(b);
+  });
+  row.addEventListener('focusin', e => { const b = e.target.closest('.pf-badge'); if (b && b.matches(':focus-visible')) show(b); });
+  row.addEventListener('focusout', hide);
+  hideTip?.();
+  hideTip = hide;
+  if (tipWired) return;
+  tipWired = true;
+  document.addEventListener('click', e => { if (!e.target.closest('.pf-badge')) hideTip(); });
+  addEventListener('scroll', () => hideTip(), { passive: true });
+  addEventListener('keydown', e => { if (e.key === 'Escape') hideTip(); });
 }
+let hideTip = null, tipWired = false;
 
 // The account link in the menu and on the home page says My Profile once
 // you're logged in.

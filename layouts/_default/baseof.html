@@ -65,7 +65,8 @@
       });
       // A "1" by My Profile, in the menu and on its button, until you've
       // opened your profile once since profiles arrived.
-      if (!localStorage.getItem("uosdarts:profile-seen") && location.pathname !== "/account/")
+      if (location.pathname === "/account/") localStorage.setItem("uosdarts:profile-seen", "1");
+      else if (!localStorage.getItem("uosdarts:profile-seen"))
         document.querySelectorAll("[data-profile-new]").forEach(el => { el.hidden = false; });
     } catch {} })();
   </script>
