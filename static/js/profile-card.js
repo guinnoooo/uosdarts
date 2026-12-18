@@ -116,7 +116,8 @@ export async function openBadges(who) {
   const box = back.querySelector('.bdg-sheet');
   if (error) { box.innerHTML = `<p class="error">${esc(error.message)}</p>`; return; }
   const got = (data ?? []).filter(b => b.count != null).length;
-  const NAMES = { avg: 'Match averages', 180: '180s', sheet: 'Legs in 21 darts or fewer', bet: 'Bets won', laugh: 'Laughies' };
+  const NAMES = { avg: 'Match averages', 180: '180s', sheet: 'Legs in 21 darts or fewer', quick: 'Legs in 15 darts or fewer',
+    pcwin: 'PCs won', pcplay: 'PCs played', bet: 'Bets won', laugh: 'Laughies', msg: 'Chat messages' };
   const fams = [...new Set((data ?? []).map(b => b.family))];
   box.innerHTML = `<div class="bdg-head"><h2>Badges (${got}/${data.length})</h2><button type="button" class="link" data-close>Close</button></div>
     ${fams.map(f => `<h3 class="bdg-fam">${esc(NAMES[f] ?? f)}</h3>
