@@ -8,7 +8,7 @@
 
 import { sb, esc, toast, qs, toLoginEmail, FROM_RESET_LINK } from '../db.js';
 import { loadAccount, fmtTokens } from '../betting.js';
-import { profileHtml, loadExtras, extrasFrom, fitCards, setAccountLabel, fillFantasyRank, wireBadges } from '../profile-card.js';
+import { profileHtml, loadExtras, extrasFrom, fitCards, setAccountLabel, fillFantasyRank, wireBadges, playerExtras } from '../profile-card.js';
 import { loadStats } from '../cards.js';
 import { loadCardImages } from '../card-images.js';
 import { loadHistory } from '../history.js';
@@ -128,7 +128,7 @@ function accountHtml(a, email, role, view, x, pl) {
   const tokens = a.can_bet === false ? null
     : `<p class="pf-tokens">${fmtTokens(a.tokens)} tokens${a.banned ? ' · <span class="error">Blocked from chat and betting</span>' : ''}</p>`;
   return `<div class="pf-page">${backLink()}
-    ${view ? profileHtml(view, x, actions, { ...(view.player ? { title: view.player.name } : {}), sub: tokens }) : ''}
+    ${view ? profileHtml(view, x, actions, { ...(view.player ? { title: view.player.name, ...playerExtras(pl?.d?.player, YAML[view.player.slug]) } : {}), sub: tokens }) : ''}
     ${pl?.d ? `<details class="pf-more"><summary><h2>Advanced Stats</h2></summary>${playerStatsHtml(pl.d, view.player.slug, YAML, pl.H)}</details>` : ''}
     ${staffHtml(role)}
     <p class="muted small pf-foot">${a.email ? `${esc(a.email)} · ` : ''}<button class="link" data-act="logout">Log out</button></p></div>`;

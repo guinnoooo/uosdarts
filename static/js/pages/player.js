@@ -7,7 +7,7 @@ import { sb, esc, qs } from '../db.js';
 import { loadHistory } from '../history.js';
 import { loadStats } from '../cards.js';
 import { loadCardImages } from '../card-images.js';
-import { profileHtml, fitCards, fillFantasyRank, extrasFrom, shownSections, wireBadges } from '../profile-card.js';
+import { profileHtml, fitCards, fillFantasyRank, extrasFrom, shownSections, wireBadges, playerExtras } from '../profile-card.js';
 import { playerStatsHtml, wirePlayerStats } from '../player-stats.js';
 
 const app = document.getElementById('app');
@@ -36,18 +36,14 @@ async function run() {
 
   // No account: the player's own details stand in.
   const view = acct ?? { name: p.name, player: { name: p.name, slug, photo: null }, cards: [] };
-  const stars = (n, label, cls) => Number(n) > 0 ? `<span class="award ${cls}">${'<span class="award-star">★</span>'.repeat(Number(n))} ${label}</span>` : '';
-  const awards = stars(y.national_champion, 'National Champion', 'award-gold') + stars(y.stage_winner, 'Stage Winner', 'award-purple');
   const actions = [
     acct?.me ? '<a class="pf-btn" href="/edit-profile/">Edit Profile</a>' : '',
     role === 'super' && acct?.banner ? '<button class="pf-btn ghost" data-act="clear-banner">Remove banner</button>' : '',
   ].join('');
-  const meta = [p.nickname || y.nickname ? `<span class="pp-nick">${esc(p.nickname || y.nickname)}</span>` : null,
-    p.year || y.year ? `<span>${esc(p.year || y.year)}</span>` : null];
   // Advanced Stats starts open when there's nothing else on the profile.
   const open = !shownSections(acct).length;
   app.innerHTML = `<div class="pf-page">
-    ${profileHtml(view, extrasFrom(d, cardStats), actions, { title: p.name, meta, awards: awards ? `<div class="pp-awards">${awards}</div>` : '' })}
+    ${profileHtml(view, extrasFrom(d, cardStats), actions, { title: p.name, ...playerExtras(p, y) })}
     ${d.linked ? `<p class="small muted">Account: ${esc(d.linked.name)} · ${esc(d.linked.email ?? '')}</p>` : ''}
     <details class="pf-more"${open ? ' open' : ''}><summary><h2>Advanced Stats</h2></summary>
       ${playerStatsHtml(d, slug, YAML, H)}
