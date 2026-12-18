@@ -328,7 +328,6 @@ async function shareResult(url, title) {
   await share(c, { filename: `${title.replace(/[^\w]+/g, '-').toLowerCase()}.png`, title, text: title, url });
 }
 
-// Which set a leg belongs to, worked out from the legs before it.
 // Which set a leg is in, and which leg of that set: the first leg of set 4
 // is { set: 4, leg: 1 }.
 function setOf(leg) {
@@ -397,7 +396,34 @@ function statsTable() {
     ${row('Best leg (darts)', a.bestLeg, b.bestLeg)}
     ${row('Doubles', a.dblAt ? `${a.dblHit}/${a.dblAt} (${a.dblPct.toFixed(0)}%)` : null,
                      b.dblAt ? `${b.dblHit}/${b.dblAt} (${b.dblPct.toFixed(0)}%)` : null)}
-  </table></section>`;
+  </table>${setAverages()}</section>`;
+}
+
+// In a match played in sets, each player's average in each set, with the
+// legs score of the set. The set winner's average is in gold.
+function setAverages() {
+  if (!S.match.sets_to_win) return '';
+  const sets = new Map();
+  for (const leg of S.legs) {
+    const n = setOf(leg).set;
+    if (!sets.has(n)) sets.set(n, []);
+    sets.get(n).push(leg);
+  }
+  const rows = [...sets].sort((x, y) => x[0] - y[0]).map(([n, legs]) => {
+    const ids = new Set(legs.map(l => l.id));
+    const avg = p => {
+      const vs = S.visits.filter(v => ids.has(v.leg_id) && v.player === p);
+      const darts = vs.reduce((t, v) => t + v.darts, 0);
+      return darts ? (vs.reduce((t, v) => t + v.score, 0) / darts * 3).toFixed(2) : null;
+    };
+    const won = p => legs.filter(l => l.winner === p).length;
+    const done = Math.max(won(1), won(2)) >= S.match.legs_to_win;
+    const winner = done ? (won(1) > won(2) ? 1 : 2) : 0;
+    const cell = p => `<td${winner === p ? ' class="set-won"' : ''}>${avg(p) ?? '–'}</td>`;
+    return `<tr>${cell(1)}<th>Set ${n} <small>${won(1)}–${won(2)}${done ? '' : ' so far'}</small></th>${cell(2)}</tr>`;
+  });
+  if (!rows.length) return '';
+  return `<h3 class="set-avg-head">Average by set</h3><table class="stats">${rows.join('')}</table>`;
 }
 
 // The last visit entered in the match, so the scorer can check what went in.
