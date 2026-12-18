@@ -1403,6 +1403,7 @@ button.chat-who:hover { text-decoration: underline; }
 .pp-col.on .pp-bar.pp-lost, .pp-col:hover .pp-bar.pp-lost { fill: #ef8a7f; }
 /* Won and lost buttons on the darts chart, each with its colour. */
 .pp-legs-keys { margin: 0 0 .4rem; }
+.pp-legs-how { margin: 0 0 .3rem; }
 .pp-legs-keys .chip { display: inline-flex; align-items: center; gap: .4rem; cursor: pointer; font: inherit; font-size: .82rem; padding: .22rem .65rem;
   border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); color: var(--text-3); }
 .pp-legs-keys .chip i { width: 10px; height: 10px; border-radius: 3px; background: var(--line-strong); }

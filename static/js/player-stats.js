@@ -145,11 +145,13 @@ function advancedHtml(a) {
       </div>
       <div>${within(18)}${within(21)}${within(24)}</div>
     </div>
-    <h3 class="honours-head pp-sub">Darts in a leg</h3>
+    <h3 class="honours-head pp-sub">Darts to win a leg</h3>
     <div class="pp-legs" data-legs-chart>${legsHtml(a)}</div>`;
 }
 
-// Darts they threw in each 501 leg, won legs in gold and lost legs in red,
+// How many darts each 501 leg took to win: legs they won in gold (their
+// darts), and legs they lost in red (the darts the winner took, so you can
+// see what they're losing to),
 // one bar per dart count up to 50 with everything over 50 at the end. Both
 // can show at once: the shorter tower of each pair is drawn in front.
 function legsHtml(a) {
@@ -158,12 +160,13 @@ function legsHtml(a) {
   const show = legsShown;
   const toggles = `<div class="chips pp-legs-keys" role="group" aria-label="Show legs">
       <button type="button" class="chip pp-key-won${show.won ? ' on' : ''}" data-legs="won" aria-pressed="${show.won}"><i></i>Won</button>
-      <button type="button" class="chip pp-key-lost${show.lost ? ' on' : ''}" data-legs="lost" aria-pressed="${show.lost}"><i></i>Lost</button></div>`;
+      <button type="button" class="chip pp-key-lost${show.lost ? ' on' : ''}" data-legs="lost" aria-pressed="${show.lost}"><i></i>Lost</button></div>
+    <p class="small muted pp-legs-how">Gold is legs they won, by their darts. Red is legs they lost, by the darts their opponent took to win it.</p>`;
   const keys = [...(show.won ? W_.keys() : []), ...(show.lost ? L_.keys() : [])];
   const sum = m => [...m.values()].reduce((t, n) => t + n, 0);
   const mean = m => sum(m) ? [...m].reduce((t, [d, n]) => t + d * n, 0) / sum(m) : null;
   const line = [show.won && sum(W_) ? `${sum(W_)} won, ${mean(W_).toFixed(1)} darts on average` : null,
-    show.lost && sum(L_) ? `${sum(L_)} lost, ${mean(L_).toFixed(1)} darts thrown` : null].filter(Boolean).join(' · ');
+    show.lost && sum(L_) ? `${sum(L_)} lost, opponents took ${mean(L_).toFixed(1)} on average` : null].filter(Boolean).join(' · ');
   if (!keys.length) return `${toggles}<p class="small muted">${show.won || show.lost ? 'No legs of 501 yet.' : 'Pick won or lost legs to show.'}</p>`;
   const lo = 9;   // the axis always runs 9 to 51+, so charts line up
   dtwBars = [];
@@ -181,7 +184,7 @@ function legsHtml(a) {
   const bar = (i, n, cls) => n ? `<rect x="${(L + i * bw + 1).toFixed(1)}" y="${y(n).toFixed(1)}" width="${Math.max(1, bw - 2).toFixed(1)}" height="${(y(0) - y(n)).toFixed(1)}" rx="${Math.min(3, bw / 3).toFixed(1)}" class="pp-bar ${cls}"/>` : '';
   return `${toggles}<p class="small muted">${line}</p>
     <figure class="pp-chart" data-chart="dtw">
-    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="How many darts they threw in each 501 leg, won and lost">
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Darts taken to win each 501 leg: by them in legs they won, by their opponent in legs they lost">
       ${ticks.map(v => `<g><line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="pp-grid"/>
         <text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" class="pp-axis">${v}</text></g>`).join('')}
       ${dtwBars.map((b, i) => {
@@ -335,7 +338,7 @@ function wireBody(root, d, slug, days) {
     avg: i => { const e = avgPts[i]; return `<b>${esc(e.name)}</b> · ${day(e.day)} · average <b>${Number(e.avg).toFixed(2)}</b>`; },
     dtw: i => {
       const b = dtwBars[i];
-      return `<b>${b.label} darts</b>${[legsShown.won ? ` · <span class="pp-tw">${b.w} won</span>` : '', legsShown.lost ? ` · <span class="pp-tl">${b.l} lost</span>` : ''].join('')}`;
+      return `<b>${b.label} darts</b>${[legsShown.won ? ` · <span class="pp-tw">${b.w} won</span>` : '', legsShown.lost ? ` · <span class="pp-tl">${b.l} lost (opponent took ${b.label})</span>` : ''].join('')}`;
     },
   };
   function wireChart(fig) {
