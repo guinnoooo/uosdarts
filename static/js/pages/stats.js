@@ -7,6 +7,11 @@ import { sb, esc } from '../db.js';
 
 const app = document.getElementById('app');
 const SEASON = app.dataset.season;
+let YAML = {};
+try {
+  YAML = JSON.parse(document.getElementById('yaml-players')?.textContent || '{}') ?? {};
+  if (typeof YAML === 'string') YAML = JSON.parse(YAML);   // if the page wrote it as a string
+} catch { YAML = {}; }
 
 const PERIODS = [['all', 'All time'], ['season', 'This season'], ['91', '3 months'], ['30', '1 month'], ['14', '2 weeks'], ['7', '1 week']];
 const MINS = [0, 5, 10, 25, 50, 100];
@@ -42,7 +47,7 @@ const M = [
   { k: 'l15', g: 'legs', l: '15 darters or better', s: '≤15', v: r => r.l15 ?? 0, fmt: n0 },
   { k: 'l18', g: 'legs', l: '18 darters or better', s: '≤18', v: r => r.l18 ?? 0, fmt: n0 },
   { k: 'l21', g: 'legs', l: 'Sheet legs (21 darts or fewer)', s: '≤21', v: r => r.l21 ?? 0, fmt: n0 },
-  { k: 'l21pct', g: 'legs', l: 'Sheet leg %', s: '≤21%', v: r => ratio(r.l21, r.legs_won), fmt: pc, note: 'Of legs won' },
+  { k: 'l21pct', g: 'legs', l: 'Sheet leg %', s: '≤21%', v: r => ratio(r.l21_live ?? r.l21, r.legs_won), fmt: pc, note: 'Of legs won' },
   // Checkouts
   { k: 'co_pct', g: 'checkout', l: 'Checkout %', s: 'CO%', v: r => r.co_pct, fmt: pc, note: 'Legs won per dart at a double' },
   { k: 'dad_per', g: 'checkout', l: 'Darts at a double per checkout', s: 'DaD', v: r => r.dad_per, fmt: f1, lower: true },
@@ -91,8 +96,22 @@ async function load() {
   else if (S.period !== 'all') args.p_days = Number(S.period);
   const { data, error } = await sb.rpc('stats_table', args);
   if (error) throw error;
-  cache.set(key, data ?? []);
-  return data ?? [];
+  const rows = data ?? [];
+  // All time also counts what players did before live scoring, kept in
+  // their yaml files, as their profiles do: 180s, 100+ checkouts, sheet
+  // legs and a best checkout.
+  if (S.period === 'all') rows.forEach(r => {
+    const y = YAML[r.slug];
+    if (!y) return;
+    r.c180 = (r.c180 ?? 0) + (Number(y.hit_180s) || 0);
+    r.co100 = (r.co100 ?? 0) + (Number(y.checkouts_100_plus) || 0);
+    r.l21_live = r.l21;   // Sheet leg % only uses legs scored live
+    r.l21 = (r.l21 ?? 0) + (Number(y.sheet_legs) || 0);
+    const h = Number(y.high_checkout) || 0;
+    if (h > (r.hico ?? 0)) r.hico = h;
+  });
+  cache.set(key, rows);
+  return rows;
 }
 
 // Ranked on one stat, best first, with ties sharing a place. Players with

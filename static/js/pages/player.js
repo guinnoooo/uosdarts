@@ -14,7 +14,10 @@ const app = document.getElementById('app');
 const season = app.dataset.season;
 const slug = qs('p') ?? '';
 let YAML = {};
-try { YAML = JSON.parse(document.getElementById('yaml-players')?.textContent || '{}') ?? {}; } catch { YAML = {}; }
+try {
+  YAML = JSON.parse(document.getElementById('yaml-players')?.textContent || '{}') ?? {};
+  if (typeof YAML === 'string') YAML = JSON.parse(YAML);   // if the page wrote it as a string
+} catch { YAML = {}; }
 
 async function run() {
   if (!slug) { app.innerHTML = '<p class="muted">No player chosen. Pick one from the <a href="/order-of-merit/">order of merit</a>.</p>'; return; }

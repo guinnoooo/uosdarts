@@ -3,7 +3,7 @@
 <div class="wrap app-wrap">
   <div id="app" data-season="{{ site.Params.season }}" data-history="{{ partial "history-json.html" . }}"><p class="muted">Loading…</p></div>
 </div>
-<script type="application/json" id="yaml-players">{{ site.Data.players | jsonify }}</script>
+<script type="application/json" id="yaml-players">{{ site.Data.players | jsonify | safeJS }}</script>
 {{ end }}
 
 {{ define "scripts" }}
