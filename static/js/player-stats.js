@@ -161,12 +161,12 @@ function legsHtml(a) {
   const toggles = `<div class="chips pp-legs-keys" role="group" aria-label="Show legs">
       <button type="button" class="chip pp-key-won${show.won ? ' on' : ''}" data-legs="won" aria-pressed="${show.won}"><i></i>Won</button>
       <button type="button" class="chip pp-key-lost${show.lost ? ' on' : ''}" data-legs="lost" aria-pressed="${show.lost}"><i></i>Lost</button></div>
-    <p class="small muted pp-legs-how">Gold is legs they won, by their darts. Red is legs they lost, by the darts their opponent took to win it.</p>`;
+    <p class="small muted pp-legs-how">Gold is legs they won, red is legs they lost.</p>`;
   const keys = [...(show.won ? W_.keys() : []), ...(show.lost ? L_.keys() : [])];
   const sum = m => [...m.values()].reduce((t, n) => t + n, 0);
   const mean = m => sum(m) ? [...m].reduce((t, [d, n]) => t + d * n, 0) / sum(m) : null;
   const line = [show.won && sum(W_) ? `${sum(W_)} won, ${mean(W_).toFixed(1)} darts on average` : null,
-    show.lost && sum(L_) ? `${sum(L_)} lost, opponents took ${mean(L_).toFixed(1)} on average` : null].filter(Boolean).join(' · ');
+    show.lost && sum(L_) ? `${sum(L_)} lost, ${mean(L_).toFixed(1)} darts on average` : null].filter(Boolean).join('. ');
   if (!keys.length) return `${toggles}<p class="small muted">${show.won || show.lost ? 'No legs of 501 yet.' : 'Pick won or lost legs to show.'}</p>`;
   const lo = 9;   // the axis always runs 9 to 51+, so charts line up
   dtwBars = [];
@@ -338,7 +338,7 @@ function wireBody(root, d, slug, days) {
     avg: i => { const e = avgPts[i]; return `<b>${esc(e.name)}</b> · ${day(e.day)} · average <b>${Number(e.avg).toFixed(2)}</b>`; },
     dtw: i => {
       const b = dtwBars[i];
-      return `<b>${b.label} darts</b>${[legsShown.won ? ` · <span class="pp-tw">${b.w} won</span>` : '', legsShown.lost ? ` · <span class="pp-tl">${b.l} lost (opponent took ${b.label})</span>` : ''].join('')}`;
+      return `<b>${b.label} darts</b>${[legsShown.won ? ` · <span class="pp-tw">${b.w} won</span>` : '', legsShown.lost ? ` · <span class="pp-tl">${b.l} lost</span>` : ''].join('')}`;
     },
   };
   function wireChart(fig) {
