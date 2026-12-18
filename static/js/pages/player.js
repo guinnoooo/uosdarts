@@ -7,7 +7,7 @@ import { sb, esc, qs } from '../db.js';
 import { loadHistory } from '../history.js';
 import { loadStats } from '../cards.js';
 import { loadCardImages } from '../card-images.js';
-import { profileHtml, fitCards, fillFantasyRank, extrasFrom, shownSections } from '../profile-card.js';
+import { profileHtml, fitCards, fillFantasyRank, extrasFrom, shownSections, wireBadges } from '../profile-card.js';
 import { playerStatsHtml, wirePlayerStats } from '../player-stats.js';
 
 const app = document.getElementById('app');
@@ -53,6 +53,7 @@ async function run() {
   fitCards(app);
   wirePlayerStats(app, d, slug);
   fillFantasyRank(app, acct?.fantasy);
+  wireBadges(app, { p_slug: slug });
   app.querySelector('[data-act="clear-banner"]')?.addEventListener('click', async e => {
     if (!confirm('Remove this banner?')) return;
     e.target.disabled = true;

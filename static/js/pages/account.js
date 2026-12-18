@@ -8,7 +8,7 @@
 
 import { sb, esc, toast, qs, toLoginEmail, FROM_RESET_LINK } from '../db.js';
 import { loadAccount, fmtTokens } from '../betting.js';
-import { profileHtml, loadExtras, extrasFrom, fitCards, setAccountLabel, fillFantasyRank } from '../profile-card.js';
+import { profileHtml, loadExtras, extrasFrom, fitCards, setAccountLabel, fillFantasyRank, wireBadges } from '../profile-card.js';
 import { loadStats } from '../cards.js';
 import { loadCardImages } from '../card-images.js';
 import { loadHistory } from '../history.js';
@@ -179,6 +179,10 @@ async function render() {
   fitCards(app);
   if (pl.d) wirePlayerStats(app, pl.d, view.player.slug);
   fillFantasyRank(app, view?.fantasy);
+  wireBadges(app, {});
+  // Brings your badges up to date for next time (they're refreshed for
+  // everyone every five minutes too).
+  sb.rpc('refresh_my_badges').then(() => {}, () => {});
 }
 
 addEventListener('resize', () => fitCards(app));
