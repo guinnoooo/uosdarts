@@ -1398,7 +1398,19 @@ button.chat-who:hover { text-decoration: underline; }
 .pp-adv-cols > div { display: grid; gap: .5rem; align-content: start; }
 .pp-sub { margin: 1rem 0 .3rem; }
 .pp-bar { fill: var(--accent); pointer-events: none; }
-.pp-col.on .pp-bar, .pp-col:hover .pp-bar { fill: var(--text); }
+.pp-bar.pp-lost { fill: var(--live); }
+.pp-col.on .pp-bar, .pp-col:hover .pp-bar { fill: var(--accent-soft); }
+.pp-col.on .pp-bar.pp-lost, .pp-col:hover .pp-bar.pp-lost { fill: #ef8a7f; }
+/* Won and lost buttons on the darts chart, each with its colour. */
+.pp-legs-keys { margin: 0 0 .4rem; }
+.pp-legs-keys .chip { display: inline-flex; align-items: center; gap: .4rem; cursor: pointer; font: inherit; font-size: .82rem; padding: .22rem .65rem;
+  border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); color: var(--text-3); }
+.pp-legs-keys .chip i { width: 10px; height: 10px; border-radius: 3px; background: var(--line-strong); }
+.pp-legs-keys .chip.on { color: var(--text); border-color: var(--line-strong); }
+.pp-key-won.on i { background: var(--accent); }
+.pp-key-lost.on i { background: var(--live); }
+.pp-tw { color: var(--accent-soft); }
+.pp-tl { color: #ef8a7f; }
 .pp-col:focus { outline: none; }
 .pp-scroll { overflow-x: auto; }
 .pp-events th, .pp-events td:not(.l) { white-space: nowrap; }

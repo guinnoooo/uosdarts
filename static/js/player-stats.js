@@ -14,7 +14,11 @@ const day = d => d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', m
 const num = v => (v === null || v === undefined || v === '') ? '–' : v;
 const KIND = { pc: 'PC', major: 'Major', event: 'Event', external: 'Away' };
 
-function statsHtml(d, slug, YAML) {
+const legPct = a => a && (a.legs_won + a.legs_lost) ? `${(a.legs_won / (a.legs_won + a.legs_lost) * 100).toFixed(1)}%` : '–';
+
+// adv is the scoring breakdown when it's already here (a time filter);
+// otherwise Leg win % fills in when it loads.
+function statsHtml(d, slug, YAML, adv) {
   const y = YAML[slug] ?? {};
   const s = d.stats ?? {};
   const c = d.career ?? {};
@@ -30,7 +34,7 @@ function statsHtml(d, slug, YAML) {
     ${tile('High out', num(s.high_checkout))}
     ${tile('Sheet legs', plus('sheet_legs'))}
     ${tile('PC wins', num(s.pc_wins ?? y.pc_wins), s.pc_best && s.pc_best !== 'Winner' ? `Best: ${esc(s.pc_best)}` : '')}
-    ${tile('Major wins', num(s.major_wins ?? y.major_wins), s.major_best && s.major_best !== 'Winner' ? `Best: ${esc(s.major_best)}` : '')}
+    <div class="pp-tile"><span>Leg win %</span><b data-leg-pct>${adv ? legPct(adv) : '…'}</b></div>
   </div>`;
 }
 
@@ -124,6 +128,7 @@ function oomHtml(events, oom, from, to) {
 // a 180 is also a 140+ and a 100+.
 const pct = (n, of) => of ? `${(n / of * 100).toFixed(1)}%` : '–';
 let dtwBars = [];
+let legsShown = { won: true, lost: true };   // which towers the chart shows
 
 function advancedHtml(a) {
   if (!a?.legs) return '<p class="muted small">No live-scored legs yet.</p>';
@@ -140,43 +145,56 @@ function advancedHtml(a) {
       </div>
       <div>${within(18)}${within(21)}${within(24)}</div>
     </div>
-    ${dtwHtml(dtw)}`;
+    <h3 class="honours-head pp-sub">Darts in a leg</h3>
+    <div class="pp-legs" data-legs-chart>${legsHtml(a)}</div>`;
 }
 
-// Darts taken in each 501 leg they won, one bar per dart count from their
-// quickest leg up to 50, with everything over 50 in one bar at the end.
-function dtwHtml(rows) {
-  if (!rows.length) return '';
-  const counts = new Map(rows.map(([d, n]) => [Number(d), Number(n)]));
-  const lo = Math.min(...counts.keys());
+// Darts they threw in each 501 leg, won legs in gold and lost legs in red,
+// one bar per dart count up to 50 with everything over 50 at the end. Both
+// can show at once: the shorter tower of each pair is drawn in front.
+function legsHtml(a) {
+  const map = rows => new Map((rows ?? []).map(([d, n]) => [Number(d), Number(n)]));
+  const W_ = map(a.dtw), L_ = map(a.dtl);
+  const show = legsShown;
+  const toggles = `<div class="chips pp-legs-keys" role="group" aria-label="Show legs">
+      <button type="button" class="chip pp-key-won${show.won ? ' on' : ''}" data-legs="won" aria-pressed="${show.won}"><i></i>Won</button>
+      <button type="button" class="chip pp-key-lost${show.lost ? ' on' : ''}" data-legs="lost" aria-pressed="${show.lost}"><i></i>Lost</button></div>`;
+  const keys = [...(show.won ? W_.keys() : []), ...(show.lost ? L_.keys() : [])];
+  const sum = m => [...m.values()].reduce((t, n) => t + n, 0);
+  const mean = m => sum(m) ? [...m].reduce((t, [d, n]) => t + d * n, 0) / sum(m) : null;
+  const line = [show.won && sum(W_) ? `${sum(W_)} won, ${mean(W_).toFixed(1)} darts on average` : null,
+    show.lost && sum(L_) ? `${sum(L_)} lost, ${mean(L_).toFixed(1)} darts thrown` : null].filter(Boolean).join(' · ');
+  if (!keys.length) return `${toggles}<p class="small muted">${show.won || show.lost ? 'No legs of 501 yet.' : 'Pick won or lost legs to show.'}</p>`;
+  const lo = Math.min(...keys);
   dtwBars = [];
-  for (let d = lo; d <= 50; d++) dtwBars.push({ label: String(d), darts: d, n: counts.get(d) ?? 0 });
-  const over = [...counts].filter(([d]) => d > 50).reduce((t, [, n]) => t + n, 0);
-  dtwBars.push({ label: '51+', darts: 51, n: over });
-  const won = rows.reduce((t, [, n]) => t + Number(n), 0);
-  const mean = rows.reduce((t, [d, n]) => t + Number(d) * Number(n), 0) / won;
+  const over = m => [...m].filter(([d]) => d > 50).reduce((t, [, n]) => t + n, 0);
+  for (let d = lo; d <= 50; d++) dtwBars.push({ label: String(d), darts: d, w: W_.get(d) ?? 0, l: L_.get(d) ?? 0 });
+  dtwBars.push({ label: '51+', darts: 51, w: over(W_), l: over(L_) });
   const W = Math.max(300, Math.min(760, (document.getElementById('app')?.clientWidth || 640) - 40)), H = 200, L = 30, R = 8, T = 10, B = 24;
-  const top = Math.max(...dtwBars.map(b => b.n));
+  const top = Math.max(1, ...dtwBars.map(b => Math.max(show.won ? b.w : 0, show.lost ? b.l : 0)));
   const step = top > 20 ? 10 : top > 8 ? 5 : top > 4 ? 2 : 1;
   const hi = Math.ceil(top / step) * step;
   const bw = (W - L - R) / dtwBars.length;
   const y = v => T + (hi - v) * (H - T - B) / (hi || 1);
   const ticks = [];
   for (let v = 0; v <= hi; v += step) ticks.push(v);
-  return `<h3 class="honours-head pp-sub">Darts to win a leg</h3>
-    <p class="small muted">${won} legs of 501 won · ${mean.toFixed(1)} darts on average</p>
+  const bar = (i, n, cls) => n ? `<rect x="${(L + i * bw + 1).toFixed(1)}" y="${y(n).toFixed(1)}" width="${Math.max(1, bw - 2).toFixed(1)}" height="${(y(0) - y(n)).toFixed(1)}" rx="${Math.min(3, bw / 3).toFixed(1)}" class="pp-bar ${cls}"/>` : '';
+  return `${toggles}<p class="small muted">${line}</p>
     <figure class="pp-chart" data-chart="dtw">
-    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="How many darts they took in each 501 leg they won">
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="How many darts they threw in each 501 leg, won and lost">
       ${ticks.map(v => `<g><line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="pp-grid"/>
         <text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" class="pp-axis">${v}</text></g>`).join('')}
-      ${dtwBars.map((b, i) => `<g class="pp-pt pp-col" tabindex="0" data-i="${i}">
-        <rect x="${L + i * bw}" y="${T}" width="${bw}" height="${H - T - B}" class="pp-hit"/>
-        ${b.n ? `<rect x="${(L + i * bw + 1).toFixed(1)}" y="${y(b.n).toFixed(1)}" width="${Math.max(1, bw - 2).toFixed(1)}" height="${(y(0) - y(b.n)).toFixed(1)}" rx="${Math.min(3, bw / 3).toFixed(1)}" class="pp-bar"/>` : ''}
-        <title>${b.label} darts: ${b.n} leg${b.n === 1 ? '' : 's'}</title></g>`).join('')}
+      ${dtwBars.map((b, i) => {
+        const w = show.won ? b.w : 0, l = show.lost ? b.l : 0;
+        // The taller tower first, so the shorter one sits in front of it.
+        const pair = w >= l ? bar(i, w, 'pp-won') + bar(i, l, 'pp-lost') : bar(i, l, 'pp-lost') + bar(i, w, 'pp-won');
+        return `<g class="pp-pt pp-col" tabindex="0" data-i="${i}">
+          <rect x="${L + i * bw}" y="${T}" width="${bw}" height="${H - T - B}" class="pp-hit"/>${pair}</g>`;
+      }).join('')}
       ${dtwBars.map((b, i) => (b.darts % 3 === 0 && b.darts <= 48) || b.darts === 51
         ? `<text x="${(L + (i + .5) * bw).toFixed(1)}" y="${H - 6}" text-anchor="middle" class="pp-axis">${b.label}</text>` : '').join('')}
     </svg>
-    <figcaption class="pp-tip small muted">Tap a bar to see the count.</figcaption>
+    <figcaption class="pp-tip small muted">Tap a bar to see the legs.</figcaption>
   </figure>`;
 }
 
@@ -225,7 +243,7 @@ function bodyHtml(d, slug, YAML, H, days) {
   const avgChart = chartHtml(d.events, d.career?.avg);
   const honours = !last && H ? honoursHtml(honoursFor(H, slug), esc).replace('<details class="honours-box">', '<details class="honours-box" open>') : '';
   const note = t => `<span class="muted small">${t}</span>`;
-  return `<section class="panel pp-scoring"><h2>${last ? `Stats ${note(`The ${last}`)}` : 'Season Stats'}</h2>${statsHtml(d, slug, last ? {} : YAML)}</section>
+  return `<section class="panel pp-scoring"><h2>${last ? `Stats ${note(`The ${last}`)}` : 'Season Stats'}</h2>${statsHtml(d, slug, last ? {} : YAML, last ? d.adv : null)}</section>
     <section class="panel pp-scoring"><h2>Scoring ${note(last ? `Live-scored legs, the ${last}` : 'All live-scored legs')}</h2>
       <div data-adv>${last ? advancedHtml(d.adv) : '<p class="muted small">Loading…</p>'}</div></section>
     ${oomChart ? `<section class="panel"><h2>Order of merit points</h2>${oomChart}</section>` : ''}
@@ -282,7 +300,22 @@ function wireBody(root, d, slug, days) {
     const { data: a, error: e } = await sb.rpc('player_advanced', { p_slug: slug });
     if (e) { box.innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
     box.innerHTML = advancedHtml(a);
-    box.querySelectorAll('.pp-chart').forEach(wireChart);
+    const lp = root.querySelector('[data-leg-pct]');
+    if (lp) lp.textContent = legPct(a);
+    wireLegs(box, a);
+  };
+  // Won and lost buttons on the darts chart redraw it.
+  const wireLegs = (box, a) => {
+    const holder = box.querySelector('[data-legs-chart]');
+    if (!holder) return;
+    holder.querySelectorAll('.pp-chart').forEach(wireChart);
+    holder.addEventListener('click', e => {
+      const k = e.target.closest('[data-legs]')?.dataset.legs;
+      if (!k) return;
+      legsShown = { ...legsShown, [k]: !legsShown[k] };
+      holder.innerHTML = legsHtml(a);
+      holder.querySelectorAll('.pp-chart').forEach(wireChart);
+    });
   };
   root.querySelectorAll('[data-act="pp-more"]').forEach(b => b.addEventListener('click', () => {
     const open = b.closest('.pp-list').classList.toggle('open');
@@ -300,7 +333,10 @@ function wireBody(root, d, slug, days) {
         : `w/c ${wc} · <b>no points</b> (${e.total.toLocaleString('en-GB')} total)`;
     },
     avg: i => { const e = avgPts[i]; return `<b>${esc(e.name)}</b> · ${day(e.day)} · average <b>${Number(e.avg).toFixed(2)}</b>`; },
-    dtw: i => { const b = dtwBars[i]; return `<b>${b.label} darts</b> · ${b.n} leg${b.n === 1 ? '' : 's'}`; },
+    dtw: i => {
+      const b = dtwBars[i];
+      return `<b>${b.label} darts</b>${[legsShown.won ? ` · <span class="pp-tw">${b.w} won</span>` : '', legsShown.lost ? ` · <span class="pp-tl">${b.l} lost</span>` : ''].join('')}`;
+    },
   };
   function wireChart(fig) {
     const tip = tips[fig.dataset.chart ?? 'avg'];
@@ -315,6 +351,7 @@ function wireBody(root, d, slug, days) {
       g.addEventListener('focus', show);
     });
   }
-  root.querySelectorAll('.pp-chart').forEach(wireChart);
-  if (!days) loadAdv();
+  root.querySelectorAll('.pp-chart').forEach(fig => { if (!fig.closest('[data-legs-chart]')) wireChart(fig); });
+  if (days) { const box = root.querySelector('[data-adv]'); if (box) wireLegs(box, d.adv); }
+  else loadAdv();
 }
