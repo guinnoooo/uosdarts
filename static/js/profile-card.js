@@ -292,8 +292,9 @@ export const shownSections = p => (p?.sections ?? []).filter(k =>
   || (k === 'badges' && p.badge_count) || (k === 'players' && p.players?.length));
 
 // The whole profile. actions is extra markup for the buttons by the picture.
-// o.title replaces the name (a player's full name), o.meta adds to the line
-// under it, o.sub goes under that (your tokens) and o.awards under that.
+// o.title replaces the name (a player's full name), o.nick is their
+// nickname for the line under it, o.sub goes under that (your tokens) and
+// o.awards under that (playerExtras makes nick and awards).
 export function profileHtml(p, x, actions = '', o = {}) {
   const banner = bannerUrl(p.banner);
   // Their own display name big, with their real name (the player's) small
@@ -301,9 +302,9 @@ export function profileHtml(p, x, actions = '', o = {}) {
   const real = o.title ?? p.player?.name ?? null;
   const big = p.title || real || p.name;
   const under = p.title && real && p.title !== real ? real : null;
+  // Under the name: their nickname in italics, hometown and when they joined.
   const meta = [
-    ...(o.meta ?? []),
-    p.joined ? `<span class="pf-handle">@${esc(p.name)}</span>` : null,
+    o.nick ? `<span class="pp-nick">${esc(o.nick)}</span>` : null,
     p.hometown ? `<span>${esc(p.hometown)}</span>` : null,
     p.joined ? `<span>Joined ${esc(joined(p.joined))}</span>` : null,
   ].filter(Boolean);
@@ -325,6 +326,14 @@ export function profileHtml(p, x, actions = '', o = {}) {
     </section>
     ${shownSections(p).map(k => ({ cards: () => cardsHtml(p, x), match: () => matchHtml(p.match), fantasy: () => fantasyHtml(p.fantasy),
       badges: () => badgesHtml(p), players: () => playersHtml(p.players) })[k]()).join('')}`;
+}
+
+// A linked player's nickname and their National Champion and Stage Winner
+// stars, from the database and their yaml file.
+export function playerExtras(pl, y = {}) {
+  const stars = (n, label, cls) => Number(n) > 0 ? `<span class="award ${cls}">${'<span class="award-star">★</span>'.repeat(Number(n))} ${label}</span>` : '';
+  const awards = stars(y.national_champion, 'National Champion', 'award-gold') + stars(y.stage_winner, 'Stage Winner', 'award-purple');
+  return { nick: pl?.nickname || y.nickname || null, awards: awards ? `<div class="pp-awards">${awards}</div>` : '' };
 }
 
 // Kept for the pages that call it: the pinned cards are a carousel now.
