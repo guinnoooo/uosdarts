@@ -160,14 +160,12 @@ function compareHtml(rows) {
   const A = rows.find(r => r.slug === S.a), B = rows.find(r => r.slug === S.b);
   let body = '<p class="muted">Pick two players to compare them on every stat.</p>';
   if (A && B) {
-    let aw = 0, bw = 0;
     body = GROUPS.map(([g, gl]) => `<h3 class="st-cmp-group">${gl}</h3>
       <div class="st-cmp-rows">${M.filter(m => m.g === g).map(m => {
         const list = ranked(rows, m);
         const rk = r => list.find(x => x.r === r)?.rank;
         const a = m.v(A), b = m.v(B);
         const better = a == null || b == null || a === b ? 0 : (m.lower ? a < b : a > b) ? 1 : 2;
-        if (better === 1) aw++; else if (better === 2) bw++;
         const top = Math.max(Math.abs(a ?? 0), Math.abs(b ?? 0)) || 1;
         // For lower-is-better stats the bar is the other way round: shorter
         // is better, so the bars show how good, not how big.
@@ -178,11 +176,6 @@ function compareHtml(rows) {
           <div class="st-cmp-val b${better === 2 ? ' win' : ''}"><b>${m.fmt(b)}</b>${rk(B) ? `<small>#${rk(B)}</small>` : ''}<i style="width:${len(b).toFixed(1)}%"></i></div>
         </div>`;
       }).join('')}</div>`).join('');
-    body = `<div class="st-cmp-score">
-        <div class="a${aw > bw ? ' win' : ''}"><b>${aw}</b><span>${esc(A.name)}</span></div>
-        <span class="mid">Stats ahead</span>
-        <div class="b${bw > aw ? ' win' : ''}"><b>${bw}</b><span>${esc(B.name)}</span></div>
-      </div>${body}`;
   } else if ((S.a && !A) || (S.b && !B)) {
     body = '<p class="muted">One of those players has nothing for these filters. Try a longer time or lower min legs.</p>';
   }
