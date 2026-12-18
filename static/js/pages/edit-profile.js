@@ -6,6 +6,7 @@
 import { sb, esc, toast } from '../db.js';
 import { KIND_LABEL, rank } from '../cards.js';
 import { cropImage } from '../cropper.js';
+import { badgeTile } from '../profile-card.js';
 
 const app = document.getElementById('app');
 const SECTIONS = { cards: 'Pinned Cards', badges: 'Badges', players: 'Favourite Players', match: 'Favourite Match', fantasy: 'Fantasy Team' };
@@ -85,10 +86,15 @@ function sectionBody(k, v) {
   }
   if (k === 'badges') {
     if (!P.badges.length) return '<p class="muted small">No badges yet.</p>';
+    // Tap up to three; the number on each says where it goes.
     const pinned = v.badges.map(b => b.key);
-    const sel = i => `<select name="badge${i}" aria-label="Badge ${i + 1}"><option value="">None</option>
-      ${P.badges.map(b => `<option value="${esc(b.key)}"${pinned[i] === b.key ? ' selected' : ''}>${esc(b.label)}${b.stacks && b.count > 1 ? ` ×${b.count}` : ''}</option>`).join('')}</select>`;
-    return `<div class="pf-picks">${[0, 1, 2].map(sel).join('')}</div>`;
+    return `<p class="muted small">Tap up to 3</p>
+      <input type="hidden" name="badges" value="${esc(pinned.join(','))}">
+      <div class="bdg-pick">${P.badges.map(b => {
+        const n = pinned.indexOf(b.key);
+        return `<button type="button" class="bdg-opt${n >= 0 ? ' on' : ''}" data-badge="${esc(b.key)}" aria-pressed="${n >= 0}">
+          ${badgeTile(b)}<span class="bdg-opt-label">${esc(b.label)}</span>${n >= 0 ? `<span class="bdg-opt-n">${n + 1}</span>` : ''}</button>`;
+      }).join('')}</div>`;
   }
   if (k === 'players') {
     const pinned = v.players.map(x => x.id);
@@ -205,7 +211,27 @@ async function sendCardPhoto(blob) {
 // A match link: /match/?id=<uuid>, or just the id.
 const matchId = t => (String(t).match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i) ?? [])[0] ?? null;
 
+// Badge picker: tapping adds a badge to the end, tapping again takes it off.
+function pickBadge(btn) {
+  const input = app.querySelector('input[name="badges"]');
+  let keys = input.value ? input.value.split(',') : [];
+  const k = btn.dataset.badge;
+  if (keys.includes(k)) keys = keys.filter(x => x !== k);
+  else if (keys.length < 3) keys.push(k);
+  else { toast('Show up to 3 badges'); return; }
+  input.value = keys.join(',');
+  app.querySelectorAll('.bdg-opt').forEach(b => {
+    const n = keys.indexOf(b.dataset.badge);
+    b.classList.toggle('on', n >= 0);
+    b.setAttribute('aria-pressed', String(n >= 0));
+    b.querySelector('.bdg-opt-n')?.remove();
+    if (n >= 0) b.insertAdjacentHTML('beforeend', `<span class="bdg-opt-n">${n + 1}</span>`);
+  });
+}
+
 app.addEventListener('click', async e => {
+  const pick = e.target.closest('[data-badge]');
+  if (pick) { pickBadge(pick); return; }
   const mv = e.target.closest('[data-move]');
   if (mv) {
     const li = mv.closest('li');
@@ -283,14 +309,14 @@ app.addEventListener('submit', async e => {
     const match = link ? matchId(link) : (v('match') || null);
     if (link && !match) throw new Error('That doesn\'t look like a match link');
     const cards = [0, 1, 2, 3, 4].map(i => v(`card${i}`)).filter(Boolean);
-    const badges = [0, 1, 2].map(i => v(`badge${i}`)).filter(Boolean);
+    const badges = v('badges').split(',').filter(Boolean);
     const favs = [0, 1, 2].map(i => v(`fav${i}`)).filter(Boolean);
     const sections = [...f.querySelectorAll('[data-sec]')].map(li => li.dataset.sec).filter(k => f.elements[`show_${k}`]?.checked);
     const results = await Promise.all([
       sb.rpc('profile_save', { p_bio: f.elements.bio.value, p_hometown: v('hometown'), p_title: v('title'), p_sections: sections }),
       f.elements.card0 ? sb.rpc('profile_pin_cards', { p_cards: cards }) : { error: null },
       sb.rpc('profile_pin_match', { p_match: match }),
-      f.elements.badge0 ? sb.rpc('profile_pin_badges', { p_badges: badges }) : { error: null },
+      f.elements.badges ? sb.rpc('profile_pin_badges', { p_badges: badges }) : { error: null },
       sb.rpc('profile_pin_players', { p_players: favs }),
     ]);
     const err = results.find(r => r.error)?.error;

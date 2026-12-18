@@ -105,6 +105,9 @@ function playersHtml(list) {
   </details>`;
 }
 
+export const BADGE_FAMILIES = { avg: 'Match averages', 180: '180s', sheet: 'Legs in 21 darts or fewer', quick: 'Legs in 15 darts or fewer',
+  pcwin: 'PCs won', pcplay: 'PCs played', bet: 'Bets won', laugh: 'Laughies', msg: 'Chat messages' };
+
 // Every badge: what they have, what's left, and how many accounts have each.
 export async function openBadges(who) {
   const back = document.createElement('div');
@@ -119,11 +122,10 @@ export async function openBadges(who) {
   const box = back.querySelector('.bdg-sheet');
   if (error) { box.innerHTML = `<p class="error">${esc(error.message)}</p>`; return; }
   const got = (data ?? []).filter(b => b.count != null).length;
-  const NAMES = { avg: 'Match averages', 180: '180s', sheet: 'Legs in 21 darts or fewer', quick: 'Legs in 15 darts or fewer',
-    pcwin: 'PCs won', pcplay: 'PCs played', bet: 'Bets won', laugh: 'Laughies', msg: 'Chat messages' };
+  
   const fams = [...new Set((data ?? []).map(b => b.family))];
   box.innerHTML = `<div class="bdg-head"><h2>Badges (${got}/${data.length})</h2><button type="button" class="link" data-close>Close</button></div>
-    ${fams.map(f => `<h3 class="bdg-fam">${esc(NAMES[f] ?? f)}</h3>
+    ${fams.map(f => `<h3 class="bdg-fam">${esc(BADGE_FAMILIES[f] ?? f)}</h3>
       <ul class="bdg-list">${data.filter(b => b.family === f).map(b => `<li class="${b.count != null ? '' : 'locked'}">
         ${badgeTile(b, b.count == null)}
         <span class="bdg-text"><b>${esc(b.label)}</b><small>${b.stacks && b.count ? `Done ${b.count} time${b.count === 1 ? '' : 's'} · ` : ''}${b.pct ?? 0}% of accounts have this</small></span>
