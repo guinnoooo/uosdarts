@@ -368,6 +368,9 @@ td { padding: .42rem .5rem; border-bottom: 1px solid var(--line); }
   font-weight: 400; color: var(--text-2); font-family: inherit;
 }
 .leg th { color: var(--accent-mid); }
+.set-avg-head { margin: 1.1rem 0 .3rem; font-size: .78rem; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--accent-mid); text-align: center; }
+.stats td.set-won { color: var(--accent); font-weight: 700; }
+.stats th small { color: var(--text-3); margin-left: .3rem; font-family: var(--mono); }
 
 /* ---------------------------------------------------------------- scoring pad */
 
