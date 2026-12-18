@@ -63,6 +63,10 @@
         const t = el.querySelector("b") ?? el;
         if (t.textContent.trim() === "Log In / Account") t.textContent = "My Profile";
       });
+      // A "1" by My Profile, in the menu and on its button, until you've
+      // opened your profile once since profiles arrived.
+      if (!localStorage.getItem("uosdarts:profile-seen") && location.pathname !== "/account/")
+        document.querySelectorAll("[data-profile-new]").forEach(el => { el.hidden = false; });
     } catch {} })();
   </script>
   {{ block "scripts" . }}{{ end }}
