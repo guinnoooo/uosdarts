@@ -5,7 +5,7 @@
 </div>
 {{/* What the profiles carried before live scoring: 180s, 100+ checkouts and
      sheet legs from earlier seasons, nicknames and national titles. */}}
-<script type="application/json" id="yaml-players">{{ site.Data.players | jsonify }}</script>
+<script type="application/json" id="yaml-players">{{ site.Data.players | jsonify | safeJS }}</script>
 {{ end }}
 
 {{ define "scripts" }}

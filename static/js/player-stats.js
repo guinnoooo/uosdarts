@@ -22,7 +22,8 @@ function statsHtml(d, slug, YAML, adv) {
   const y = YAML[slug] ?? {};
   const s = d.stats ?? {};
   const c = d.career ?? {};
-  // Counts from before live scoring sit in the player's yaml file.
+  // Counts from before live scoring sit in the player's yaml file, and so
+  // does a best checkout hit before then (high_checkout).
   const plus = (k) => (Number(y[k]) || 0) + (Number(s[k]) || 0);
   const tile = (label, value, note = '') => `<div class="pp-tile"><span>${label}</span><b>${value}</b>${note ? `<small>${note}</small>` : ''}</div>`;
   return `<div class="pp-tiles">
@@ -31,7 +32,7 @@ function statsHtml(d, slug, YAML, adv) {
     ${tile('Doubles', num(c.dbl_pct))}
     ${tile('180s', plus('hit_180s'))}
     ${tile('100+ outs', plus('checkouts_100_plus'))}
-    ${tile('High out', num(s.high_checkout))}
+    ${tile('High out', num(Math.max(Number(y.high_checkout) || 0, Number(s.high_checkout) || 0) || s.high_checkout))}
     ${tile('Sheet legs', plus('sheet_legs'))}
     ${tile('PC wins', num(s.pc_wins ?? y.pc_wins), s.pc_best && s.pc_best !== 'Winner' ? `Best: ${esc(s.pc_best)}` : '')}
     <div class="pp-tile"><span>Leg win %</span><b data-leg-pct>${adv ? legPct(adv) : '…'}</b></div>

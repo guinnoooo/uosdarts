@@ -42,6 +42,9 @@
 .st-sortline { display: flex; align-items: center; gap: .6rem; margin-bottom: .6rem; }
 .st-sortline select { width: auto; max-width: 100%; min-width: 0; flex: 0 1 auto; }
 .st-sortnote { margin: -.2rem 0 .6rem; }
+.st-dir { flex: none; white-space: nowrap; font: inherit; font-size: .82rem; padding: .35rem .75rem; border-radius: 999px; cursor: pointer;
+  background: var(--surface-2); border: 1px solid var(--line-strong); color: var(--text-2); }
+.st-dir:hover { color: var(--text); }
 .st-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
 .st-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .88rem; }
 .st-table th, .st-table td { padding: .5rem .6rem; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }

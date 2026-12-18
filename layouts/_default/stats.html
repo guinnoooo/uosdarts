@@ -3,6 +3,7 @@
 <div class="wrap app-wrap">
   {{ partial "subnav.html" (dict "page" . "group" "oom") }}
   <h1 class="st-title">Stats</h1>
+  <script type="application/json" id="yaml-players">{{ site.Data.players | jsonify | safeJS }}</script>
   <div id="app" data-season="{{ site.Params.season }}"><p class="muted">Loading…</p></div>
 </div>
 {{ end }}
