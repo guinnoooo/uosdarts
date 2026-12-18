@@ -7,6 +7,7 @@
 import { sb, esc } from './db.js';
 import { loadStats, cardHTML, KIND_LABEL, prestigeName } from './cards.js';
 import { loadCardImages } from './card-images.js';
+import { BADGE_ART } from './badge-art.js';
 
 export const bannerUrl = path => path ? sb.storage.from('profile-banners').getPublicUrl(path).data.publicUrl : null;
 export const avatarUrl = path => path ? sb.storage.from('profile-avatars').getPublicUrl(path).data.publicUrl : null;
@@ -81,13 +82,41 @@ function cardsHtml(p, x) {
   </details>`;
 }
 
-// Badges: the tier shows in the tile's colour; the corner says how far it
-// went (1k) or, for ones that stack, how many times.
+// Badges: a rounded tile coloured like the card rarities (base, silver,
+// legend, holo, one of one) with the set's icon in the middle and a dark tab
+// in the corner saying how far it went (1k), or for match averages how many
+// times. The tile's gradients are drawn once per page (badgeDefs).
 const short = n => n >= 1000 ? `${n / 1000}k` : String(n);
+const TILE = { 1: ['#30353e', '#454b55'], 2: ['url(#bdg-silver)', '#7f858e'], 3: ['#f3ead6', 'url(#bdg-gold)'],
+  4: ['url(#bdg-holo)', 'url(#bdg-foil)'], 5: ['#0b0b0d', 'url(#bdg-gold)'] };
+function badgeDefs() {
+  if (document.getElementById('bdg-defs')) return;
+  const g = (id, stops, x2 = 1, y1 = 0, y2 = 1) => `<linearGradient id="${id}" x1="0" y1="${y1}" x2="${x2}" y2="${y2}">${stops.map(([o, c, a]) => `<stop offset="${o}" stop-color="${c}"${a != null ? ` stop-opacity="${a}"` : ''}/>`).join('')}</linearGradient>`;
+  document.body.insertAdjacentHTML('beforeend', `<svg id="bdg-defs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    ${g('bdg-silver', [[0, '#f4f6f9'], [0.35, '#a7adb7'], [0.6, '#ffffff'], [1, '#7f858e']])}
+    ${g('bdg-gold', [[0, '#f8e7b0'], [0.35, '#b8892c'], [0.6, '#fff3d0'], [1, '#9c7a2e']])}
+    ${g('bdg-foil', [[0, '#ffb3ec'], [0.25, '#b8fdff'], [0.5, '#fff9b8'], [0.75, '#c4ffd0'], [1, '#d9c4ff']])}
+    ${g('bdg-holo', [[0, '#1c2140'], [0.3, '#5b3fa8'], [0.5, '#2fb7c9'], [0.7, '#e0559b'], [1, '#1c2140']], 1, 1, 0)}
+    ${g('bdg-glint', [[0.3, '#fff', 0], [0.45, '#fff', 0.35], [0.55, '#fff', 0]])}
+  </defs></svg>`);
+}
 export function badgeTile(b, locked = false) {
-  const corner = b.stacks ? (b.count > 1 ? `×${b.count}` : '') : short(b.goal);
-  const icon = b.family === 'avg' ? `<span class="bdg-num">${esc(b.icon)}</span>` : `<span class="bdg-emoji">${esc(b.icon)}</span>`;
-  return `<span class="bdg bdg-t${b.tier}${locked ? ' locked' : ''}" title="${esc(b.label)}">${icon}${corner ? `<span class="bdg-corner">${esc(corner)}</span>` : ''}</span>`;
+  badgeDefs();
+  const [fill, edge] = TILE[Math.min(5, Math.max(1, b.tier))];
+  const corner = b.family === 'avg' ? (b.count > 1 ? `×${b.count}` : '') : b.key === 'pcwin-final' ? 'Final' : short(b.goal);
+  let mid;
+  if (b.family === 'avg' || b.family === '180') {
+    const txt = b.family === 'avg' ? `${b.goal}+` : '180';
+    const col = b.family === '180' ? '#e5383b' : (b.tier === 2 || b.tier === 3) ? '#1b1c1f' : '#ffffff';
+    const size = b.family === '180' ? 44 : b.goal >= 100 ? 36 : 42;
+    mid = `<text x="58" y="59" text-anchor="middle" dominant-baseline="central" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="900" font-size="${size}" fill="${col}">${txt}</text>`;
+  } else {
+    const art = BADGE_ART[b.family];
+    mid = art ? `<g transform="${art.tr}">${art.parts.map(([d, f, s, w]) => `<path d="${d}" fill="${f}"${w ? ` stroke="${s}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"` : ''}/>`).join('')}</g>` : '';
+  }
+  return `<span class="bdg${locked ? ' locked' : ''}" title="${esc(b.label)}"><svg viewBox="4 4 108 108" aria-hidden="true">
+    <rect x="6" y="6" width="104" height="104" rx="24" fill="${fill}" stroke="${edge}" stroke-width="3"/>
+    ${b.tier >= 2 && b.tier <= 4 ? '<rect x="6" y="6" width="104" height="104" rx="24" fill="url(#bdg-glint)"/>' : ''}${mid}</svg>${corner ? `<span class="bdg-corner">${esc(corner)}</span>` : ''}</span>`;
 }
 
 function badgesHtml(p) {
