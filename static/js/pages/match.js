@@ -329,14 +329,25 @@ async function shareResult(url, title) {
 }
 
 // Which set a leg belongs to, worked out from the legs before it.
+// Which set a leg is in, and which leg of that set: the first leg of set 4
+// is { set: 4, leg: 1 }.
 function setOf(leg) {
-  let set = 1, a = 0, b = 0;
-  for (const l of S.legs) {
-    if (l.id === leg.id) return set;
+  let set = 1, n = 0, a = 0, b = 0;
+  for (const l of [...S.legs].sort((x, y) => x.leg_no - y.leg_no)) {
+    n++;
+    if (l.id === leg.id) return { set, leg: n };
     if (l.winner === 1) a++; else if (l.winner === 2) b++;
-    if (Math.max(a, b) >= S.match.legs_to_win) { set++; a = 0; b = 0; }
+    if (Math.max(a, b) >= S.match.legs_to_win) { set++; n = 0; a = 0; b = 0; }
   }
-  return set;
+  return { set, leg: n };
+}
+
+// "Leg 3", or "Set 4 Leg 1" in a match played in sets. short gives "4.1"
+// for a chart with lots of legs.
+function legName(leg, short = false) {
+  if (!S.match.sets_to_win) return short ? String(leg.leg_no) : `Leg ${leg.leg_no}`;
+  const s = setOf(leg);
+  return short ? `${s.set}.${s.leg}` : `Set ${s.set} Leg ${s.leg}`;
 }
 
 function legTable(leg) {
@@ -359,7 +370,7 @@ function legTable(leg) {
   const result = !leg.winner ? ''
     : leg.bull_off ? ` <span class="leg-result">${esc(nameOf(leg.winner))} on the bull off</span>`
     : ` <span class="leg-result">${esc(nameOf(leg.winner))} in ${darts} darts</span>`;
-  return `<section><h2>Leg ${leg.leg_no}${S.match.sets_to_win ? ` · Set ${setOf(leg)}` : ''}${result}</h2>
+  return `<section><h2>${legName(leg)}${result}</h2>
     <table class="leg"><thead><tr><th colspan="2">${esc(nameOf(1))}</th><th></th><th colspan="2">${esc(nameOf(2))}</th></tr></thead>
     <tbody>${rows.join('') || '<tr><td colspan="5" class="muted">No darts thrown yet</td></tr>'}</tbody></table></section>`;
 }
@@ -563,7 +574,7 @@ function probTimeline() {
     }
   }
   pts.push(winnerSide(m) === 1 ? 1 : 0);
-  return { pts, legStarts };
+  return { pts, legStarts, legs };
 }
 
 // Shown under the stats once a match is over. The winner's 100% is the top
@@ -571,7 +582,7 @@ function probTimeline() {
 // to last, with a faint line where each leg began.
 function winChart() {
   if (!S.preview || S.preview.unavailable || !S.visits.length) return '';
-  const { pts, legStarts } = probTimeline();
+  const { pts, legStarts, legs: legRows } = probTimeline();
   const w = winnerSide(S.match) ?? 1;
   const ys = pts.map(p => (w === 1 ? p : 1 - p));
   const W = 600, H = 180, n = ys.length - 1;
@@ -579,11 +590,11 @@ function winChart() {
   const y = p => (1 - p) * H;
   const line = ys.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p).toFixed(1)}`).join(' ');
   const area = `${line} L${W},${H / 2} L0,${H / 2} Z`;
-  const legs = legStarts.map((i, k) => ({ at: x(i), k: k + 1 }));
+  const legs = legStarts.map((i, k) => ({ at: x(i), name: legName(legRows[k]), short: legName(legRows[k], true) }));
   return `<section class="win-chart">
     <h2>Win probability</h2>
     <div class="wc-frame" data-ys="${esc(JSON.stringify(ys.map(p => Math.round(p * 10000) / 10000)))}"
-         data-legs="${esc(JSON.stringify(legStarts))}" data-top="${esc(nameOf(w))}" data-bottom="${esc(nameOf(3 - w))}">
+         data-legs="${esc(JSON.stringify(legStarts))}" data-leg-names="${esc(JSON.stringify(legs.map(l => l.name)))}" data-top="${esc(nameOf(w))}" data-bottom="${esc(nameOf(3 - w))}">
       <span class="wc-name top">${esc(nameOf(w))}</span>
       <div class="wc-guide" hidden></div><div class="wc-dot" hidden></div><div class="wc-tip" hidden></div>
       <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img"
@@ -597,7 +608,7 @@ function winChart() {
     </div>
     <div class="wc-legs">${legs.map((l, i) => {
       const next = legs[i + 1]?.at ?? W;
-      return `<span style="left:${(l.at / W) * 100}%;width:${((next - l.at) / W) * 100}%">${legs.length > 12 ? l.k : `Leg ${l.k}`}</span>`;
+      return `<span style="left:${(l.at / W) * 100}%;width:${((next - l.at) / W) * 100}%">${legs.length > 12 ? l.short : esc(l.name)}</span>`;
     }).join('')}</div>
   </section>`;
 }
@@ -613,6 +624,7 @@ function chartAt(frame, clientX) {
   const p = ys[i];
   const xPct = n ? (i / n) * 100 : 0;
   const leg = legs.filter(s => s <= i).length;
+  const names = JSON.parse(frame.dataset.legNames || '[]');
   const guide = frame.querySelector('.wc-guide');
   const dot = frame.querySelector('.wc-dot');
   const tip = frame.querySelector('.wc-tip');
@@ -622,7 +634,7 @@ function chartAt(frame, clientX) {
   const [top, bottom] = pctPair(p, i === n);
   tip.innerHTML = `<b>${esc(frame.dataset.top)} ${top}%</b>
     <span>${esc(frame.dataset.bottom)} ${bottom}%</span>
-    <small>${i === n ? 'Final' : `Leg ${leg}`}</small>`;
+    <small>${i === n ? 'Final' : esc(names[leg - 1] ?? `Leg ${leg}`)}</small>`;
   // Keep the label inside the chart: right of the line, or left near the end.
   tip.style.left = xPct > 55 ? '' : `calc(${xPct}% + 10px)`;
   tip.style.right = xPct > 55 ? `calc(${100 - xPct}% + 10px)` : '';
