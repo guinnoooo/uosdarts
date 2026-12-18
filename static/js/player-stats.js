@@ -165,7 +165,7 @@ function legsHtml(a) {
   const line = [show.won && sum(W_) ? `${sum(W_)} won, ${mean(W_).toFixed(1)} darts on average` : null,
     show.lost && sum(L_) ? `${sum(L_)} lost, ${mean(L_).toFixed(1)} darts thrown` : null].filter(Boolean).join(' · ');
   if (!keys.length) return `${toggles}<p class="small muted">${show.won || show.lost ? 'No legs of 501 yet.' : 'Pick won or lost legs to show.'}</p>`;
-  const lo = Math.min(...keys);
+  const lo = 9;   // the axis always runs 9 to 51+, so charts line up
   dtwBars = [];
   const over = m => [...m].filter(([d]) => d > 50).reduce((t, [, n]) => t + n, 0);
   for (let d = lo; d <= 50; d++) dtwBars.push({ label: String(d), darts: d, w: W_.get(d) ?? 0, l: L_.get(d) ?? 0 });

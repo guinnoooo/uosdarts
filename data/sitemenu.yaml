@@ -28,6 +28,10 @@
       url: /premier-league/
       about: Groups, games and finals night
       match: [/premier-league/]
+    - label: Stats
+      url: /stats/
+      about: Every player ranked on every stat
+      match: [/stats/]
 - group: Play
   links:
     - label: Fantasy
