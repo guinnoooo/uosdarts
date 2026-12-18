@@ -1,7 +1,7 @@
 // Stats: every player ranked on every stat from live-scored matches, for
 // any stretch of time. Leaders shows the top five on each
 // stat, Table ranks everyone on whichever stat you sort by, and Compare puts
-// two players side by side. Every kind of match counts.
+// two players side by side. Friendlies are left out unless you turn them on.
 
 import { sb, esc } from '../db.js';
 
@@ -78,6 +78,7 @@ const S = {
   min: MINS.includes(Number(q.get('min'))) && q.get('min') !== null ? Number(q.get('min')) : 10,
   sort: BY[q.get('sort')] ? q.get('sort') : 'avg',
   dir: q.get('dir') === 'worst' ? 'worst' : 'best',
+  fr: q.get('fr') === 'in' ? 'in' : 'out',
   group: GROUPS.some(([k]) => k === q.get('group')) ? q.get('group') : 'scoring',
   a: q.get('a') || '', b: q.get('b') || '',
 };
@@ -90,9 +91,9 @@ function saveUrl() {
 }
 
 async function load() {
-  const key = S.period;
+  const key = `${S.period}|${S.fr}`;
   if (cache.has(key)) return cache.get(key);
-  const args = {};
+  const args = { p_kind: S.fr === 'in' ? 'all' : 'competitive' };
   if (S.period === 'season') args.p_season = SEASON;
   else if (S.period !== 'all') args.p_days = Number(S.period);
   const { data, error } = await sb.rpc('stats_table', args);
@@ -134,6 +135,7 @@ function controlsHtml() {
     <div class="st-tabs" role="tablist">${[['leaders', 'Leaders'], ['table', 'Table'], ['compare', 'Compare']].map(([k, l]) =>
       `<button type="button" role="tab" class="st-tab${S.view === k ? ' on' : ''}" data-view="${k}" aria-selected="${S.view === k}">${l}</button>`).join('')}</div>
     <div class="st-filter"><span class="st-label">Time</span>${chips('period', PERIODS, S.period)}</div>
+    <div class="st-filter"><span class="st-label">Friendlies</span>${chips('fr', [['out', 'Exclude'], ['in', 'Include']], S.fr)}</div>
     <div class="st-filter"><span class="st-label">Min legs</span>${chips('min', MINS.map(n => [n, n ? `${n}+` : 'Any']), S.min)}</div>
   </div>`;
 }

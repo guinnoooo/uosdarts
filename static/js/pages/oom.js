@@ -179,6 +179,54 @@ function liveStats(data) {
   }
 }
 
+// Friendlies in or out of the numbers on each player's pop-up. In is how
+// they load; out swaps in the same numbers from stats_table without
+// friendlies. One switch for every pop-up.
+let withFriendlies = null, withoutFriendlies = null, friendliesIn = true;
+
+async function noFriendlies() {
+  if (withoutFriendlies) return withoutFriendlies;
+  const { data, error } = await sb.rpc('stats_table', { p_kind: 'competitive' });
+  if (error) throw error;
+  const bySlug = new Map((data ?? []).map(r => [r.slug, r]));
+  // Everyone with a pop-up gets a row, so a player whose only games were
+  // friendlies drops to nothing rather than keeping their old numbers.
+  withoutFriendlies = [...document.querySelectorAll('dialog.player-modal[id^="player-"]')].map(box => {
+    const slug = box.id.slice(7);
+    const r = bySlug.get(slug);
+    return {
+      player_slug: slug,
+      hit_180s: r?.c180 ?? 0, checkouts_100_plus: r?.co100 ?? 0, sheet_legs: r?.l21 ?? 0,
+      avg: r?.avg != null ? Number(r.avg).toFixed(2) : '–',
+      first9: r?.first9 != null ? Number(r.first9).toFixed(2) : '–',
+      dbl_pct: r?.co_pct != null ? `${Number(r.co_pct).toFixed(1)}%` : '–',
+    };
+  });
+  return withoutFriendlies;
+}
+
+function addFriendlyToggles() {
+  for (const title of document.querySelectorAll('.player-modal-stats-title')) {
+    if (title.querySelector('.pm-fr')) continue;
+    title.insertAdjacentHTML('beforeend', ' <button type="button" class="pm-fr on" aria-pressed="true">Friendlies included</button>');
+  }
+}
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('.pm-fr');
+  if (!b || !withFriendlies) return;
+  friendliesIn = !friendliesIn;
+  document.querySelectorAll('.pm-fr').forEach(x => {
+    x.classList.toggle('on', friendliesIn);
+    x.setAttribute('aria-pressed', String(friendliesIn));
+    x.textContent = friendliesIn ? 'Friendlies included' : 'Friendlies excluded';
+  });
+  try {
+    if (friendliesIn) withFriendlies.forEach(liveStats);
+    else liveStats(await noFriendlies());
+  } catch { /* the numbers stay as they were */ }
+});
+
 // Titles, Dartsity record and committee roles from data/history.
 async function fillHonours() {
   if (!list.dataset.history) return;
@@ -223,6 +271,8 @@ async function runTable() {
     // Career averages across every tournament scored on the site.
     const avgs = await sb.rpc('player_averages');
     if (!avgs.error) liveStats(avgs.data);
+    withFriendlies = [stats, avgs.error ? null : avgs.data];
+    addFriendlyToggles();
   } catch (e) {
     // Leave the table built at deploy time in place and say so quietly.
     if (note) {

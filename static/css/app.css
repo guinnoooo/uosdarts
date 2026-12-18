@@ -1945,7 +1945,9 @@ button.link.danger { color: #d27a72; }
 .pf-handle { color: var(--text-2); }
 .pf-body .pp-awards { margin-top: .5rem; }
 .pp-scoring h2 .muted { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: .4rem; }
-.pp-range { margin: 1rem 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.pp-filters { margin: 1rem 0; display: flex; flex-direction: column; gap: .5rem; }
+.pp-range-label { flex: none; align-self: center; margin-right: .3rem; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--text-3); }
+.pp-range { margin: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .pp-range::-webkit-scrollbar { display: none; }
 .pp-range .chip { flex: none; white-space: nowrap; cursor: pointer; font: inherit; font-size: .85rem; padding: .3rem .75rem; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); color: var(--text-2); }
 .pp-range .chip:hover { border-color: var(--line-strong); color: var(--text); }

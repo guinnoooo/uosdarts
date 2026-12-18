@@ -216,6 +216,9 @@ dialog.player-modal::backdrop {
 }
 
 .player-modal-stats-title { margin: 0; color: var(--gold); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.pm-fr { margin-left: 8px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--text-dim);
+  font: inherit; font-size: 0.65rem; font-weight: 600; letter-spacing: 0.04em; text-transform: none; cursor: pointer; vertical-align: 1px; }
+.pm-fr.on { border-color: var(--gold); color: var(--gold); }
 
 .player-modal-stats-row {
   display: flex;

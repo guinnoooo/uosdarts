@@ -58,13 +58,14 @@ function statsHtml(p, x) {
   const cells = [
     ['OoM', x.oom ? `#${x.oom.rank}` : null],
     ['PC OoM', x.pc ? `#${x.pc.rank}` : null],
-    ['Average', x.avg?.avg ?? null],
-    ['First 9', x.avg?.first9 ?? null],
-    ['Checkout', x.avg?.dbl_pct ?? null],
+    ['Average', x.avg?.avg ?? null, 'avg'],
+    ['First 9', x.avg?.first9 ?? null, 'first9'],
+    ['Checkout', x.avg?.dbl_pct ?? null, 'dbl_pct'],
     ['Cards', p.cards_owned ? `${p.cards_owned}<small>/${p.cards_total}</small>` : null],
   ].filter(c => c[1] != null);
   if (!cells.length) return '';
-  return `<div class="pf-stats">${cells.map(([k, v]) => `<div><b>${String(v).includes('<small>') ? v : esc(String(v))}</b><span>${k}</span></div>`).join('')}</div>`;
+  // data-pf-stat: the Advanced Stats friendlies filter updates these.
+  return `<div class="pf-stats">${cells.map(([k, v, key]) => `<div><b${key ? ` data-pf-stat="${key}"` : ''}>${String(v).includes('<small>') ? v : esc(String(v))}</b><span>${k}</span></div>`).join('')}</div>`;
 }
 
 // Pinned cards as a row you swipe through: the middle card full size, the

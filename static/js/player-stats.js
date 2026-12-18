@@ -227,77 +227,104 @@ function matchesHtml(list, none = 'No matches on the site yet.') {
       <td class="muted small">${m.avg != null ? Number(m.avg).toFixed(2) : ''}</td></tr>`).join('')}</tbody></table>${moreBtn(list.length)}</div>`;
 }
 
-// The time filter at the top: everything (this season's events, all
-// live-scored legs) or just the last week, fortnight, month or 3 months.
+// The filters at the top: everything (this season's events, all
+// live-scored legs) or just the last week, fortnight, month or 3 months, and
+// friendlies in or out.
 const RANGES = [[0, 'All'], [7, '1 week'], [14, '2 weeks'], [30, '1 month'], [91, '3 months']];
 const LAST = { 7: 'last week', 14: 'last 2 weeks', 30: 'last month', 91: 'last 3 months' };
-const views = new Map();   // slug -> { d, YAML, H, days, cache }
+const views = new Map();   // slug -> { d, YAML, H, days, fr, cache }
 
-function rangeHtml(days) {
-  return `<div class="chips pp-range" role="group" aria-label="Time period">${RANGES.map(([n, l]) =>
-    `<button type="button" class="chip${n === days ? ' on' : ''}" data-days="${n}" aria-pressed="${n === days}">${l}</button>`).join('')}</div>`;
+function filtersHtml(days, fr) {
+  const chip = (attr, val, label, on) => `<button type="button" class="chip${on ? ' on' : ''}" ${attr}="${val}" aria-pressed="${on}">${label}</button>`;
+  return `<div class="pp-filters">
+    <div class="chips pp-range" role="group" aria-label="Time period">${RANGES.map(([n, l]) => chip('data-days', n, l, n === days)).join('')}</div>
+    <div class="chips pp-range" role="group" aria-label="Friendlies"><span class="pp-range-label">Friendlies</span>${chip('data-fr', 'in', 'Include', fr)}${chip('data-fr', 'out', 'Exclude', !fr)}</div>
+  </div>`;
 }
 
-// The panels. d is player_profile's answer, or player_period's for a time
-// filter (days); H the history file (or null); YAML the counts from before
-// live scoring.
-function bodyHtml(d, slug, YAML, H, days) {
+// What the OoM points chart draws: this season's weeks, or the stretch the
+// time filter picked.
+const today = () => new Date().toISOString().slice(0, 10);
+const oomSrc = (d, base, days) => days ? { events: d.events, from: d.since, to: today(), oom: null }
+  : { events: base.events, from: base.oom_from, to: base.oom_to, oom: base.oom };
+
+// The panels. d is player_profile's answer (base), or player_period's for a
+// filter (days, or friendlies out); H the history file (or null); YAML the
+// counts from before live scoring.
+function bodyHtml(d, slug, YAML, H, days, fr, base) {
   const last = LAST[days];
-  const oomChart = last ? oomHtml(d.events, null, d.since, new Date().toISOString().slice(0, 10)) : oomHtml(d.events, d.oom, d.oom_from, d.oom_to);
+  const filtered = !!days || !fr;
+  const what = [last ? `The ${last}` : null, fr ? null : 'No friendlies'].filter(Boolean).join(' · ');
+  const o = oomSrc(d, base, days);
+  const oomChart = oomHtml(o.events, o.oom, o.from, o.to);
   const avgChart = chartHtml(d.events, d.career?.avg);
-  const honours = !last && H ? honoursHtml(honoursFor(H, slug), esc).replace('<details class="honours-box">', '<details class="honours-box" open>') : '';
+  const honours = !days && H ? honoursHtml(honoursFor(H, slug), esc).replace('<details class="honours-box">', '<details class="honours-box" open>') : '';
   const note = t => `<span class="muted small">${t}</span>`;
-  return `<section class="panel pp-scoring"><h2>${last ? `Stats ${note(`The ${last}`)}` : 'Season Stats'}</h2>${statsHtml(d, slug, last ? {} : YAML, last ? d.adv : null)}</section>
-    <section class="panel pp-scoring"><h2>Scoring ${note(last ? `Live-scored legs, the ${last}` : 'All live-scored legs')}</h2>
-      <div data-adv>${last ? advancedHtml(d.adv) : '<p class="muted small">Loading…</p>'}</div></section>
+  return `<section class="panel pp-scoring"><h2>${filtered ? `Stats ${note(what)}` : 'Season Stats'}</h2>${statsHtml(d, slug, days ? {} : YAML, filtered ? d.adv : null)}</section>
+    <section class="panel pp-scoring"><h2>Scoring ${note(filtered ? `Live-scored legs · ${what}` : 'All live-scored legs')}</h2>
+      <div data-adv>${filtered ? advancedHtml(d.adv) : '<p class="muted small">Loading…</p>'}</div></section>
     ${oomChart ? `<section class="panel"><h2>Order of merit points</h2>${oomChart}</section>` : ''}
     ${avgChart ? `<section class="panel"><h2>Average by event</h2>${avgChart}</section>` : ''}
     <section class="panel"><h2>Events</h2>${eventsHtml(d.events, last ? `No events in the ${last}.` : undefined)}</section>
-    <section class="panel"><h2>${last ? 'Matches' : 'Recent matches'}</h2>${matchesHtml(d.matches, last ? `No matches in the ${last}.` : undefined)}</section>
+    <section class="panel"><h2>${filtered ? 'Matches' : 'Recent matches'}</h2>${matchesHtml(d.matches, last ? `No matches in the ${last}.` : undefined)}</section>
     ${honours ? `<section class="panel">${honours}</section>` : ''}`;
 }
 
 export function playerStatsHtml(d, slug, YAML = {}, H = null) {
   const v = views.get(slug);
-  views.set(slug, { d, YAML, H, days: 0, cache: v?.d === d ? v.cache : new Map() });
-  return `${rangeHtml(0)}<div data-pp-body>${bodyHtml(d, slug, YAML, H, 0)}</div>`;
+  views.set(slug, { d, YAML, H, days: 0, fr: true, cache: v?.d === d ? v.cache : new Map() });
+  return `${filtersHtml(0, true)}<div data-pp-body>${bodyHtml(d, slug, YAML, H, 0, true, d)}</div>`;
+}
+
+// The Average, First 9 and Checkout at the top of the profile follow the
+// friendlies filter (all time).
+function fillHeader(career) {
+  if (!career) return;
+  for (const el of document.querySelectorAll('[data-pf-stat]')) {
+    const v = career[el.dataset.pfStat];
+    if (v != null) el.textContent = v;
+  }
 }
 
 // Buttons, chart tips and the scoring panel, which loads its numbers now.
-// The time filter redraws everything under it.
+// The filters redraw everything under them.
 export function wirePlayerStats(root, d, slug) {
-  const v = views.get(slug) ?? { d, YAML: {}, H: null, days: 0, cache: new Map() };
+  const v = views.get(slug) ?? { d, YAML: {}, H: null, days: 0, fr: true, cache: new Map() };
   views.set(slug, v);
-  const chips = root.querySelector('.pp-range');
-  if (chips && !chips.dataset.wired) {
-    chips.dataset.wired = '1';
-    chips.addEventListener('click', async e => {
-      const b = e.target.closest('[data-days]');
+  const box = root.querySelector('.pp-filters');
+  if (box && !box.dataset.wired) {
+    box.dataset.wired = '1';
+    box.addEventListener('click', async e => {
+      const b = e.target.closest('[data-days], [data-fr]');
       if (!b) return;
-      const days = Number(b.dataset.days);
-      if (days === v.days) return;
-      v.days = days;
-      chips.querySelectorAll('[data-days]').forEach(c => { c.classList.toggle('on', c === b); c.setAttribute('aria-pressed', String(c === b)); });
+      const days = b.dataset.days != null ? Number(b.dataset.days) : v.days;
+      const fr = b.dataset.fr != null ? b.dataset.fr === 'in' : v.fr;
+      if (days === v.days && fr === v.fr) return;
+      v.days = days; v.fr = fr;
+      box.querySelectorAll('[data-days]').forEach(c => { const on = Number(c.dataset.days) === days; c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); });
+      box.querySelectorAll('[data-fr]').forEach(c => { const on = (c.dataset.fr === 'in') === fr; c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); });
       const body = root.querySelector('[data-pp-body]');
       body.classList.add('pp-loading');
-      let pd = days ? v.cache.get(days) : v.d;
+      const key = `${days}|${fr}`;
+      let pd = !days && fr ? v.d : v.cache.get(key);
       if (!pd) {
-        const { data, error } = await sb.rpc('player_period', { p_slug: slug, p_days: days });
-        if (v.days !== days) return;   // another chip was picked meanwhile
+        const { data, error } = await sb.rpc('player_period', { p_slug: slug, p_days: days || null, p_friendlies: fr });
+        if (v.days !== days || v.fr !== fr) return;   // another chip was picked meanwhile
         body.classList.remove('pp-loading');
         if (error || !data) { body.innerHTML = `<p class="error">${esc(error?.message ?? 'Couldn\'t load those stats')}</p>`; return; }
         pd = data;
-        v.cache.set(days, pd);
+        v.cache.set(key, pd);
       }
       body.classList.remove('pp-loading');
-      body.innerHTML = bodyHtml(pd, slug, v.YAML, v.H, days);
-      wireBody(body, pd, slug, days);
+      body.innerHTML = bodyHtml(pd, slug, v.YAML, v.H, days, fr, v.d);
+      if (!days) fillHeader(pd.career);
+      wireBody(body, pd, slug, days, !!days || !fr, v.d);
     });
   }
-  wireBody(root, d, slug, 0);
+  wireBody(root, d, slug, 0, false, d);
 }
 
-function wireBody(root, d, slug, days) {
+function wireBody(root, d, slug, days, filtered, base) {
   const loadAdv = async () => {
     const box = root.querySelector('[data-adv]');
     if (!box) return;
@@ -327,10 +354,10 @@ function wireBody(root, d, slug, days) {
   }));
   // Tap or hover a point to see what it was. Each chart has its own caption.
   const avgPts = d.events.filter(e => e.avg != null && e.day);
-  const from = days ? d.since : d.oom_from, to = days ? new Date().toISOString().slice(0, 10) : d.oom_to;
+  const o = oomSrc(d, base, days);
   const tips = {
     oom: i => {
-      const e = oomWeeks(d.events, from, to)[i];
+      const e = oomWeeks(o.events, o.from, o.to)[i];
       const wc = new Date(e.w).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
       return e.pts
         ? `<b>${e.names.map(n => esc(n) + (e.won.includes(n) ? ' (won)' : '')).join(', ')}</b> · w/c ${wc} · +${e.pts.toLocaleString('en-GB')} points (${e.total.toLocaleString('en-GB')} total)`
@@ -356,6 +383,6 @@ function wireBody(root, d, slug, days) {
     });
   }
   root.querySelectorAll('.pp-chart').forEach(fig => { if (!fig.closest('[data-legs-chart]')) wireChart(fig); });
-  if (days) { const box = root.querySelector('[data-adv]'); if (box) wireLegs(box, d.adv); }
+  if (filtered) { const box = root.querySelector('[data-adv]'); if (box) wireLegs(box, d.adv); }
   else loadAdv();
 }
