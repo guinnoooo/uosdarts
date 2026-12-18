@@ -2031,3 +2031,13 @@ label.pf-toggle input { width: auto; flex: none; }
 .bdg-opt-n { position: absolute; top: 5px; left: 5px; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: #111;
   font-size: .75rem; font-weight: 800; display: flex; align-items: center; justify-content: center; }
 .pf-badges-row .bdg { width: 68px; height: 68px; }
+/* A count of new things by a menu entry (My Profile until it's been opened). */
+.menu-count { display: inline-block; min-width: 18px; height: 18px; margin-left: 8px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: #1a1205;
+  font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; }
+.menu-count[hidden] { display: none; }
+.site-menu-list a b { font-weight: inherit; }
+/* The one-off note about profiles. */
+.pf-intro { width: min(420px, 100%); align-items: stretch; text-align: left; gap: .9rem; }
+.pf-intro h2 { margin: 0; }
+.pf-intro p { margin: 0; line-height: 1.5; color: var(--text-2); }
+.pf-intro .pf-row { justify-content: flex-end; }

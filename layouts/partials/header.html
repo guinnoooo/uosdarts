@@ -9,15 +9,19 @@
     {{ $.Scratch.Set "here" "Menu" }}
     {{ range site.Data.sitemenu }}{{ range .links }}{{ $l := . }}{{ range .match }}{{ if hasPrefix $p (relURL .) }}{{ $.Scratch.Set "here" $l.label }}{{ end }}{{ end }}{{ end }}{{ end }}
     <details class="site-menu" data-sitemenu>
-      <summary><span class="site-menu-here">{{ if .IsHome }}Menu{{ else }}{{ $.Scratch.Get "here" }}{{ end }}</span><span class="site-menu-caret" aria-hidden="true">▾</span></summary>
+      <summary><span class="site-menu-here">{{ if .IsHome }}Menu{{ else }}{{ $.Scratch.Get "here" }}{{ end }}</span><span class="menu-count" data-profile-new hidden>1</span><span class="site-menu-caret" aria-hidden="true">▾</span></summary>
       <nav class="site-menu-list" aria-label="Site">
         <a href="{{ "/" | relURL }}" class="{{ if .IsHome }}on{{ end }}">Home</a>
-        {{ range site.Data.sitemenu }}
+        {{/* Your account / profile sits right under Home, not in its own group. */}}
+        {{ range site.Data.sitemenu }}{{ range .links }}{{ if eq .url "/account/" }}{{ $l := . }}{{ $on := false }}{{ range .match }}{{ if hasPrefix $p (relURL .) }}{{ $on = true }}{{ end }}{{ end }}
+        <a href="{{ $l.url | relURL }}"{{ if $on }} class="on" aria-current="page"{{ end }}><b>{{ $l.label }}</b><span class="menu-count" data-profile-new hidden>1</span></a>
+        {{ end }}{{ end }}{{ end }}
+        {{ range site.Data.sitemenu }}{{ $links := where .links "url" "!=" "/account/" }}{{ if $links }}
         <p class="site-menu-group">{{ .group }}</p>
-        {{ range .links }}{{ $l := . }}{{ $on := false }}{{ range .match }}{{ if hasPrefix $p (relURL .) }}{{ $on = true }}{{ end }}{{ end }}
+        {{ range $links }}{{ $l := . }}{{ $on := false }}{{ range .match }}{{ if hasPrefix $p (relURL .) }}{{ $on = true }}{{ end }}{{ end }}
         <a href="{{ $l.url | relURL }}"{{ if $on }} class="on" aria-current="page"{{ end }}>{{ $l.label }}</a>
         {{ end }}
-        {{ end }}
+        {{ end }}{{ end }}
       </nav>
     </details>
   </div>

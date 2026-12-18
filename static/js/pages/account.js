@@ -180,6 +180,31 @@ async function render() {
   if (pl.d) wirePlayerStats(app, pl.d, view.player.slug);
   fillFantasyRank(app, view?.fantasy);
   wireBadges(app, {});
+  // You've seen your profile: the "1" in the menu goes.
+  try { localStorage.setItem('uosdarts:profile-seen', '1'); } catch {}
+  document.querySelectorAll('[data-profile-new]').forEach(el => { el.hidden = true; });
+  if (view && view.intro_seen === false) showIntro();
+}
+
+// The first time you open your profile, once ever: what you can do with it.
+let introShown = false;
+function showIntro() {
+  if (introShown) return;
+  introShown = true;
+  sb.rpc('profile_intro_done').then(() => {}, () => {});
+  const back = document.createElement('div');
+  back.className = 'crop-back';
+  back.innerHTML = `<div class="crop-box pf-intro" role="dialog" aria-modal="true" aria-labelledby="pf-intro-title">
+    <h2 id="pf-intro-title">Your profile is here</h2>
+    <p>You can now customise your own profile. Set your profile picture and banner, show off your favourite trading cards, matches and players, pick the badges you've earned, and more.</p>
+    <div class="pf-row"><button type="button" class="link" data-intro="later">Not now</button><a class="pf-btn" href="/edit-profile/" data-intro="edit">Customise it</a></div>
+  </div>`;
+  const close = () => { back.remove(); removeEventListener('keydown', esc_); };
+  const esc_ = e => { if (e.key === 'Escape') close(); };
+  addEventListener('keydown', esc_);
+  back.addEventListener('click', e => { if (e.target === back || e.target.closest('[data-intro="later"]')) close(); });
+  document.body.append(back);
+  back.querySelector('[data-intro="edit"]').focus();
 }
 
 addEventListener('resize', () => fitCards(app));
