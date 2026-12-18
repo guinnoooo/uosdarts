@@ -25,18 +25,18 @@ async function loadProfile() {
   return prof;
 }
 
-// What the form picks from: the cards and badges you have, your matches
-// this season, and every player (not doubles pairs).
+// What the form picks from: the cards and badges you have, every match
+// you've played, and every player (not doubles pairs).
 async function loadPicks(v) {
   const [col, pp, bd, pls] = await Promise.all([
     sb.rpc('card_collection'),
-    v.player ? sb.rpc('player_profile', { p_slug: v.player.slug, p_season: app.dataset.season || undefined }) : null,
+    v.player ? sb.rpc('profile_match_options') : null,
     sb.rpc('profile_badges'),
     sb.from('players').select('id, name').order('name'),
   ]);
   return {
     cards: (col.data ?? []).filter(c => c.copies > 0).sort((x, y) => rank(y.kind) - rank(x.kind) || x.name.localeCompare(y.name)),
-    matches: pp?.data?.matches ?? [],
+    matches: pp?.data ?? [],
     badges: (bd.data ?? []).filter(b => b.count != null),
     players: (pls.data ?? []).filter(x => !x.name.includes(' & ')),
   };
@@ -103,15 +103,125 @@ function sectionBody(k, v) {
     return `<div class="pf-picks">${[0, 1, 2].map(sel).join('')}</div>`;
   }
   if (k === 'match') {
-    const mine = P.matches.filter(m => m.event);
-    const cur = v.match?.id;
-    return `<select name="match" aria-label="Favourite match"><option value="">None</option>
-        ${cur && !mine.some(m => m.id === cur) ? `<option value="${esc(cur)}" selected>${esc(v.match.p1)} v ${esc(v.match.p2)} · ${esc(v.match.event ?? '')}</option>` : ''}
-        ${mine.map(m => `<option value="${esc(m.id)}"${m.id === cur ? ' selected' : ''}>v ${esc(m.opponent ?? '?')} · ${esc(m.event)} · ${m.legs_for ?? 0}–${m.legs_against ?? 0}</option>`).join('')}
-      </select>
+    const cur = v.match?.id ?? '';
+    const top = P.matches.filter(m => m.avg != null && TOP_TYPES.has(m.type))
+      .sort((a, b) => b.avg - a.avg).slice(0, 5);
+    const shown = top.some(m => m.id === cur) ? '' : matchCurrent(v.match, P.matches.find(m => m.id === cur));
+    return `<input type="hidden" name="match" value="${esc(cur)}">
+      ${shown}
+      ${top.length ? `<span class="pf-sub">Top picks</span>
+        <div class="fm-list" data-fm-top>${top.map(m => matchRow(m, m.id === cur)).join('')}</div>` : ''}
+      ${P.matches.length ? `<button type="button" class="fm-more" data-act="more-matches">Find more games (${P.matches.length})</button>`
+        : `<p class="muted small">${v.player ? 'No finished matches yet.' : 'Link your player to pick from your matches.'}</p>`}
       <input name="match_link" placeholder="Or paste a match link" autocapitalize="none" spellcheck="false">`;
   }
   return v.fantasy ? `<p class="muted small">${esc(v.fantasy.name)}</p>` : '<p class="muted small">No fantasy team yet.</p>';
+}
+
+// Favourite match. Top picks are your best averages, leaving out games
+// against DartBot and doubles; Find more games lists everything.
+const MATCH_TYPES = { pc: 'PCs', major: 'Majors', tournament: 'Tournaments', friendly: 'Friendlies', team: 'Team', doubles: 'Doubles', bot: 'DartBot' };
+const TOP_TYPES = new Set(['pc', 'major', 'tournament', 'friendly', 'team']);
+const day = d => {
+  if (!d) return '';
+  const t = new Date(d);
+  return t.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(t.getFullYear() !== new Date().getFullYear() ? { year: '2-digit' } : {}) });
+};
+
+// "PC 12 · Final", "Cabin Cup · Group", or just "Friendly".
+function matchWhere(m) {
+  if (m.type === 'friendly') return 'Friendly';
+  if (m.type === 'bot') return 'DartBot';
+  if (m.type === 'team' || m.type === 'doubles') return m.event;
+  const f = m.from_final;
+  const round = m.stage === 'group' ? 'Group' : f === 0 ? 'Final' : f === 1 ? 'Semi-final' : f === 2 ? 'Quarter-final' : f > 2 ? `Last ${2 ** (f + 1)}` : '';
+  return round ? `${m.event} · ${round}` : m.event;
+}
+
+function matchRow(m, on) {
+  const won = m.score_for > m.score_against;
+  return `<button type="button" class="fm-row${on ? ' on' : ''}" data-fm="${esc(m.id)}" aria-pressed="${on}">
+    <span class="fm-main"><b>v ${esc(m.opponent ?? '?')}</b>
+      <small>${esc(matchWhere(m))} · ${day(m.day)}</small></span>
+    <span class="fm-score ${won ? 'won' : 'lost'}">${m.score_for ?? 0}–${m.score_against ?? 0}</span>
+    <span class="fm-avg">${m.avg != null ? Number(m.avg).toFixed(2) : '–'}<small>avg</small></span>
+  </button>`;
+}
+
+// The match pinned now, when it isn't one of the top picks.
+function matchCurrent(pinned, mine) {
+  if (!pinned) return '<div class="fm-current" data-fm-current hidden></div>';
+  const row = mine ? matchRow(mine, true)
+    : `<div class="fm-row on"><span class="fm-main"><b>${esc(pinned.p1)} v ${esc(pinned.p2)}</b><small>${esc(pinned.event ?? '')}</small></span></div>`;
+  return `<div class="fm-current" data-fm-current><span class="pf-sub">Pinned</span>${row}</div>`;
+}
+
+// Picking a match, from the top picks or the full list.
+function setMatch(id) {
+  const input = app.querySelector('input[name="match"]');
+  input.value = input.value === id ? '' : id;
+  app.querySelectorAll('[data-fm-top] .fm-row').forEach(b => {
+    const on = b.dataset.fm === input.value;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+  const cur = app.querySelector('[data-fm-current]');
+  if (cur) {
+    const m = S.picks.matches.find(x => x.id === input.value);
+    const inTop = !!app.querySelector(`[data-fm-top] [data-fm="${CSS.escape(input.value)}"]`);
+    cur.hidden = !m || inTop;
+    cur.innerHTML = m && !inTop ? `<span class="pf-sub">Pinned</span>${matchRow(m, true)}` : '';
+  }
+}
+
+// Every match you've played, filtered by kind of event and searchable.
+function openMatches() {
+  const all = S.picks.matches;
+  const types = Object.keys(MATCH_TYPES).filter(t => all.some(m => m.type === t));
+  let type = '', q = '';
+  const back = document.createElement('div');
+  back.className = 'crop-back';
+  back.innerHTML = `<div class="crop-box fm-sheet">
+    <div class="bdg-head"><h2>Your matches</h2><button type="button" class="link" data-close>Close</button></div>
+    <div class="chips fm-chips"><button type="button" class="chip on" data-type="">All (${all.length})</button>
+      ${types.map(t => `<button type="button" class="chip" data-type="${t}">${MATCH_TYPES[t]} (${all.filter(m => m.type === t).length})</button>`).join('')}</div>
+    <input type="search" class="fm-search" placeholder="Search opponent or event" autocapitalize="none" spellcheck="false">
+    <div class="fm-list fm-all"></div>
+  </div>`;
+  document.body.append(back);
+  const list = back.querySelector('.fm-all');
+  const draw = () => {
+    const cur = app.querySelector('input[name="match"]').value;
+    const rows = all.filter(m => (!type || m.type === type)
+      && (!q || `${m.opponent ?? ''} ${m.event}`.toLowerCase().includes(q)));
+    let last = '';
+    list.innerHTML = rows.length ? rows.map(m => {
+      const head = m.season && m.season !== last ? `<span class="pf-sub">${esc(m.season)}</span>` : '';
+      last = m.season ?? last;
+      return head + matchRow(m, m.id === cur);
+    }).join('') : '<p class="muted small">No matches.</p>';
+  };
+  draw();
+  const close = () => { back.remove(); removeEventListener('keydown', key); };
+  const key = e => { if (e.key === 'Escape') close(); };
+  addEventListener('keydown', key);
+  back.addEventListener('click', e => {
+    if (e.target === back || e.target.closest('[data-close]')) { close(); return; }
+    const chip = e.target.closest('[data-type]');
+    if (chip) {
+      type = chip.dataset.type;
+      back.querySelectorAll('[data-type]').forEach(c => c.classList.toggle('on', c === chip));
+      draw();
+      return;
+    }
+    const row = e.target.closest('[data-fm]');
+    if (row) {
+      const input = app.querySelector('input[name="match"]');
+      if (input.value !== row.dataset.fm) setMatch(row.dataset.fm);
+      close();
+    }
+  });
+  back.querySelector('.fm-search').addEventListener('input', e => { q = e.target.value.trim().toLowerCase(); draw(); });
 }
 
 // Shown sections first in their order, then the hidden ones.
@@ -232,6 +342,8 @@ function pickBadge(btn) {
 app.addEventListener('click', async e => {
   const pick = e.target.closest('[data-badge]');
   if (pick) { pickBadge(pick); return; }
+  const fm = e.target.closest('[data-fm]');
+  if (fm) { setMatch(fm.dataset.fm); return; }
   const mv = e.target.closest('[data-move]');
   if (mv) {
     const li = mv.closest('li');
@@ -243,7 +355,9 @@ app.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]');
   if (!b) return;
   const act = b.dataset.act;
-  if (act === 'avatar-off') {
+  if (act === 'more-matches') {
+    openMatches();
+  } else if (act === 'avatar-off') {
     try { await setAvatar(null); toast('Picture removed', false); } catch (err) { toast(err.message); }
     load();
   } else if (act === 'banner-off') {
