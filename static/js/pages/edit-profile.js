@@ -1,14 +1,14 @@
 // Edit Profile: /edit-profile/. Banner and picture (each cropped, and live
 // as soon as they're up), linking a player, your display name, bio and
-// hometown, and which of pinned cards, favourite match and fantasy team show
-// on your profile, in your order.
+// hometown, and which of pinned cards, badges, favourite players, favourite
+// match and fantasy team show on your profile, in your order.
 
 import { sb, esc, toast } from '../db.js';
 import { KIND_LABEL, rank } from '../cards.js';
 import { cropImage } from '../cropper.js';
 
 const app = document.getElementById('app');
-const SECTIONS = { cards: 'Pinned Cards', match: 'Favourite Match', fantasy: 'Fantasy Team' };
+const SECTIONS = { cards: 'Pinned Cards', badges: 'Badges', players: 'Favourite Players', match: 'Favourite Match', fantasy: 'Fantasy Team' };
 let S = { v: null, prof: null, picks: null };
 
 // The player this account belongs to: linking one, and sending in a photo
@@ -24,15 +24,20 @@ async function loadProfile() {
   return prof;
 }
 
-// What the form picks from: the cards you own and your matches this season.
+// What the form picks from: the cards and badges you have, your matches
+// this season, and every player (not doubles pairs).
 async function loadPicks(v) {
-  const [col, pp] = await Promise.all([
+  const [col, pp, bd, pls] = await Promise.all([
     sb.rpc('card_collection'),
     v.player ? sb.rpc('player_profile', { p_slug: v.player.slug, p_season: app.dataset.season || undefined }) : null,
+    sb.rpc('profile_badges'),
+    sb.from('players').select('id, name').order('name'),
   ]);
   return {
     cards: (col.data ?? []).filter(c => c.copies > 0).sort((x, y) => rank(y.kind) - rank(x.kind) || x.name.localeCompare(y.name)),
     matches: pp?.data?.matches ?? [],
+    badges: (bd.data ?? []).filter(b => b.count != null),
+    players: (pls.data ?? []).filter(x => !x.name.includes(' & ')),
   };
 }
 
@@ -76,6 +81,19 @@ function sectionBody(k, v) {
     const pinned = v.cards.map(c => c.id);
     const sel = i => `<select name="card${i}" aria-label="Pinned card ${i + 1}"><option value="">None</option>
       ${P.cards.map(c => `<option value="${esc(c.id)}"${pinned[i] === c.id ? ' selected' : ''}>${esc(c.name)} · ${esc(KIND_LABEL[c.kind] ?? c.kind)}</option>`).join('')}</select>`;
+    return `<div class="pf-picks">${[0, 1, 2, 3, 4].map(sel).join('')}</div>`;
+  }
+  if (k === 'badges') {
+    if (!P.badges.length) return '<p class="muted small">No badges yet.</p>';
+    const pinned = v.badges.map(b => b.key);
+    const sel = i => `<select name="badge${i}" aria-label="Badge ${i + 1}"><option value="">None</option>
+      ${P.badges.map(b => `<option value="${esc(b.key)}"${pinned[i] === b.key ? ' selected' : ''}>${esc(b.label)}${b.stacks && b.count > 1 ? ` ×${b.count}` : ''}</option>`).join('')}</select>`;
+    return `<div class="pf-picks">${[0, 1, 2].map(sel).join('')}</div>`;
+  }
+  if (k === 'players') {
+    const pinned = v.players.map(x => x.id);
+    const sel = i => `<select name="fav${i}" aria-label="Favourite player ${i + 1}"><option value="">None</option>
+      ${P.players.map(x => `<option value="${esc(x.id)}"${pinned[i] === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`;
     return `<div class="pf-picks">${[0, 1, 2].map(sel).join('')}</div>`;
   }
   if (k === 'match') {
@@ -264,12 +282,16 @@ app.addEventListener('submit', async e => {
     const link = v('match_link');
     const match = link ? matchId(link) : (v('match') || null);
     if (link && !match) throw new Error('That doesn\'t look like a match link');
-    const cards = ['card0', 'card1', 'card2'].map(v).filter(Boolean);
+    const cards = [0, 1, 2, 3, 4].map(i => v(`card${i}`)).filter(Boolean);
+    const badges = [0, 1, 2].map(i => v(`badge${i}`)).filter(Boolean);
+    const favs = [0, 1, 2].map(i => v(`fav${i}`)).filter(Boolean);
     const sections = [...f.querySelectorAll('[data-sec]')].map(li => li.dataset.sec).filter(k => f.elements[`show_${k}`]?.checked);
     const results = await Promise.all([
       sb.rpc('profile_save', { p_bio: f.elements.bio.value, p_hometown: v('hometown'), p_title: v('title'), p_sections: sections }),
       f.elements.card0 ? sb.rpc('profile_pin_cards', { p_cards: cards }) : { error: null },
       sb.rpc('profile_pin_match', { p_match: match }),
+      f.elements.badge0 ? sb.rpc('profile_pin_badges', { p_badges: badges }) : { error: null },
+      sb.rpc('profile_pin_players', { p_players: favs }),
     ]);
     const err = results.find(r => r.error)?.error;
     if (err) throw err;

@@ -66,13 +66,97 @@ function statsHtml(p, x) {
   return `<div class="pf-stats">${cells.map(([k, v]) => `<div><b>${String(v).includes('<small>') ? v : esc(String(v))}</b><span>${k}</span></div>`).join('')}</div>`;
 }
 
+// Pinned cards as a row you swipe through: the middle card full size, the
+// ones either side smaller (wireCarousel does the sizes).
 function cardsHtml(p, x) {
   if (!p.cards?.length) return '';
   const ctx = { stats: x.cardStats, owner: p.name };
   const tag = c => esc(KIND_LABEL[c.kind] ?? c.kind) + (c.prestige ? ` · ${esc(prestigeName(c.prestige))}` : '') + (c.serial && c.print_run > 1 ? ` · #${String(c.serial).padStart(2, '0')}/${c.print_run}` : '');
   return `<details class="panel pf-sec" open><summary><h2>Pinned Cards</h2></summary>
-    <div class="pf-cards">${p.cards.map(c => `<figure class="pf-card">${cardHTML(c, ctx, 1)}<figcaption>${tag(c)}</figcaption></figure>`).join('')}</div>
+    <div class="pf-carousel">${p.cards.map(c => `<figure class="pf-slide">${cardHTML(c, ctx, 1)}<figcaption>${tag(c)}</figcaption></figure>`).join('')}</div>
+    ${p.cards.length > 1 ? `<div class="pf-dots">${p.cards.map((_, i) => `<span${i ? '' : ' class="on"'}></span>`).join('')}</div>` : ''}
   </details>`;
+}
+
+// Badges: the tier shows in the tile's colour; the corner says how far it
+// went (1k) or, for ones that stack, how many times.
+const short = n => n >= 1000 ? `${n / 1000}k` : String(n);
+export function badgeTile(b, locked = false) {
+  const corner = b.stacks ? (b.count > 1 ? `×${b.count}` : '') : short(b.goal);
+  const icon = b.family === 'avg' ? `<span class="bdg-num">${esc(b.icon)}</span>` : `<span class="bdg-emoji">${esc(b.icon)}</span>`;
+  return `<span class="bdg bdg-t${b.tier}${locked ? ' locked' : ''}" title="${esc(b.label)}">${icon}${corner ? `<span class="bdg-corner">${esc(corner)}</span>` : ''}</span>`;
+}
+
+function badgesHtml(p) {
+  return `<details class="panel pf-sec" open><summary><h2>Badges (${p.badge_count})</h2>
+      <button type="button" class="pf-badges-all" data-act="badges-all">See all ›</button></summary>
+    ${p.badges.length ? `<div class="pf-badges-row">${p.badges.map(b => badgeTile(b)).join('')}</div>` : ''}
+  </details>`;
+}
+
+function playersHtml(list) {
+  return `<details class="panel pf-sec" open><summary><h2>Favourite Players</h2></summary>
+    <div class="pf-favs">${list.map(pl => `<a class="pf-fav" href="/player/?p=${esc(pl.slug)}">
+        ${pl.photo ? `<img src="${esc(pl.photo)}" alt="">` : `<img src="/images/players/${esc(pl.slug)}.jpg" alt="" onerror="this.outerHTML='&lt;span class=&quot;pf-fav-blank&quot; data-photo-slug=&quot;${esc(pl.slug)}&quot;&gt;${esc(initials(pl.name))}&lt;/span&gt;'">`}
+        <span>${esc(pl.name)}</span></a>`).join('')}</div>
+  </details>`;
+}
+
+// Every badge: what they have, what's left, and how many accounts have each.
+export async function openBadges(who) {
+  const back = document.createElement('div');
+  back.className = 'crop-back';
+  back.innerHTML = '<div class="crop-box bdg-sheet"><p class="muted">Loading…</p></div>';
+  document.body.append(back);
+  const close = () => { back.remove(); removeEventListener('keydown', key); };
+  const key = e => { if (e.key === 'Escape') close(); };
+  addEventListener('keydown', key);
+  back.addEventListener('click', e => { if (e.target === back || e.target.closest('[data-close]')) close(); });
+  const { data, error } = await sb.rpc('profile_badges', who);
+  const box = back.querySelector('.bdg-sheet');
+  if (error) { box.innerHTML = `<p class="error">${esc(error.message)}</p>`; return; }
+  const got = (data ?? []).filter(b => b.count != null).length;
+  const NAMES = { avg: 'Match averages', 180: '180s', sheet: 'Legs in 21 darts or fewer', bet: 'Bets won', laugh: 'Laughies' };
+  const fams = [...new Set((data ?? []).map(b => b.family))];
+  box.innerHTML = `<div class="bdg-head"><h2>Badges (${got}/${data.length})</h2><button type="button" class="link" data-close>Close</button></div>
+    ${fams.map(f => `<h3 class="bdg-fam">${esc(NAMES[f] ?? f)}</h3>
+      <ul class="bdg-list">${data.filter(b => b.family === f).map(b => `<li class="${b.count != null ? '' : 'locked'}">
+        ${badgeTile(b, b.count == null)}
+        <span class="bdg-text"><b>${esc(b.label)}</b><small>${b.stacks && b.count ? `Done ${b.count} time${b.count === 1 ? '' : 's'} · ` : ''}${b.pct ?? 0}% of accounts have this</small></span>
+      </li>`).join('')}</ul>`).join('')}`;
+}
+
+// Sizes the pinned-card row: the card in the middle full size, its
+// neighbours shrinking the further they are from it.
+export function wireCarousel(root) {
+  const row = root.querySelector('.pf-carousel');
+  if (!row) return;
+  const slides = [...row.children];
+  const cards = slides.map(f => f.querySelector('.tc-card'));
+  const s = Math.min(0.8, Math.max(0.45, row.clientWidth * 0.62 / 300));
+  cards.forEach(c => c?.style.setProperty('--s', s.toFixed(3)));
+  const pad = Math.max(0, (row.clientWidth - 300 * s) / 2);
+  row.style.paddingInline = `${pad}px`;
+  const dots = [...(root.querySelector('.pf-dots')?.children ?? [])];
+  const draw = () => {
+    const mid = row.scrollLeft + row.clientWidth / 2;
+    let best = 0, bestD = Infinity;
+    slides.forEach((el, i) => {
+      const c = el.offsetLeft + el.offsetWidth / 2;
+      const d = Math.abs(c - mid);
+      const k = Math.min(1, d / (el.offsetWidth || 1));
+      el.style.transform = `scale(${(1 - 0.2 * k).toFixed(3)})`;
+      el.style.opacity = (1 - 0.35 * k).toFixed(2);
+      if (d < bestD) { bestD = d; best = i; }
+    });
+    dots.forEach((d, i) => d.classList.toggle('on', i === best));
+  };
+  if (!row.dataset.wired) {
+    row.dataset.wired = '1';
+    let raf = 0;
+    row.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); }, { passive: true });
+  }
+  draw();
 }
 
 function matchHtml(m) {
@@ -129,7 +213,8 @@ export async function fillFantasyRank(root, f) {
 
 // The sections they've turned on, in their order, that have something in.
 export const shownSections = p => (p?.sections ?? []).filter(k =>
-  (k === 'cards' && p.cards?.length) || (k === 'match' && p.match) || (k === 'fantasy' && p.fantasy));
+  (k === 'cards' && p.cards?.length) || (k === 'match' && p.match) || (k === 'fantasy' && p.fantasy)
+  || (k === 'badges' && p.badge_count) || (k === 'players' && p.players?.length));
 
 // The whole profile. actions is extra markup for the buttons by the picture.
 // o.title replaces the name (a player's full name), o.meta adds to the line
@@ -162,18 +247,18 @@ export function profileHtml(p, x, actions = '', o = {}) {
         ${statsHtml(p, x)}
       </div>
     </section>
-    ${shownSections(p).map(k => k === 'cards' ? cardsHtml(p, x) : k === 'match' ? matchHtml(p.match) : fantasyHtml(p.fantasy)).join('')}`;
+    ${shownSections(p).map(k => ({ cards: () => cardsHtml(p, x), match: () => matchHtml(p.match), fantasy: () => fantasyHtml(p.fantasy),
+      badges: () => badgesHtml(p), players: () => playersHtml(p.players) })[k]()).join('')}`;
 }
 
-// Cards are drawn 300 x 420; fit three across the space there is.
+// Kept for the pages that call it: the pinned cards are a carousel now.
 export function fitCards(root) {
-  const box = root.querySelector('.pf-cards');
-  if (!box) return;
-  // Side by side if they fit: portrait cards are 300 wide, landscape 420.
-  const cards = [...box.querySelectorAll('.tc-card')];
-  const design = cards.reduce((t, c) => t + (c.classList.contains('land') ? 420 : 300), 0);
-  const s = Math.min(0.62, Math.max(0.2, (box.clientWidth - 12 * (cards.length - 1) - 2) / design));
-  cards.forEach(c => c.style.setProperty('--s', s.toFixed(3)));
+  wireCarousel(root);
+}
+
+// The See all button on the badges section opens every badge.
+export function wireBadges(root, who) {
+  root.querySelector('[data-act="badges-all"]')?.addEventListener('click', e => { e.preventDefault(); openBadges(who); });
 }
 
 // The account link in the menu and on the home page says My Profile once

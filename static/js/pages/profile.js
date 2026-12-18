@@ -3,7 +3,7 @@
 // has a link to edit it on My Profile; super admins can take a banner down.
 
 import { sb, esc, qs, toast } from '../db.js';
-import { profileHtml, loadExtras, fitCards, fillFantasyRank } from '../profile-card.js';
+import { profileHtml, loadExtras, fitCards, fillFantasyRank, wireBadges } from '../profile-card.js';
 
 const app = document.getElementById('app');
 const name = qs('u') ?? '';
@@ -23,6 +23,7 @@ async function render() {
   app.innerHTML = `<div class="pf-page">${profileHtml(p, x, actions)}</div>`;
   fitCards(app);
   fillFantasyRank(app, p.fantasy);
+  wireBadges(app, { p_name: name });
 }
 
 addEventListener('resize', () => fitCards(app));
