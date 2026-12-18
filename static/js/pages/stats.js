@@ -1,7 +1,7 @@
 // Stats: every player ranked on every stat from live-scored matches, for
-// any stretch of time and kind of event. Leaders shows the top five on each
+// any stretch of time. Leaders shows the top five on each
 // stat, Table ranks everyone on whichever stat you sort by, and Compare puts
-// two players side by side.
+// two players side by side. Every kind of match counts.
 
 import { sb, esc } from '../db.js';
 
@@ -9,7 +9,6 @@ const app = document.getElementById('app');
 const SEASON = app.dataset.season;
 
 const PERIODS = [['all', 'All time'], ['season', 'This season'], ['91', '3 months'], ['30', '1 month'], ['14', '2 weeks'], ['7', '1 week']];
-const KINDS = [['all', 'Everything'], ['competitive', 'Competitive'], ['pc', 'PCs'], ['major', 'Majors'], ['event', 'Other events'], ['friendly', 'Friendlies']];
 const MINS = [0, 5, 10, 25, 50, 100];
 
 // Every stat. v works it out from a row; lower means smaller is better;
@@ -71,7 +70,6 @@ const q = new URLSearchParams(location.search);
 const S = {
   view: ['leaders', 'table', 'compare'].includes(q.get('view')) ? q.get('view') : 'leaders',
   period: PERIODS.some(([k]) => k === q.get('period')) ? q.get('period') : 'season',
-  kind: KINDS.some(([k]) => k === q.get('kind')) ? q.get('kind') : 'all',
   min: MINS.includes(Number(q.get('min'))) && q.get('min') !== null ? Number(q.get('min')) : 10,
   sort: BY[q.get('sort')] ? q.get('sort') : 'avg',
   group: GROUPS.some(([k]) => k === q.get('group')) ? q.get('group') : 'scoring',
@@ -86,9 +84,9 @@ function saveUrl() {
 }
 
 async function load() {
-  const key = `${S.period}|${S.kind}`;
+  const key = S.period;
   if (cache.has(key)) return cache.get(key);
-  const args = { p_kind: S.kind };
+  const args = {};
   if (S.period === 'season') args.p_season = SEASON;
   else if (S.period !== 'all') args.p_days = Number(S.period);
   const { data, error } = await sb.rpc('stats_table', args);
@@ -116,7 +114,6 @@ function controlsHtml() {
     <div class="st-tabs" role="tablist">${[['leaders', 'Leaders'], ['table', 'Table'], ['compare', 'Compare']].map(([k, l]) =>
       `<button type="button" role="tab" class="st-tab${S.view === k ? ' on' : ''}" data-view="${k}" aria-selected="${S.view === k}">${l}</button>`).join('')}</div>
     <div class="st-filter"><span class="st-label">Time</span>${chips('period', PERIODS, S.period)}</div>
-    <div class="st-filter"><span class="st-label">Matches</span>${chips('kind', KINDS, S.kind)}</div>
     <div class="st-filter"><span class="st-label">Min legs</span>${chips('min', MINS.map(n => [n, n ? `${n}+` : 'Any']), S.min)}</div>
   </div>`;
 }
