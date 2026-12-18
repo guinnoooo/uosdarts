@@ -38,7 +38,6 @@ async function loadPlayer(view) {
 let YAML = {};
 try { YAML = JSON.parse(document.getElementById('yaml-players')?.textContent || '{}') ?? {}; } catch { YAML = {}; }
 
-const when = d => new Date(d).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 function backLink() {
   return next ? `<p><a href="${esc(next)}">‹ Back to where you were</a></p>` : '';
@@ -122,21 +121,12 @@ function accountHtml(a, email, role, view, x, pl) {
   }
   const actions = `<a class="pf-btn" href="/edit-profile/">Edit Profile</a>
     <a class="pf-btn ghost" href="${view?.player ? `/player/?p=${encodeURIComponent(view.player.slug)}` : `/profile/?u=${encodeURIComponent(a.display_name)}`}">View</a>`;
-  const tokens = a.can_bet === false ? `<section class="panel account-box"><p class="muted">Admin account: chat only.</p></section>`
-    : `<section class="panel account-box">
-      <h2>Tokens</h2>
-      ${a.banned ? '<p class="error">Blocked from chat and betting.</p>' : ''}
-      <div class="token-row">
-        <div><span class="muted small">Tokens</span><b>${fmtTokens(a.tokens)}</b></div>
-        <div><span class="muted small">In open bets</span><b>${fmtTokens(a.in_play)}</b></div>
-      </div>
-      ${a.next_topup ? `<p class="muted small">+250 on ${when(a.next_topup)}</p>` : ''}
-      <p><a href="/my-bets/">My bets ›</a></p>
-    </section>`;
+  // Tokens sit under the username. Admin accounts can't bet, so have none.
+  const tokens = a.can_bet === false ? null
+    : `<p class="pf-tokens">${fmtTokens(a.tokens)} tokens${a.banned ? ' · <span class="error">Blocked from chat and betting</span>' : ''}</p>`;
   return `<div class="pf-page">${backLink()}
-    ${view ? profileHtml(view, x, actions, view.player ? { title: view.player.name } : {}) : ''}
+    ${view ? profileHtml(view, x, actions, { ...(view.player ? { title: view.player.name } : {}), sub: tokens }) : ''}
     ${pl?.d ? `<details class="pf-more"><summary><h2>Advanced Stats</h2></summary>${playerStatsHtml(pl.d, view.player.slug, YAML, pl.H)}</details>` : ''}
-    ${tokens}
     ${staffHtml(role)}
     <p class="muted small pf-foot">${a.email ? `${esc(a.email)} · ` : ''}<button class="link" data-act="logout">Log out</button></p></div>`;
 }
@@ -160,6 +150,9 @@ async function render() {
     return;
   }
   setAccountLabel(true);
+  // You've opened your profile: the "1" in the menu goes.
+  try { localStorage.setItem('uosdarts:profile-seen', '1'); } catch {}
+  document.querySelectorAll('[data-profile-new]').forEach(el => { el.hidden = true; });
   const [a, role, view] = await Promise.all([loadAccount(true), roleNow(), sb.rpc('profile_view').then(r => r.data).catch(() => null)]);
   const [pl, cardStats] = await Promise.all([
     loadPlayer(view).catch(() => ({ d: null, H: null })),
@@ -176,14 +169,12 @@ async function render() {
   }
   if (a) document.title = `My Profile · ${document.title.split(' · ').at(-1)}`;
   app.innerHTML = accountHtml(a, session.user.email, role, view, x, pl);
+  // The intro first, so nothing below can stop it showing.
+  if (view && view.intro_seen === false) showIntro();
   fitCards(app);
   if (pl.d) wirePlayerStats(app, pl.d, view.player.slug);
   fillFantasyRank(app, view?.fantasy);
   wireBadges(app, {});
-  // You've seen your profile: the "1" in the menu goes.
-  try { localStorage.setItem('uosdarts:profile-seen', '1'); } catch {}
-  document.querySelectorAll('[data-profile-new]').forEach(el => { el.hidden = true; });
-  if (view && view.intro_seen === false) showIntro();
 }
 
 // The first time you open your profile, once ever: what you can do with it.

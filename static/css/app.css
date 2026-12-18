@@ -1869,7 +1869,7 @@ button.link.danger { color: #d27a72; }
    overlapping its bottom edge, then name, details, bio and a strip of
    numbers. Pinned cards and a favourite match follow in their own panels. */
 .pf { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; margin-bottom: 1rem; }
-.pf-banner { height: 170px; background: center / cover no-repeat var(--surface-2); position: relative; }
+.pf-banner { aspect-ratio: 4 / 1; background: center / cover no-repeat var(--surface-2); position: relative; }
 .pf-banner::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, rgba(21, 21, 21, .85)); }
 .pf-banner.none { background: radial-gradient(120% 140% at 85% 0%, var(--accent-dim), transparent 60%), linear-gradient(135deg, #1e1a10, var(--surface-2) 60%); }
 .pf-id { display: flex; align-items: flex-end; justify-content: space-between; gap: .8rem; padding: 0 1.1rem; margin-top: -48px; position: relative; z-index: 1; }
@@ -1918,7 +1918,6 @@ button.link.danger { color: #d27a72; }
 .pf-field p { margin: 0; }
 .pf-foot { text-align: center; margin: 1rem 0; }
 @media (max-width: 520px) {
-  .pf-banner { height: 130px; }
   .pf-avatar { width: 80px; height: 80px; }
   .pf-id { margin-top: -40px; padding: 0 .9rem; }
   .pf-body { padding: .5rem .9rem 1rem; }
@@ -1979,7 +1978,7 @@ label.pf-toggle input { width: auto; flex: none; }
 /* Pinned cards: a swipe row, the middle card full size. */
 .pf-carousel { display: flex; gap: 0; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-block: .3rem; margin: 0 -1rem; }
 .pf-carousel::-webkit-scrollbar { display: none; }
-.pf-slide { flex: none; margin: 0; scroll-snap-align: center; display: flex; flex-direction: column; align-items: center; gap: .4rem; transition: transform .12s ease-out, opacity .12s; padding: 0 2px; }
+.pf-slide { flex: none; margin: 0; scroll-snap-align: center; display: flex; flex-direction: column; align-items: center; gap: .4rem; padding: 0 2px; will-change: transform, opacity; backface-visibility: hidden; }
 .pf-slide figcaption { font-size: .72rem; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; text-align: center; }
 .pf-dots { display: flex; justify-content: center; gap: 6px; margin-top: .5rem; }
 .pf-dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--line-strong); }
@@ -2062,3 +2061,16 @@ label.pf-toggle input { width: auto; flex: none; }
 .fm-sheet { width: min(560px, 100%); height: min(86vh, 760px); align-items: stretch; }
 .fm-sheet .chips { margin-top: 0; }
 .fm-all { flex: 1; overflow-y: auto; padding-right: .2rem; }
+/* Tokens under the username on My Profile. */
+.pf-tokens { margin: .25rem 0 0; color: var(--text-2); font-size: .9rem; font-variant-numeric: tabular-nums; }
+/* A pinned badge is a button: hover or tap for what it's for. */
+.pf-badge { background: none; border: 0; padding: 0; border-radius: 26%; cursor: pointer; line-height: 0; }
+.pf-badge:hover, .pf-badge:active { background: none; }
+.pf-badge:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.bdg-tip { position: absolute; z-index: 1100; max-width: 240px; padding: .5rem .7rem; border-radius: 8px; background: #0d0d0f; border: 1px solid var(--line-strong);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .5); display: flex; flex-direction: column; gap: .15rem; text-align: center; pointer-events: none; }
+.bdg-tip b { font-size: .88rem; color: var(--text); }
+.bdg-tip small { font-size: .76rem; color: var(--text-2); }
+.bdg-tip::after { content: ''; position: absolute; left: calc(var(--x) - 6px); width: 10px; height: 10px; background: #0d0d0f; border: 1px solid var(--line-strong); transform: rotate(45deg); }
+.bdg-tip.above::after { bottom: -6px; border-top: 0; border-left: 0; }
+.bdg-tip.below::after { top: -6px; border-bottom: 0; border-right: 0; }
