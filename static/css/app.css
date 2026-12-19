@@ -368,6 +368,18 @@ td { padding: .42rem .5rem; border-bottom: 1px solid var(--line); }
   font-weight: 400; color: var(--text-2); font-family: inherit;
 }
 .leg th { color: var(--accent-mid); }
+.m-adv > section { margin-top: .4rem; }
+.stats tr.stats-names td { font-family: inherit; font-size: .8rem; font-weight: 600; color: var(--text-2); }
+.stats td small { color: var(--text-3); margin-left: .25rem; }
+.m-adv-note { margin: .4rem 0 0; text-align: center; }
+.pp-bar.m-p1 { fill: var(--accent); }
+.pp-bar.m-p2 { fill: #6fa8dc; }
+.pp-col.on .pp-bar.m-p1, .pp-col:hover .pp-bar.m-p1 { fill: var(--accent-soft); }
+.pp-col.on .pp-bar.m-p2, .pp-col:hover .pp-bar.m-p2 { fill: #a6c8ea; }
+.pp-legs-keys .m-key-1.on i { background: var(--accent); }
+.pp-legs-keys .m-key-2.on i { background: #6fa8dc; }
+.m-t1 { color: var(--accent-soft); }
+.m-t2 { color: #a6c8ea; }
 .set-avg-head { margin: 1.1rem 0 .3rem; font-size: .78rem; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--accent-mid); text-align: center; }
 .stats td.set-won { color: var(--accent); font-weight: 700; }
 .stats th small { color: var(--text-3); margin-left: .3rem; font-family: var(--mono); }
