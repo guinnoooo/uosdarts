@@ -399,6 +399,110 @@ function statsTable() {
   </table>${setAverages()}</section>`;
 }
 
+// ---------------------------------------------------------------- advanced stats
+
+// After the match: a drop-down with each player's scoring rates, holds and
+// breaks of throw, quick legs and a chart of the darts each leg took to win,
+// for either player or both.
+const scoringVisit = v => !v.is_bust && (v.remaining >= 51 || (v.score >= 100 && v.remaining > 0));
+
+function advSide(p) {
+  const m = S.match;
+  const vs = S.visits.filter(v => v.player === p);
+  const sv = vs.filter(scoringVisit);
+  const legs = S.legs.filter(l => l.winner && !l.bull_off);
+  const won = legs.filter(l => l.winner === p);
+  const onThrow = legs.filter(l => l.starter === p), against = legs.filter(l => l.starter && l.starter !== p);
+  const dtw = won.filter(() => m.start_score === 501)
+    .map(l => vs.filter(v => v.leg_id === l.id).reduce((t, v) => t + v.darts, 0));
+  const outs = vs.filter(v => v.remaining === 0).map(v => v.score);
+  return {
+    legs: S.legs.filter(l => l.winner === p).length,
+    held: onThrow.filter(l => l.winner === p).length, heldOf: onThrow.length,
+    broke: against.filter(l => l.winner === p).length, brokeOf: against.length,
+    sv: sv.length,
+    v100: sv.filter(v => v.score >= 100).length, v140: sv.filter(v => v.score >= 140).length,
+    v180: sv.filter(v => v.score === 180).length, low: sv.filter(v => v.score <= 70).length,
+    dtw, wonCount: won.length,
+    top: vs.length ? Math.max(...vs.map(v => v.is_bust ? 0 : v.score)) : null,
+    avgOut: outs.length ? outs.reduce((t, x) => t + x, 0) / outs.length : null,
+  };
+}
+
+function advancedStats() {
+  if (!S.visits.length) return '';
+  const a = advSide(1), b = advSide(2);
+  const pc = (n, of) => of ? `${(n / of * 100).toFixed(1)}%` : '–';
+  const frac = (n, of) => of ? `${n}/${of} <small>${Math.round(n / of * 100)}%</small>` : '–';
+  const within = (x, max) => x.wonCount ? `${x.dtw.filter(d => d <= max).length} <small>${Math.round(x.dtw.filter(d => d <= max).length / x.wonCount * 100)}%</small>` : '–';
+  const mean = x => x.dtw.length ? (x.dtw.reduce((t, d) => t + d, 0) / x.dtw.length).toFixed(1) : '–';
+  const row = (label, x, y) => `<tr><td>${x ?? '–'}</td><th>${label}</th><td>${y ?? '–'}</td></tr>`;
+  const sets = !!S.match.sets_to_win;
+  return `<details class="pf-more m-adv"${S.advOpen ? ' open' : ''}><summary><h2>Advanced stats</h2></summary>
+    <section><table class="stats">
+      <tr class="stats-names"><td>${esc(nameOf(1))}</td><th></th><td>${esc(nameOf(2))}</td></tr>
+      ${row(sets ? 'Total legs won' : 'Legs won', a.legs, b.legs)}
+      ${row('Held throw', frac(a.held, a.heldOf), frac(b.held, b.heldOf))}
+      ${row('Breaks of throw', frac(a.broke, a.brokeOf), frac(b.broke, b.brokeOf))}
+      ${row('100+ visit %', pc(a.v100, a.sv), pc(b.v100, b.sv))}
+      ${row('140+ visit %', pc(a.v140, a.sv), pc(b.v140, b.sv))}
+      ${row('180 visit %', pc(a.v180, a.sv), pc(b.v180, b.sv))}
+      ${row('Trebleless visit %', pc(a.low, a.sv), pc(b.low, b.sv))}
+      ${row('Legs in ≤15 darts', within(a, 15), within(b, 15))}
+      ${row('Legs in ≤18 darts', within(a, 18), within(b, 18))}
+      ${row('Legs in ≤21 darts', within(a, 21), within(b, 21))}
+      ${row('Darts per leg won', mean(a), mean(b))}
+      ${row('Highest score', a.top, b.top)}
+      ${row('Average checkout', a.avgOut?.toFixed(1), b.avgOut?.toFixed(1))}
+    </table>
+    <p class="muted small m-adv-note">Visit % are of scoring visits (left 51 or more). Leg counts are legs of 501.</p>
+    <h3 class="set-avg-head">Darts to win a leg</h3>
+    <div data-m-legs>${dartsChart(a, b)}</div></section>
+  </details>`;
+}
+
+let advBars = [];
+function dartsChart(a, b) {
+  const show = S.advShow ?? (S.advShow = { 1: true, 2: true });
+  const count = list => { const c = new Map(); for (const d of list) { const k = Math.min(d, 51); c.set(k, (c.get(k) ?? 0) + 1); } return c; };
+  const A = count(a.dtw), B = count(b.dtw);
+  const keys = `<div class="chips pp-legs-keys" role="group" aria-label="Show legs won by">
+      <button type="button" class="chip m-key-1${show[1] ? ' on' : ''}" data-adv-p="1" aria-pressed="${show[1]}"><i></i>${esc(nameOf(1))}</button>
+      <button type="button" class="chip m-key-2${show[2] ? ' on' : ''}" data-adv-p="2" aria-pressed="${show[2]}"><i></i>${esc(nameOf(2))}</button></div>`;
+  if (!a.dtw.length && !b.dtw.length) return `${keys}<p class="small muted">No legs of 501 won.</p>`;
+  if (!show[1] && !show[2]) return `${keys}<p class="small muted">Pick a player to show.</p>`;
+  advBars = [];
+  for (let d = 9; d <= 51; d++) advBars.push({ label: d === 51 ? '51+' : String(d), a: show[1] ? A.get(d) ?? 0 : 0, b: show[2] ? B.get(d) ?? 0 : 0 });
+  const W = Math.max(300, Math.min(760, (app.clientWidth || 640) - 40)), H = 180, L = 26, R = 8, T = 10, Bm = 24;
+  const top = Math.max(1, ...advBars.map(x => Math.max(x.a, x.b)));
+  const step = top > 8 ? 5 : top > 4 ? 2 : 1;
+  const hi = Math.ceil(top / step) * step;
+  const bw = (W - L - R) / advBars.length;
+  const y = v => T + (hi - v) * (H - T - Bm) / hi;
+  const ticks = [];
+  for (let v = 0; v <= hi; v += step) ticks.push(v);
+  const bar = (i, n, cls) => n ? `<rect x="${(L + i * bw + 1).toFixed(1)}" y="${y(n).toFixed(1)}" width="${Math.max(1, bw - 2).toFixed(1)}" height="${(y(0) - y(n)).toFixed(1)}" rx="${Math.min(3, bw / 3).toFixed(1)}" class="pp-bar ${cls}"/>` : '';
+  return `${keys}<figure class="pp-chart">
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Darts each player took to win each leg">
+      ${ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="pp-grid"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" class="pp-axis">${v}</text>`).join('')}
+      ${advBars.map((x, i) => `<g class="pp-pt pp-col" tabindex="0" data-adv-i="${i}"><rect x="${L + i * bw}" y="${T}" width="${bw}" height="${H - T - Bm}" class="pp-hit"/>${
+        x.a >= x.b ? bar(i, x.a, 'm-p1') + bar(i, x.b, 'm-p2') : bar(i, x.b, 'm-p2') + bar(i, x.a, 'm-p1')}</g>`).join('')}
+      ${advBars.map((x, i) => (Number(x.label) % 3 === 0 && Number(x.label) <= 48) || x.label === '51+'
+        ? `<text x="${(L + (i + .5) * bw).toFixed(1)}" y="${H - 6}" text-anchor="middle" class="pp-axis">${x.label}</text>` : '').join('')}
+    </svg>
+    <figcaption class="pp-tip small muted">Tap a bar to see the legs.</figcaption></figure>`;
+}
+
+function advTip(g) {
+  const fig = g.closest('.pp-chart');
+  const x = advBars[Number(g.dataset.advI)];
+  if (!fig || !x) return;
+  fig.querySelectorAll('.pp-pt.on').forEach(e => e.classList.remove('on'));
+  g.classList.add('on');
+  const show = S.advShow;
+  fig.querySelector('.pp-tip').innerHTML = `<b>${x.label} darts</b>${show[1] ? ` · <span class="m-t1">${esc(nameOf(1))} ${x.a}</span>` : ''}${show[2] ? ` · <span class="m-t2">${esc(nameOf(2))} ${x.b}</span>` : ''}`;
+}
+
 // In a match played in sets, each player's average in each set, with the
 // legs score of the set. The set winner's average is in gold.
 function setAverages() {
@@ -1102,6 +1206,7 @@ function render() {
       ${isBotGame() ? '<br><span class="muted small">Deletes itself after 10 minutes away.</span>' : ''}</p>` : ''}
     ${scoring || m.status === 'complete' ? '' : legTable(d.leg)}
     ${scoring ? '' : statsTable()}
+    ${m.status === 'complete' ? advancedStats() : ''}
     ${m.status === 'complete' ? winChart() : ''}
     ${scoring ? '' : allLegs(m.status !== 'complete')}
     ${S.pendingCheckout ? checkoutModal() : S.pendingDoubles ? doublesModal() : S.pendingBull && scoring ? bullModal() : ''}
@@ -1298,7 +1403,19 @@ async function startClaim() {
   render();
 }
 
+app.addEventListener('toggle', e => { if (e.target.matches?.('.m-adv')) S.advOpen = e.target.open; }, true);
+app.addEventListener('mouseover', e => { const g = e.target.closest('.m-adv .pp-pt'); if (g) advTip(g); });
 app.addEventListener('click', async e => {
+  const advP = e.target.closest('[data-adv-p]');
+  if (advP) {
+    const p = Number(advP.dataset.advP);
+    S.advShow = { ...S.advShow, [p]: !S.advShow[p] };
+    const box = app.querySelector('[data-m-legs]');
+    if (box) box.innerHTML = dartsChart(advSide(1), advSide(2));
+    return;
+  }
+  const advG = e.target.closest('.m-adv .pp-pt');
+  if (advG) { advTip(advG); return; }
   if (e.target.closest('#match-chat')) return;   // the chat handles its own clicks
   const pick = e.target.closest('[data-bet]');
   if (pick) { openSlip(Number(pick.dataset.bet)); return; }
