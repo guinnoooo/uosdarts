@@ -433,8 +433,8 @@ function advancedStats() {
   if (!S.visits.length) return '';
   const a = advSide(1), b = advSide(2);
   const pc = (n, of) => of ? `${(n / of * 100).toFixed(1)}%` : '–';
-  const frac = (n, of) => of ? `${n}/${of} <small>${Math.round(n / of * 100)}%</small>` : '–';
-  const within = (x, max) => x.wonCount ? `${x.dtw.filter(d => d <= max).length} <small>${Math.round(x.dtw.filter(d => d <= max).length / x.wonCount * 100)}%</small>` : '–';
+  const frac = (n, of) => of ? `${n}/${of}` : '–';
+  const within = x => max => x.dtw.filter(d => d <= max).length;
   const mean = x => x.dtw.length ? (x.dtw.reduce((t, d) => t + d, 0) / x.dtw.length).toFixed(1) : '–';
   const row = (label, x, y) => `<tr><td>${x ?? '–'}</td><th>${label}</th><td>${y ?? '–'}</td></tr>`;
   const sets = !!S.match.sets_to_win;
@@ -447,14 +447,13 @@ function advancedStats() {
       ${row('100+ visit %', pc(a.v100, a.sv), pc(b.v100, b.sv))}
       ${row('140+ visit %', pc(a.v140, a.sv), pc(b.v140, b.sv))}
       ${row('180 visit %', pc(a.v180, a.sv), pc(b.v180, b.sv))}
-      ${row('Legs in ≤15 darts', within(a, 15), within(b, 15))}
-      ${row('Legs in ≤18 darts', within(a, 18), within(b, 18))}
-      ${row('Legs in ≤21 darts', within(a, 21), within(b, 21))}
+      ${row('Legs in ≤15 darts', within(a)(15), within(b)(15))}
+      ${row('Legs in ≤18 darts', within(a)(18), within(b)(18))}
+      ${row('Legs in ≤21 darts', within(a)(21), within(b)(21))}
       ${row('Darts per leg won', mean(a), mean(b))}
       ${row('Highest score', a.top, b.top)}
       ${row('Average checkout', a.avgOut?.toFixed(1), b.avgOut?.toFixed(1))}
     </table>
-    <p class="muted small m-adv-note">Visit % are of scoring visits (left 51 or more). Leg counts are legs of 501.</p>
     <h3 class="set-avg-head">Darts to win a leg</h3>
     <div data-m-legs>${dartsChart(a, b)}</div></section>
   </details>`;
