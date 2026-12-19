@@ -422,7 +422,7 @@ function advSide(p) {
     broke: against.filter(l => l.winner === p).length, brokeOf: against.length,
     sv: sv.length,
     v100: sv.filter(v => v.score >= 100).length, v140: sv.filter(v => v.score >= 140).length,
-    v180: sv.filter(v => v.score === 180).length, low: sv.filter(v => v.score <= 70).length,
+    v180: sv.filter(v => v.score === 180).length,
     dtw, wonCount: won.length,
     top: vs.length ? Math.max(...vs.map(v => v.is_bust ? 0 : v.score)) : null,
     avgOut: outs.length ? outs.reduce((t, x) => t + x, 0) / outs.length : null,
@@ -447,7 +447,6 @@ function advancedStats() {
       ${row('100+ visit %', pc(a.v100, a.sv), pc(b.v100, b.sv))}
       ${row('140+ visit %', pc(a.v140, a.sv), pc(b.v140, b.sv))}
       ${row('180 visit %', pc(a.v180, a.sv), pc(b.v180, b.sv))}
-      ${row('Trebleless visit %', pc(a.low, a.sv), pc(b.low, b.sv))}
       ${row('Legs in ≤15 darts', within(a, 15), within(b, 15))}
       ${row('Legs in ≤18 darts', within(a, 18), within(b, 18))}
       ${row('Legs in ≤21 darts', within(a, 21), within(b, 21))}
