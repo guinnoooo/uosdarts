@@ -370,8 +370,6 @@ td { padding: .42rem .5rem; border-bottom: 1px solid var(--line); }
 .leg th { color: var(--accent-mid); }
 .m-adv > section { margin-top: .4rem; }
 .stats tr.stats-names td { font-family: inherit; font-size: .8rem; font-weight: 600; color: var(--text-2); }
-.stats td small { color: var(--text-3); margin-left: .25rem; }
-.m-adv-note { margin: .4rem 0 0; text-align: center; }
 .pp-bar.m-p1 { fill: var(--accent); }
 .pp-bar.m-p2 { fill: #6fa8dc; }
 .pp-col.on .pp-bar.m-p1, .pp-col:hover .pp-bar.m-p1 { fill: var(--accent-soft); }
