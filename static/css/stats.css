@@ -74,7 +74,11 @@
 .st-cmp-row:first-child { border-top: 0; }
 .st-cmp-label { text-align: center; font-size: .8rem; color: var(--text-2); }
 .st-cmp-val { position: relative; display: flex; align-items: baseline; gap: .35rem; padding-bottom: 6px; font-variant-numeric: tabular-nums; }
-.st-cmp-val.b { justify-content: flex-end; }
+/* Numbers sit by the stat's name in the middle, ranks on the outside, and
+   the bars grow outwards from the middle. */
+.st-cmp-val.a { justify-content: flex-end; }
+.st-cmp-val.a small { order: -1; }
+.st-cmp-val.b { justify-content: flex-start; }
 .st-cmp-val small { font-size: .7rem; color: var(--text-3); }
 .st-cmp-val i { position: absolute; bottom: 0; height: 3px; border-radius: 2px; background: var(--line-strong); }
 .st-cmp-val.a i { right: 0; }
