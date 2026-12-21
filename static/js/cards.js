@@ -864,7 +864,7 @@ function starFace(c, st) {
   const corner = r => `<path transform="${r}" d="M6 40 V14 Q6 6 14 6 H40 M12 40 V18 Q12 12 18 12 H40 M22 22 m-3 0 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0" fill="none" stroke="url(#tcStarRule)" stroke-width="1.2"></path>`;
   const cell = (k, v) => `<div style="flex: 1; text-align: center"><div class="tc-cond" style="font-weight: 600; font-size: 9px; letter-spacing: 2.5px; color: #c9a54e">${k}</div><div style="font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: 24px; line-height: 1.05; color: #fbf1d4">${esc(v)}</div></div>`;
   const rule = '<div aria-hidden="true" style="width: 1px; align-self: stretch; background: linear-gradient(180deg, rgba(201,165,78,0), #c9a54e, rgba(201,165,78,0))"></div>';
-  return `<div class="tc-face" style="padding: 3px; background: ${gold}">
+  return `<div class="tc-face tc-foil-move" style="padding: 3px; background: ${gold}; background-size: 200% 100%">
     <div style="position: relative; height: 100%; border-radius: 13px; overflow: hidden; background: radial-gradient(1px 1px at 7px 9px, rgba(255,255,255,0.8) 0, rgba(255,255,255,0) 1.2px) 0 0 / 37px 41px, radial-gradient(1px 1px at 21px 30px, rgba(255,244,214,0.55) 0, rgba(255,244,214,0) 1.2px) 0 0 / 53px 47px, radial-gradient(1.5px 1.5px at 40px 12px, rgba(200,225,255,0.7) 0, rgba(200,225,255,0) 1.6px) 0 0 / 71px 89px, radial-gradient(ellipse 70% 45% at 18% 26%, rgba(122,52,170,0.55), rgba(122,52,170,0) 70%), radial-gradient(ellipse 60% 40% at 86% 18%, rgba(196,62,128,0.38), rgba(196,62,128,0) 70%), radial-gradient(ellipse 80% 45% at 78% 82%, rgba(36,128,150,0.42), rgba(36,128,150,0) 70%), radial-gradient(ellipse 55% 35% at 15% 88%, rgba(70,60,170,0.45), rgba(70,60,170,0) 70%), radial-gradient(circle at 50% 4%, rgba(255,236,190,0.3), rgba(255,236,190,0) 35%), linear-gradient(180deg, #0a0c24 0%, #070a1d 55%, #04061a 100%)">
       <svg aria-hidden="true" width="294" height="414" viewBox="0 0 294 414" style="position: absolute; inset: 0">
         <defs>
@@ -877,9 +877,13 @@ function starFace(c, st) {
         <g stroke="url(#tcStarGold)" stroke-width="0.7" opacity="0.7"><path d="M147 8 V34 M147 64 V74 M120 41 L90 26 M174 41 L204 26 M126 54 L104 62 M168 54 L190 62"></path></g>
         <g fill="none" stroke="rgba(246,220,138,0.55)" stroke-width="0.6"><path d="M28 64 L52 84 L44 112 L70 130 L62 160"></path><path d="M262 140 L240 160 L252 188 L232 206 M252 188 L276 200"></path><path d="M34 252 L58 236 L80 252 L72 276"></path><path d="M226 250 L250 262 L264 244"></path><ellipse cx="147" cy="164" rx="122" ry="112" stroke="rgba(246,220,138,0.22)" stroke-dasharray="1 5"></ellipse></g>
         <g fill="#fff4d6">${[[28, 64, 1.6], [52, 84, 1.2], [44, 112, 1.8], [70, 130, 1.1], [62, 160, 1.5], [262, 140, 1.7], [240, 160, 1.1], [252, 188, 1.9], [232, 206, 1.2], [276, 200, 1.3], [34, 252, 1.3], [58, 236, 1.7], [80, 252, 1.1], [72, 276, 1.4], [226, 250, 1.2], [250, 262, 1.6], [264, 244, 1.1]].map(([x, y, rr]) => `<circle cx="${x}" cy="${y}" r="${rr}" style="filter: drop-shadow(0 0 2px rgba(255,236,190,0.9))"></circle>`).join('')}</g>
-        <path d="${NORTH_STAR}" transform="translate(119 21) scale(0.56)" fill="url(#tcStarGold)" stroke="#8a6206" stroke-width="1.2" stroke-linejoin="round" style="filter: drop-shadow(0 0 6px rgba(246,220,138,0.8))"></path>
+        <g class="tc-pulse" style="transform-origin: 147px 49px"><circle cx="147" cy="49" r="20" fill="rgba(255,240,200,0.35)" style="filter: blur(6px)"></circle><path d="${NORTH_STAR}" transform="translate(119 21) scale(0.56)" fill="url(#tcStarGold)" stroke="#8a6206" stroke-width="1.2" stroke-linejoin="round" style="filter: drop-shadow(0 0 6px rgba(246,220,138,0.8))"></path></g>
       </svg>
-      ${spark(18, 182, 9, 0.4)}${spark(258, 96, 8, 1.6)}${spark(22, 322, 6, 2.2)}${spark(270, 296, 8, 1)}
+      <div class="tc-thread" aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; opacity: 0.55; background: radial-gradient(ellipse 120px 60px at 70px 60px, rgba(170,110,255,0.45), rgba(170,110,255,0) 70%), radial-gradient(ellipse 110px 70px at 230px 170px, rgba(80,200,230,0.35), rgba(80,200,230,0) 70%), radial-gradient(ellipse 90px 50px at 150px 220px, rgba(255,120,190,0.25), rgba(255,120,190,0) 70%); background-size: 294px 240px"></div>
+      <div class="tc-stars" aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none; background: radial-gradient(1.2px 1.2px at 13px 17px, rgba(255,236,170,0.9) 0, rgba(255,236,170,0) 1.6px) 0 0 / 43px 37px, radial-gradient(1px 1px at 29px 8px, rgba(255,255,255,0.85) 0, rgba(255,255,255,0) 1.4px) 0 0 / 61px 53px"></div>
+      ${moving('linear-gradient(115deg, rgba(255,255,255,0) 18%, rgba(255,236,190,0.14) 32%, rgba(190,150,255,0.16) 42%, rgba(122,252,255,0.12) 52%, rgba(255,255,255,0) 66%)')}
+      <span class="tc-shoot" aria-hidden="true"></span>
+      ${[[18, 182, 9, 0.4], [258, 96, 8, 1.6], [22, 322, 6, 2.2], [270, 296, 8, 1], [48, 40, 7, 0.8], [236, 30, 8, 2.4], [96, 112, 6, 1.2], [200, 120, 7, 0.2], [60, 260, 7, 1.9], [226, 238, 6, 0.6], [80, 392, 7, 1.5], [12, 112, 6, 2.7], [282, 200, 7, 0.9], [284, 356, 6, 2.3]].map(([x, y, z, d]) => spark(x, y, z, d)).join('')}
       <div style="position: absolute; left: 57px; top: 66px; width: 180px; height: 196px; border-radius: 50%; padding: 3px; background: ${gold}; box-shadow: 0 0 0 4px #070a1d, 0 0 0 5px #c9a54e, 0 0 26px rgba(150,110,220,0.45), 0 10px 24px rgba(0,0,0,0.6)">
         <div style="position: relative; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; background: #0a0c24">
           ${photo(c, 'star', { bg: 'radial-gradient(ellipse at 30% 30%, rgba(122,52,170,0.7), rgba(122,52,170,0) 60%), radial-gradient(ellipse at 75% 75%, rgba(36,128,150,0.6), rgba(36,128,150,0) 60%), #0a0c24', ink: 'color: #f6dc8a; text-shadow: none; font-family: \'Cormorant Garamond\', serif; font-weight: 600;', size: 64, style: 'object-position: 50% 22%' })}
@@ -898,6 +902,7 @@ function starFace(c, st) {
       </div>
       <div style="position: absolute; left: 30px; right: 30px; top: 334px; display: flex; align-items: center; gap: 4px">${cell('AVG', st.avg)}${rule}${cell('F9', st.f9)}${rule}${cell('CHECKOUT', st.co)}</div>
       <div class="tc-cond" style="position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; font-weight: 600; font-size: 9px; letter-spacing: 4px; color: #a8893f">UOS DARTS</div>
+      ${glint('rgba(255,246,210,0.28)', 46, 0.8)}
     </div>
   </div>`;
 }
