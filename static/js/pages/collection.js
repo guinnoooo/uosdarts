@@ -12,6 +12,9 @@ const ctx = { stats: {}, owner: '' };
 // who: whose collection is showing (null is your own). all: show every card
 // face, owned or not, and who owns each one. Both are for super admins.
 const S = { cards: [], filter: 'all', owned: null, who: null, whoName: '', all: false, people: [], qs: {}, sort: 'rare' };
+// Quick sell mode: tap stacks to pick them, then sell them all at once.
+// picked: the card ids picked. keep: hold back one copy of each.
+const Q = { on: false, picked: new Set(), keep: true, copies: new Map() };
 let isSuper = false;
 let myName = '';
 
@@ -69,7 +72,7 @@ function draw() {
     ${navHTML('collection', { isSuper })}
     <h1 class="cn-title">${S.who ? `${esc(S.whoName)}'s Collection` : 'My Collection'}</h1>
     <div class="tc-colstat"><span>${owned.length} of ${S.cards.length} cards (${pct}%) · ${pulled} in all</span>
-      ${S.who ? '' : '<button class="tc-linkbtn" data-dupes>Quick sell duplicates</button>'}</div>
+      ${S.who ? '' : `<span class="tc-colbtns"><button class="tc-linkbtn" data-dupes>Quick sell duplicates</button><button class="tc-linkbtn" data-qsmode>${Q.on ? 'Leave quick sell mode' : 'Quick sell mode'}</button></span>`}</div>
     <div class="tc-progress" aria-hidden="true"><div style="width: ${pct}%"></div></div>
     ${isSuper ? `<details class="tc-supertools"${S.who || S.all ? ' open' : ''}><summary>Super admin</summary>
       <label>Collection of <select data-who>
@@ -93,6 +96,12 @@ function draw() {
     </div>
     ${shown.length ? `<div class="tc-grid tc-still${phone ? ' compact' : ''}">${shown.map(c => slot(c, s)).join('')}</div>`
       : `<p class="muted">${S.owned ? (S.who ? 'None of these yet.' : 'You have none of these yet. <a href="/cards/packs/">Open a pack</a>, or buy one on the <a href="/cards/market/">market</a>.') : 'No cards here yet.'}</p>`}
+    ${Q.on ? `<div class="tc-qsbar" data-qsbar>
+      <span data-qstotal>Tap the stacks to sell</span>
+      <label class="tc-check"><input type="checkbox" data-qskeep${Q.keep ? ' checked' : ''}> Keep one of each</label>
+      <span class="tc-qsbtns"><button class="tc-btn small" data-qsall>${shown.filter(canPick).every(c => Q.picked.has(c.id)) && shown.some(canPick) ? 'Clear' : 'Pick all shown'}</button>
+      <button class="tc-btn gold small" data-qsgo disabled>Sell</button></span>
+    </div>` : ''}
   </div>`;
   wireNav(app);
 
@@ -100,6 +109,21 @@ function draw() {
   app.querySelector('[data-sort]').addEventListener('change', e => { S.sort = e.target.value; draw(); });
   app.querySelectorAll('[data-owned]').forEach(b => b.addEventListener('click', () => { S.owned = b.dataset.owned === '1'; draw(); }));
   app.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => view(S.cards.find(c => c.id === b.dataset.view))));
+  app.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => {
+    const id = b.dataset.pick;
+    if (Q.picked.has(id)) Q.picked.delete(id); else Q.picked.add(id);
+    draw();
+  }));
+  app.querySelector('[data-qsmode]')?.addEventListener('click', () => { Q.on = !Q.on; Q.picked.clear(); draw(); });
+  app.querySelector('[data-qskeep]')?.addEventListener('change', e => { Q.keep = e.target.checked; tally(); });
+  app.querySelector('[data-qsall]')?.addEventListener('click', () => {
+    const can = shown.filter(canPick);
+    if (can.every(c => Q.picked.has(c.id))) can.forEach(c => Q.picked.delete(c.id));
+    else can.forEach(c => Q.picked.add(c.id));
+    draw();
+  });
+  app.querySelector('[data-qsgo]')?.addEventListener('click', sellPicked);
+  if (Q.on) tally();
   app.querySelector('[data-who]')?.addEventListener('change', async e => {
     S.who = e.target.value || null;
     S.whoName = S.who ? (S.people.find(p => p.user_id === S.who)?.display_name || 'Unnamed') : '';
@@ -126,6 +150,68 @@ async function quicksellDupes(e) {
   await refresh();
 }
 
+// ----------------------------------------------------------- quick sell mode
+
+// A stack can be picked if you own it and its kind can be quick sold.
+const canPick = c => c.copies > 0 && qsValue(c.kind, 0) > 0;
+
+// Your copies of a card, fetched once each while picking.
+function copiesOf(id) {
+  if (!Q.copies.has(id)) Q.copies.set(id, sb.rpc('card_my_copies', { p_card: id }).then(({ data }) => data || []));
+  return Q.copies.get(id);
+}
+
+// The copies of one stack that would be sold: normal copies you own outright
+// and haven't listed. Prestiged copies are never sold in bulk. With "keep one"
+// on, the lowest numbered copy stays, unless a free or prestiged copy is
+// already keeping the card in your collection.
+async function toSell(c) {
+  const all = await copiesOf(c.id);
+  const ok = all.filter(x => !x.gift && !x.listing && !x.prestige).sort((a, b) => (a.serial ?? 1e9) - (b.serial ?? 1e9) || a.id - b.id);
+  const kept = all.filter(x => x.gift || x.prestige).length;
+  return Q.keep && !kept ? ok.slice(1) : ok;
+}
+
+async function picked() {
+  const cards = S.cards.filter(c => Q.picked.has(c.id));
+  const lists = await Promise.all(cards.map(toSell));
+  return cards.map((c, i) => ({ c, go: lists[i], each: qsValue(c.kind, 0) }));
+}
+
+// Works out what the picked stacks would sell for and updates the bar.
+let tallyRun = 0;
+async function tally() {
+  const run = ++tallyRun;
+  const bar = app.querySelector('[data-qsbar]');
+  if (!bar || !Q.picked.size) return;
+  bar.querySelector('[data-qstotal]').textContent = 'Adding up…';
+  const list = await picked();
+  if (run !== tallyRun) return;
+  const n = list.reduce((t, x) => t + x.go.length, 0);
+  const tokens = list.reduce((t, x) => t + x.go.length * x.each, 0);
+  bar.querySelector('[data-qstotal]').innerHTML = `<b>${Q.picked.size}</b> stack${Q.picked.size === 1 ? '' : 's'} · <b>${n}</b> card${n === 1 ? '' : 's'} · <b>${tokens.toLocaleString('en-GB')}</b> tokens`;
+  bar.querySelector('[data-qsgo]').disabled = !n;
+}
+
+async function sellPicked(e) {
+  const b = e.currentTarget;
+  b.disabled = true;
+  const list = await picked();
+  const go = list.flatMap(x => x.go);
+  const tokens = list.reduce((t, x) => t + x.go.length * x.each, 0);
+  if (!go.length) return;
+  const stacks = list.filter(x => x.go.length).length;
+  const ok = confirm(`Quick sell ${go.length} card${go.length === 1 ? '' : 's'} from ${stacks} stack${stacks === 1 ? '' : 's'} for ${tokens.toLocaleString('en-GB')} tokens?`
+    + `\n\n${Q.keep ? 'One of each is kept. ' : ''}Prestiged cards, free copies and cards on the market aren't touched. Sold cards are gone for good.`);
+  if (!ok) { b.disabled = false; return; }
+  const { data: r, error } = await sb.rpc('card_quicksell', { p_pulls: go.map(x => x.id) });
+  if (error) { toast(error.message); b.disabled = false; return; }
+  toast(`Sold ${r.sold} card${r.sold === 1 ? '' : 's'} for ${Number(r.tokens).toLocaleString('en-GB')} tokens`, false);
+  Q.picked.clear();
+  Q.copies.clear();
+  await refresh();
+}
+
 // Which one of a player's Stage Winner or Moments cards this is.
 const which = c => (c.kind === 'stage-winner' ? (c.info || {}).event : c.kind === 'moments' ? (c.info || {}).title : c.kind === 'location' ? (c.info || {}).town : '') || '';
 const label = (c, lvl = c.prestige) => esc(KIND_LABEL[c.kind]) + (lvl ? ` · ${prestigeName(lvl)}` : '') + (which(c) ? ` · ${esc(which(c))}` : '');
@@ -145,9 +231,18 @@ function slot(c, s) {
       <div class="tc-meta"><b>${esc(c.name)}</b><span>${label(c)} · ${c.pulled_total ? `${c.pulled_total} pulled` : 'none pulled'}</span></div>
     </div>`;
   }
+  if (c.copies > 0 && Q.on) {
+    const on = Q.picked.has(c.id), can = canPick(c);
+    return `<div class="tc-slot${land ? ' wide' : ''}">
+      <button class="tc-reset tc-pick${on ? ' on' : ''}" data-pick="${esc(c.id)}" aria-pressed="${on}"${can ? '' : ' disabled'} aria-label="${on ? 'Unpick' : 'Pick'} ${esc(c.name)}, ${esc(KIND_LABEL[c.kind])}">
+        ${cardHTML(card, ctx, s)}${c.copies > 1 ? `<span class="tc-count">×${c.copies}</span>` : ''}
+      </button>
+      <div class="tc-meta"><b>${esc(c.name)}</b><span>${can ? `${label(c)} · ${qsValue(c.kind, 0).toLocaleString('en-GB')} each` : 'Can\'t be quick sold'}</span></div>
+    </div>`;
+  }
   if (c.copies > 0) {
     return `<div class="tc-slot${land ? ' wide' : ''}">
-      <button class="tc-reset" data-view="${esc(c.id)}" aria-label="Look at ${esc(c.name)}, ${esc(KIND_LABEL[c.kind])}">
+      <button class="tc-reset" data-view=""${esc(c.id)}" aria-label="Look at ${esc(c.name)}, ${esc(KIND_LABEL[c.kind])}">
         ${cardHTML(card, ctx, s)}${c.copies > 1 ? `<span class="tc-count">×${c.copies}</span>` : ''}
       </button>
       <div class="tc-meta"><b>${esc(c.name)}</b><span>${label(c)}${c.print_run > 1 ? ` · ${numbers(c)} of ${c.print_run}` : ''}</span></div>
