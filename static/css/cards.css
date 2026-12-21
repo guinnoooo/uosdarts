@@ -334,6 +334,7 @@
 
 /* Flash sales */
 .tc-flash { display: flex; gap: 8px; align-items: center; justify-content: center; margin: 0 0 6px; padding: 4px 12px; border-radius: 999px; background: linear-gradient(90deg, #ff5a3d, #ffb13d); color: #1a0d05; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 15px; letter-spacing: 1px; text-transform: uppercase; animation: tc-flashpulse 1.6s ease-in-out infinite; }
+.tc-flash.tc-seasonal { background: linear-gradient(90deg, #b51e30, #1f6b3f); color: #fbf3df; animation: none; }
 .tc-flash span { font-variant-numeric: tabular-nums; text-transform: none; letter-spacing: 0; }
 @keyframes tc-flashpulse { 50% { box-shadow: 0 0 18px rgba(255, 120, 60, .55); } }
 .tc-shop-item .tc-flash-info { margin: -4px 0 8px; color: #ffb07a; font-size: .82rem; min-height: 0; }
@@ -696,6 +697,8 @@ html.tc-opening, html.tc-opening body, .tc-open, .tc-open button { touch-action:
 .cn-banner b { color: var(--gold); }
 .cn-banner.hot { border-color: #ff8a3d; background: linear-gradient(90deg, rgba(255, 90, 61, .16), rgba(255, 177, 61, .08)); }
 .cn-banner.hot b { color: #ffb07a; }
+.cn-banner.xmas { border-color: #2f8a52; background: linear-gradient(90deg, rgba(181, 30, 48, .18), rgba(31, 107, 63, .14)); }
+.cn-banner.xmas b { color: #ffd98a; }
 .cn-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
 .cn-tile { position: relative; display: flex; flex-direction: column; gap: 4px; min-height: 96px; padding: 16px; border-radius: 14px; border: 1px solid #2d2a23; background: #15130f; color: #ddd; text-decoration: none; transition: border-color .15s ease, transform .15s ease; }
 .cn-tile:hover { border-color: var(--gold); transform: translateY(-2px); }

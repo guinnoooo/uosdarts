@@ -81,13 +81,14 @@ async function drawShop() {
     if (s.per_user) bits.push(`${s.per_user} each${s.mine ? ` (you've had ${s.mine})` : ''}`);
     return bits.join(' · ');
   };
-  // Packs on a flash sale get their own row at the top, above the usual packs.
-  const onSale = packs.filter(k => sales.some(s => s.pack === k)), regular = packs.filter(k => !onSale.includes(k));
+  // Packs on a flash sale, and seasonal packs like Christmas, get their own
+  // row at the top, above the usual packs.
+  const onSale = packs.filter(k => sales.some(s => s.pack === k) || PACKS[k].seasonal), regular = packs.filter(k => !onSale.includes(k));
   const item = k => {
     const sale = sales.find(s => s.pack === k), use = saleFor(k), normal = Number(prices[k] ?? 0);
     return `
-      <div class="tc-shop-item${sale ? ' tc-onsale' : ''}">
-        ${sale ? `<div class="tc-flash"><b>Flash sale</b>${sale.ends_at ? `<span data-ends="${Date.parse(sale.ends_at) - skew}"></span>` : ''}</div>` : ''}
+      <div class="tc-shop-item${sale ? ' tc-onsale' : PACKS[k].seasonal ? ' tc-onsale tc-seasonal-item' : ''}">
+        ${sale ? `<div class="tc-flash"><b>Flash sale</b>${sale.ends_at ? `<span data-ends="${Date.parse(sale.ends_at) - skew}"></span>` : ''}</div>` : PACKS[k].seasonal ? `<div class="tc-flash tc-seasonal"><b>${esc(PACKS[k].seasonal)}</b></div>` : ''}
         <button class="tc-reset" data-open="${k}" aria-label="Open a ${esc(packName(k))}">
           <div class="tc-pack-wrap"><div class="tc-pack-scale"><div class="tc-bob">${packHTML(k)}</div></div></div>
           <div class="tc-floor" aria-hidden="true"></div>
@@ -153,6 +154,7 @@ async function drawHome(panel) {
     shop.pick && '<a class="cn-banner" href="/cards/packs/"><b>Your Player Pick is waiting.</b> Choose which card to keep.</a>',
     free.length && `<a class="cn-banner" href="/cards/packs/"><b>Free packs to open:</b> ${free.map(([k, n]) => `${n > 1 ? `${n} × ` : ''}${esc(packName(k))}`).join(', ')}</a>`,
     ...sbcs.map(x => `<a class="cn-banner" href="/cards/sbc/"><b>${esc(x.title)} is live.</b> ${x.tiers.filter(t => t.done).length} of ${x.tiers.length} tiers done. Ends ${esc(ends(x.ends_at))}</a>`),
+    shop.christmas && '<a class="cn-banner xmas" href="/cards/christmas-tree/"><b>Christmas is here:</b> a Christmas pack in the shop, and the tree to decorate</a>',
     ...sales.map(x => `<a class="cn-banner hot" href="/cards/packs/"><b>Flash sale:</b> ${esc(packName(x.pack))} for ${tokens(x.price)} tokens${x.stock ? `, ${tokens(x.stock - x.sold)} left` : ''}</a>`),
   ].filter(Boolean).join('');
   const tile = (href, title, sub, badge = '', cls = '') => `<a class="cn-tile${cls}" href="${href}">
