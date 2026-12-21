@@ -10,7 +10,7 @@ export const LOGO = '/images/trading-cards/logo.png';
 const PACK_PHOTO = '/images/players/oli-graham.jpg';
 
 // Order for sorting and for revealing a pack, commonest first.
-export const KINDS = ['base', 'xmas', 'foil', 'holo', 'snowglobe', 'bauble', 'location', 'stage-winner', 'alt-art', 'full-art', 'totw', 'committee', 'moments', 'rivalry', 'captain', 'legend', 'signature', 'one-of-one', 'tribute', 'special'];
+export const KINDS = ['base', 'xmas', 'foil', 'holo', 'bauble', 'snowglobe', 'location', 'stage-winner', 'alt-art', 'full-art', 'totw', 'committee', 'moments', 'rivalry', 'captain', 'legend', 'signature', 'one-of-one', 'tribute', 'special'];
 export const KIND_LABEL = {
   base: 'Base', foil: 'Foil', holo: 'Holo', legend: 'Legend', moments: 'Moments',
   'stage-winner': 'Stage Winner', signature: 'Signature', 'one-of-one': '1 of 1', tribute: 'Tribute', special: 'Special 1 of 1', location: 'Location',
@@ -781,18 +781,17 @@ function xmasFace(c, st) {
 }
 
 function snowGlobeFace(c, st) {
-  const fall = Array.from({ length: 16 }, (_, i) => `<span class="tc-sg-fall" aria-hidden="true" style="position: absolute; left: ${(i * 37 + 11) % 92 + 4}%; top: ${(i * 47) % 190}px; width: ${3 + (i % 3)}px; height: ${3 + (i % 3)}px; border-radius: 50%; background: #ffffff; opacity: 0.9; animation-duration: ${5 + (i % 5)}s; animation-delay: -${(i * 0.7).toFixed(1)}s"></span>`).join('');
-  const swirl = Array.from({ length: 34 }, (_, i) => `<span class="tc-sg-swirl" aria-hidden="true" style="position: absolute; left: ${(i * 37 + 11) % 92 + 4}%; top: ${150 + (i * 13) % 50}px; width: ${3 + (i % 3)}px; height: ${3 + (i % 3)}px; border-radius: 50%; background: #ffffff; opacity: 0.9; --sx: ${(i % 2 ? 1 : -1) * (30 + (i * 17) % 60)}px; --sy: -${110 + (i * 23) % 70}px; animation-duration: ${(2.2 + (i % 5) * 0.25).toFixed(2)}s; animation-delay: ${((i % 6) * 0.04).toFixed(2)}s"></span>`).join('');
+  const fall = Array.from({ length: 22 }, (_, i) => `<span class="tc-sg-fall" aria-hidden="true" style="position: absolute; left: ${(i * 37 + 11) % 92 + 4}%; top: ${(i * 47) % 190 - 40}px; width: ${3 + (i % 3)}px; height: ${3 + (i % 3)}px; border-radius: 50%; background: #ffffff; opacity: 0.9; animation-duration: ${5 + (i % 5)}s; animation-delay: -${(i * 0.7).toFixed(1)}s"></span>`).join('');
   return `<div class="tc-face tc-holo-move" style="padding: 4px; background: ${HOLO_FRAME}; background-size: 200% 100%">
     <div style="position: relative; height: 100%; border-radius: 13px; overflow: hidden; padding: 10px; display: flex; flex-direction: column; gap: 8px; background: radial-gradient(ellipse at 50% 30%, #23407a 0%, #12224a 50%, #0a1430 100%)">
       ${layer('radial-gradient(1.5px 1.5px at 12% 18%, #ffffff, rgba(255,255,255,0)), radial-gradient(1px 1px at 82% 9%, #ffffff, rgba(255,255,255,0)), radial-gradient(1.5px 1.5px at 90% 52%, #ffffff, rgba(255,255,255,0)), radial-gradient(1px 1px at 7% 60%, #ffffff, rgba(255,255,255,0)), radial-gradient(1.5px 1.5px at 70% 92%, #ffffff, rgba(255,255,255,0)), radial-gradient(1px 1px at 30% 95%, #ffffff, rgba(255,255,255,0))')}
       <div class="tc-namerow"><div class="tc-name" style="padding: 0; font-weight: 800; font-size: 25px; color: #ffffff; text-shadow: 0 0 8px rgba(165,253,255,0.6), 0 0 14px rgba(255,155,227,0.35)">${esc(c.name)}</div><span class="tc-cond" style="font-weight: 700; font-size: 11px; letter-spacing: 3px; color: #cfe9ff">CHRISTMAS</span></div>
       <div style="position: relative; height: 252px; flex: none">
-        <div class="tc-sg-globe" title="Tap to shake" style="position: absolute; inset: 0">
+        <div style="position: absolute; inset: 0">
           <div style="position: absolute; left: 33px; top: 0; width: 214px; height: 214px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 2px rgba(220,240,255,0.7), 0 0 22px rgba(122,252,255,0.35), inset 0 0 30px rgba(0,0,0,0.5)">
             ${photo(c, 'snowglobe', { bg: 'radial-gradient(ellipse at 50% 35%, #4b3d78, #1d2a44)', ink: 'color: rgba(232,251,255,0.85);', size: 84 })}
-            <div class="tc-sg-pile" aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 46px; background: radial-gradient(ellipse at 50% 100%, #ffffff 0%, #e8f3ff 55%, rgba(232,243,255,0) 75%)"></div>
-            ${fall}${swirl}
+            <div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 46px; background: radial-gradient(ellipse at 50% 100%, #ffffff 0%, #e8f3ff 55%, rgba(232,243,255,0) 75%)"></div>
+            ${fall}
             <div aria-hidden="true" style="position: absolute; left: 28px; top: 18px; width: 70px; height: 110px; border-radius: 50%; background: linear-gradient(160deg, rgba(255,255,255,0.45), rgba(255,255,255,0)); transform: rotate(18deg)"></div>
             <div aria-hidden="true" style="position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 30px rgba(0,0,0,0.5)"></div>
           </div>
@@ -830,20 +829,6 @@ function baubleFace(c) {
       </div>
     </div>
   </div>`;
-}
-
-// A tap on a Snow Globe shakes it, unless the card is in a grid of still
-// cards (where a tap opens the card instead).
-if (typeof document !== 'undefined') {
-  document.addEventListener('click', e => {
-    const g = e.target.closest && e.target.closest('.tc-sg-globe');
-    if (!g || g.closest('.tc-still')) return;
-    g.classList.remove('shaking');
-    void g.offsetWidth;
-    g.classList.add('shaking');
-    clearTimeout(g._sg);
-    g._sg = setTimeout(() => g.classList.remove('shaking'), 2900);
-  });
 }
 
 // The face of a card: its markup, and whether it lies on its side.
