@@ -48,7 +48,7 @@ function timeLeft() {
   if (ms <= 0) return 'The tree has come down for this year.';
   const d = Math.floor(ms / 86400000);
   const h = Math.floor(ms / 3600000) % 24;
-  return `Comes down at the end of 27 December · ${d ? `${d}d ` : ''}${h}h left`;
+  return `Comes down at 5pm on 28 December · ${d ? `${d}d ` : ''}${h}h left`;
 }
 
 // A Bauble as it hangs on the tree.
@@ -92,11 +92,13 @@ export function presentHTML(tier) {
 
 const TIER_NAME = ['Brown Paper', 'Christmas', 'Tartan', 'Frosted', 'Golden', 'Star'];
 
-function presentSpot(p, i) {
-  const spots = [[300, 640], [384, 652], [468, 640], [552, 652], [636, 640], [426, 606]];
-  const [x, y] = spots[i % spots.length];
+// Presents sit in a row on the floor under the tree, centred on its trunk.
+function presentSpot(p, i, all) {
+  const gap = Math.min(80, 390 / Math.max(1, all.length - 1));
+  const x = 476 + (i - (all.length - 1) / 2) * gap;
+  const y = 650;
   const when = p.day ? new Date(`${p.day}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : `${p.tier} globe${p.tier === 1 ? '' : 's'}`;
-  return `<button class="tt-present" data-present="${i}" style="left: ${x - 38}px; top: ${y - 60}px" aria-label="Open your ${TIER_NAME[p.tier]} present (${esc(when)})" title="${esc(`${TIER_NAME[p.tier]} present · ${when}`)}">${presentHTML(p.tier)}</button>`;
+  return `<button class="tt-present" data-present="${i}" style="left: ${Math.round(x - 38)}px; top: ${y - 30}px; z-index: ${10 + i}" aria-label="Open your ${TIER_NAME[p.tier]} present (${esc(when)})" title="${esc(`${TIER_NAME[p.tier]} present · ${when}`)}">${presentHTML(p.tier)}</button>`;
 }
 
 function help() {
@@ -105,9 +107,8 @@ function help() {
     <ul>
       <li>Tap a glowing spot to put up a Bauble or Snow Globe you've pulled. Your cards stay yours.</li>
       <li>Hang all ${T.baubles.length} Baubles and the star lights up: make a Christmas Star card of any player.</li>
-      <li>Every midnight a present appears under the tree. The more Snow Globes on the shelf at midnight, the better it is:
-        0 Brown Paper (5 cards), 1 Christmas (5), 2 Tartan (6), 3 Frosted (6, a special guaranteed), 4 Golden (7), 5 Star (8, a Legend or better and 1,000 tokens).</li>
-      <li>Unopened presents wait under the tree until it comes down at the end of 27 December.</li>
+      <li>Every midnight a present appears under the tree. The more Snow Globes on the shelf, the better it is.</li>
+      <li>The tree comes down at 5pm on 28 December, along with any presents not opened.</li>
     </ul>
     <div class="tt-actions"><button class="tc-btn gold" data-close>Got it</button></div>
   </div>`);
@@ -116,12 +117,14 @@ function help() {
 // Opening a present: it wiggles, the lid and bow fly off, light spills out,
 // then the cards come out.
 function openPresent(p) {
+  // The present is as big as the screen allows, up to 1.6 times its size.
+  const k = Math.max(0.8, Math.min(1.6, (window.innerHeight - 200) / 340, (window.innerWidth - 40) / 288));
   const m = modal(`<div class="tt-open" data-stage>
-      <button class="tc-reset tt-bigpresent" data-tap aria-label="Open the present">${presentHTML(p.tier)}</button>
+      <button class="tc-reset tt-bigpresent" data-tap aria-label="Open the present" style="width: ${Math.round(180 * k)}px; height: ${Math.round(190 * k)}px; --k: ${k.toFixed(3)}">${presentHTML(p.tier)}</button>
       <p class="tt-hint" data-hint>Tap to open</p>
       <div class="tt-got" data-got></div>
       <div class="tt-actions" data-done hidden><button class="tc-btn gold" data-close>Done</button></div>
-    </div>`);
+    </div>`, true);
   const box = m.querySelector('.tp');
   const tap = m.querySelector('[data-tap]');
   let going = false;
@@ -139,10 +142,13 @@ function openPresent(p) {
     box.classList.add('open');
     await new Promise(ok => setTimeout(ok, 900));
     const cards = res.data.cards || [];
-    const s = window.innerWidth < 640 ? 0.34 : 0.5;
+    // Cards sized so they all fit on the screen.
+    const perRow = Math.min(cards.length, window.innerWidth < 640 ? 3 : 4);
+    const rows = Math.ceil(cards.length / perRow);
+    const s = Math.max(0.24, Math.min(0.5, (window.innerWidth - 40 - (perRow - 1) * 10) / perRow / 300, (window.innerHeight - 200 - (rows - 1) * 10) / rows / 420));
     tap.classList.add('gone');
     m.querySelector('[data-got]').innerHTML = `${res.data.test ? '<p class="tt-hint">Test present: nothing was kept</p>' : ''}
-      <div class="tt-cards">${cards.map((c, i) => `<div style="animation-delay: ${i * 110}ms">${cardHTML(c, ctxRef, s)}</div>`).join('')}</div>
+      <div class="tt-cards" style="max-width: ${Math.ceil(perRow * (300 * s + 10))}px">${cards.map((c, i) => `<div style="animation-delay: ${i * 110}ms">${cardHTML(c, ctxRef, s)}</div>`).join('')}</div>
       ${res.data.tokens ? `<p class="tt-hint">+${Number(res.data.tokens).toLocaleString('en-GB')} tokens</p>` : ''}`;
     m.querySelector('[data-done]').hidden = false;
     refreshNav();
@@ -151,6 +157,8 @@ function openPresent(p) {
 }
 
 function draw() {
+  // Redrawing keeps the page where it was.
+  const scrollY = window.scrollY;
   const hung = T.baubles.filter(b => b.placed).length;
   const shelved = T.globes.filter(g => g.placed).length;
   const all = hung === T.baubles.length && T.baubles.length > 0;
@@ -160,7 +168,7 @@ function draw() {
   panelEl.innerHTML = `
     ${T.testing ? `<p class="tt-test">Test mode <button class="tc-btn small" data-reset>Reset</button> <button class="tc-btn small gold" data-launch>Launch Christmas</button></p>` : ''}
     <div class="tt-head"><p class="tt-count"><b>${hung}/${T.baubles.length}</b> Baubles · <b>${shelved}/${T.globes.length}</b> Snow Globes${presents ? ` · <b>${presents}</b> present${presents === 1 ? '' : 's'} to open` : ''}</p><button class="tc-btn small tt-q" data-help aria-label="How the tree works">?</button></div>
-    <div class="tt-frame" data-frame>
+    <div class="tt-frame" data-frame style="height: ${panelEl.querySelector('[data-frame]')?.style.height || `${H}px`}">
       <div class="tt-room" data-room style="width: ${W}px; height: ${H}px">
         <div class="tt-wall" aria-hidden="true"></div>
         <div class="tt-window" aria-hidden="true"><span class="tt-sky" data-live="snow">${windowSnow}</span><i class="tt-bar v"></i><i class="tt-bar h"></i></div>
@@ -182,7 +190,7 @@ function draw() {
         </button>
         ${T.baubles.map((b, i) => HOOKS[i] ? ornament(b, HOOKS[i][0], HOOKS[i][1]) : '').join('')}
         ${T.globes.map((g, i) => SHELF[i] ? globe(g, SHELF[i][0], SHELF[i][1]) : '').join('')}
-        ${(T.presents || []).map(presentSpot).join('')}
+        ${(T.presents || []).map((pr, i, all) => presentSpot(pr, i, all)).join('')}
       </div>
     </div>
     <p class="muted small tt-end">${esc(timeLeft())}</p>`;
@@ -197,6 +205,7 @@ function draw() {
     frame.style.height = `${H * k}px`;
   };
   fit();
+  window.scrollTo(0, scrollY);
   fitObserver?.disconnect();
   fitObserver = new ResizeObserver(fit);
   fitObserver.observe(frame);
@@ -299,9 +308,9 @@ function star() {
   });
 }
 
-function modal(html) {
+function modal(html, fixed = false) {
   const m = document.createElement('div');
-  m.className = 'tt-modal tc-scope';
+  m.className = `tt-modal tc-scope${fixed ? ' fixed' : ''}`;
   m.setAttribute('role', 'dialog');
   m.innerHTML = `<div class="tt-modal-in">${html}</div>`;
   document.body.appendChild(m);
