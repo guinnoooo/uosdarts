@@ -48,7 +48,7 @@ function timeLeft() {
   if (ms <= 0) return 'The tree has come down for this year.';
   const d = Math.floor(ms / 86400000);
   const h = Math.floor(ms / 3600000) % 24;
-  return `The tree comes down at midnight at the end of 27 December: ${d ? `${d} day${d === 1 ? '' : 's'} ` : ''}${h} hour${h === 1 ? '' : 's'} left.`;
+  return `Comes down at the end of 27 December · ${d ? `${d}d ` : ''}${h}h left`;
 }
 
 // A Bauble as it hangs on the tree.
@@ -75,16 +75,91 @@ function globe(g, x, y) {
   </button>`;
 }
 
+// A wrapped present, drawn as a real box in 3D: the box, a lid with its
+// ribbon and bow, a glow for when it opens. Its wrapping shows its tier.
+export function presentHTML(tier) {
+  const face = c => `<i class="${c}"><b aria-hidden="true"></b></i>`;
+  return `<span class="tp t${tier}" aria-hidden="true">
+    <span class="tp-shadow"></span><span class="tp-aura"></span><span class="tp-glow"></span>
+    <span class="tp-scene">
+      <span class="tp-box">${face('bf')}${face('bb')}${face('br')}${face('bl')}<i class="bi"></i></span>
+      <span class="tp-lid">${face('lf')}${face('lb')}${face('lr')}${face('ll')}<i class="lt"><b></b><b class="h"></b></i>
+        <span class="tp-bow"><i class="tl1"></i><i class="tl2"></i><i class="bw1"></i><i class="bw2"></i><i class="kn"></i></span>
+      </span>
+    </span>
+  </span>`;
+}
+
+const TIER_NAME = ['Brown Paper', 'Christmas', 'Tartan', 'Frosted', 'Golden', 'Star'];
+
+function presentSpot(p, i) {
+  const spots = [[300, 640], [384, 652], [468, 640], [552, 652], [636, 640], [426, 606]];
+  const [x, y] = spots[i % spots.length];
+  const when = p.day ? new Date(`${p.day}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : `${p.tier} globe${p.tier === 1 ? '' : 's'}`;
+  return `<button class="tt-present" data-present="${i}" style="left: ${x - 38}px; top: ${y - 60}px" aria-label="Open your ${TIER_NAME[p.tier]} present (${esc(when)})" title="${esc(`${TIER_NAME[p.tier]} present · ${when}`)}">${presentHTML(p.tier)}</button>`;
+}
+
+function help() {
+  modal(`<div class="tt-help">
+    <p class="tt-modal-title">How the tree works</p>
+    <ul>
+      <li>Tap a glowing spot to put up a Bauble or Snow Globe you've pulled. Your cards stay yours.</li>
+      <li>Hang all ${T.baubles.length} Baubles and the star lights up: make a Christmas Star card of any player.</li>
+      <li>Every midnight a present appears under the tree. The more Snow Globes on the shelf at midnight, the better it is:
+        0 Brown Paper (5 cards), 1 Christmas (5), 2 Tartan (6), 3 Frosted (6, a special guaranteed), 4 Golden (7), 5 Star (8, a Legend or better and 1,000 tokens).</li>
+      <li>Unopened presents wait under the tree until it comes down at the end of 27 December.</li>
+    </ul>
+    <div class="tt-actions"><button class="tc-btn gold" data-close>Got it</button></div>
+  </div>`);
+}
+
+// Opening a present: it wiggles, the lid and bow fly off, light spills out,
+// then the cards come out.
+function openPresent(p) {
+  const m = modal(`<div class="tt-open" data-stage>
+      <button class="tc-reset tt-bigpresent" data-tap aria-label="Open the present">${presentHTML(p.tier)}</button>
+      <p class="tt-hint" data-hint>Tap to open</p>
+      <div class="tt-got" data-got></div>
+      <div class="tt-actions" data-done hidden><button class="tc-btn gold" data-close>Done</button></div>
+    </div>`);
+  const box = m.querySelector('.tp');
+  const tap = m.querySelector('[data-tap]');
+  let going = false;
+  tap.addEventListener('click', async () => {
+    if (going) return;
+    going = true;
+    m.querySelector('[data-hint]').textContent = '';
+    box.classList.add('shake');
+    const [res] = await Promise.all([
+      sb.rpc('card_tree_open_present', p.day ? { p_day: p.day } : { p_tier: p.tier }),
+      new Promise(ok => setTimeout(ok, 800)),
+    ]);
+    if (res.error) { toast(res.error.message); m.remove(); return; }
+    box.classList.remove('shake');
+    box.classList.add('open');
+    await new Promise(ok => setTimeout(ok, 900));
+    const cards = res.data.cards || [];
+    const s = window.innerWidth < 640 ? 0.34 : 0.5;
+    tap.classList.add('gone');
+    m.querySelector('[data-got]').innerHTML = `${res.data.test ? '<p class="tt-hint">Test present: nothing was kept</p>' : ''}
+      <div class="tt-cards">${cards.map((c, i) => `<div style="animation-delay: ${i * 110}ms">${cardHTML(c, ctxRef, s)}</div>`).join('')}</div>
+      ${res.data.tokens ? `<p class="tt-hint">+${Number(res.data.tokens).toLocaleString('en-GB')} tokens</p>` : ''}`;
+    m.querySelector('[data-done]').hidden = false;
+    refreshNav();
+    if (!res.data.test) m.addEventListener('click', e => { if (e.target.closest('[data-close]')) drawTree(panelEl, ctxRef, superUser); });
+  });
+}
+
 function draw() {
   const hung = T.baubles.filter(b => b.placed).length;
   const shelved = T.globes.filter(g => g.placed).length;
   const all = hung === T.baubles.length && T.baubles.length > 0;
   const starState = T.star ? 'claimed' : all ? 'ready' : 'locked';
+  const presents = (T.presents || []).length;
   const windowSnow = Array.from({ length: 14 }, (_, i) => `<i data-fall="${6 + (i % 4)},${-(i * 0.8).toFixed(1)},-20,190" style="left: ${(i * 37 + 5) % 94 + 2}%; top: 0; width: ${2 + (i % 2)}px; height: ${2 + (i % 2)}px"></i>`).join('');
   panelEl.innerHTML = `
-    ${T.testing ? `<p class="tt-test">Testing: only super admins can see the tree. Every Bauble and Snow Globe counts as yours, and claiming the star keeps nothing. <button class="tc-btn small" data-reset>Start my tree again</button> <button class="tc-btn small gold" data-launch>Launch Christmas for everyone</button></p>` : ''}
-    <p class="muted tt-lead">Put up the Baubles and Snow Globes you've pulled. Hang all ${T.baubles.length} Baubles and the star on top lights up: make a Christmas Star card of any player you like. Your cards stay yours.</p>
-    <p class="tt-count"><b>${hung} / ${T.baubles.length}</b> Baubles hung · <b>${shelved} / ${T.globes.length}</b> Snow Globes on the shelf</p>
+    ${T.testing ? `<p class="tt-test">Test mode <button class="tc-btn small" data-reset>Reset</button> <button class="tc-btn small gold" data-launch>Launch Christmas</button></p>` : ''}
+    <div class="tt-head"><p class="tt-count"><b>${hung}/${T.baubles.length}</b> Baubles · <b>${shelved}/${T.globes.length}</b> Snow Globes${presents ? ` · <b>${presents}</b> present${presents === 1 ? '' : 's'} to open` : ''}</p><button class="tc-btn small tt-q" data-help aria-label="How the tree works">?</button></div>
     <div class="tt-frame" data-frame>
       <div class="tt-room" data-room style="width: ${W}px; height: ${H}px">
         <div class="tt-wall" aria-hidden="true"></div>
@@ -101,16 +176,18 @@ function draw() {
           <polygon points="210,300 420,575 0,575" fill="#144b2d"></polygon>
           <path d="M120 175 Q210 215 300 175 M85 300 Q210 350 335 300 M50 430 Q210 490 370 430 M25 555 Q210 620 395 555" stroke="#e0b23a" stroke-width="3" fill="none" stroke-dasharray="2 7" stroke-linecap="round" opacity="0.9"></path>
         </svg>
-        <div class="tt-presents" aria-hidden="true"><i style="left: 0; width: 70px; height: 54px; background: #b51e30"></i><i style="left: 58px; width: 56px; height: 72px; background: #1f5c8a"></i><i style="left: 300px; width: 64px; height: 48px; background: #d8a520"></i><i style="left: 350px; width: 54px; height: 62px; background: #6e2c8c"></i></div>
         <button class="tt-star ${starState}" data-star aria-label="${starState === 'claimed' ? 'Your Christmas Star card' : starState === 'ready' ? 'Claim the star' : `The star: hang all ${T.baubles.length} Baubles to light it`}" style="left: 442px; top: 24px">
           <svg width="76" height="76" viewBox="0 0 100 100" aria-hidden="true"><path d="${STAR}"></path></svg>
           ${starState === 'locked' ? `<span>${hung}/${T.baubles.length}</span>` : ''}
         </button>
         ${T.baubles.map((b, i) => HOOKS[i] ? ornament(b, HOOKS[i][0], HOOKS[i][1]) : '').join('')}
         ${T.globes.map((g, i) => SHELF[i] ? globe(g, SHELF[i][0], SHELF[i][1]) : '').join('')}
+        ${(T.presents || []).map(presentSpot).join('')}
       </div>
     </div>
     <p class="muted small tt-end">${esc(timeLeft())}</p>`;
+  panelEl.querySelector('[data-help]').addEventListener('click', help);
+  panelEl.querySelectorAll('[data-present]').forEach(b => b.addEventListener('click', () => openPresent(T.presents[Number(b.dataset.present)])));
 
   const frame = panelEl.querySelector('[data-frame]');
   const room = panelEl.querySelector('[data-room]');
@@ -127,10 +204,10 @@ function draw() {
   panelEl.querySelectorAll('[data-spot]').forEach(b => b.addEventListener('click', () => spot(b.dataset.spot)));
   panelEl.querySelector('[data-star]').addEventListener('click', star);
   panelEl.querySelector('[data-launch]')?.addEventListener('click', async () => {
-    if (!confirm('Launch Christmas for everyone? The Christmas Series, Bauble, Snow Globe and Star cards go live, the Christmas pack goes on sale and the tree opens, until the end of 27 December.')) return;
-    const { data, error } = await sb.rpc('super_christmas_launch');
+    if (!confirm('Launch Christmas for everyone?')) return;
+    const { error } = await sb.rpc('super_christmas_launch');
     if (error) { toast(error.message); return; }
-    toast(`Christmas is live: ${data.cards} cards turned on`, false);
+    toast('Christmas is live', false);
     refreshNav();
     drawTree(panelEl, ctxRef, superUser);
   });
@@ -157,7 +234,7 @@ function spot(id) {
   const c = find(id);
   if (!c) return;
   const what = c.kind === 'bauble' ? 'Bauble' : 'Snow Globe';
-  if (!c.owned) { toast(`You haven't found ${c.name}'s ${what} yet. They come in Christmas packs.`); return; }
+  if (!c.owned) { toast(`You haven't found ${c.name}'s ${what} yet`); return; }
   if (!c.placed) { place(id, true); return; }
   // Up already: show the card, with the option to take it down.
   const m = modal(`<div class="tt-show">${cardHTML(c, ctxRef, window.innerWidth < 640 ? 0.7 : 0.9)}</div>
@@ -172,18 +249,18 @@ function star() {
     return;
   }
   const left = T.baubles.filter(b => !b.placed).length;
-  if (left) { toast(`Hang ${left} more Bauble${left === 1 ? '' : 's'} to light the star.`, false); return; }
+  if (left) { toast(`${left} more Bauble${left === 1 ? '' : 's'} to go`, false); return; }
   // Any player: search, see their star card, claim it.
   const s = window.innerWidth < 640 ? 0.6 : 0.8;
   let chosen = null;
   const preview = p => cardHTML({ id: `star:${p.slug}`, kind: 'star', player_slug: p.slug, name: p.name, info: {} }, ctxRef, s);
-  const m = modal(`<p class="tt-modal-title">The star is lit. Pick any player for your Christmas Star</p>
+  const m = modal(`<p class="tt-modal-title">Pick a player for your Christmas Star</p>
     <div class="tt-starpick">
       <div class="tt-starlist">
         <input type="search" class="tt-search" placeholder="Search players" aria-label="Search players" data-search>
         <div class="tt-players" data-players role="listbox" aria-label="Players"></div>
       </div>
-      <div class="tt-preview" data-preview><p class="muted">Pick a player to see their star.</p></div>
+      <div class="tt-preview" data-preview></div>
     </div>
     <div class="tt-actions"><button class="tc-btn" data-close>Not yet</button><button class="tc-btn gold" data-claim disabled>Pick a player</button></div>`);
   const list = m.querySelector('[data-players]');
