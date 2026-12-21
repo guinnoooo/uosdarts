@@ -35,7 +35,7 @@ const M = [
   { k: 's100pct', g: 'scoring', l: '100+ visit %', s: '100+%', v: r => ratio(r.s100, r.svis), fmt: pc, note: 'Of scoring visits (left 51 or more)' },
   { k: 's140pct', g: 'scoring', l: '140+ visit %', s: '140+%', v: r => ratio(r.s140, r.svis), fmt: pc, note: 'Of scoring visits' },
   { k: 'tons_leg', g: 'scoring', l: '100+ visits per leg', s: 'Tons/leg', v: r => ratio((r.c100 ?? 0) + (r.c140 ?? 0) + (r.c180 ?? 0), r.legs, 1), fmt: v => v == null ? '–' : Number(v).toFixed(2) },
-  { k: 'c180_leg', g: 'scoring', l: 'Legs with a 180', s: '180 legs%', v: r => ratio(r.legs180, r.legs), fmt: pc },
+  { k: 'c180_leg', g: 'scoring', l: 'Legs with a 180', s: '180 legs%', v: r => ratio(r.legs180, r.legs_live ?? r.legs), fmt: pc },
   // Legs
   { k: 'legs', g: 'legs', l: 'Legs played', s: 'Legs', v: r => r.legs ?? 0, fmt: n0 },
   { k: 'legs_won', g: 'legs', l: 'Legs won', s: 'Won', v: r => r.legs_won ?? 0, fmt: n0 },
@@ -47,7 +47,7 @@ const M = [
   { k: 'l15', g: 'legs', l: '15 darters or better', s: '≤15', v: r => r.l15 ?? 0, fmt: n0 },
   { k: 'l18', g: 'legs', l: '18 darters or better', s: '≤18', v: r => r.l18 ?? 0, fmt: n0 },
   { k: 'l21', g: 'legs', l: 'Sheet legs (21 darts or fewer)', s: '≤21', v: r => r.l21 ?? 0, fmt: n0 },
-  { k: 'l21pct', g: 'legs', l: 'Sheet leg %', s: '≤21%', v: r => ratio(r.l21_live ?? r.l21, r.legs_won), fmt: pc, note: 'Of legs won' },
+  { k: 'l21pct', g: 'legs', l: 'Sheet leg %', s: '≤21%', v: r => ratio(r.l21_live ?? r.l21, r.legs_won_live ?? r.legs_won), fmt: pc, note: 'Of legs won' },
   // Checkouts
   { k: 'co_pct', g: 'checkout', l: 'Checkout %', s: 'CO%', v: r => r.co_pct, fmt: pc, note: 'Legs won per dart at a double' },
   { k: 'dad_per', g: 'checkout', l: 'Darts at a double per checkout', s: 'DaD', v: r => r.dad_per, fmt: f1, lower: true },
@@ -79,6 +79,7 @@ const S = {
   sort: BY[q.get('sort')] ? q.get('sort') : 'avg',
   dir: q.get('dir') === 'worst' ? 'worst' : 'best',
   fr: q.get('fr') === 'in' ? 'in' : 'out',
+  pc: q.get('pc') === 'only' ? 'only' : 'all',
   group: GROUPS.some(([k]) => k === q.get('group')) ? q.get('group') : 'scoring',
   a: q.get('a') || '', b: q.get('b') || '',
 };
@@ -91,9 +92,10 @@ function saveUrl() {
 }
 
 async function load() {
-  const key = `${S.period}|${S.fr}`;
+  const key = `${S.period}|${S.fr}|${S.pc}`;
   if (cache.has(key)) return cache.get(key);
-  const args = { p_kind: S.fr === 'in' ? 'all' : 'competitive' };
+  // PCs only leaves friendlies out anyway, so the friendlies filter hides.
+  const args = { p_kind: S.pc === 'only' ? 'pc' : S.fr === 'in' ? 'all' : 'competitive' };
   if (S.period === 'season') args.p_season = SEASON;
   else if (S.period !== 'all') args.p_days = Number(S.period);
   const { data, error } = await sb.rpc('stats_table', args);
@@ -135,7 +137,8 @@ function controlsHtml() {
     <div class="st-tabs" role="tablist">${[['leaders', 'Leaders'], ['table', 'Table'], ['compare', 'Compare']].map(([k, l]) =>
       `<button type="button" role="tab" class="st-tab${S.view === k ? ' on' : ''}" data-view="${k}" aria-selected="${S.view === k}">${l}</button>`).join('')}</div>
     <div class="st-filter"><span class="st-label">Time</span>${chips('period', PERIODS, S.period)}</div>
-    <div class="st-filter"><span class="st-label">Friendlies</span>${chips('fr', [['out', 'Exclude'], ['in', 'Include']], S.fr)}</div>
+    <div class="st-filter"><span class="st-label">Matches</span>${chips('pc', [['all', 'All'], ['only', 'PCs only']], S.pc)}</div>
+    ${S.pc === 'only' ? '' : `<div class="st-filter"><span class="st-label">Friendlies</span>${chips('fr', [['out', 'Exclude'], ['in', 'Include']], S.fr)}</div>`}
     <div class="st-filter"><span class="st-label">Min legs</span>${chips('min', MINS.map(n => [n, n ? `${n}+` : 'Any']), S.min)}</div>
   </div>`;
 }
