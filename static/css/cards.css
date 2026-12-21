@@ -178,6 +178,7 @@
 .tt-q { width: 36px; padding: 6px 0; font-size: 1rem; }
 .tt-help ul { margin: 0; padding-left: 20px; max-width: 460px; display: flex; flex-direction: column; gap: 8px; color: #e9e6df; line-height: 1.45; }
 .tt-help { display: flex; flex-direction: column; gap: 14px; align-items: center; padding: 20px; border-radius: 14px; background: #16181d; border: 1px solid #2c2f36; }
+.tt-help > p:not(.tt-modal-title) { margin: 0; max-width: 420px; text-align: center; line-height: 1.5; color: #e9e6df; }
 .tt-present { width: 180px; height: 190px; padding: 0; border: 0; background: none; cursor: pointer; transform: scale(.42); transform-origin: 0 0; }
 .tt-present:focus-visible { outline: 3px solid #a5fdff; outline-offset: 4px; }
 .tp { position: relative; display: block; width: 180px; height: 190px; perspective: 900px; --rw: 16px; }
