@@ -953,12 +953,7 @@ export const PACKS = {
       const flakes = Array.from({ length: 24 }, (_, i) => `<span class="tc-xp-flake" aria-hidden="true" style="position: absolute; left: ${(i * 41 + 7) % 250}px; top: ${(i * 53) % 360}px; width: ${2 + (i % 3)}px; height: ${2 + (i % 3)}px; border-radius: 50%; background: #ffffff; opacity: ${(0.5 + (i % 4) * 0.12).toFixed(2)}; animation-duration: ${7 + (i % 6)}s; animation-delay: -${(i * 0.9).toFixed(1)}s"></span>`).join('');
       return drift('top: 30px', 'radial-gradient(ellipse 22px 9px at 12px 0px, #ffffff 0%, #ffffff 70%, rgba(255,255,255,0) 72%), radial-gradient(ellipse 30px 11px at 60px 0px, #f4f9ff 0%, #f4f9ff 70%, rgba(255,255,255,0) 72%), radial-gradient(ellipse 26px 8px at 118px 0px, #ffffff 0%, #ffffff 70%, rgba(255,255,255,0) 72%), radial-gradient(ellipse 34px 12px at 180px 0px, #f4f9ff 0%, #f4f9ff 70%, rgba(255,255,255,0) 72%), radial-gradient(ellipse 24px 9px at 240px 0px, #ffffff 0%, #ffffff 70%, rgba(255,255,255,0) 72%)')
         + drift('bottom: 32px', 'radial-gradient(ellipse 40px 14px at 30px 16px, #eef6ff 0%, #eef6ff 70%, rgba(255,255,255,0) 72%), radial-gradient(ellipse 60px 12px at 120px 16px, #ffffff 0%, #ffffff 70%, rgba(255,255,255,0) 72%), radial-gradient(ellipse 50px 15px at 220px 16px, #eef6ff 0%, #eef6ff 70%, rgba(255,255,255,0) 72%)')
-        + `<svg aria-hidden="true" width="52" height="40" viewBox="0 0 52 40" style="position: absolute; left: 196px; top: 50px">
-          <path d="M26 22 C18 8, 6 10, 2 4 C6 14, 0 18, 4 24 C10 20, 16 26, 26 22 Z" fill="#1f7a45" stroke="#0f3d22" stroke-width="1.2"></path>
-          <path d="M26 22 C34 8, 46 10, 50 4 C46 14, 52 18, 48 24 C42 20, 36 26, 26 22 Z" fill="#26904f" stroke="#0f3d22" stroke-width="1.2"></path>
-          <circle cx="22" cy="26" r="5" fill="#d8283a"></circle><circle cx="30" cy="27" r="5" fill="#e23446"></circle><circle cx="26" cy="33" r="5" fill="#c41e30"></circle>
-          <circle cx="21" cy="24.5" r="1.4" fill="#ffffff" opacity="0.7"></circle><circle cx="29" cy="25.5" r="1.4" fill="#ffffff" opacity="0.7"></circle>
-        </svg>` + flakes;
+        + flakes;
     },
   },
 };
