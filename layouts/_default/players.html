@@ -1,0 +1,19 @@
+{{ define "main" }}
+<link rel="stylesheet" href="{{ "css/players.css" | relURL }}?v={{ now.Unix }}">
+<section class="hero">
+  <div class="wrap">
+    {{ partial "subnav.html" (dict "page" . "group" "oom") }}
+    <h1>{{ .Title }}</h1>
+    <p class="hero-sub">Every player's profile, A to Z</p>
+  </div>
+</section>
+
+<div class="wrap ap-wrap">
+  <input type="search" class="ap-search" id="ap-search" placeholder="Search players" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" aria-label="Search players">
+  <div id="ap-list"><p class="muted">Loading…</p></div>
+</div>
+{{ end }}
+
+{{ define "scripts" }}
+<script type="module" src="{{ "js/pages/players.js" | relURL }}?v={{ now.Unix }}"></script>
+{{ end }}

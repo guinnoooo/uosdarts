@@ -2,7 +2,8 @@
 # top of every page. "match" lists the address prefixes that count as being
 # in that part, so the menu can say where you are. UDUK, Franny, the results
 # archive and DartBot are reached through the Match Hub, so they count as
-# part of it.
+# part of it. The PC order of merit is reached from the order of merit's
+# own tabs.
 - group: Live darts
   links:
     - label: Match Hub
@@ -19,11 +20,11 @@
     - label: Order of Merit
       url: /order-of-merit/
       about: The season rankings
-      match: [/order-of-merit/, /player/]
-    - label: PC Order of Merit
-      url: /pc-oom/
-      about: Player Championship rankings
-      match: [/pc-oom/]
+      match: [/order-of-merit/, /pc-oom/, /player/]
+    - label: All Players
+      url: /players/
+      about: Every player's profile, A to Z
+      match: [/players/]
     - label: Premier League
       url: /premier-league/
       about: Groups, games and finals night

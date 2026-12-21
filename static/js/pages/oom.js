@@ -7,6 +7,8 @@ import { loadHistory, honoursFor, honoursHtml } from '../history.js';
 
 const list = document.getElementById('ranking-list');
 const note = document.getElementById('ranking-note');
+const search = document.getElementById('oom-search');
+const more = document.getElementById('oom-more');
 if (list) run();
 
 function slugify(name) {
@@ -227,6 +229,46 @@ document.addEventListener('click', async e => {
   } catch { /* the numbers stay as they were */ }
 });
 
+// Search. Rows that don't match the typed name hide, and anyone who matches
+// but isn't on this table (no points yet, or no PC points) is listed under it
+// with a link to their profile. Everyone's names load the first time
+// someone types.
+let everyone = null;
+const norm = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['’`]/g, '');
+
+async function allPlayers() {
+  if (everyone) return everyone;
+  const { data } = await sb.from('players').select('slug, name, nickname, is_team').order('name');
+  everyone = (data ?? []).filter(p => !p.is_team && p.slug);
+  return everyone;
+}
+
+async function applySearch() {
+  if (!search) return;
+  const q = norm(search.value.trim());
+  let shown = 0;
+  const onTable = new Set();
+  for (const r of list.querySelectorAll('.ranking-row')) {
+    const name = r.querySelector('.ranking-name')?.textContent ?? '';
+    onTable.add(norm(name));
+    const hit = !q || norm(name).includes(q);
+    r.classList.toggle('oom-hide', !hit);
+    if (hit) shown++;
+  }
+  list.querySelector('.ranking-empty')?.remove();
+  if (q && !shown) list.insertAdjacentHTML('beforeend', '<p class="ranking-empty">Nobody on this table matches.</p>');
+  if (!more) return;
+  if (!q) { more.hidden = true; more.innerHTML = ''; return; }
+  const ps = await allPlayers();
+  if (norm(search.value.trim()) !== q) return;   // they've typed more since
+  const extra = ps.filter(p => !onTable.has(norm(p.name)) && (norm(p.name).includes(q) || norm(p.nickname).includes(q)));
+  more.hidden = !extra.length;
+  more.innerHTML = extra.length ? `<p>Not on this table</p>${extra.map(p =>
+    `<a href="/player/?p=${encodeURIComponent(p.slug)}">${esc(p.name)}</a>`).join('')}` : '';
+}
+
+search?.addEventListener('input', applySearch);
+
 // Titles, Dartsity record and committee roles from data/history.
 async function fillHonours() {
   if (!list.dataset.history) return;
@@ -263,6 +305,7 @@ async function runTable() {
 
     await addMissingModals(data);
     list.innerHTML = data.map(row).join('');
+    applySearch();
     fillModals(data);
     // One stats fetch serves both the profiles and the PC Finals draw.
     const stats = await fetchStats(season);
