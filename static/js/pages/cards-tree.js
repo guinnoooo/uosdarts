@@ -48,7 +48,7 @@ function timeLeft() {
   if (ms <= 0) return 'The tree has come down for this year.';
   const d = Math.floor(ms / 86400000);
   const h = Math.floor(ms / 3600000) % 24;
-  return `Comes down at the end of 27 December · ${d ? `${d}d ` : ''}${h}h left`;
+  return `Comes down at 5pm on 28 December · ${d ? `${d}d ` : ''}${h}h left`;
 }
 
 // A Bauble as it hangs on the tree.
@@ -107,9 +107,8 @@ function help() {
     <ul>
       <li>Tap a glowing spot to put up a Bauble or Snow Globe you've pulled. Your cards stay yours.</li>
       <li>Hang all ${T.baubles.length} Baubles and the star lights up: make a Christmas Star card of any player.</li>
-      <li>Every midnight a present appears under the tree. The more Snow Globes on the shelf at midnight, the better it is:
-        0 Brown Paper (5 cards), 1 Christmas (5), 2 Tartan (6), 3 Frosted (6, a special guaranteed), 4 Golden (7), 5 Star (8, a Legend or better and 1,000 tokens).</li>
-      <li>Unopened presents wait under the tree until it comes down at the end of 27 December.</li>
+      <li>Every midnight a present appears under the tree. The more Snow Globes on the shelf, the better it is.</li>
+      <li>The tree comes down at 5pm on 28 December, along with any presents not opened.</li>
     </ul>
     <div class="tt-actions"><button class="tc-btn gold" data-close>Got it</button></div>
   </div>`);
@@ -158,6 +157,8 @@ function openPresent(p) {
 }
 
 function draw() {
+  // Redrawing keeps the page where it was.
+  const scrollY = window.scrollY;
   const hung = T.baubles.filter(b => b.placed).length;
   const shelved = T.globes.filter(g => g.placed).length;
   const all = hung === T.baubles.length && T.baubles.length > 0;
@@ -167,7 +168,7 @@ function draw() {
   panelEl.innerHTML = `
     ${T.testing ? `<p class="tt-test">Test mode <button class="tc-btn small" data-reset>Reset</button> <button class="tc-btn small gold" data-launch>Launch Christmas</button></p>` : ''}
     <div class="tt-head"><p class="tt-count"><b>${hung}/${T.baubles.length}</b> Baubles · <b>${shelved}/${T.globes.length}</b> Snow Globes${presents ? ` · <b>${presents}</b> present${presents === 1 ? '' : 's'} to open` : ''}</p><button class="tc-btn small tt-q" data-help aria-label="How the tree works">?</button></div>
-    <div class="tt-frame" data-frame>
+    <div class="tt-frame" data-frame style="height: ${panelEl.querySelector('[data-frame]')?.style.height || `${H}px`}">
       <div class="tt-room" data-room style="width: ${W}px; height: ${H}px">
         <div class="tt-wall" aria-hidden="true"></div>
         <div class="tt-window" aria-hidden="true"><span class="tt-sky" data-live="snow">${windowSnow}</span><i class="tt-bar v"></i><i class="tt-bar h"></i></div>
@@ -204,6 +205,7 @@ function draw() {
     frame.style.height = `${H * k}px`;
   };
   fit();
+  window.scrollTo(0, scrollY);
   fitObserver?.disconnect();
   fitObserver = new ResizeObserver(fit);
   fitObserver.observe(frame);
