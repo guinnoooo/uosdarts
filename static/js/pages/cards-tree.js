@@ -82,7 +82,7 @@ function draw() {
   const starState = T.star ? 'claimed' : all ? 'ready' : 'locked';
   const windowSnow = Array.from({ length: 14 }, (_, i) => `<i data-fall="${6 + (i % 4)},${-(i * 0.8).toFixed(1)},-20,190" style="left: ${(i * 37 + 5) % 94 + 2}%; top: 0; width: ${2 + (i % 2)}px; height: ${2 + (i % 2)}px"></i>`).join('');
   panelEl.innerHTML = `
-    ${T.testing ? `<p class="tt-test">Testing: only super admins can see the tree. Every Bauble and Snow Globe counts as yours, and claiming the star keeps nothing. <button class="tc-btn small" data-reset>Start my tree again</button></p>` : ''}
+    ${T.testing ? `<p class="tt-test">Testing: only super admins can see the tree. Every Bauble and Snow Globe counts as yours, and claiming the star keeps nothing. <button class="tc-btn small" data-reset>Start my tree again</button> <button class="tc-btn small gold" data-launch>Launch Christmas for everyone</button></p>` : ''}
     <p class="muted tt-lead">Put up the Baubles and Snow Globes you've pulled. Hang all ${T.baubles.length} Baubles and the star on top lights up: pick a Christmas Star card to keep. Your cards stay yours.</p>
     <p class="tt-count"><b>${hung} / ${T.baubles.length}</b> Baubles hung · <b>${shelved} / ${T.globes.length}</b> Snow Globes on the shelf</p>
     <div class="tt-frame" data-frame>
@@ -126,6 +126,14 @@ function draw() {
 
   panelEl.querySelectorAll('[data-spot]').forEach(b => b.addEventListener('click', () => spot(b.dataset.spot)));
   panelEl.querySelector('[data-star]').addEventListener('click', star);
+  panelEl.querySelector('[data-launch]')?.addEventListener('click', async () => {
+    if (!confirm('Launch Christmas for everyone? The Christmas Series, Bauble, Snow Globe and Star cards go live, the Christmas pack goes on sale and the tree opens, until the end of 27 December.')) return;
+    const { data, error } = await sb.rpc('super_christmas_launch');
+    if (error) { toast(error.message); return; }
+    toast(`Christmas is live: ${data.cards} cards turned on`, false);
+    refreshNav();
+    drawTree(panelEl, ctxRef, superUser);
+  });
   panelEl.querySelector('[data-reset]')?.addEventListener('click', async () => {
     const { error } = await sb.rpc('super_tree_reset');
     if (error) { toast(error.message); return; }
