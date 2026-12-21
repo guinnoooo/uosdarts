@@ -882,7 +882,7 @@ function starFace(c, st) {
       <div class="tc-thread" aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; opacity: 0.55; background: radial-gradient(ellipse 120px 60px at 70px 60px, rgba(170,110,255,0.45), rgba(170,110,255,0) 70%), radial-gradient(ellipse 110px 70px at 230px 170px, rgba(80,200,230,0.35), rgba(80,200,230,0) 70%), radial-gradient(ellipse 90px 50px at 150px 220px, rgba(255,120,190,0.25), rgba(255,120,190,0) 70%); background-size: 294px 240px"></div>
       <div class="tc-stars" aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none; background: radial-gradient(1.2px 1.2px at 13px 17px, rgba(255,236,170,0.9) 0, rgba(255,236,170,0) 1.6px) 0 0 / 43px 37px, radial-gradient(1px 1px at 29px 8px, rgba(255,255,255,0.85) 0, rgba(255,255,255,0) 1.4px) 0 0 / 61px 53px"></div>
       ${moving('linear-gradient(115deg, rgba(255,255,255,0) 18%, rgba(255,236,190,0.14) 32%, rgba(190,150,255,0.16) 42%, rgba(122,252,255,0.12) 52%, rgba(255,255,255,0) 66%)')}
-      <span class="tc-shoot" aria-hidden="true"></span>
+      ${[[250, 40, -28, 0, 9], [120, 90, -18, 3.2, 11], [270, 230, -35, 6.1, 10], [180, 300, -22, 1.6, 13], [90, 190, -40, 8.3, 12]].map(([x, y, a, d, t]) => `<span class="tc-shoot" aria-hidden="true" style="left: ${x}px; top: ${y}px; --a: ${a}deg; animation-delay: -${d}s; animation-duration: ${t}s"></span>`).join('')}
       ${[[18, 182, 9, 0.4], [258, 96, 8, 1.6], [22, 322, 6, 2.2], [270, 296, 8, 1], [48, 40, 7, 0.8], [236, 30, 8, 2.4], [96, 112, 6, 1.2], [200, 120, 7, 0.2], [60, 260, 7, 1.9], [226, 238, 6, 0.6], [80, 392, 7, 1.5], [12, 112, 6, 2.7], [282, 200, 7, 0.9], [284, 356, 6, 2.3]].map(([x, y, z, d]) => spark(x, y, z, d)).join('')}
       <div style="position: absolute; left: 57px; top: 66px; width: 180px; height: 196px; border-radius: 50%; padding: 3px; background: ${gold}; box-shadow: 0 0 0 4px #070a1d, 0 0 0 5px #c9a54e, 0 0 26px rgba(150,110,220,0.45), 0 10px 24px rgba(0,0,0,0.6)">
         <div style="position: relative; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; background: #0a0c24">
@@ -902,7 +902,6 @@ function starFace(c, st) {
       </div>
       <div style="position: absolute; left: 30px; right: 30px; top: 334px; display: flex; align-items: center; gap: 4px">${cell('AVG', st.avg)}${rule}${cell('F9', st.f9)}${rule}${cell('CHECKOUT', st.co)}</div>
       <div class="tc-cond" style="position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; font-weight: 600; font-size: 9px; letter-spacing: 4px; color: #a8893f">UOS DARTS</div>
-      ${glint('rgba(255,246,210,0.28)', 46, 0.8)}
     </div>
   </div>`;
 }
