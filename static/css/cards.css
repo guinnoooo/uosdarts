@@ -182,10 +182,10 @@
 .tp .bf { transform: translateZ(60px); } .tp .bb { transform: rotateY(180deg) translateZ(60px); }
 .tp .br { transform: rotateY(90deg) translateZ(60px); } .tp .bl { transform: rotateY(-90deg) translateZ(60px); }
 .tp .bi { left: -60px; top: -60px; width: 120px; height: 120px; transform: translateY(-43px) rotateX(90deg); background: radial-gradient(circle, #fff4c4, #b8860b 45%, #3a2602 80%); }
-.tp .lf, .tp .lb, .tp .lr, .tp .ll { left: -66px; top: -69px; width: 132px; height: 26px; }
-.tp .lf { transform: translateZ(66px); } .tp .lb { transform: rotateY(180deg) translateZ(66px); }
-.tp .lr { transform: rotateY(90deg) translateZ(66px); } .tp .ll { transform: rotateY(-90deg) translateZ(66px); }
-.tp .lt { left: -66px; top: -66px; width: 132px; height: 132px; transform: translateY(-69px) rotateX(90deg); }
+.tp .lf, .tp .lb, .tp .lr, .tp .ll { left: -63px; top: -67px; width: 126px; height: 24px; }
+.tp .lf { transform: translateZ(63px); } .tp .lb { transform: rotateY(180deg) translateZ(63px); }
+.tp .lr { transform: rotateY(90deg) translateZ(63px); } .tp .ll { transform: rotateY(-90deg) translateZ(63px); }
+.tp .lt { left: -63px; top: -63px; width: 126px; height: 126px; transform: translateY(-67px) rotateX(90deg); }
 .tp .lt b.h { top: calc(50% - var(--rw) / 2); bottom: auto; left: 0; right: 0; width: auto; height: var(--rw); }
 /* light and shade on each side */
 .tp .bf::after, .tp .lf::after { background: linear-gradient(180deg, rgba(255, 255, 255, .1), rgba(0, 0, 0, .12)); }
@@ -194,7 +194,7 @@
 .tp .lt::after { background: linear-gradient(135deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, 0) 60%); }
 .tp .bf::after { box-shadow: inset 0 10px 10px -6px rgba(0, 0, 0, .45); }
 /* the bow, standing up on the lid and turned to face you */
-.tp-bow { transform: translateY(-69px) rotateY(36deg); }
+.tp-bow { transform: translateY(-67px) rotateY(36deg); }
 .tp-bow i { background: var(--knot); backface-visibility: visible; }
 .tp .bw1, .tp .bw2 { top: -40px; width: 50px; height: 38px; border-radius: 50% 50% 46% 46%; background: none; border: 10px solid var(--knot); box-shadow: inset -3px -4px 6px rgba(0, 0, 0, .35), 0 2px 3px rgba(0, 0, 0, .3); }
 .tp .bw1 { left: -50px; transform: rotate(-22deg); transform-origin: 100% 100%; } .tp .bw2 { left: 0; transform: rotate(22deg); transform-origin: 0 100%; }
@@ -225,9 +225,9 @@
 @keyframes tp-aura { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .tp.t3 .tp-aura, .tp.t4 .tp-aura, .tp.t5 .tp-aura { animation: none; } }
 .tt-open { display: flex; flex-direction: column; align-items: center; gap: 12px; min-width: min(560px, 92vw); }
-.tt-bigpresent { width: 288px; height: 304px; margin-bottom: 44px; transition: opacity .4s, height .4s; }
-.tt-bigpresent .tp { transform: scale(1.6); transform-origin: 0 0; }
-.tt-bigpresent.gone { opacity: 0; height: 0; margin: 0; pointer-events: none; }
+.tt-bigpresent { display: block; margin-bottom: 30px; transition: opacity .4s; }
+.tt-bigpresent .tp { transform: scale(var(--k, 1.6)); transform-origin: 0 0; }
+.tt-bigpresent.gone { display: none; }
 .tt-hint { margin: 0; font-family: "Barlow Condensed", sans-serif; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #fbf1d4; text-align: center; }
 .tt-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 760px; }
 .tt-cards > div { animation: tt-up .5s cubic-bezier(.2, .9, .3, 1.15) both; }
@@ -244,6 +244,8 @@
 @media (prefers-reduced-motion: reduce) { .tt-orn.ready b, .tt-globe.ready b, .tt-star.ready { animation: none; } }
 /* the pop-up for a card, or picking the star */
 .tt-modal { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(5, 6, 9, .82); }
+.tt-modal.fixed { overflow: hidden; }
+.tt-modal.fixed .tt-modal-in { overflow: visible; max-height: none; }
 .tt-modal-in { max-height: 100%; overflow: auto; display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .tt-modal-title { margin: 0; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 1.4rem; text-align: center; color: #ffe27a; }
 .tt-show { display: flex; justify-content: center; }
