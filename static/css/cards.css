@@ -186,6 +186,14 @@
 .tt-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 12px; }
 .tt-head .tt-count { margin: 0; }
 .tt-q { width: 36px; padding: 6px 0; font-size: 1rem; }
+.tt-headbtns { display: flex; gap: 8px; flex: none; }
+.tt-swapbox { max-width: 560px; }
+.tt-swap { width: 100%; }
+.tt-swap > p { margin: 0 0 8px; color: #e9e6df; }
+.tt-swaplist { display: flex; flex-wrap: wrap; gap: 6px; }
+.tt-swaplist .tt-player { border: 1px solid #3a3d44; border-radius: 6px; }
+.tt-swaplist .tt-player[aria-pressed="true"] { background: rgba(255, 226, 122, .16); border-color: #ffe27a; color: #ffe27a; }
+.tt-swaplist .tt-player i { font-style: normal; font-size: .75em; color: #ffd98a; margin-left: 4px; }
 .tt-help ul { margin: 0; padding-left: 20px; max-width: 460px; display: flex; flex-direction: column; gap: 8px; color: #e9e6df; line-height: 1.45; }
 .tt-help { display: flex; flex-direction: column; gap: 14px; align-items: center; padding: 20px; border-radius: 14px; background: #16181d; border: 1px solid #2c2f36; }
 .tt-help > p:not(.tt-modal-title) { margin: 0; max-width: 420px; text-align: center; line-height: 1.5; color: #e9e6df; }

@@ -103,6 +103,90 @@ function presentSpot(p, i, all) {
   return `<button class="tt-present" data-present="${i}" style="left: ${Math.round(x - 38)}px; top: ${y - 30}px; z-index: ${10 + i}" aria-label="Open your ${TIER_NAME[p.tier]} present (${esc(when)})" title="${esc(`${TIER_NAME[p.tier]} present · ${when}`)}">${presentHTML(p.tier)}</button>`;
 }
 
+// Trading in: any 10 Baubles for a Bauble you pick, any 5 Snow Globes for a
+// Snow Globe you pick. Spare copies go first, then ones not on the tree or
+// shelf, then the rest.
+const SWAP = { bauble: { need: 10, many: 'Baubles', one: 'Bauble', list: () => T.baubles }, snowglobe: { need: 5, many: 'Snow Globes', one: 'Snow Globe', list: () => T.globes } };
+
+function handIn(kind, target) {
+  const mine = (T.spares || []).filter(x => x.kind === kind);
+  const placed = new Set(SWAP[kind].list().filter(c => c.placed).map(c => c.id));
+  const seen = new Set();
+  const rank = x => {
+    const first = !seen.has(x.id);
+    seen.add(x.id);
+    return first ? (placed.has(x.id) ? 2 : 1) : 0;
+  };
+  return mine.map(x => ({ ...x, r: rank(x) })).sort((a, b) => a.r - b.r || (a.id === target) - (b.id === target)).slice(0, SWAP[kind].need);
+}
+
+function tradeIn() {
+  const section = kind => {
+    const S = SWAP[kind];
+    const have = (T.spares || []).filter(x => x.kind === kind).length;
+    return `<div class="tt-swap" data-kind="${kind}">
+      <p><b>${S.need} ${S.many} for 1 you pick.</b> You have ${T.testing ? 'all of them (test mode)' : have}.</p>
+      <div class="tt-swaplist">${S.list().map(c => `<button class="tc-reset tt-player" data-target="${esc(c.id)}" aria-pressed="false">${esc(c.name)}${c.owned && !T.testing ? '' : ' <i>new</i>'}</button>`).join('')}</div>
+    </div>`;
+  };
+  const m = modal(`<div class="tt-help tt-swapbox">
+    <p class="tt-modal-title">Trade in</p>
+    ${section('bauble')}${section('snowglobe')}
+    <p class="muted small" data-using></p>
+    <div class="tt-actions"><button class="tc-btn" data-close>Close</button><button class="tc-btn gold" data-go disabled>Pick a card</button></div>
+  </div>`);
+  const go = m.querySelector('[data-go]');
+  const using = m.querySelector('[data-using]');
+  let pick = null;
+  m.querySelectorAll('[data-target]').forEach(b => b.addEventListener('click', () => {
+    const kind = b.closest('[data-kind]').dataset.kind;
+    const S = SWAP[kind];
+    pick = { kind, target: b.dataset.target, name: b.textContent.replace(' new', '') };
+    m.querySelectorAll('[data-target]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    if (T.testing) {
+      using.textContent = '';
+      go.disabled = false;
+      go.textContent = `Get ${pick.name}'s ${S.one}`;
+      return;
+    }
+    const cards = handIn(kind, pick.target);
+    if (cards.length < S.need) {
+      using.textContent = `You need ${S.need - cards.length} more ${S.need - cards.length === 1 ? S.one : S.many}.`;
+      go.disabled = true;
+      go.textContent = 'Not enough yet';
+      return;
+    }
+    // Grouped by player, with a note on any that would come off the tree or
+    // shelf because it's your only copy.
+    const left = new Map();
+    (T.spares || []).filter(x => x.kind === kind).forEach(x => left.set(x.id, (left.get(x.id) || 0) + 1));
+    const used = new Map();
+    cards.forEach(x => used.set(x.id, (used.get(x.id) || 0) + 1));
+    const where = kind === 'bauble' ? 'tree' : 'shelf';
+    const parts = [...used].map(([id, n]) => {
+      const c = S.list().find(x => x.id === id);
+      const last = n >= left.get(id) && c?.placed;
+      return `${c?.name || id}${n > 1 ? ` ×${n}` : ''}${last ? ` (comes off the ${where})` : ''}`;
+    });
+    using.textContent = `Hands in: ${parts.join(', ')}.`;
+    pick.pulls = cards.map(x => x.pull);
+    go.disabled = false;
+    go.textContent = `Get ${pick.name}'s ${S.one}`;
+  }));
+  go.addEventListener('click', async () => {
+    if (!pick) return;
+    if (!T.testing && !confirm(`Hand in ${SWAP[pick.kind].need} ${SWAP[pick.kind].many} for ${pick.name}'s ${SWAP[pick.kind].one}? They're gone for good.`)) return;
+    go.disabled = true;
+    const { data, error } = await sb.rpc('card_tree_swap', { p_pulls: pick.pulls || [], p_target: pick.target });
+    if (error) { toast(error.message); go.disabled = false; return; }
+    m.remove();
+    modal(`<p class="tt-modal-title">${data.test ? 'Test trade in: nothing changed' : `${esc(data.name)}'s ${SWAP[data.kind].one} is yours`}</p>
+      <div class="tt-show">${cardHTML(data, ctxRef, window.innerWidth < 640 ? 0.7 : 0.9)}</div>
+      <div class="tt-actions"><button class="tc-btn gold" data-close>Done</button></div>`);
+    if (!data.test) drawTree(panelEl, ctxRef, superUser);
+  });
+}
+
 function help() {
   modal(`<div class="tt-help">
     <p class="tt-modal-title">How the tree works</p>
@@ -110,6 +194,7 @@ function help() {
       <li>Tap a glowing spot to put up a Bauble or Snow Globe you've pulled. Your cards stay yours.</li>
       <li>Hang all ${T.baubles.length} Baubles and the star lights up: make a Christmas Star card of any player.</li>
       <li>Every midnight a present appears under the tree. The more Snow Globes on the shelf, the better it is.</li>
+      <li>Trade in any 10 Baubles for one you pick, or any 5 Snow Globes for one you pick.</li>
       <li>The tree comes down at 5pm on 28 December, along with any presents not opened.</li>
     </ul>
     <div class="tt-actions"><button class="tc-btn gold" data-close>Got it</button></div>
@@ -250,7 +335,7 @@ function draw() {
   const windowSnow = Array.from({ length: 14 }, (_, i) => `<i data-fall="${6 + (i % 4)},${-(i * 0.8).toFixed(1)},-20,190" style="left: ${(i * 37 + 5) % 94 + 2}%; top: 0; width: ${2 + (i % 2)}px; height: ${2 + (i % 2)}px"></i>`).join('');
   panelEl.innerHTML = `
     ${T.testing ? `<p class="tt-test">Test mode <button class="tc-btn small" data-reset>Reset</button> <button class="tc-btn small gold" data-launch>Launch Christmas</button></p>` : ''}
-    <div class="tt-head"><p class="tt-count"><b>${hung}/${T.baubles.length}</b> Baubles · <b>${shelved}/${T.globes.length}</b> Snow Globes${presents ? ` · <b>${presents}</b> present${presents === 1 ? '' : 's'} to open` : ''}</p><button class="tc-btn small tt-q" data-help aria-label="How the tree works">?</button></div>
+    <div class="tt-head"><p class="tt-count"><b>${hung}/${T.baubles.length}</b> Baubles · <b>${shelved}/${T.globes.length}</b> Snow Globes${presents ? ` · <b>${presents}</b> present${presents === 1 ? '' : 's'} to open` : ''}</p><span class="tt-headbtns"><button class="tc-btn small" data-swap>Trade in</button><button class="tc-btn small tt-q" data-help aria-label="How the tree works">?</button></span></div>
     <div class="tt-frame" data-frame style="height: ${panelEl.querySelector('[data-frame]')?.style.height || `${H}px`}">
       <div class="tt-room" data-room style="width: ${W}px; height: ${H}px">
         <div class="tt-wall" aria-hidden="true"></div>
@@ -273,6 +358,7 @@ function draw() {
     </div>
     <p class="muted small tt-end">${esc(timeLeft())}</p>`;
   panelEl.querySelector('[data-help]').addEventListener('click', help);
+  panelEl.querySelector('[data-swap]').addEventListener('click', tradeIn);
   panelEl.querySelectorAll('[data-present]').forEach(b => b.addEventListener('click', () => openPresent(T.presents[Number(b.dataset.present)])));
 
   const frame = panelEl.querySelector('[data-frame]');
