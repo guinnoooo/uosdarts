@@ -96,6 +96,7 @@ async function drawShop() {
         ${hidden.includes(k) && testing.includes(k) ? '<p class="tc-flash-info">Testing: only super admins can see this pack</p>' : ''}
         <button class="tc-btn gold" data-open="${k}"${can(k) ? '' : ' disabled'}>${!use && hidden.includes(k) && !testing.includes(k) ? 'Sale limit reached' : `${open ? 'Open' : 'Soon'} · ${use && use.price < normal && !hidden.includes(k) ? `<s>${tokens(normal)}</s> ` : ''}${cost(k) ? `${tokens(cost(k))} tokens` : 'Free'}`}</button>
         ${open && can(k) === false && cost(k) > bal ? `<p class="muted small">You need ${tokens(cost(k) - bal)} more tokens</p>` : ''}
+        ${isSuper ? `<button class="tc-btn small" data-test="${k}">Test open</button><p class="muted small">Free, and nothing is kept</p>` : ''}
       </div>`;
   };
   panel.innerHTML = `${open ? '' : '<div class="tc-banner"><span><b>Coming soon</b> · Packs go on sale shortly. Prices are below so you can save up.</span></div>'}
@@ -107,6 +108,7 @@ async function drawShop() {
     const k = b.dataset.open;
     if (can(k)) openPack(k, saleFor(k)?.id || null);
   }));
+  panel.querySelectorAll('[data-test]').forEach(b => b.addEventListener('click', () => openPack(b.dataset.test, null, null, false, true)));
   panel.querySelectorAll('[data-free]').forEach(b => b.addEventListener('click', () => openPack(b.dataset.free, null, null, true)));
   panel.querySelector('[data-resume]')?.addEventListener('click', () => openPack('pick', null, shop.pick.cards));
   // Count each sale down, and reload the shop when one runs out.
@@ -568,8 +570,9 @@ function clips() {
 let O = null; // the opening in progress
 
 // preset: a Player Pick already opened but not chosen from, shown straight
-// at the choosing step.
-function openPack(kind, sale = null, preset = null, free = false) {
+// at the choosing step. test: a super admin trying a pack out; it opens as
+// normal but nothing is paid for or kept (card_test_open).
+function openPack(kind, sale = null, preset = null, free = false, test = false) {
   closeOpening();
   const C = clips();
   const root = document.createElement('div');
@@ -611,7 +614,7 @@ function openPack(kind, sale = null, preset = null, free = false) {
   document.body.classList.add('tc-opening');
   document.documentElement.classList.add('tc-opening');
 
-  O = { kind, sale, root, cards: [], els: {}, phase: 'sealed', tearT: 0, flipped: false, k: 0, timers: [], ready: false };
+  O = { kind, sale, test, root, cards: [], els: {}, phase: 'sealed', tearT: 0, flipped: false, k: 0, timers: [], ready: false };
   const $ = s => root.querySelector(s);
   O.els = {
     hint: $('[data-hint]'), wrap: $('[data-wrap]'), stage: $('[data-stage]'), dim: $('[data-dim]'), halo: $('[data-halo]'),
@@ -648,12 +651,14 @@ function openPack(kind, sale = null, preset = null, free = false) {
   });
   $('[data-skip]').addEventListener('click', () => showResults());
   $('[data-close]').addEventListener('click', closeOpening);
-  $('[data-again]').addEventListener('click', () => openPack(kind, sale, null, free));
+  $('[data-again]').addEventListener('click', () => openPack(kind, sale, null, free, test));
+  if (test) $('a[href="/collection/"]').hidden = true;
   root.addEventListener('keydown', e => { if (e.key === 'Escape') closeOpening(); });
   fit();
   render();
 
   const got = preset ? Promise.resolve({ data: preset })
+    : test ? sb.rpc('card_test_open', { p_pack: kind })
     : sb.rpc('card_open_pack', free ? { p_pack: kind, p_free: true } : sale ? { p_pack: kind, p_sale: sale } : { p_pack: kind });
   got.then(({ data, error }) => {
     if (!O || O.root !== root) return;
@@ -867,7 +872,7 @@ function showResults() {
   O.phase = 'results';
   O.els.wrap.style.display = 'none';
   O.root.querySelector('[data-skip]').style.visibility = 'hidden';
-  O.els.hint.textContent = `Your ${packName(O.kind)}`;
+  O.els.hint.textContent = O.test ? `Test ${packName(O.kind)}: nothing was kept` : `Your ${packName(O.kind)}`;
   const s = window.innerWidth < 640 ? 0.46 : 0.6;
   O.els.results.innerHTML = O.cards.map((c, i) => `
     <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; animation-delay: ${i * 90}ms">
