@@ -5,6 +5,7 @@
 
 import { sb, esc } from './db.js';
 import { cardImage } from './card-images.js';
+import './card-live.js';
 
 export const LOGO = '/images/trading-cards/logo.png';
 const PACK_PHOTO = '/images/players/oli-graham.jpg';
@@ -781,14 +782,14 @@ function xmasFace(c, st) {
 }
 
 function snowGlobeFace(c, st) {
-  const fall = Array.from({ length: 22 }, (_, i) => `<span class="tc-sg-fall" aria-hidden="true" style="position: absolute; left: ${(i * 37 + 11) % 92 + 4}%; top: ${(i * 47) % 190 - 40}px; width: ${3 + (i % 3)}px; height: ${3 + (i % 3)}px; border-radius: 50%; background: #ffffff; opacity: 0.9; animation-duration: ${5 + (i % 5)}s; animation-delay: -${(i * 0.7).toFixed(1)}s"></span>`).join('');
+  const fall = Array.from({ length: 22 }, (_, i) => `<span data-fall="${5 + (i % 5)},${-(i * 0.7).toFixed(1)}" aria-hidden="true" style="position: absolute; left: ${(i * 37 + 11) % 92 + 4}%; top: ${(i * 47) % 190 - 40}px; width: ${3 + (i % 3)}px; height: ${3 + (i % 3)}px; border-radius: 50%; background: #ffffff; opacity: 0.9"></span>`).join('');
   return `<div class="tc-face tc-holo-move" style="padding: 4px; background: ${HOLO_FRAME}; background-size: 200% 100%">
     <div style="position: relative; height: 100%; border-radius: 13px; overflow: hidden; padding: 10px; display: flex; flex-direction: column; gap: 8px; background: radial-gradient(ellipse at 50% 30%, #23407a 0%, #12224a 50%, #0a1430 100%)">
       ${layer('radial-gradient(1.5px 1.5px at 12% 18%, #ffffff, rgba(255,255,255,0)), radial-gradient(1px 1px at 82% 9%, #ffffff, rgba(255,255,255,0)), radial-gradient(1.5px 1.5px at 90% 52%, #ffffff, rgba(255,255,255,0)), radial-gradient(1px 1px at 7% 60%, #ffffff, rgba(255,255,255,0)), radial-gradient(1.5px 1.5px at 70% 92%, #ffffff, rgba(255,255,255,0)), radial-gradient(1px 1px at 30% 95%, #ffffff, rgba(255,255,255,0))')}
       <div class="tc-namerow"><div class="tc-name" style="padding: 0; font-weight: 800; font-size: 25px; color: #ffffff; text-shadow: 0 0 8px rgba(165,253,255,0.6), 0 0 14px rgba(255,155,227,0.35)">${esc(c.name)}</div><span class="tc-cond" style="font-weight: 700; font-size: 11px; letter-spacing: 3px; color: #cfe9ff">CHRISTMAS</span></div>
       <div style="position: relative; height: 252px; flex: none">
         <div style="position: absolute; inset: 0">
-          <div style="position: absolute; left: 33px; top: 0; width: 214px; height: 214px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 2px rgba(220,240,255,0.7), 0 0 22px rgba(122,252,255,0.35), inset 0 0 30px rgba(0,0,0,0.5)">
+          <div data-live="snow" style="position: absolute; left: 33px; top: 0; width: 214px; height: 214px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 2px rgba(220,240,255,0.7), 0 0 22px rgba(122,252,255,0.35), inset 0 0 30px rgba(0,0,0,0.5)">
             ${photo(c, 'snowglobe', { bg: 'radial-gradient(ellipse at 50% 35%, #4b3d78, #1d2a44)', ink: 'color: rgba(232,251,255,0.85);', size: 84 })}
             <div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 46px; background: radial-gradient(ellipse at 50% 100%, #ffffff 0%, #e8f3ff 55%, rgba(232,243,255,0) 75%)"></div>
             ${fall}
