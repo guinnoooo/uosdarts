@@ -66,6 +66,16 @@
 .tc-viewer .tc-twinkle { --g: 0; scale: calc(1 + var(--g)); transition: scale .45s ease-out; }
 .tc-viewer-card.dragging .tc-twinkle { --g: clamp(0, calc(1 - max(calc(var(--tilt, 0) / 25 - var(--p, 0)), calc(var(--p, 0) - var(--tilt, 0) / 25)) * 2), 1); transition: scale .12s; }
 .tc-foil-move { animation: tc-drift3 9s ease-in-out infinite alternate; }
+/* The Christmas Star: a shooting star crosses now and then, and the north
+   star pulses. Faster and brighter in the card viewer. */
+@keyframes tc-shoot { 0%, 78% { opacity: 0; transform: translate(0, 0) rotate(-28deg); } 80% { opacity: 1; } 92% { opacity: 0; transform: translate(-230px, 125px) rotate(-28deg); } 100% { opacity: 0; transform: translate(-230px, 125px) rotate(-28deg); } }
+.tc-shoot { position: absolute; left: 250px; top: 40px; width: 70px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, rgba(255,255,255,0), #fff8e0 70%, #ffffff); box-shadow: 0 0 6px rgba(255, 240, 200, .9); opacity: 0; pointer-events: none; animation: tc-shoot 7s ease-in infinite; }
+@keyframes tc-pulse { 0%, 100% { transform: scale(1); opacity: .9; } 50% { transform: scale(1.12); opacity: 1; } }
+.tc-pulse { animation: tc-pulse 3s ease-in-out infinite; }
+.tc-viewer .tc-shoot { animation-duration: 3.6s; }
+.tc-viewer .tc-pulse { animation-duration: 2s; }
+.tc-still .tc-shoot, .tc-still .tc-pulse { animation: none; }
+@media (prefers-reduced-motion: reduce) { .tc-shoot, .tc-pulse { animation: none; } }
 .tc-glint { animation: tc-sweep 3.2s ease-in-out infinite alternate; will-change: transform; }
 /* Moving foils each paint on their own layer, so a frame of animation only
    repaints that one strip of foil, not everything on the card under it. A
