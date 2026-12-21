@@ -242,7 +242,7 @@ function slot(c, s) {
   }
   if (c.copies > 0) {
     return `<div class="tc-slot${land ? ' wide' : ''}">
-      <button class="tc-reset" data-view=""${esc(c.id)}" aria-label="Look at ${esc(c.name)}, ${esc(KIND_LABEL[c.kind])}">
+      <button class="tc-reset" data-view="${esc(c.id)}" aria-label="Look at ${esc(c.name)}, ${esc(KIND_LABEL[c.kind])}">
         ${cardHTML(card, ctx, s)}${c.copies > 1 ? `<span class="tc-count">×${c.copies}</span>` : ''}
       </button>
       <div class="tc-meta"><b>${esc(c.name)}</b><span>${label(c)}${c.print_run > 1 ? ` · ${numbers(c)} of ${c.print_run}` : ''}</span></div>
