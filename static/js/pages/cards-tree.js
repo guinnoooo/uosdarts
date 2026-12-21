@@ -14,11 +14,12 @@ const W = 720;
 const H = 760;
 
 // Where each Bauble hangs: rows of 1, 2, 3 and 4 down the tree.
+// The tree's middle is at x 480, so each row is even about it.
 const HOOKS = [
-  [470, 190],
-  [420, 290], [530, 290],
-  [388, 395], [480, 408], [572, 395],
-  [374, 505], [444, 522], [516, 522], [586, 505],
+  [480, 196],
+  [426, 296], [534, 296],
+  [392, 400], [480, 414], [568, 400],
+  [374, 508], [444, 524], [516, 524], [586, 508],
 ];
 // Where each Snow Globe sits: two on the top shelf, three below.
 const SHELF = [[79, 318], [153, 318], [42, 470], [116, 470], [190, 470]];
@@ -164,6 +165,79 @@ function openPresent(p) {
   });
 }
 
+
+// The tree, drawn at 420 x 640 (its middle at x 210). Each layer of
+// branches has tufted sides and a drooping, scalloped hem dusted with snow;
+// lights twinkle along the tinsel.
+const TIERS = [[20, 196, 128], [96, 322, 168], [190, 452, 196], [290, 578, 214]];
+
+function tierPath([top, bottom, half]) {
+  // The right side, from the top down: each tuft juts out, then tucks back in.
+  const n = 6;
+  const right = [];
+  for (let i = 1; i <= n; i++) {
+    const t = i / n;
+    const y = top + (bottom - top) * t;
+    const x = half * t;
+    right.push([x + 5, y + 3]);
+    if (i < n) right.push([x - 7, y - 1]);
+  }
+  const pt = ([x, y], dir) => `${(210 + dir * x).toFixed(1)} ${y.toFixed(1)}`;
+  // The hem, right to left, in drooping scallops.
+  const scallops = Math.round(half / 24);
+  let hem = '';
+  for (let k = 0; k < scallops; k++) {
+    const x1 = 210 + (half + 5) - (2 * (half + 5) * (k + 1)) / scallops;
+    const xm = 210 + (half + 5) - (2 * (half + 5) * (k + 0.5)) / scallops;
+    hem += ` Q${xm.toFixed(1)} ${(bottom + 19).toFixed(1)} ${x1.toFixed(1)} ${(bottom + 3).toFixed(1)}`;
+  }
+  return `M210 ${top} ${right.map(p => `L${pt(p, 1)}`).join(' ')}${hem} ${right.slice().reverse().slice(1).map(p => `L${pt(p, -1)}`).join(' ')} Z`;
+}
+
+function snowHem([, bottom, half]) {
+  const scallops = Math.round(half / 24);
+  let out = '';
+  for (let k = 0; k < scallops; k++) {
+    if ((k + Math.round(bottom)) % 3 === 0) continue;
+    const xm = 210 + (half + 5) - (2 * (half + 5) * (k + 0.5)) / scallops;
+    const w = (half + 5) / scallops;
+    out += `<path d="M${(xm - w * 0.55).toFixed(1)} ${bottom + 6} Q${xm.toFixed(1)} ${bottom + 15} ${(xm + w * 0.55).toFixed(1)} ${bottom + 6} Q${xm.toFixed(1)} ${bottom + 9} ${(xm - w * 0.55).toFixed(1)} ${bottom + 6} Z" fill="#eef4ff" opacity="0.8"></path>`;
+  }
+  return out;
+}
+
+function treeSVG() {
+  const lights = [];
+  const garlands = [[150, 182, 270, 182, 36], [102, 302, 318, 302, 46], [62, 432, 358, 432, 54], [30, 556, 390, 556, 60]];
+  const glPaths = garlands.map(([x1, y1, x2, y2, sag]) => `M${x1} ${y1} Q210 ${y1 + sag * 2} ${x2} ${y2}`);
+  garlands.forEach(([x1, y1, x2, , sag], g) => {
+    for (let i = 1; i < 9; i++) {
+      const t = i / 9;
+      const x = (1 - t) * (1 - t) * x1 + 2 * (1 - t) * t * 210 + t * t * x2;
+      const y = (1 - t) * (1 - t) * y1 + 2 * (1 - t) * t * (y1 + sag * 2) + t * t * y1;
+      lights.push(`<circle class="tt-light" cx="${x.toFixed(1)}" cy="${(y + 4).toFixed(1)}" r="3.2" style="animation-delay: -${((i * 0.7 + g * 0.45) % 3).toFixed(2)}s"></circle>`);
+    }
+  });
+  return `<svg class="tt-tree" aria-hidden="true" width="420" height="660" viewBox="0 0 420 660" style="left: 270px; top: 70px">
+    <defs>
+      <linearGradient id="ttNeedle" x1="0" y1="0" x2="1" y2="0.3"><stop offset="0" stop-color="#3f8f56"></stop><stop offset="0.45" stop-color="#23693b"></stop><stop offset="1" stop-color="#11401f"></stop></linearGradient>
+      <linearGradient id="ttNeedleBack" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#255c35"></stop><stop offset="1" stop-color="#0c2e17"></stop></linearGradient>
+      <pattern id="ttTufts" width="14" height="10" patternUnits="userSpaceOnUse"><path d="M2 9 L5 3 M7 9 L9 2 M11 9 L13 4" stroke="rgba(140,200,140,0.22)" stroke-width="1" stroke-linecap="round"></path></pattern>
+      <radialGradient id="ttGlowTree" cx="0.5" cy="0.55" r="0.55"><stop offset="0" stop-color="rgba(255,214,140,0.35)"></stop><stop offset="1" stop-color="rgba(255,214,140,0)"></stop></radialGradient>
+      <linearGradient id="ttBasket" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9a6b3a"></stop><stop offset="1" stop-color="#5e3d1c"></stop></linearGradient>
+    </defs>
+    <ellipse cx="210" cy="330" rx="230" ry="320" fill="url(#ttGlowTree)"></ellipse>
+    <rect x="196" y="560" width="28" height="56" fill="#4a2d14"></rect>
+    <path d="M150 600 L270 600 L258 652 L162 652 Z" fill="url(#ttBasket)"></path>
+    <path d="M154 612 H266 M157 624 H263 M159 636 H261" stroke="rgba(40,22,8,0.45)" stroke-width="2"></path>
+    <path d="M146 598 H274" stroke="#b58552" stroke-width="7" stroke-linecap="round"></path>
+    ${TIERS.map(t => `<path d="${tierPath([t[0] + 8, t[1] + 6, t[2] * 0.96])}" fill="url(#ttNeedleBack)" transform="translate(6 4)"></path>`).join('')}
+    ${TIERS.map(t => `<path d="${tierPath(t)}" fill="url(#ttNeedle)"></path><path d="${tierPath(t)}" fill="url(#ttTufts)"></path>${snowHem(t)}`).join('')}
+    ${glPaths.map(d => `<path d="${d}" stroke="#a87808" stroke-width="5" fill="none" opacity="0.55"></path><path d="${d}" stroke="#ffd75a" stroke-width="3" fill="none" stroke-dasharray="1 4" stroke-linecap="round"></path>`).join('')}
+    ${lights.join('')}
+  </svg>`;
+}
+
 function draw() {
   // Redrawing keeps the page where it was.
   const scrollY = window.scrollY;
@@ -179,19 +253,14 @@ function draw() {
     <div class="tt-frame" data-frame style="height: ${panelEl.querySelector('[data-frame]')?.style.height || `${H}px`}">
       <div class="tt-room" data-room style="width: ${W}px; height: ${H}px">
         <div class="tt-wall" aria-hidden="true"></div>
-        <div class="tt-window" aria-hidden="true"><span class="tt-sky" data-live="snow">${windowSnow}</span><i class="tt-bar v"></i><i class="tt-bar h"></i></div>
+        <div class="tt-window" aria-hidden="true"><span class="tt-sky" data-live="snow">${windowSnow}</span><span class="tt-roofs"></span><i class="tt-bar v"></i><i class="tt-bar h"></i></div>
+        <div class="tt-curtain l" aria-hidden="true"></div><div class="tt-curtain r" aria-hidden="true"></div>
+        <svg class="tt-bunting" aria-hidden="true" width="720" height="70" viewBox="0 0 720 70"><path d="M0 8 Q180 58 360 14 Q540 58 720 8" stroke="#1f5c3a" stroke-width="9" fill="none" stroke-linecap="round"></path>${Array.from({ length: 15 }, (_, i) => { const t = (i + 0.5) / 15; const half = t < 0.5 ? t * 2 : (t - 0.5) * 2; const x = t * 720; const y = 8 + (4 * half * (1 - half)) * 44 + (t < 0.5 ? 0 : 3); return `<circle class="tt-light" cx="${x.toFixed(0)}" cy="${(y + 7).toFixed(0)}" r="4" style="animation-delay: -${((i * 0.53) % 3).toFixed(2)}s"></circle>`; }).join('')}</svg>
         <div class="tt-floor" aria-hidden="true"></div>
         <div class="tt-rug" aria-hidden="true"></div>
         <div class="tt-shelf" style="top: 400px; left: 51px; width: 196px" aria-hidden="true"></div>
         <div class="tt-shelf" style="top: 552px" aria-hidden="true"></div>
-        <svg class="tt-tree" aria-hidden="true" width="420" height="640" viewBox="0 0 420 640" style="left: 270px; top: 70px">
-          <rect x="185" y="560" width="50" height="60" rx="4" fill="#5b3a1e"></rect>
-          <polygon points="210,20 330,190 90,190" fill="#1f6b3f"></polygon>
-          <polygon points="210,100 370,320 50,320" fill="#1c6039"></polygon>
-          <polygon points="210,200 400,450 20,450" fill="#185634"></polygon>
-          <polygon points="210,300 420,575 0,575" fill="#144b2d"></polygon>
-          <path d="M120 175 Q210 215 300 175 M85 300 Q210 350 335 300 M50 430 Q210 490 370 430 M25 555 Q210 620 395 555" stroke="#e0b23a" stroke-width="3" fill="none" stroke-dasharray="2 7" stroke-linecap="round" opacity="0.9"></path>
-        </svg>
+        ${treeSVG()}
         <button class="tt-star ${starState}" data-star aria-label="${starState === 'claimed' ? 'Your Christmas Star card' : starState === 'ready' ? 'Claim the star' : `The star: hang all ${T.baubles.length} Baubles to light it`}" style="left: 442px; top: 24px">
           <svg width="76" height="76" viewBox="0 0 100 100" aria-hidden="true"><path d="${STAR}"></path></svg>
           ${starState === 'locked' ? `<span>${hung}/${T.baubles.length}</span>` : ''}
