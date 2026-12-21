@@ -217,6 +217,8 @@ html.tc-opening, html.tc-opening body, .tc-open, .tc-open button { touch-action:
 .tc-stage .flip { position: relative; width: 222px; height: 311px; transform-style: preserve-3d; transition: transform .9s cubic-bezier(.3, .7, .2, 1); }
 .tc-stage .side { position: absolute; inset: 0; border-radius: 12px; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden; }
 .tc-stage .front { transform: rotateY(180deg); }
+.tc-stage .flip[data-up] > .side:not(.front) { visibility: hidden; transition: visibility 0s .45s; }
+.tc-under-shaped { opacity: 0; transition: transform .7s cubic-bezier(.2, .8, .2, 1), opacity .3s .7s !important; }
 .tc-rip { animation: tc-rip 1s linear 1; }
 .tc-away { animation: tc-away .9s cubic-bezier(.3, 0, .7, 1) forwards; }
 .tc-tuck { animation: tc-tuck .85s cubic-bezier(.4, .1, .3, 1) 1; }

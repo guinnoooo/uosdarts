@@ -12,6 +12,8 @@ const PACK_PHOTO = '/images/players/oli-graham.jpg';
 
 // Order for sorting and for revealing a pack, commonest first.
 export const KINDS = ['base', 'xmas', 'foil', 'holo', 'bauble', 'snowglobe', 'location', 'stage-winner', 'alt-art', 'full-art', 'totw', 'committee', 'moments', 'rivalry', 'captain', 'legend', 'signature', 'one-of-one', 'tribute', 'special'];
+// Kinds whose card isn't a full rectangle: nothing is drawn around them.
+export const SHAPED = ['bauble'];
 export const KIND_LABEL = {
   base: 'Base', foil: 'Foil', holo: 'Holo', legend: 'Legend', moments: 'Moments',
   'stage-winner': 'Stage Winner', signature: 'Signature', 'one-of-one': '1 of 1', tribute: 'Tribute', special: 'Special 1 of 1', location: 'Location',
@@ -822,7 +824,6 @@ function baubleFace(c) {
           </div>
           <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 238px; bottom: 0; background: radial-gradient(1.5px 1.5px at 30% 30%, #ffe27a, rgba(255,226,122,0)), radial-gradient(1px 1px at 62% 50%, #fff6cf, rgba(255,246,207,0)), radial-gradient(1.5px 1.5px at 48% 20%, #ffe27a, rgba(255,226,122,0)), radial-gradient(1px 1px at 72% 22%, #fff6cf, rgba(255,246,207,0)), #4a0a14"></div>
           <div class="tc-cond" style="position: absolute; left: 0; right: 0; top: 246px; text-align: center; font-weight: 700; font-size: 11px; letter-spacing: 3px; color: #e8cf86">UOS DARTS · BAUBLE</div>
-          <span class="tc-cond" style="position: absolute; left: 24px; top: 146px; padding: 2px 7px; border-radius: 2px; font-weight: 800; font-size: 11px; letter-spacing: 3px; color: #2a1a02; background: linear-gradient(100deg, #b07c08, #fff6cf 45%, #e0b23a)">AUTO</span>
           <div aria-hidden="true" style="position: absolute; left: 44px; top: 30px; width: 80px; height: 52px; border-radius: 50%; background: radial-gradient(ellipse, rgba(255,255,255,0.5), rgba(255,255,255,0) 70%); transform: rotate(-35deg)"></div>
           <div aria-hidden="true" style="position: absolute; inset: 0; border-radius: 50%; box-shadow: inset -18px -24px 40px rgba(0,0,0,0.5), inset 6px 8px 18px rgba(255,255,255,0.12)"></div>
         </div>
