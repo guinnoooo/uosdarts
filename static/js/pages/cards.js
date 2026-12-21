@@ -62,14 +62,17 @@ async function drawShop() {
   qsPrices = shop?.quicksell || {};
   const bal = Number(shop?.tokens ?? 0), prices = shop?.prices || {}, open = !!shop?.packs_open;
   const hidden = shop?.hidden || [], sales = shop?.sales || [];
+  // Hidden packs a super admin can still open while they're being tested.
+  const testing = shop?.testing || [];
   // The server's clock, so a countdown is right even if the phone's isn't.
   const skew = shop?.now ? Date.parse(shop.now) - Date.now() : 0;
   // A sale you can still use: live, and under its limit per person.
   const saleFor = k => sales.find(s => s.pack === k && (!s.per_user || s.mine < s.per_user));
   const cost = k => Number(saleFor(k) ? saleFor(k).price : prices[k] ?? 0);
-  const can = k => open && (!!saleFor(k) || !hidden.includes(k)) && cost(k) <= bal;
-  // Hidden packs only show while they're on a flash sale.
-  const packs = Object.keys(PACKS).filter(k => !hidden.includes(k) || sales.some(s => s.pack === k));
+  const can = k => open && (!!saleFor(k) || !hidden.includes(k) || testing.includes(k)) && cost(k) <= bal;
+  // Hidden packs only show while they're on a flash sale (or to a super
+  // admin testing them).
+  const packs = Object.keys(PACKS).filter(k => !hidden.includes(k) || testing.includes(k) || sales.some(s => s.pack === k));
   const saleInfo = s => {
     const bits = [];
     if (s.stock) bits.push(`${tokens(s.stock - s.sold)} of ${tokens(s.stock)} left`);
@@ -90,7 +93,8 @@ async function drawShop() {
         <h2>${esc(packName(k))}</h2>
         <p>${esc(PACKS[k].blurb)}</p>
         ${sale ? `<p class="tc-flash-info">${saleInfo(sale)}</p>` : ''}
-        <button class="tc-btn gold" data-open="${k}"${can(k) ? '' : ' disabled'}>${!use && hidden.includes(k) ? 'Sale limit reached' : `${open ? 'Open' : 'Soon'} · ${use && use.price < normal && !hidden.includes(k) ? `<s>${tokens(normal)}</s> ` : ''}${cost(k) ? `${tokens(cost(k))} tokens` : 'Free'}`}</button>
+        ${hidden.includes(k) && testing.includes(k) ? '<p class="tc-flash-info">Testing: only super admins can see this pack</p>' : ''}
+        <button class="tc-btn gold" data-open="${k}"${can(k) ? '' : ' disabled'}>${!use && hidden.includes(k) && !testing.includes(k) ? 'Sale limit reached' : `${open ? 'Open' : 'Soon'} · ${use && use.price < normal && !hidden.includes(k) ? `<s>${tokens(normal)}</s> ` : ''}${cost(k) ? `${tokens(cost(k))} tokens` : 'Free'}`}</button>
         ${open && can(k) === false && cost(k) > bal ? `<p class="muted small">You need ${tokens(cost(k) - bal)} more tokens</p>` : ''}
       </div>`;
   };
@@ -101,7 +105,7 @@ async function drawShop() {
     <div class="tc-shop">${regular.map(item).join('')}</div>`;
   panel.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.open;
-    if (can(k) && (saleFor(k) || !hidden.includes(k))) openPack(k, saleFor(k)?.id || null);
+    if (can(k)) openPack(k, saleFor(k)?.id || null);
   }));
   panel.querySelectorAll('[data-free]').forEach(b => b.addEventListener('click', () => openPack(b.dataset.free, null, null, true)));
   panel.querySelector('[data-resume]')?.addEventListener('click', () => openPack('pick', null, shop.pick.cards));
@@ -252,7 +256,9 @@ async function drawFlash(panel) {
 
 const GROUPS = {
   price: ['Pack prices', 'Tokens it costs to open each pack. Whole numbers.'],
-  std: ['Normal cards', 'Every card in a Standard pack, and the first four in a Premium pack.'],
+  std: ['Normal cards', 'Every card in a Standard pack, the first four in a Premium pack and the first three in a Christmas pack.'],
+  xmas: ['Christmas card', 'The fourth card of a Christmas pack, always one of the Christmas cards.'],
+  xmas5: ['Christmas last card', 'The fifth card of a Christmas pack: a Christmas Series card or a special card.'],
   hi: ['Holo or better', 'The last card of a Premium pack, the last two of a Jumbo, the first two of a Gold pack, and all four in a Player Pick.'],
   chase: ['Special cards', 'Once a special card is drawn, which kind it is. Each kind\'s share is split evenly between its cards that are still available, so one Tribute drops as often as one 1 of 1.'],
   wheel: ['Daily wheel', 'How likely each slice of the daily wheel spin is. Every slice is drawn the same size and players aren\'t shown these chances. The two Standard pack and two 50 token slices are separate slices.'],
@@ -767,8 +773,9 @@ function finishTear() {
 // Where a card comes in the pile: rarer ones further back, so the best card
 // is the last one turned over. 1 of 1s last, then Legends, then other
 // special cards.
+const XMAS_SPECIAL = ['snowglobe', 'bauble'];
 function tier(kind) {
-  return kind === 'one-of-one' || kind === 'tribute' || kind === 'special' ? 3 : kind === 'legend' ? 2 : CHASE.includes(kind) ? 1 : 0;
+  return kind === 'one-of-one' || kind === 'tribute' || kind === 'special' ? 3 : kind === 'legend' ? 2 : CHASE.includes(kind) || XMAS_SPECIAL.includes(kind) ? 1 : 0;
 }
 
 function next() {

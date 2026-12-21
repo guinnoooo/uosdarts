@@ -113,6 +113,26 @@
 .tc-back { position: absolute; inset: 0; border-radius: 12px; background: #0c0d10; overflow: hidden; }
 .tc-back-in { position: absolute; inset: 6px; border-radius: 6px; overflow: hidden; background: linear-gradient(165deg, #4a505a 0%, #2a2e35 46%, #1c1f25 100%); }
 
+/* Christmas cards. The Snow Globe's snow falls gently, and a tap on the globe
+   (outside a grid of still cards) shakes it into a flurry that settles. The
+   Bauble swings on its hook. */
+@keyframes tc-sg-fall { from { transform: translateY(-60px); } to { transform: translateY(230px); } }
+@keyframes tc-sg-swirl { 0% { transform: translate(0, 0); } 20% { transform: translate(var(--sx), var(--sy)); } 45% { transform: translate(calc(var(--sx) * -0.7), calc(var(--sy) * 0.5)); } 70% { transform: translate(calc(var(--sx) * 0.3), 20px); } 100% { transform: translate(0, 150px); } }
+@keyframes tc-sg-pile { from { transform: scaleY(.35); } to { transform: scaleY(1); } }
+@keyframes tc-sg-wobble { 0%, 100% { transform: rotate(0deg); } 15% { transform: rotate(-9deg); } 35% { transform: rotate(8deg); } 55% { transform: rotate(-5deg); } 75% { transform: rotate(3deg); } }
+@keyframes tc-bb-swing { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
+.tc-sg-globe { cursor: pointer; transform-origin: 50% 85%; }
+.tc-sg-fall { animation: tc-sg-fall linear infinite; }
+.tc-sg-swirl { display: none; }
+.tc-sg-globe.shaking { animation: tc-sg-wobble .9s ease-out; }
+.tc-sg-globe.shaking .tc-sg-fall { display: none; }
+.tc-sg-globe.shaking .tc-sg-swirl { display: block; animation: tc-sg-swirl 2.8s cubic-bezier(.2, .7, .3, 1) forwards; }
+.tc-sg-globe.shaking .tc-sg-pile { animation: tc-sg-pile 2.8s ease-in forwards; transform-origin: 50% 100%; }
+.tc-bb-swing { animation: tc-bb-swing 4s ease-in-out infinite; transform-origin: 50% 0; }
+.tc-still .tc-sg-fall, .tc-still .tc-bb-swing { animation: none; }
+.tc-still .tc-sg-globe { cursor: inherit; }
+@media (prefers-reduced-motion: reduce) { .tc-sg-fall, .tc-bb-swing, .tc-sg-globe.shaking, .tc-sg-globe.shaking .tc-sg-swirl, .tc-sg-globe.shaking .tc-sg-pile { animation: none; } }
+
 /* ------------------------------------------------------------ packs */
 
 .tc-pack { position: relative; width: 260px; height: 390px; }
@@ -131,6 +151,11 @@
 .tc-pack-info b { border-radius: 3px; padding: 1px 6px; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 13px; letter-spacing: 2px; }
 .tc-pack-small { position: absolute; left: 20px; right: 20px; top: 322px; font-size: 8px; line-height: 1.4; }
 .tc-pack-tear { position: absolute; left: 14px; top: 34px; display: flex; align-items: center; gap: 4px; font-size: 8px; letter-spacing: 2px; }
+/* snow falling on the Christmas pack */
+@keyframes tc-xp-fall { from { transform: translateY(-40px); } to { transform: translateY(420px); } }
+.tc-xp-flake { animation: tc-xp-fall linear infinite; }
+.tc-still .tc-xp-flake { animation: none; }
+@media (prefers-reduced-motion: reduce) { .tc-xp-flake { animation: none; } }
 .tc-bob { animation: tc-bob 3.6s ease-in-out infinite; will-change: transform; }
 /* The site's own button styles (app.css) would paint a dark box over the
    cards on hover and fade disabled ones, so these buttons opt out. */
