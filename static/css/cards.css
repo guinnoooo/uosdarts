@@ -132,10 +132,18 @@
 .tt-frame { position: relative; width: 100%; max-width: 720px; margin: 0 auto; overflow: hidden; border-radius: 16px; box-shadow: 0 12px 40px rgba(0, 0, 0, .5); }
 .tt-room { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; font-family: "Barlow Condensed", sans-serif; }
 .tt-room > * { position: absolute; }
-.tt-wall { inset: 0 0 120px 0; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .035) 0 22px, rgba(0, 0, 0, 0) 22px 44px), linear-gradient(180deg, #5a1d24, #3b1117); }
+.tt-wall { inset: 0 0 120px 0; background: radial-gradient(ellipse 45% 55% at 66% 58%, rgba(255, 190, 110, .22), rgba(255, 190, 110, 0) 70%), radial-gradient(ellipse at 50% 40%, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, .35) 100%), radial-gradient(circle at 11px 11px, rgba(233, 201, 140, .09) 0 2px, rgba(0, 0, 0, 0) 2.5px) 0 0 / 44px 44px, repeating-linear-gradient(90deg, rgba(255, 255, 255, .035) 0 22px, rgba(0, 0, 0, 0) 22px 44px), linear-gradient(180deg, #5a1d24, #3b1117); }
 .tt-wall::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 18px; background: linear-gradient(180deg, #e9d9b0, #b8a476); }
-.tt-floor { left: 0; right: 0; bottom: 0; height: 120px; background: repeating-linear-gradient(90deg, #6b4423 0 118px, #5a3a1d 118px 120px), linear-gradient(180deg, #7a4f2a, #4a2f17); }
+.tt-floor { left: 0; right: 0; bottom: 0; height: 120px; background: radial-gradient(ellipse 40% 60% at 66% 10%, rgba(255, 200, 120, .25), rgba(255, 200, 120, 0) 70%), linear-gradient(180deg, rgba(0, 0, 0, .25), rgba(0, 0, 0, 0) 30%, rgba(0, 0, 0, .3)), repeating-linear-gradient(90deg, rgba(0, 0, 0, 0) 0 118px, rgba(30, 16, 6, .6) 118px 120px), repeating-linear-gradient(90deg, #7a4f2a 0 40px, #73492a 40px 80px, #7d522c 80px 120px); }
 .tt-rug { left: 250px; right: 40px; bottom: 24px; height: 64px; border-radius: 50%; background: radial-gradient(ellipse, #b51e30 0 55%, #e9d9b0 56% 60%, #8c1322 61%); opacity: .9; }
+.tt-roofs { position: absolute; left: 0; right: 0; bottom: 0; height: 46px; background: linear-gradient(180deg, #e8f0fa 0 5px, rgba(0, 0, 0, 0) 5px) 0 18px / 100% 30px no-repeat, linear-gradient(135deg, rgba(0, 0, 0, 0) 50%, #0e1a36 50%) 0 0 / 40px 24px repeat-x, linear-gradient(225deg, rgba(0, 0, 0, 0) 50%, #0e1a36 50%) 20px 0 / 40px 24px repeat-x, linear-gradient(180deg, rgba(0, 0, 0, 0) 22px, #0e1a36 22px); }
+.tt-curtain { top: 44px; width: 52px; height: 216px; background: repeating-linear-gradient(90deg, #1b5a36 0 8px, #134628 8px 13px, #1f6a40 13px 18px); box-shadow: 0 6px 12px rgba(0, 0, 0, .4); }
+.tt-curtain.l { left: 14px; border-radius: 0 0 40px 4px; clip-path: polygon(0 0, 100% 0, 70% 60%, 100% 100%, 0 100%); }
+.tt-curtain.r { left: 214px; border-radius: 0 0 4px 40px; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 30% 60%); }
+.tt-bunting { left: 0; top: 0; overflow: visible; }
+.tt-light { fill: #ffd98a; animation: tt-twinkle 3s ease-in-out infinite; filter: drop-shadow(0 0 3px rgba(255, 200, 100, .9)); }
+@keyframes tt-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .tt-light { animation: none; } }
 .tt-window { left: 40px; top: 60px; width: 196px; height: 176px; border: 8px solid #e9d9b0; border-radius: 6px; box-shadow: 0 4px 10px rgba(0, 0, 0, .4); overflow: hidden; }
 .tt-sky { position: absolute; inset: 0; background: radial-gradient(circle at 75% 25%, #fff8d6 0 7px, rgba(255, 248, 214, 0) 8px), linear-gradient(180deg, #0b1d42, #23407a); overflow: hidden; }
 .tt-sky i { position: absolute; border-radius: 50%; background: #fff; opacity: .9; }
