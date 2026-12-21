@@ -765,19 +765,40 @@ function totwFace(c) {
 // with an account has), the Snow Globe and the Bauble. None are numbered.
 const flake = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1f5c3a" stroke-width="2.2" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M12 2l-2.5 2.5M12 2l2.5 2.5M12 22l-2.5-2.5M12 22l2.5-2.5"></path></svg>';
 
+// Christmas Series comes in three prestige levels like Base: red knit from
+// packs, green knit with gold trim at Prestige I, and snowy white knit in a
+// gold foil frame at Prestige II.
+const XMAS_LOOK = [
+  { frame: 'repeating-linear-gradient(90deg, #a3192a 0px, #a3192a 5px, #8c1322 5px, #8c1322 6px), #a3192a', edge: '#e9d9b0', knit: '#b51e30', weave: ['rgba(255,255,255,0.05)', 'rgba(0,0,0,0.12)'],
+    band: '#f1e4c3', bandLine: '#1f5c3a', flake: '#1f5c3a', name: '#fbf3df', nameShadow: '#6e0f1a', star: '#f1e4c3', ring: '0 0 0 3px #f1e4c3, 0 0 0 5px #1f5c3a',
+    chip: '#f1e4c3', chipLine: '#1f5c3a', label: '#6e0f1a', value: '#3a0a12', foot: '#f6e7c4', footStrong: '#fbf3df', chev: '#f1e4c3' },
+  { frame: GOLD_RING, edge: '#fff3c4', knit: '#1f6b3f', weave: ['rgba(255,255,255,0.06)', 'rgba(0,0,0,0.14)'],
+    band: 'linear-gradient(90deg, #b8860b, #f6dc8a 30%, #fff3c4 50%, #e0b23a 70%, #b8860b)', bandLine: '#8c1322', flake: '#8c1322', name: '#fff4c4', nameShadow: '#0f2e1a', star: '#ffd75a', ring: '0 0 0 3px #f6dc8a, 0 0 0 5px #8c1322',
+    chip: '#fbf1d4', chipLine: '#b8860b', label: '#1f5c3a', value: '#0f2e1a', foot: '#ffe9a8', footStrong: '#fff4c4', chev: '#ffd75a' },
+  { frame: GOLD_RING, edge: '#fffbe8', knit: '#eef3f8', weave: ['rgba(150,170,200,0.22)', 'rgba(255,255,255,0.6)'],
+    band: '#b51e30', bandLine: '#e0b23a', flake: '#ffffff', name: '#b51e30', nameShadow: 'rgba(255,255,255,0.9)', star: '#e0b23a', ring: '0 0 0 3px #e0b23a, 0 0 0 5px #b51e30',
+    chip: '#b51e30', chipLine: '#e0b23a', label: '#ffd98a', value: '#ffffff', foot: '#8c1322', footStrong: '#b51e30', chev: '#b51e30' },
+];
+
 function xmasFace(c, st) {
-  return `<div class="tc-face" style="padding: 6px; background: repeating-linear-gradient(90deg, #a3192a 0px, #a3192a 5px, #8c1322 5px, #8c1322 6px), #a3192a; box-shadow: inset 0 0 0 2px #e9d9b0">
-    <div style="position: relative; height: 100%; border-radius: 11px; overflow: hidden; background: repeating-linear-gradient(135deg, rgba(255,255,255,0.05) 0px, rgba(255,255,255,0.05) 3px, rgba(0,0,0,0) 3px, rgba(0,0,0,0) 6px), repeating-linear-gradient(45deg, rgba(0,0,0,0.12) 0px, rgba(0,0,0,0.12) 3px, rgba(0,0,0,0) 3px, rgba(0,0,0,0) 6px), #b51e30; display: flex; flex-direction: column; gap: 7px; padding: 0 8px 8px">
-      <div aria-hidden="true" style="margin: 0 -8px; height: 26px; flex: none; background: #f1e4c3; display: flex; align-items: center; justify-content: space-around; border-bottom: 3px solid #1f5c3a">${flake.repeat(7)}</div>
-      <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 30px">
-        <div class="tc-name" style="flex: 1; min-width: 0; padding: 0; font-weight: 800; font-size: 26px; letter-spacing: 0.5px; color: #fbf3df; text-shadow: 0 2px 0 #6e0f1a">${esc(c.name)}</div>
-        <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#f1e4c3" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.2 4.6 5 .7-3.6 3.5.9 5L12 14.4 7.5 16.8l.9-5L4.8 8.3l5-.7z"></path></svg>
+  const lvl = lvlOf(c);
+  const L = XMAS_LOOK[lvl];
+  const flakes = flake.replace('stroke="#1f5c3a"', `stroke="${L.flake}"`).repeat(7);
+  return `<div class="tc-face${lvl ? ' tc-foil-move' : ''}" style="padding: 6px; background: ${L.frame}; ${lvl ? 'background-size: 200% 100%; ' : ''}box-shadow: inset 0 0 0 2px ${L.edge}">
+    <div style="position: relative; height: 100%; border-radius: 11px; overflow: hidden; background: repeating-linear-gradient(135deg, ${L.weave[0]} 0px, ${L.weave[0]} 3px, rgba(0,0,0,0) 3px, rgba(0,0,0,0) 6px), repeating-linear-gradient(45deg, ${L.weave[1]} 0px, ${L.weave[1]} 3px, rgba(0,0,0,0) 3px, rgba(0,0,0,0) 6px), ${L.knit}; display: flex; flex-direction: column; gap: 7px; padding: 0 8px 8px">
+      ${lvl === 2 ? `${spark(20, 70, 10, 0.3)}${spark(262, 46, 9, 1.4)}${spark(30, 300, 8, 2.1)}${spark(256, 292, 10, 0.9)}` : ''}
+      ${lvl === 1 ? glint('rgba(255,243,196,0.35)', 60) : ''}
+      <div aria-hidden="true" style="position: relative; margin: 0 -8px; height: 26px; flex: none; background: ${L.band}; display: flex; align-items: center; justify-content: space-around; border-bottom: 3px solid ${L.bandLine}">${flakes}</div>
+      <div style="position: relative; display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 30px">
+        <div class="tc-name" style="flex: 1; min-width: 0; padding: 0; font-weight: 800; font-size: 26px; letter-spacing: 0.5px; color: ${L.name}; text-shadow: 0 2px 0 ${L.nameShadow}">${esc(c.name)}</div>
+        ${chevrons(lvl, L.chev)}
+        <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="${lvl ? L.star : 'none'}" stroke="${L.star}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.2 4.6 5 .7-3.6 3.5.9 5L12 14.4 7.5 16.8l.9-5L4.8 8.3l5-.7z"></path></svg>
       </div>
-      <div style="position: relative; height: 224px; flex: none; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 3px #f1e4c3, 0 0 0 5px #1f5c3a">
+      <div style="position: relative; height: 224px; flex: none; border-radius: 10px; overflow: hidden; box-shadow: ${L.ring}">
         ${photo(c, 'xmas', { bg: 'linear-gradient(160deg, #2a6b47, #123826)', ink: 'color: rgba(251,243,223,0.85);' })}
       </div>
-      ${stats(st, { bg: '#f1e4c3', border: 'border-bottom: 3px solid #1f5c3a; box-shadow: none; padding: 5px 0;', label: '#6e0f1a', value: 'color: #3a0a12' })}
-      <div class="tc-foot" style="padding: 0 2px; color: #f6e7c4"><span>UoS Darts</span><span style="font-weight: 600; letter-spacing: 0.5px; color: #fbf3df">CHRISTMAS SERIES</span></div>
+      ${stats(st, { bg: L.chip, border: `border-bottom: 3px solid ${L.chipLine}; box-shadow: none; padding: 5px 0;`, label: L.label, value: `color: ${L.value}` })}
+      <div class="tc-foot" style="position: relative; padding: 0 2px; color: ${L.foot}"><span>UoS Darts</span><span style="font-weight: 600; letter-spacing: 0.5px; color: ${L.footStrong}">CHRISTMAS SERIES${prestigeTag(lvl)}</span></div>
     </div>
   </div>`;
 }
