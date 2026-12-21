@@ -156,10 +156,17 @@ function matchCurrent(pinned, mine) {
   return `<div class="fm-current" data-fm-current><span class="pf-sub">Pinned</span>${row}</div>`;
 }
 
+// Choosing something in a section shows that section.
+function turnOn(el) {
+  const box = el?.closest('[data-sec]')?.querySelector('input[name^="show_"]');
+  if (box && !box.disabled) box.checked = true;
+}
+
 // Picking a match, from the top picks or the full list.
 function setMatch(id) {
   const input = app.querySelector('input[name="match"]');
   input.value = input.value === id ? '' : id;
+  if (input.value) turnOn(input);
   app.querySelectorAll('[data-fm-top] .fm-row').forEach(b => {
     const on = b.dataset.fm === input.value;
     b.classList.toggle('on', on);
@@ -224,7 +231,9 @@ function openMatches() {
   back.querySelector('.fm-search').addEventListener('input', e => { q = e.target.value.trim().toLowerCase(); draw(); });
 }
 
-// Shown sections first in their order, then the hidden ones.
+// Every section is on unless they've turned it off, and picking something
+// in one turns it back on. Shown sections first in their order, then the
+// ones they've turned off.
 function sectionsHtml(v) {
   const on = (v.sections ?? []).filter(k => SECTIONS[k]);
   const order = [...on, ...Object.keys(SECTIONS).filter(k => !on.includes(k))];
@@ -332,6 +341,7 @@ function pickBadge(btn) {
   else if (keys.length < 3) keys.push(k);
   else { toast('Show up to 3 badges'); return; }
   input.value = keys.join(',');
+  if (keys.length) turnOn(input);
   app.querySelectorAll('.bdg-opt').forEach(b => {
     const n = keys.indexOf(b.dataset.badge);
     b.classList.toggle('on', n >= 0);
@@ -384,6 +394,7 @@ app.addEventListener('click', async e => {
 
 app.addEventListener('change', async e => {
   const input = e.target;
+  if ((input.matches('select') || input.name === 'match_link') && input.value) turnOn(input);
   const file = input.files?.[0];
   if (!file || (input.id !== 'banner-file' && input.id !== 'photo-file')) return;
   const banner = input.id === 'banner-file';
@@ -427,9 +438,14 @@ app.addEventListener('submit', async e => {
     const cards = [0, 1, 2, 3, 4].map(i => v(`card${i}`)).filter(Boolean);
     const badges = v('badges').split(',').filter(Boolean);
     const favs = [0, 1, 2].map(i => v(`fav${i}`)).filter(Boolean);
-    const sections = [...f.querySelectorAll('[data-sec]')].map(li => li.dataset.sec).filter(k => f.elements[`show_${k}`]?.checked);
+    const secs = [...f.querySelectorAll('[data-sec]')].map(li => li.dataset.sec);
+    const sections = secs.filter(k => f.elements[`show_${k}`]?.checked);
+    // Only the ones they've unticked are hidden. Fantasy is greyed out with
+    // no team, so it isn't hidden for when they make one.
+    const hidden = secs.filter(k => !f.elements[`show_${k}`]?.checked && !f.elements[`show_${k}`]?.disabled);
     const results = await Promise.all([
       sb.rpc('profile_save', { p_bio: f.elements.bio.value, p_hometown: v('hometown'), p_title: v('title'), p_sections: sections }),
+      sb.rpc('profile_hide_sections', { p_hidden: hidden }),
       f.elements.card0 ? sb.rpc('profile_pin_cards', { p_cards: cards }) : { error: null },
       sb.rpc('profile_pin_match', { p_match: match }),
       f.elements.badges ? sb.rpc('profile_pin_badges', { p_badges: badges }) : { error: null },
