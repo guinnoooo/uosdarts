@@ -167,8 +167,10 @@ function openPresent(p) {
 
 
 // The tree, drawn at 420 x 640 (its middle at x 210). Each layer of
-// branches has tufted sides and a drooping, scalloped hem dusted with snow;
-// lights twinkle along the tinsel.
+// branches has tufted sides and a drooping, scalloped hem dusted with snow.
+// The layers are drawn from the bottom up, all in one shading across the
+// whole tree, each casting a soft shadow on the one below; lights twinkle
+// along the tinsel.
 const TIERS = [[20, 196, 128], [96, 322, 168], [190, 452, 196], [290, 578, 214]];
 
 function tierPath([top, bottom, half]) {
@@ -220,8 +222,8 @@ function treeSVG() {
   });
   return `<svg class="tt-tree" aria-hidden="true" width="420" height="660" viewBox="0 0 420 660" style="left: 270px; top: 70px">
     <defs>
-      <linearGradient id="ttNeedle" x1="0" y1="0" x2="1" y2="0.3"><stop offset="0" stop-color="#3f8f56"></stop><stop offset="0.45" stop-color="#23693b"></stop><stop offset="1" stop-color="#11401f"></stop></linearGradient>
-      <linearGradient id="ttNeedleBack" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#255c35"></stop><stop offset="1" stop-color="#0c2e17"></stop></linearGradient>
+      <linearGradient id="ttNeedle" gradientUnits="userSpaceOnUse" x1="20" y1="0" x2="400" y2="120"><stop offset="0" stop-color="#3b8a52"></stop><stop offset="0.45" stop-color="#236a3c"></stop><stop offset="1" stop-color="#123f20"></stop></linearGradient>
+      <linearGradient id="ttShade" gradientUnits="userSpaceOnUse" x1="0" y1="20" x2="0" y2="600"><stop offset="0" stop-color="rgba(255,255,255,0.06)"></stop><stop offset="1" stop-color="rgba(0,0,0,0.18)"></stop></linearGradient>
       <pattern id="ttTufts" width="14" height="10" patternUnits="userSpaceOnUse"><path d="M2 9 L5 3 M7 9 L9 2 M11 9 L13 4" stroke="rgba(140,200,140,0.22)" stroke-width="1" stroke-linecap="round"></path></pattern>
       <radialGradient id="ttGlowTree" cx="0.5" cy="0.55" r="0.55"><stop offset="0" stop-color="rgba(255,214,140,0.35)"></stop><stop offset="1" stop-color="rgba(255,214,140,0)"></stop></radialGradient>
       <linearGradient id="ttBasket" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9a6b3a"></stop><stop offset="1" stop-color="#5e3d1c"></stop></linearGradient>
@@ -231,8 +233,7 @@ function treeSVG() {
     <path d="M150 600 L270 600 L258 652 L162 652 Z" fill="url(#ttBasket)"></path>
     <path d="M154 612 H266 M157 624 H263 M159 636 H261" stroke="rgba(40,22,8,0.45)" stroke-width="2"></path>
     <path d="M146 598 H274" stroke="#b58552" stroke-width="7" stroke-linecap="round"></path>
-    ${TIERS.map(t => `<path d="${tierPath([t[0] + 8, t[1] + 6, t[2] * 0.96])}" fill="url(#ttNeedleBack)" transform="translate(6 4)"></path>`).join('')}
-    ${TIERS.map(t => `<path d="${tierPath(t)}" fill="url(#ttNeedle)"></path><path d="${tierPath(t)}" fill="url(#ttTufts)"></path>${snowHem(t)}`).join('')}
+    ${TIERS.slice().reverse().map(t => `<path d="${tierPath(t)}" fill="rgba(5,25,12,0.45)" transform="translate(0 7)"></path><path d="${tierPath(t)}" fill="url(#ttNeedle)"></path><path d="${tierPath(t)}" fill="url(#ttShade)"></path><path d="${tierPath(t)}" fill="url(#ttTufts)"></path>${snowHem(t)}`).join('')}
     ${glPaths.map(d => `<path d="${d}" stroke="#a87808" stroke-width="5" fill="none" opacity="0.55"></path><path d="${d}" stroke="#ffd75a" stroke-width="3" fill="none" stroke-dasharray="1 4" stroke-linecap="round"></path>`).join('')}
     ${lights.join('')}
   </svg>`;
