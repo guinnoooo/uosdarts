@@ -833,30 +833,47 @@ function baubleFace(c) {
 }
 
 // The Christmas Star: the reward for hanging every Bauble on the Christmas
-// tree. Gold all over, with the photo in an arch under a big gold star.
-const STAR_PATH = 'M50 4 L61.8 37.6 L97.6 38.2 L69 59.8 L79.4 94 L50 73.6 L20.6 94 L31 59.8 L2.4 38.2 L38.2 37.6 Z';
+// tree, of any player the winner picks. Midnight velvet in a fine gold frame,
+// with the photo in an oval under a slender north star.
+const NORTH_STAR = 'M50 0 L55 42 L100 50 L55 58 L50 100 L45 58 L0 50 L45 42 Z M50 22 L53 47 L78 50 L53 53 L50 78 L47 53 L22 50 L47 47 Z';
 
 function starFace(c, st) {
-  const rays = 'repeating-conic-gradient(from 0deg at 50% 22%, rgba(255,236,170,0.16) 0deg 4deg, rgba(255,236,170,0) 4deg 12deg)';
-  return `<div class="tc-face tc-foil-move" style="padding: 5px; background: ${GOLD_RING}; background-size: 200% 100%; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.5)">
-    <div style="position: relative; height: 100%; border-radius: 12px; overflow: hidden; padding: 10px; display: flex; flex-direction: column; gap: 8px; background: ${rays}, radial-gradient(ellipse at 50% 18%, #fff4c4 0%, #e3b23c 22%, #8a5a08 62%, #3b2402 100%); box-shadow: inset 0 0 0 2px rgba(59,36,2,0.6), inset 0 0 0 4px rgba(255,236,170,0.55)">
-      ${spark(28, 16, 14, 0)}${spark(252, 30, 11, 1.3)}${spark(240, 300, 12, 0.6)}${spark(22, 286, 10, 2)}
-      <div style="position: relative; height: 236px; flex: none; margin-top: 14px">
-        <div style="position: absolute; left: 22px; right: 22px; top: 36px; bottom: 0; border-radius: 110px 110px 8px 8px; padding: 4px; background: ${GOLD_RING}; box-shadow: 0 6px 16px rgba(40,22,0,0.55)">
-          <div style="position: relative; width: 100%; height: 100%; border-radius: 106px 106px 5px 5px; overflow: hidden; background: #2b1a02">
-            ${photo(c, 'star', { bg: 'radial-gradient(ellipse at 50% 30%, #f3cf6e, #8a5a08)', ink: 'color: rgba(59,36,2,0.85); text-shadow: 0 1px 0 rgba(255,244,196,0.6);', size: 84, style: 'object-position: 50% 20%' })}
-            <div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,236,170,0) 60%, rgba(59,36,2,0.55) 100%)"></div>
-          </div>
+  const gold = 'linear-gradient(100deg, #8a6206, #f6dc8a 22%, #b8860b 45%, #fff3c4 60%, #a87808 80%, #e9c55a)';
+  const corner = r => `<path transform="${r}" d="M6 40 V14 Q6 6 14 6 H40 M12 40 V18 Q12 12 18 12 H40 M22 22 m-3 0 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0" fill="none" stroke="url(#tcStarRule)" stroke-width="1.2"></path>`;
+  const cell = (k, v) => `<div style="flex: 1; text-align: center"><div class="tc-cond" style="font-weight: 600; font-size: 9px; letter-spacing: 2.5px; color: #c9a54e">${k}</div><div style="font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: 24px; line-height: 1.05; color: #fbf1d4">${esc(v)}</div></div>`;
+  const rule = '<div aria-hidden="true" style="width: 1px; align-self: stretch; background: linear-gradient(180deg, rgba(201,165,78,0), #c9a54e, rgba(201,165,78,0))"></div>';
+  return `<div class="tc-face" style="padding: 3px; background: ${gold}">
+    <div style="position: relative; height: 100%; border-radius: 13px; overflow: hidden; background: radial-gradient(circle at 50% 0%, rgba(246,220,138,0.18), rgba(246,220,138,0) 45%), radial-gradient(1px 1px at 12px 12px, rgba(201,165,78,0.22) 0, rgba(201,165,78,0) 1.5px) 0 0 / 24px 24px, radial-gradient(ellipse at 50% 40%, #13224a 0%, #0a1430 60%, #050a1c 100%)">
+      <svg aria-hidden="true" width="294" height="414" viewBox="0 0 294 414" style="position: absolute; inset: 0">
+        <defs>
+          <linearGradient id="tcStarRule" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6dc8a"></stop><stop offset="0.5" stop-color="#b8860b"></stop><stop offset="1" stop-color="#fff3c4"></stop></linearGradient>
+          <linearGradient id="tcStarGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffbe8"></stop><stop offset="0.45" stop-color="#f6dc8a"></stop><stop offset="1" stop-color="#b8860b"></stop></linearGradient>
+        </defs>
+        <rect x="6" y="6" width="282" height="402" rx="9" fill="none" stroke="url(#tcStarRule)" stroke-width="1"></rect>
+        <rect x="11" y="11" width="272" height="392" rx="6" fill="none" stroke="rgba(201,165,78,0.45)" stroke-width="0.6"></rect>
+        ${corner('')}${corner('translate(294 0) scale(-1 1)')}${corner('translate(0 414) scale(1 -1)')}${corner('translate(294 414) scale(-1 -1)')}
+        <g stroke="url(#tcStarGold)" stroke-width="0.7" opacity="0.7"><path d="M147 8 V34 M147 64 V74 M120 41 L90 26 M174 41 L204 26 M126 54 L104 62 M168 54 L190 62"></path></g>
+        <path d="${NORTH_STAR}" transform="translate(119 21) scale(0.56)" fill="url(#tcStarGold)" stroke="#8a6206" stroke-width="1.2" stroke-linejoin="round" style="filter: drop-shadow(0 0 6px rgba(246,220,138,0.8))"></path>
+      </svg>
+      ${spark(34, 70, 9, 0.4)}${spark(250, 96, 8, 1.6)}${spark(42, 214, 7, 2.2)}${spark(244, 230, 9, 1)}
+      <div style="position: absolute; left: 57px; top: 66px; width: 180px; height: 196px; border-radius: 50%; padding: 3px; background: ${gold}; box-shadow: 0 0 0 4px rgba(10,20,48,1), 0 0 0 5px #c9a54e, 0 10px 24px rgba(0,0,0,0.6)">
+        <div style="position: relative; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; background: #0a1430">
+          ${photo(c, 'star', { bg: 'radial-gradient(ellipse at 50% 30%, #1f3570, #0a1430)', ink: 'color: #f6dc8a; text-shadow: none; font-family: \'Cormorant Garamond\', serif; font-weight: 600;', size: 64, style: 'object-position: 50% 22%' })}
+          <div aria-hidden="true" style="position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 18px rgba(5,10,28,0.55)"></div>
         </div>
-        <svg aria-hidden="true" width="84" height="84" viewBox="0 0 100 100" style="position: absolute; left: 98px; top: -14px; filter: drop-shadow(0 3px 4px rgba(40,22,0,0.6)) drop-shadow(0 0 10px rgba(255,236,170,0.8))">
-          <defs><linearGradient id="tcStarG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6cf"></stop><stop offset="0.45" stop-color="#ffd75a"></stop><stop offset="0.7" stop-color="#c08a10"></stop><stop offset="1" stop-color="#fff0a8"></stop></linearGradient></defs>
-          <path d="${STAR_PATH}" fill="url(#tcStarG)" stroke="#6b4a06" stroke-width="2.5" stroke-linejoin="round"></path>
-          <path d="M50 18 L57 40 L50 58 L43 40 Z" fill="rgba(255,255,255,0.55)"></path>
-        </svg>
       </div>
-      <div class="tc-name" style="position: relative; flex: none; padding: 0; text-align: center; font-weight: 800; font-size: 30px; line-height: 1.15; letter-spacing: 1px; background: linear-gradient(180deg, #fffbe6 0%, #ffe27a 45%, #b07c08 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 0 #3b2402)">${esc(c.name)}</div>
-      ${stats(st, { bg: 'linear-gradient(180deg, #3b2402, #1e1201)', border: 'border: 1px solid #e0b23a; padding: 5px 0;', label: '#e8cf86', value: 'color: #fff4c4' })}
-      <div class="tc-foot" style="position: relative; padding: 0 2px; color: #e8cf86; font-weight: 600"><span>UoS Darts</span><span style="letter-spacing: 1px; font-weight: 700; color: #fff4c4">CHRISTMAS STAR</span></div>
+      <div style="position: absolute; left: 14px; right: 14px; top: 276px; text-align: center">
+        <div style="display: flex; align-items: center; justify-content: center; gap: 8px">
+          <span aria-hidden="true" style="flex: 1; max-width: 34px; height: 1px; background: linear-gradient(90deg, rgba(201,165,78,0), #c9a54e)"></span>
+          <span aria-hidden="true" style="width: 5px; height: 5px; transform: rotate(45deg); background: #f6dc8a"></span>
+          <div style="font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: ${Math.min(25, Math.floor(25 * 12 / Math.max(12, String(c.name).length)))}px; line-height: 1.1; letter-spacing: 2px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: linear-gradient(180deg, #fffbe8 0%, #f6dc8a 55%, #c9a54e 100%); -webkit-background-clip: text; background-clip: text; color: transparent">${esc(c.name)}</div>
+          <span aria-hidden="true" style="width: 5px; height: 5px; transform: rotate(45deg); background: #f6dc8a"></span>
+          <span aria-hidden="true" style="flex: 1; max-width: 34px; height: 1px; background: linear-gradient(90deg, #c9a54e, rgba(201,165,78,0))"></span>
+        </div>
+        <div style="margin-top: 2px; font-family: 'Cormorant Garamond', serif; font-style: italic; font-weight: 500; font-size: 14px; letter-spacing: 1px; color: #d9c48a">The Christmas Star · MMXXVI</div>
+      </div>
+      <div style="position: absolute; left: 30px; right: 30px; top: 334px; display: flex; align-items: center; gap: 4px">${cell('AVG', st.avg)}${rule}${cell('F9', st.f9)}${rule}${cell('CHECKOUT', st.co)}</div>
+      <div class="tc-cond" style="position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; font-weight: 600; font-size: 9px; letter-spacing: 4px; color: #a8893f">UOS DARTS</div>
     </div>
   </div>`;
 }

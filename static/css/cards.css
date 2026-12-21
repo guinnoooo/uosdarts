@@ -182,9 +182,15 @@
 .tt-modal-in { max-height: 100%; overflow: auto; display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .tt-modal-title { margin: 0; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 1.4rem; text-align: center; color: #ffe27a; }
 .tt-show { display: flex; justify-content: center; }
-.tt-pick { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
-.tt-pickcard { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px; border-radius: 14px; border: 2px solid transparent; color: #e9e6df; }
-.tt-pickcard[aria-pressed="true"] { border-color: #ffe27a; background: rgba(255, 226, 122, .1); }
+.tt-starpick { display: flex; gap: 16px; align-items: flex-start; justify-content: center; flex-wrap: wrap; }
+.tt-starlist { width: 240px; display: flex; flex-direction: column; gap: 8px; }
+.tt-search { width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid #3a3d44; background: #15171b; color: #e9e6df; font: inherit; }
+.tt-players { height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding-right: 4px; }
+.tt-player { text-align: left; padding: 8px 10px; border-radius: 6px; color: #e9e6df; }
+.tt-player:hover { background: rgba(255, 255, 255, .06); }
+.tt-player[aria-selected="true"] { background: rgba(255, 226, 122, .16); color: #ffe27a; }
+.tt-preview { min-width: 240px; min-height: 336px; display: flex; align-items: center; justify-content: center; text-align: center; }
+@media (max-width: 640px) { .tt-players { height: 160px; } .tt-starlist { width: 100%; } .tt-preview { min-height: 252px; } }
 .tt-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 
 /* ------------------------------------------------------------ packs */

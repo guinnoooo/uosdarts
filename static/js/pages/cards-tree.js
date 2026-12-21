@@ -20,8 +20,8 @@ const HOOKS = [
   [388, 395], [480, 408], [572, 395],
   [374, 505], [444, 522], [516, 522], [586, 505],
 ];
-// Where each Snow Globe sits: three on the top shelf, two below.
-const SHELF = [[42, 318], [116, 318], [190, 318], [79, 470], [153, 470]];
+// Where each Snow Globe sits: two on the top shelf, three below.
+const SHELF = [[79, 318], [153, 318], [42, 470], [116, 470], [190, 470]];
 
 const initials = name => String(name || '').split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase();
 const STAR = 'M50 4 L61.8 37.6 L97.6 38.2 L69 59.8 L79.4 94 L50 73.6 L20.6 94 L31 59.8 L2.4 38.2 L38.2 37.6 Z';
@@ -83,7 +83,7 @@ function draw() {
   const windowSnow = Array.from({ length: 14 }, (_, i) => `<i data-fall="${6 + (i % 4)},${-(i * 0.8).toFixed(1)},-20,190" style="left: ${(i * 37 + 5) % 94 + 2}%; top: 0; width: ${2 + (i % 2)}px; height: ${2 + (i % 2)}px"></i>`).join('');
   panelEl.innerHTML = `
     ${T.testing ? `<p class="tt-test">Testing: only super admins can see the tree. Every Bauble and Snow Globe counts as yours, and claiming the star keeps nothing. <button class="tc-btn small" data-reset>Start my tree again</button> <button class="tc-btn small gold" data-launch>Launch Christmas for everyone</button></p>` : ''}
-    <p class="muted tt-lead">Put up the Baubles and Snow Globes you've pulled. Hang all ${T.baubles.length} Baubles and the star on top lights up: pick a Christmas Star card to keep. Your cards stay yours.</p>
+    <p class="muted tt-lead">Put up the Baubles and Snow Globes you've pulled. Hang all ${T.baubles.length} Baubles and the star on top lights up: make a Christmas Star card of any player you like. Your cards stay yours.</p>
     <p class="tt-count"><b>${hung} / ${T.baubles.length}</b> Baubles hung · <b>${shelved} / ${T.globes.length}</b> Snow Globes on the shelf</p>
     <div class="tt-frame" data-frame>
       <div class="tt-room" data-room style="width: ${W}px; height: ${H}px">
@@ -91,8 +91,8 @@ function draw() {
         <div class="tt-window" aria-hidden="true"><span class="tt-sky" data-live="snow">${windowSnow}</span><i class="tt-bar v"></i><i class="tt-bar h"></i></div>
         <div class="tt-floor" aria-hidden="true"></div>
         <div class="tt-rug" aria-hidden="true"></div>
-        <div class="tt-shelf" style="top: 400px" aria-hidden="true"></div>
-        <div class="tt-shelf" style="top: 552px; width: 196px" aria-hidden="true"></div>
+        <div class="tt-shelf" style="top: 400px; left: 51px; width: 196px" aria-hidden="true"></div>
+        <div class="tt-shelf" style="top: 552px" aria-hidden="true"></div>
         <svg class="tt-tree" aria-hidden="true" width="420" height="640" viewBox="0 0 420 640" style="left: 270px; top: 70px">
           <rect x="185" y="560" width="50" height="60" rx="4" fill="#5b3a1e"></rect>
           <polygon points="210,20 330,190 90,190" fill="#1f6b3f"></polygon>
@@ -167,35 +167,58 @@ function spot(id) {
 
 function star() {
   if (T.star) {
-    const c = T.stars.find(s => s.id === T.star);
+    const c = T.star_card;
     if (c) modal(`<p class="tt-modal-title">Your Christmas Star</p><div class="tt-show">${cardHTML(c, ctxRef, window.innerWidth < 640 ? 0.7 : 0.9)}</div><div class="tt-actions"><button class="tc-btn gold" data-close>Close</button></div>`);
     return;
   }
   const left = T.baubles.filter(b => !b.placed).length;
   if (left) { toast(`Hang ${left} more Bauble${left === 1 ? '' : 's'} to light the star.`, false); return; }
-  const s = window.innerWidth < 640 ? 0.38 : 0.6;
+  // Any player: search, see their star card, claim it.
+  const s = window.innerWidth < 640 ? 0.6 : 0.8;
   let chosen = null;
-  const m = modal(`<p class="tt-modal-title">The star is lit. Pick your Christmas Star card</p>
-    <div class="tt-pick">${T.stars.map(c => `<button class="tc-reset tt-pickcard" data-pick="${esc(c.id)}" aria-pressed="false">${cardHTML(c, ctxRef, s)}<span>${esc(c.name)}</span></button>`).join('')}</div>
-    <div class="tt-actions"><button class="tc-btn" data-close>Not yet</button><button class="tc-btn gold" data-claim disabled>Pick a card</button></div>`);
+  const preview = p => cardHTML({ id: `star:${p.slug}`, kind: 'star', player_slug: p.slug, name: p.name, info: {} }, ctxRef, s);
+  const m = modal(`<p class="tt-modal-title">The star is lit. Pick any player for your Christmas Star</p>
+    <div class="tt-starpick">
+      <div class="tt-starlist">
+        <input type="search" class="tt-search" placeholder="Search players" aria-label="Search players" data-search>
+        <div class="tt-players" data-players role="listbox" aria-label="Players"></div>
+      </div>
+      <div class="tt-preview" data-preview><p class="muted">Pick a player to see their star.</p></div>
+    </div>
+    <div class="tt-actions"><button class="tc-btn" data-close>Not yet</button><button class="tc-btn gold" data-claim disabled>Pick a player</button></div>`);
+  const list = m.querySelector('[data-players]');
   const claim = m.querySelector('[data-claim]');
-  m.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => {
-    chosen = b.dataset.pick;
-    m.querySelectorAll('[data-pick]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-    claim.textContent = `Claim ${T.stars.find(c => c.id === chosen).name}`;
+  const norm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const fill = q => {
+    const shown = T.players.filter(p => !q || norm(p.name).includes(norm(q)));
+    list.innerHTML = shown.length
+      ? shown.map(p => `<button class="tc-reset tt-player" role="option" data-slug="${esc(p.slug)}" aria-selected="${p.slug === chosen}">${esc(p.name)}</button>`).join('')
+      : '<p class="muted small">No players match.</p>';
+  };
+  fill('');
+  m.querySelector('[data-search]').addEventListener('input', e => fill(e.target.value.trim()));
+  list.addEventListener('click', e => {
+    const b = e.target.closest('[data-slug]');
+    if (!b) return;
+    chosen = b.dataset.slug;
+    list.querySelectorAll('[data-slug]').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+    const p = T.players.find(x => x.slug === chosen);
+    m.querySelector('[data-preview]').innerHTML = preview(p);
+    claim.textContent = `Claim ${p.name}`;
     claim.disabled = false;
-  }));
+  });
   claim.addEventListener('click', async () => {
-    if (!chosen || !confirm(`Claim ${T.stars.find(c => c.id === chosen).name}'s Christmas Star? You only get one.`)) return;
+    const p = T.players.find(x => x.slug === chosen);
+    if (!p || !confirm(`Make your Christmas Star ${p.name}? You only get one.`)) return;
     claim.disabled = true;
-    const { data, error } = await sb.rpc('card_tree_claim', { p_star: chosen });
+    const { data, error } = await sb.rpc('card_tree_claim', { p_player: chosen });
     if (error) { toast(error.message); claim.disabled = false; return; }
     m.remove();
     refreshNav();
     modal(`<p class="tt-modal-title">${data.test ? 'Test claim: nothing was kept' : 'Merry Christmas! The star is yours'}</p>
       <div class="tt-show">${cardHTML(data, ctxRef, window.innerWidth < 640 ? 0.7 : 0.9)}</div>
       <div class="tt-actions">${data.test ? '' : '<a class="tc-btn" href="/collection/">View collection</a>'}<button class="tc-btn gold" data-close>Close</button></div>`);
-    if (!data.test) { T.star = data.id; draw(); }
+    if (!data.test) { T.star = data.id; T.star_card = data; draw(); }
   });
 }
 
