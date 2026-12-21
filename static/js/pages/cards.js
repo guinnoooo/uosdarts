@@ -8,6 +8,7 @@ import { sb, esc, toast, toUsername, showLoadError } from '../db.js';
 import { loadCardImages } from '../card-images.js';
 import { drawTrades } from './cards-trades.js';
 import { drawSbc } from './cards-sbc.js';
+import { drawTree } from './cards-tree.js';
 import { navHTML, wireNav, setNavTokens, refreshNav } from '../cards-nav.js';
 import { PACKS, packName, CHASE, SHAPED, KINDS, KIND_LABEL, prestigeName, FILTER_DEFS, rank, loadStats, packHTML, packArt, cardHTML, cardFace, portraitFace, cardBack } from '../cards.js';
 
@@ -32,7 +33,7 @@ async function loadInner() {
 }
 
 // Which page this is, from its address.
-const PAGES = { '/cards/': 'home', '/cards/packs/': 'packs', '/cards/market/': 'market', '/cards/trades/': 'trades', '/cards/sbc/': 'sbc', '/cards/drop-rates/': 'odds', '/cards/flash-sales/': 'flash' };
+const PAGES = { '/cards/': 'home', '/cards/packs/': 'packs', '/cards/market/': 'market', '/cards/trades/': 'trades', '/cards/sbc/': 'sbc', '/cards/drop-rates/': 'odds', '/cards/flash-sales/': 'flash', '/cards/christmas-tree/': 'tree' };
 const PATHS = Object.fromEntries(Object.entries(PAGES).map(([p, k]) => [k, p]));
 // Old links used /cards/?tab=market and so on.
 const oldTab = new URLSearchParams(location.search).get('tab');
@@ -42,7 +43,7 @@ let isSuper = false;
 
 async function drawShop() {
   const page = (tab === 'odds' || tab === 'flash') && !isSuper ? 'home' : tab;
-  const titles = { home: 'Trading Cards', packs: 'Open Packs', market: 'Market', trades: 'Trades', sbc: 'Squad Building Challenges', odds: 'Drop Rates', flash: 'Flash Sales' };
+  const titles = { home: 'Trading Cards', packs: 'Open Packs', market: 'Market', trades: 'Trades', sbc: 'Squad Building Challenges', odds: 'Drop Rates', flash: 'Flash Sales', tree: 'Christmas Tree' };
   app.innerHTML = `${FILTER_DEFS}<div class="tc-page tc-scope">
     ${navHTML(page, { isSuper })}
     <h1 class="cn-title">${titles[page]}</h1>
@@ -56,6 +57,7 @@ async function drawShop() {
   if (page === 'market') { drawMarket(panel); return; }
   if (tab === 'trades') { drawTrades(panel, ctx); return; }
   if (page === 'sbc') { drawSbc(panel, ctx, isSuper); return; }
+  if (page === 'tree') { drawTree(panel, ctx, isSuper); return; }
   panel.innerHTML = '<p class="muted">Loading the packs…</p>';
   const { data: shop, error } = await sb.rpc('card_shop');
   if (error) { panel.innerHTML = `<p class="error">${esc(error.message)}</p>`; return; }

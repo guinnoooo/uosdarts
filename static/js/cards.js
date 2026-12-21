@@ -11,14 +11,14 @@ export const LOGO = '/images/trading-cards/logo.png';
 const PACK_PHOTO = '/images/players/oli-graham.jpg';
 
 // Order for sorting and for revealing a pack, commonest first.
-export const KINDS = ['base', 'xmas', 'foil', 'holo', 'bauble', 'snowglobe', 'location', 'stage-winner', 'alt-art', 'full-art', 'totw', 'committee', 'moments', 'rivalry', 'captain', 'legend', 'signature', 'one-of-one', 'tribute', 'special'];
+export const KINDS = ['base', 'xmas', 'foil', 'holo', 'bauble', 'snowglobe', 'location', 'stage-winner', 'alt-art', 'full-art', 'totw', 'committee', 'moments', 'rivalry', 'captain', 'legend', 'signature', 'star', 'one-of-one', 'tribute', 'special'];
 // Kinds whose card isn't a full rectangle: nothing is drawn around them.
 export const SHAPED = ['bauble'];
 export const KIND_LABEL = {
   base: 'Base', foil: 'Foil', holo: 'Holo', legend: 'Legend', moments: 'Moments',
   'stage-winner': 'Stage Winner', signature: 'Signature', 'one-of-one': '1 of 1', tribute: 'Tribute', special: 'Special 1 of 1', location: 'Location',
   rivalry: 'Rivalry', committee: 'Committee', captain: 'A Team Captain', 'full-art': 'Full Art', 'alt-art': 'Alternate Art', totw: 'Team of the Week',
-  xmas: 'Christmas Series', snowglobe: 'Snow Globe', bauble: 'Bauble',
+  xmas: 'Christmas Series', snowglobe: 'Snow Globe', bauble: 'Bauble', star: 'Christmas Star',
 };
 export const CHASE = ['legend', 'moments', 'stage-winner', 'signature', 'one-of-one', 'tribute', 'special', 'location', 'rivalry', 'committee', 'captain', 'full-art', 'alt-art', 'totw'];
 export const rank = kind => KINDS.indexOf(kind);
@@ -832,6 +832,35 @@ function baubleFace(c) {
   </div>`;
 }
 
+// The Christmas Star: the reward for hanging every Bauble on the Christmas
+// tree. Gold all over, with the photo in an arch under a big gold star.
+const STAR_PATH = 'M50 4 L61.8 37.6 L97.6 38.2 L69 59.8 L79.4 94 L50 73.6 L20.6 94 L31 59.8 L2.4 38.2 L38.2 37.6 Z';
+
+function starFace(c, st) {
+  const rays = 'repeating-conic-gradient(from 0deg at 50% 22%, rgba(255,236,170,0.16) 0deg 4deg, rgba(255,236,170,0) 4deg 12deg)';
+  return `<div class="tc-face tc-foil-move" style="padding: 5px; background: ${GOLD_RING}; background-size: 200% 100%; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.5)">
+    <div style="position: relative; height: 100%; border-radius: 12px; overflow: hidden; padding: 10px; display: flex; flex-direction: column; gap: 8px; background: ${rays}, radial-gradient(ellipse at 50% 18%, #fff4c4 0%, #e3b23c 22%, #8a5a08 62%, #3b2402 100%); box-shadow: inset 0 0 0 2px rgba(59,36,2,0.6), inset 0 0 0 4px rgba(255,236,170,0.55)">
+      ${spark(28, 16, 14, 0)}${spark(252, 30, 11, 1.3)}${spark(240, 300, 12, 0.6)}${spark(22, 286, 10, 2)}
+      <div style="position: relative; height: 236px; flex: none; margin-top: 14px">
+        <div style="position: absolute; left: 22px; right: 22px; top: 36px; bottom: 0; border-radius: 110px 110px 8px 8px; padding: 4px; background: ${GOLD_RING}; box-shadow: 0 6px 16px rgba(40,22,0,0.55)">
+          <div style="position: relative; width: 100%; height: 100%; border-radius: 106px 106px 5px 5px; overflow: hidden; background: #2b1a02">
+            ${photo(c, 'star', { bg: 'radial-gradient(ellipse at 50% 30%, #f3cf6e, #8a5a08)', ink: 'color: rgba(59,36,2,0.85); text-shadow: 0 1px 0 rgba(255,244,196,0.6);', size: 84, style: 'object-position: 50% 20%' })}
+            <div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,236,170,0) 60%, rgba(59,36,2,0.55) 100%)"></div>
+          </div>
+        </div>
+        <svg aria-hidden="true" width="84" height="84" viewBox="0 0 100 100" style="position: absolute; left: 98px; top: -14px; filter: drop-shadow(0 3px 4px rgba(40,22,0,0.6)) drop-shadow(0 0 10px rgba(255,236,170,0.8))">
+          <defs><linearGradient id="tcStarG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6cf"></stop><stop offset="0.45" stop-color="#ffd75a"></stop><stop offset="0.7" stop-color="#c08a10"></stop><stop offset="1" stop-color="#fff0a8"></stop></linearGradient></defs>
+          <path d="${STAR_PATH}" fill="url(#tcStarG)" stroke="#6b4a06" stroke-width="2.5" stroke-linejoin="round"></path>
+          <path d="M50 18 L57 40 L50 58 L43 40 Z" fill="rgba(255,255,255,0.55)"></path>
+        </svg>
+      </div>
+      <div class="tc-name" style="position: relative; flex: none; padding: 0; text-align: center; font-weight: 800; font-size: 30px; line-height: 1.15; letter-spacing: 1px; background: linear-gradient(180deg, #fffbe6 0%, #ffe27a 45%, #b07c08 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 0 #3b2402)">${esc(c.name)}</div>
+      ${stats(st, { bg: 'linear-gradient(180deg, #3b2402, #1e1201)', border: 'border: 1px solid #e0b23a; padding: 5px 0;', label: '#e8cf86', value: 'color: #fff4c4' })}
+      <div class="tc-foot" style="position: relative; padding: 0 2px; color: #e8cf86; font-weight: 600"><span>UoS Darts</span><span style="letter-spacing: 1px; font-weight: 700; color: #fff4c4">CHRISTMAS STAR</span></div>
+    </div>
+  </div>`;
+}
+
 // The face of a card: its markup, and whether it lies on its side.
 // ctx: { stats: { slug: {avg, f9, co} }, owner: 'username' }
 export function cardFace(c, ctx = {}) {
@@ -856,6 +885,7 @@ export function cardFace(c, ctx = {}) {
     case 'xmas': return { html: xmasFace(c, st), land: false };
     case 'snowglobe': return { html: snowGlobeFace(c, st), land: false };
     case 'bauble': return { html: baubleFace(c), land: false };
+    case 'star': return { html: starFace(c, st), land: false };
     default: return { html: tierFace(c, st, 'base'), land: false };
   }
 }

@@ -11,14 +11,15 @@
 // returns { play(), pause() }.
 
 const EFFECTS = {
-  // Snow falling in a Snow Globe. Each flake is a child with
-  // data-fall="<seconds>,<delay>" and falls from 60px above its spot to
-  // 260px below it, over and over.
+  // Falling snow (a Snow Globe, the Christmas tree's window). Each flake is
+  // a child with data-fall="<seconds>,<delay>[,<from>,<to>]" and falls from
+  // <from>px to <to>px below its spot (-60 to 260 if not given), over and
+  // over.
   snow(el) {
     const anims = [...el.querySelectorAll('[data-fall]')].map(f => {
-      const [dur, delay] = f.dataset.fall.split(',').map(Number);
+      const [dur, delay, from = -60, to = 260] = f.dataset.fall.split(',').map(Number);
       const a = f.animate(
-        [{ transform: 'translateY(-60px)' }, { transform: 'translateY(260px)' }],
+        [{ transform: `translateY(${from}px)` }, { transform: `translateY(${to}px)` }],
         { duration: dur * 1000, iterations: Infinity, easing: 'linear' });
       a.currentTime = Math.abs(delay || 0) * 1000;
       return a;
