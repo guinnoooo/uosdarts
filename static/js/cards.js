@@ -10,11 +10,12 @@ export const LOGO = '/images/trading-cards/logo.png';
 const PACK_PHOTO = '/images/players/oli-graham.jpg';
 
 // Order for sorting and for revealing a pack, commonest first.
-export const KINDS = ['base', 'foil', 'holo', 'location', 'stage-winner', 'alt-art', 'full-art', 'totw', 'committee', 'moments', 'rivalry', 'captain', 'legend', 'signature', 'one-of-one', 'tribute', 'special'];
+export const KINDS = ['base', 'xmas', 'foil', 'holo', 'snowglobe', 'bauble', 'location', 'stage-winner', 'alt-art', 'full-art', 'totw', 'committee', 'moments', 'rivalry', 'captain', 'legend', 'signature', 'one-of-one', 'tribute', 'special'];
 export const KIND_LABEL = {
   base: 'Base', foil: 'Foil', holo: 'Holo', legend: 'Legend', moments: 'Moments',
   'stage-winner': 'Stage Winner', signature: 'Signature', 'one-of-one': '1 of 1', tribute: 'Tribute', special: 'Special 1 of 1', location: 'Location',
   rivalry: 'Rivalry', committee: 'Committee', captain: 'A Team Captain', 'full-art': 'Full Art', 'alt-art': 'Alternate Art', totw: 'Team of the Week',
+  xmas: 'Christmas Series', snowglobe: 'Snow Globe', bauble: 'Bauble',
 };
 export const CHASE = ['legend', 'moments', 'stage-winner', 'signature', 'one-of-one', 'tribute', 'special', 'location', 'rivalry', 'committee', 'captain', 'full-art', 'alt-art', 'totw'];
 export const rank = kind => KINDS.indexOf(kind);
@@ -757,6 +758,94 @@ function totwFace(c) {
   </div>`;
 }
 
+// Christmas cards: the Christmas Series (a festive Base card every player
+// with an account has), the Snow Globe and the Bauble. None are numbered.
+const flake = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1f5c3a" stroke-width="2.2" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M12 2l-2.5 2.5M12 2l2.5 2.5M12 22l-2.5-2.5M12 22l2.5-2.5"></path></svg>';
+
+function xmasFace(c, st) {
+  return `<div class="tc-face" style="padding: 6px; background: repeating-linear-gradient(90deg, #a3192a 0px, #a3192a 5px, #8c1322 5px, #8c1322 6px), #a3192a; box-shadow: inset 0 0 0 2px #e9d9b0">
+    <div style="position: relative; height: 100%; border-radius: 11px; overflow: hidden; background: repeating-linear-gradient(135deg, rgba(255,255,255,0.05) 0px, rgba(255,255,255,0.05) 3px, rgba(0,0,0,0) 3px, rgba(0,0,0,0) 6px), repeating-linear-gradient(45deg, rgba(0,0,0,0.12) 0px, rgba(0,0,0,0.12) 3px, rgba(0,0,0,0) 3px, rgba(0,0,0,0) 6px), #b51e30; display: flex; flex-direction: column; gap: 7px; padding: 0 8px 8px">
+      <div aria-hidden="true" style="margin: 0 -8px; height: 26px; flex: none; background: #f1e4c3; display: flex; align-items: center; justify-content: space-around; border-bottom: 3px solid #1f5c3a">${flake.repeat(7)}</div>
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 30px">
+        <div class="tc-name" style="flex: 1; min-width: 0; padding: 0; font-weight: 800; font-size: 26px; letter-spacing: 0.5px; color: #fbf3df; text-shadow: 0 2px 0 #6e0f1a">${esc(c.name)}</div>
+        <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#f1e4c3" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.2 4.6 5 .7-3.6 3.5.9 5L12 14.4 7.5 16.8l.9-5L4.8 8.3l5-.7z"></path></svg>
+      </div>
+      <div style="position: relative; height: 224px; flex: none; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 3px #f1e4c3, 0 0 0 5px #1f5c3a">
+        ${photo(c, 'xmas', { bg: 'linear-gradient(160deg, #2a6b47, #123826)', ink: 'color: rgba(251,243,223,0.85);' })}
+        <div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 22px; background: linear-gradient(135deg, #f1e4c3 25%, rgba(0,0,0,0) 25%) -8px 0, linear-gradient(225deg, #f1e4c3 25%, rgba(0,0,0,0) 25%) -8px 0; background-size: 16px 16px; background-repeat: repeat-x; background-position: 0 100%"></div>
+      </div>
+      ${stats(st, { bg: '#f1e4c3', border: 'border-bottom: 3px solid #1f5c3a; box-shadow: none; padding: 5px 0;', label: '#6e0f1a', value: 'color: #3a0a12' })}
+      <div class="tc-foot" style="padding: 0 2px; color: #f6e7c4"><span>UoS Darts</span><span style="font-weight: 600; letter-spacing: 0.5px; color: #fbf3df">CHRISTMAS SERIES</span></div>
+    </div>
+  </div>`;
+}
+
+function snowGlobeFace(c, st) {
+  const fall = Array.from({ length: 16 }, (_, i) => `<span class="tc-sg-fall" aria-hidden="true" style="position: absolute; left: ${(i * 37 + 11) % 92 + 4}%; top: ${(i * 47) % 190}px; width: ${3 + (i % 3)}px; height: ${3 + (i % 3)}px; border-radius: 50%; background: #ffffff; opacity: 0.9; animation-duration: ${5 + (i % 5)}s; animation-delay: -${(i * 0.7).toFixed(1)}s"></span>`).join('');
+  const swirl = Array.from({ length: 34 }, (_, i) => `<span class="tc-sg-swirl" aria-hidden="true" style="position: absolute; left: ${(i * 37 + 11) % 92 + 4}%; top: ${150 + (i * 13) % 50}px; width: ${3 + (i % 3)}px; height: ${3 + (i % 3)}px; border-radius: 50%; background: #ffffff; opacity: 0.9; --sx: ${(i % 2 ? 1 : -1) * (30 + (i * 17) % 60)}px; --sy: -${110 + (i * 23) % 70}px; animation-duration: ${(2.2 + (i % 5) * 0.25).toFixed(2)}s; animation-delay: ${((i % 6) * 0.04).toFixed(2)}s"></span>`).join('');
+  return `<div class="tc-face tc-holo-move" style="padding: 4px; background: ${HOLO_FRAME}; background-size: 200% 100%">
+    <div style="position: relative; height: 100%; border-radius: 13px; overflow: hidden; padding: 10px; display: flex; flex-direction: column; gap: 8px; background: radial-gradient(ellipse at 50% 30%, #23407a 0%, #12224a 50%, #0a1430 100%)">
+      ${layer('radial-gradient(1.5px 1.5px at 12% 18%, #ffffff, rgba(255,255,255,0)), radial-gradient(1px 1px at 82% 9%, #ffffff, rgba(255,255,255,0)), radial-gradient(1.5px 1.5px at 90% 52%, #ffffff, rgba(255,255,255,0)), radial-gradient(1px 1px at 7% 60%, #ffffff, rgba(255,255,255,0)), radial-gradient(1.5px 1.5px at 70% 92%, #ffffff, rgba(255,255,255,0)), radial-gradient(1px 1px at 30% 95%, #ffffff, rgba(255,255,255,0))')}
+      <div class="tc-namerow"><div class="tc-name" style="padding: 0; font-weight: 800; font-size: 25px; color: #ffffff; text-shadow: 0 0 8px rgba(165,253,255,0.6), 0 0 14px rgba(255,155,227,0.35)">${esc(c.name)}</div><span class="tc-cond" style="font-weight: 700; font-size: 11px; letter-spacing: 3px; color: #cfe9ff">CHRISTMAS</span></div>
+      <div style="position: relative; height: 252px; flex: none">
+        <div class="tc-sg-globe" title="Tap to shake" style="position: absolute; inset: 0">
+          <div style="position: absolute; left: 33px; top: 0; width: 214px; height: 214px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 2px rgba(220,240,255,0.7), 0 0 22px rgba(122,252,255,0.35), inset 0 0 30px rgba(0,0,0,0.5)">
+            ${photo(c, 'snowglobe', { bg: 'radial-gradient(ellipse at 50% 35%, #4b3d78, #1d2a44)', ink: 'color: rgba(232,251,255,0.85);', size: 84 })}
+            <div class="tc-sg-pile" aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 46px; background: radial-gradient(ellipse at 50% 100%, #ffffff 0%, #e8f3ff 55%, rgba(232,243,255,0) 75%)"></div>
+            ${fall}${swirl}
+            <div aria-hidden="true" style="position: absolute; left: 28px; top: 18px; width: 70px; height: 110px; border-radius: 50%; background: linear-gradient(160deg, rgba(255,255,255,0.45), rgba(255,255,255,0)); transform: rotate(18deg)"></div>
+            <div aria-hidden="true" style="position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 30px rgba(0,0,0,0.5)"></div>
+          </div>
+          <div class="tc-cond" style="position: absolute; left: 50px; right: 50px; top: 196px; height: 50px; clip-path: polygon(8% 0, 92% 0, 100% 100%, 0 100%); background: linear-gradient(100deg, #6b4a06, #ffe27a 25%, #c08a10 45%, #fff6cf 60%, #b07c08 80%, #ffd75a); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; letter-spacing: 3px; color: #3a2a04">UOS DARTS</div>
+        </div>
+      </div>
+      ${stats(st, { bg: 'rgba(18,30,66,0.92)', border: 'border: 1px solid rgba(181,200,255,0.5); padding: 5px 0;', label: '#cfe0ff', value: 'color: #ffffff' })}
+      <div class="tc-foot" style="position: relative; padding: 0 2px; color: #c9d6ff"><span>UoS Darts</span><span style="font-weight: 600; letter-spacing: 0.5px; color: #e6eeff">SNOW GLOBE</span></div>
+    </div>
+  </div>`;
+}
+
+// The Bauble is the shape of a bauble, hanging from the top of the card,
+// with the player's autograph across its band.
+function baubleFace(c) {
+  const text = (c.info || {}).sig || c.name;
+  const size = Math.round(38 * Math.min(1, 15 / Math.max(15, String(text).length)) ** 0.8);
+  return `<div class="tc-face" style="overflow: visible; border-radius: 0">
+    <div class="tc-bb-swing" style="position: absolute; inset: 0">
+      <div aria-hidden="true" style="position: absolute; left: 136px; top: 6px; width: 28px; height: 30px; border-radius: 50%; border: 3px solid #e0b23a; box-shadow: 0 1px 2px rgba(0,0,0,0.6)"></div>
+      <div aria-hidden="true" style="position: absolute; left: 112px; top: 30px; width: 76px; height: 34px; border-radius: 6px 6px 3px 3px; background: repeating-linear-gradient(90deg, #6b4a06 0px, #ffe27a 4px, #c08a10 7px, #fff6cf 9px, #8a6206 12px); box-shadow: inset 0 2px 0 rgba(255,255,255,0.5), inset 0 -3px 4px rgba(0,0,0,0.45), 0 3px 5px rgba(0,0,0,0.6)"></div>
+      <div style="position: absolute; left: 4px; top: 58px; width: 292px; height: 292px; border-radius: 50%; padding: 5px; background: linear-gradient(100deg, #6b4a06, #ffe27a 20%, #c08a10 40%, #fff6cf 55%, #b07c08 75%, #ffd75a); box-shadow: 0 12px 28px rgba(0,0,0,0.65)">
+        <div style="position: relative; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; background: radial-gradient(ellipse at 40% 30%, #a3192a, #4a0a14)">
+          <div style="position: absolute; left: 0; right: 0; top: 0; height: 190px">${photo(c, 'bauble', { bg: 'radial-gradient(ellipse at 40% 30%, #a3192a, #4a0a14)', ink: 'color: rgba(255,240,210,0.85); padding-top: 24px;', size: 82, style: 'object-position: 50% 25%' })}</div>
+          <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 150px; height: 40px; background: linear-gradient(180deg, rgba(74,10,20,0), #4a0a14)"></div>
+          <div style="position: absolute; left: 0; right: 0; top: 176px; height: 62px; display: flex; align-items: center; justify-content: center; background: repeating-linear-gradient(90deg, rgba(255,226,122,0.08) 0px, rgba(255,226,122,0.08) 2px, rgba(0,0,0,0) 2px, rgba(0,0,0,0) 5px), linear-gradient(180deg, #3a0712, #5a0f22 50%, #3a0712); border-top: 2px solid #e0b23a; border-bottom: 2px solid #e0b23a">
+            <div style="font-family: 'Yellowtail', cursive; font-size: ${size}px; line-height: 1.2; color: #ffe27a; white-space: nowrap; transform: rotate(-3deg); text-shadow: 0 1px 1px rgba(0,0,0,0.9), 0 0 8px rgba(255,214,90,0.35)">${esc(text)}</div>
+          </div>
+          <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 238px; bottom: 0; background: radial-gradient(1.5px 1.5px at 30% 30%, #ffe27a, rgba(255,226,122,0)), radial-gradient(1px 1px at 62% 50%, #fff6cf, rgba(255,246,207,0)), radial-gradient(1.5px 1.5px at 48% 20%, #ffe27a, rgba(255,226,122,0)), radial-gradient(1px 1px at 72% 22%, #fff6cf, rgba(255,246,207,0)), #4a0a14"></div>
+          <div class="tc-cond" style="position: absolute; left: 0; right: 0; top: 246px; text-align: center; font-weight: 700; font-size: 11px; letter-spacing: 3px; color: #e8cf86">UOS DARTS · BAUBLE</div>
+          <span class="tc-cond" style="position: absolute; left: 24px; top: 146px; padding: 2px 7px; border-radius: 2px; font-weight: 800; font-size: 11px; letter-spacing: 3px; color: #2a1a02; background: linear-gradient(100deg, #b07c08, #fff6cf 45%, #e0b23a)">AUTO</span>
+          <div aria-hidden="true" style="position: absolute; left: 44px; top: 30px; width: 80px; height: 52px; border-radius: 50%; background: radial-gradient(ellipse, rgba(255,255,255,0.5), rgba(255,255,255,0) 70%); transform: rotate(-35deg)"></div>
+          <div aria-hidden="true" style="position: absolute; inset: 0; border-radius: 50%; box-shadow: inset -18px -24px 40px rgba(0,0,0,0.5), inset 6px 8px 18px rgba(255,255,255,0.12)"></div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+// A tap on a Snow Globe shakes it, unless the card is in a grid of still
+// cards (where a tap opens the card instead).
+if (typeof document !== 'undefined') {
+  document.addEventListener('click', e => {
+    const g = e.target.closest && e.target.closest('.tc-sg-globe');
+    if (!g || g.closest('.tc-still')) return;
+    g.classList.remove('shaking');
+    void g.offsetWidth;
+    g.classList.add('shaking');
+    clearTimeout(g._sg);
+    g._sg = setTimeout(() => g.classList.remove('shaking'), 2900);
+  });
+}
+
 // The face of a card: its markup, and whether it lies on its side.
 // ctx: { stats: { slug: {avg, f9, co} }, owner: 'username' }
 export function cardFace(c, ctx = {}) {
@@ -778,6 +867,9 @@ export function cardFace(c, ctx = {}) {
     case 'full-art': return { html: fullArtFace(c), land: false };
     case 'alt-art': return { html: altArtFace(c), land: false };
     case 'totw': return { html: totwFace(c), land: false };
+    case 'xmas': return { html: xmasFace(c, st), land: false };
+    case 'snowglobe': return { html: snowGlobeFace(c, st), land: false };
+    case 'bauble': return { html: baubleFace(c), land: false };
     default: return { html: tierFace(c, st, 'base'), land: false };
   }
 }
@@ -846,6 +938,29 @@ export const PACKS = {
     title: 'tc-foil tc-holo-move', sub: '#9fe3d6', chip: 'border: 1px solid rgba(160,240,220,0.8); color: #d6fff5',
     photo: '/images/packs/pick.jpg', small: 'Choose 1 of 4 collectible cards of UoS Darts players.', smallInk: '#6fa59b', seal: '#071d1e', crumple: 0.75, glint: 0.3,
   },
+  // Christmas: three normal cards, a Christmas card, then a Christmas
+  // Series or a special card. Only super admins see it while it's tested.
+  christmas: {
+    label: 'Christmas', count: 5, blurb: 'Five cards. A Christmas card in every pack.',
+    bg: 'linear-gradient(170deg, #17396e 0%, #0b1d42 55%, #13305f 100%)',
+    stripe: 'repeating-linear-gradient(90deg, #d8283a 0px, #d8283a 10px, #fbf3df 10px, #fbf3df 20px)', stripeMove: false, stripeH: 12,
+    title: '', titleStyle: 'font-size: 50px; background: linear-gradient(180deg, #ffffff 0%, #e6f2ff 55%, #9cc4f0 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 0 #7a1222) drop-shadow(0 0 10px rgba(165,215,255,0.45))',
+    sub: '#e6f0ff', subText: 'TRADING CARDS · CHRISTMAS 2026', subStyle: 'font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,0.9), 0 0 6px rgba(0,0,0,0.6)',
+    chip: 'border: 1px solid rgba(255,255,255,0.75); color: #ffffff', extraChip: '<b style="padding: 2px 6px; background: #c41e30; color: #fff4f0">LIMITED</b>',
+    photo: '/images/players/adam-butcher.jpg', photoPos: '50% 20%', small: 'Contains 5 collectible cards of UoS Darts players.', smallInk: '#a9c2e8', seal: '#081631', crumple: 0.7, glint: 0.26,
+    extra: () => {
+      const drift = (pos, at) => `<div aria-hidden="true" style="position: absolute; left: 0; right: 0; ${pos}; height: 16px; background: ${at}"></div>`;
+      const flakes = Array.from({ length: 24 }, (_, i) => `<span class="tc-xp-flake" aria-hidden="true" style="position: absolute; left: ${(i * 41 + 7) % 250}px; top: ${(i * 53) % 360}px; width: ${2 + (i % 3)}px; height: ${2 + (i % 3)}px; border-radius: 50%; background: #ffffff; opacity: ${(0.5 + (i % 4) * 0.12).toFixed(2)}; animation-duration: ${7 + (i % 6)}s; animation-delay: -${(i * 0.9).toFixed(1)}s"></span>`).join('');
+      return drift('top: 30px', 'radial-gradient(ellipse 22px 9px at 12px 0px, #ffffff 0%, #ffffff 70%, rgba(255,255,255,0) 72%), radial-gradient(ellipse 30px 11px at 60px 0px, #f4f9ff 0%, #f4f9ff 70%, rgba(255,255,255,0) 72%), radial-gradient(ellipse 26px 8px at 118px 0px, #ffffff 0%, #ffffff 70%, rgba(255,255,255,0) 72%), radial-gradient(ellipse 34px 12px at 180px 0px, #f4f9ff 0%, #f4f9ff 70%, rgba(255,255,255,0) 72%), radial-gradient(ellipse 24px 9px at 240px 0px, #ffffff 0%, #ffffff 70%, rgba(255,255,255,0) 72%)')
+        + drift('bottom: 32px', 'radial-gradient(ellipse 40px 14px at 30px 16px, #eef6ff 0%, #eef6ff 70%, rgba(255,255,255,0) 72%), radial-gradient(ellipse 60px 12px at 120px 16px, #ffffff 0%, #ffffff 70%, rgba(255,255,255,0) 72%), radial-gradient(ellipse 50px 15px at 220px 16px, #eef6ff 0%, #eef6ff 70%, rgba(255,255,255,0) 72%)')
+        + `<svg aria-hidden="true" width="52" height="40" viewBox="0 0 52 40" style="position: absolute; left: 196px; top: 50px">
+          <path d="M26 22 C18 8, 6 10, 2 4 C6 14, 0 18, 4 24 C10 20, 16 26, 26 22 Z" fill="#1f7a45" stroke="#0f3d22" stroke-width="1.2"></path>
+          <path d="M26 22 C34 8, 46 10, 50 4 C46 14, 52 18, 48 24 C42 20, 36 26, 26 22 Z" fill="#26904f" stroke="#0f3d22" stroke-width="1.2"></path>
+          <circle cx="22" cy="26" r="5" fill="#d8283a"></circle><circle cx="30" cy="27" r="5" fill="#e23446"></circle><circle cx="26" cy="33" r="5" fill="#c41e30"></circle>
+          <circle cx="21" cy="24.5" r="1.4" fill="#ffffff" opacity="0.7"></circle><circle cx="29" cy="25.5" r="1.4" fill="#ffffff" opacity="0.7"></circle>
+        </svg>` + flakes;
+    },
+  },
 };
 
 // What a pack is called in the shop: "Gold pack", "Player Pick".
@@ -870,12 +985,13 @@ const arrow = ink => `<svg width="10" height="8" viewBox="0 0 10 8" aria-hidden=
 export function packArt(kind, { sheen = true, photo = true } = {}) {
   const p = PACKS[kind];
   return `<div class="tc-art" style="background: ${p.bg}">
-    ${photo ? `<img src="${p.photo || PACK_PHOTO}" alt="" style="position: absolute; left: 50px; top: 48px; width: 220px; height: 280px; object-fit: cover; filter: grayscale(1) contrast(1.25) brightness(1.05); mix-blend-mode: luminosity; opacity: 0.7; -webkit-mask-image: linear-gradient(90deg, rgba(0,0,0,0) 0%, #000 35%), linear-gradient(180deg, #000 60%, rgba(0,0,0,0) 100%); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, rgba(0,0,0,0) 0%, #000 35%), linear-gradient(180deg, #000 60%, rgba(0,0,0,0) 100%); mask-composite: intersect">` : ''}
-    ${p.stripe ? `<div class="${p.stripeMove ? 'tc-holo-move' : ''}" aria-hidden="true" style="position: absolute; left: -40px; top: 166px; width: 360px; height: ${p.stripeMove ? 14 : 8}px; transform: rotate(-16deg); background: ${p.stripe}; background-size: 200% 100%; opacity: ${p.stripeMove ? 0.55 : 0.8}"></div>` : ''}
+    ${photo ? `<img src="${p.photo || PACK_PHOTO}" alt="" style="position: absolute; left: 50px; top: 48px; width: 220px; height: 280px; object-fit: cover;${p.photoPos ? ` object-position: ${p.photoPos};` : ''} filter: grayscale(1) contrast(1.25) brightness(1.05); mix-blend-mode: luminosity; opacity: 0.7; -webkit-mask-image: linear-gradient(90deg, rgba(0,0,0,0) 0%, #000 35%), linear-gradient(180deg, #000 60%, rgba(0,0,0,0) 100%); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, rgba(0,0,0,0) 0%, #000 35%), linear-gradient(180deg, #000 60%, rgba(0,0,0,0) 100%); mask-composite: intersect">` : ''}
+    ${p.stripe ? `<div class="${p.stripeMove ? 'tc-holo-move' : ''}" aria-hidden="true" style="position: absolute; left: -40px; top: 166px; width: 360px; height: ${p.stripeH || (p.stripeMove ? 14 : 8)}px; transform: rotate(-16deg); background: ${p.stripe}; background-size: 200% 100%; opacity: ${p.stripeMove ? 0.55 : 0.8}"></div>` : ''}
+    ${p.extra ? p.extra() : ''}
     <img class="tc-pack-logo" src="${LOGO}" alt="UoS Darts">
-    <div class="tc-pack-sub" style="color: ${p.sub}">TRADING CARDS · SERIES 1</div>
-    <div class="tc-pack-title ${p.title}">${p.label.toUpperCase()}</div>
-    <div class="tc-pack-info"><b style="${p.chip}">${p.count} CARDS</b></div>
+    <div class="tc-pack-sub" style="color: ${p.sub}; ${p.subStyle || ''}">${p.subText || 'TRADING CARDS · SERIES 1'}</div>
+    <div class="tc-pack-title ${p.title}" style="${p.titleStyle || ''}">${p.label.toUpperCase()}</div>
+    <div class="tc-pack-info"><b style="${p.chip}">${p.count} CARDS</b>${p.extraChip || ''}</div>
     <div class="tc-pack-small" style="color: ${p.smallInk}">${p.small}</div>
     <div class="tc-seal top" style="background-color: ${p.seal}"></div>
     <div class="tc-seal bot" style="background-color: ${p.seal}"></div>
