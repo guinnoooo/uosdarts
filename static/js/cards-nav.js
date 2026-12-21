@@ -49,6 +49,7 @@ function load() {
       const d = daily.data;
       return {
         tree: shop.data?.tree ? 0 : null,
+        christmas: shop.data?.christmas ? 0 : null,
         trades: (trades.data?.trades || []).filter(t => t.open && !t.mine && t.valid).length,
         daily: d ? (d.login.claimed ? 0 : 1) + (d.wheel.spun ? 0 : 1) + (d.hl && d.hl.done ? 0 : 1) : 0,
       };
@@ -86,6 +87,7 @@ export function wireNav(root) {
     const b = root.querySelector('[data-navtokens]');
     if (b && tokensNow != null) b.textContent = tokensNow.toLocaleString('en-GB');
     let total = 0;
+    if (c.christmas != null) christmasHello();
     // A seasonal page shows in the menu while it's running.
     root.querySelectorAll('[data-navseason]').forEach(a => { a.hidden = c[a.dataset.navseason] == null; });
     for (const [key, n] of Object.entries(c)) {
@@ -96,6 +98,29 @@ export function wireNav(root) {
     const a = root.querySelector('[data-navcount="all"]');
     if (a && total) { a.textContent = total; a.hidden = false; }
   });
+}
+
+// Once Christmas is live, everyone gets a short hello the first time they
+// open a cards page.
+function christmasHello() {
+  const key = 'uos-christmas-2026';
+  try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch { return; }
+  if (document.querySelector('.tt-modal')) return;
+  const m = document.createElement('div');
+  m.className = 'tt-modal tc-scope';
+  m.setAttribute('role', 'dialog');
+  m.setAttribute('aria-label', 'Christmas is here');
+  m.innerHTML = `<div class="tt-modal-in"><div class="tt-help">
+    <p class="tt-modal-title">Christmas is here</p>
+    <p>There's a Christmas pack in the shop, full of Christmas cards, Baubles and Snow Globes.</p>
+    <p>Hang every Bauble on the Christmas tree to light the star and pick a Christmas Star card of anyone you like. Put Snow Globes on the shelf and the present left under the tree each night gets better.</p>
+    <p>It all comes down at 5pm on 28 December. Merry Christmas!</p>
+    <div class="tt-actions"><button class="tc-btn" data-close>Later</button><a class="tc-btn gold" href="/cards/christmas-tree/">See the tree</a></div>
+  </div></div>`;
+  document.body.appendChild(m);
+  m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) m.remove(); });
+  m.addEventListener('keydown', e => { if (e.key === 'Escape') m.remove(); });
+  m.querySelector('a').focus({ preventScroll: true });
 }
 
 // Forgets the balance and counts, so the next menu drawn fetches them again

@@ -977,7 +977,7 @@ export const PACKS = {
   // Christmas: three normal cards, a Christmas card, then a Christmas
   // Series or a special card. Only super admins see it while it's tested.
   christmas: {
-    label: 'Christmas', count: 5, blurb: 'Five cards. A Christmas card in every pack.',
+    label: 'Christmas', count: 5, seasonal: 'Christmas · until 5pm, 28 Dec', blurb: 'Five cards. A Christmas card in every pack.',
     bg: 'linear-gradient(170deg, #17396e 0%, #0b1d42 55%, #13305f 100%)',
     stripe: 'repeating-linear-gradient(90deg, #d8283a 0px, #d8283a 10px, #fbf3df 10px, #fbf3df 20px)', stripeMove: false, stripeH: 12,
     title: '', titleStyle: 'font-size: 50px; background: linear-gradient(180deg, #ffffff 0%, #e6f2ff 55%, #9cc4f0 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 0 #7a1222) drop-shadow(0 0 10px rgba(165,215,255,0.45))',
