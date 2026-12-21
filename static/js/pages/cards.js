@@ -9,7 +9,7 @@ import { loadCardImages } from '../card-images.js';
 import { drawTrades } from './cards-trades.js';
 import { drawSbc } from './cards-sbc.js';
 import { navHTML, wireNav, setNavTokens, refreshNav } from '../cards-nav.js';
-import { PACKS, packName, CHASE, KINDS, KIND_LABEL, prestigeName, FILTER_DEFS, rank, loadStats, packHTML, packArt, cardHTML, cardFace, portraitFace, cardBack } from '../cards.js';
+import { PACKS, packName, CHASE, SHAPED, KINDS, KIND_LABEL, prestigeName, FILTER_DEFS, rank, loadStats, packHTML, packArt, cardHTML, cardFace, portraitFace, cardBack } from '../cards.js';
 
 const app = document.getElementById('app');
 const ctx = { stats: {}, owner: '' };
@@ -814,6 +814,7 @@ function render() {
   if (phase === 'sealed' || gone) drawTear();
 
   // the cards
+  const shapedTop = stacked && flipped && O.cards[k] && SHAPED.includes(O.cards[k].kind);
   (O.cardEls || []).forEach((ce, i) => {
     const depth = i >= k ? i - k : (last - k) + 1 + i;
     let x = CARD_X, y = CARD_Y, s = 1, tr = 'none';
@@ -839,12 +840,18 @@ function render() {
     // or the pile, and a moving foil there still costs the phone every frame.
     ce.el.classList.toggle('tc-still', !(stacked && flipped && i === k));
     ce.scale.style.transform = `scale(${s})`;
+    // A card that isn't a full rectangle (a Bauble) is shown on its own: the
+    // rest of the pile fades out once the card before it has tucked away.
+    ce.scale.classList.toggle('tc-under-shaped', shapedTop && i !== k);
     ce.turn.style.transform = `rotate(${top && cardFace(O.cards[i], ctx).land ? 90 : 0}deg)`;
     // Cards still to come stay face down while a sideways card is on top, so
     // they can't peek out from under it.
     const topLand = O.cards[k] && cardFace(O.cards[k], ctx).land;
     const hidden = i > k && topLand;
     ce.flip.style.transform = `rotateY(${flipped && !hidden ? 180 : 0}deg)`;
+    // Face up, the back is taken away, so a card that isn't a full rectangle
+    // (a Bauble) never shows the back through it.
+    ce.flip.toggleAttribute('data-up', flipped && !hidden);
   });
 
   // a chase card waiting at the bottom of the pile
