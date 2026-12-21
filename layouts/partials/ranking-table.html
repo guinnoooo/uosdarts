@@ -5,6 +5,9 @@
 {{ $site := .site }}
 {{ $pcOnly := .pcOnly | default false }}
 
+{{/* Typing filters the table. Players not on it show underneath with a link
+     to their profile, so anyone can be found from here. */}}
+<input type="search" class="oom-search" id="oom-search" placeholder="Search players" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" aria-label="Search players">
 <div class="ranking-list-wrap">
   <div class="ranking-list" id="ranking-list" data-pc-only="{{ $pcOnly }}" data-season="{{ $site.Params.season }}" data-history="{{ partial "history-json.html" . }}">
     {{ range $ranked }}
@@ -19,6 +22,7 @@
   </div>
   <p class="ranking-note" id="ranking-note" hidden></p>
 </div>
+<div class="oom-more" id="oom-more" hidden></div>
 
 {{ range $slug, $info := $site.Data.players }}
   <dialog id="player-{{ $slug }}" class="player-modal">

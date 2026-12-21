@@ -1,7 +1,7 @@
 {{/* Sub-pages under one nav tab. Pass the page and the group: "oom" or "bet". */}}
 {{ $p := .page.RelPermalink }}
 {{ $groups := dict
-  "oom" (slice (dict "url" "/order-of-merit/" "label" "Order of Merit") (dict "url" "/pc-oom/" "label" "PC Order of Merit") (dict "url" "/stats/" "label" "Stats"))
+  "oom" (slice (dict "url" "/order-of-merit/" "label" "Order of Merit") (dict "url" "/pc-oom/" "label" "PC Order of Merit") (dict "url" "/stats/" "label" "Stats") (dict "url" "/players/" "label" "All Players"))
   "bet" (slice (dict "url" "/odds/" "label" "Odds") (dict "url" "/futures/" "label" "Futures") (dict "url" "/leaderboard/" "label" "Leaderboard") (dict "url" "/my-bets/" "label" "My Bets")) }}
 <nav class="subnav" aria-label="Sections">
   {{ range index $groups .group }}

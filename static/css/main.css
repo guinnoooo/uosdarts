@@ -87,6 +87,15 @@ a { color: var(--gold); }
   border: 1px solid var(--border);
 }
 
+.oom-search { width: 100%; max-width: 320px; margin-bottom: 10px; }
+.ranking-row.oom-hide { display: none; }
+.ranking-empty { padding: 10px 16px; color: var(--text-dim); }
+.oom-more { margin-top: 14px; }
+.oom-more p { margin: 0 0 6px; color: var(--text-dim); font-size: 0.85rem; }
+.oom-more a { display: block; padding: 8px 16px; border: 1px solid var(--border); border-top: none; color: inherit; text-decoration: none; }
+.oom-more p + a { border-top: 1px solid var(--border); }
+.oom-more a:hover { background: var(--panel); }
+
 .ranking-row {
   display: flex;
   align-items: center;
