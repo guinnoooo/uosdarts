@@ -773,7 +773,6 @@ function xmasFace(c, st) {
       </div>
       <div style="position: relative; height: 224px; flex: none; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 3px #f1e4c3, 0 0 0 5px #1f5c3a">
         ${photo(c, 'xmas', { bg: 'linear-gradient(160deg, #2a6b47, #123826)', ink: 'color: rgba(251,243,223,0.85);' })}
-        <div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 22px; background: linear-gradient(135deg, #f1e4c3 25%, rgba(0,0,0,0) 25%) -8px 0, linear-gradient(225deg, #f1e4c3 25%, rgba(0,0,0,0) 25%) -8px 0; background-size: 16px 16px; background-repeat: repeat-x; background-position: 0 100%"></div>
       </div>
       ${stats(st, { bg: '#f1e4c3', border: 'border-bottom: 3px solid #1f5c3a; box-shadow: none; padding: 5px 0;', label: '#6e0f1a', value: 'color: #3a0a12' })}
       <div class="tc-foot" style="padding: 0 2px; color: #f6e7c4"><span>UoS Darts</span><span style="font-weight: 600; letter-spacing: 0.5px; color: #fbf3df">CHRISTMAS SERIES</span></div>
