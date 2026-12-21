@@ -76,17 +76,18 @@ function globe(g, x, y) {
 }
 
 // A wrapped present, drawn as a real box in 3D: the box, a lid with its
-// ribbon and bow, a glow for when it opens. Its wrapping shows its tier.
+// ribbon, a glow for when it opens. The bow sits on top of the lid but is
+// drawn flat over the box, so it never cuts into the lid. Its wrapping shows
+// its tier.
 export function presentHTML(tier) {
   const face = c => `<i class="${c}"><b aria-hidden="true"></b></i>`;
   return `<span class="tp t${tier}" aria-hidden="true">
     <span class="tp-shadow"></span><span class="tp-aura"></span><span class="tp-glow"></span>
     <span class="tp-scene">
       <span class="tp-box">${face('bf')}${face('bb')}${face('br')}${face('bl')}<i class="bi"></i></span>
-      <span class="tp-lid">${face('lf')}${face('lb')}${face('lr')}${face('ll')}<i class="lt"><b></b><b class="h"></b></i>
-        <span class="tp-bow"><i class="tl1"></i><i class="tl2"></i><i class="bw1"></i><i class="bw2"></i><i class="kn"></i></span>
-      </span>
+      <span class="tp-lid">${face('lf')}${face('lb')}${face('lr')}${face('ll')}<i class="lt"><b></b><b class="h"></b></i></span>
     </span>
+    <span class="tp-bow"><i class="bw1"></i><i class="bw2"></i><i class="kn"></i></span>
   </span>`;
 }
 
@@ -120,10 +121,10 @@ function openPresent(p) {
   // The present is as big as the screen allows, up to 1.6 times its size.
   const k = Math.max(0.8, Math.min(1.6, (window.innerHeight - 200) / 340, (window.innerWidth - 40) / 288));
   const m = modal(`<div class="tt-open" data-stage>
-      <button class="tc-reset tt-bigpresent" data-tap aria-label="Open the present" style="width: ${Math.round(180 * k)}px; height: ${Math.round(190 * k)}px; --k: ${k.toFixed(3)}">${presentHTML(p.tier)}</button>
+      <button class="tc-reset tt-bigpresent" data-tap aria-label="Open the present" style="width: ${Math.round(180 * k)}px; height: ${Math.round(190 * k)}px; margin-bottom: ${Math.round(40 * k)}px; --k: ${k.toFixed(3)}">${presentHTML(p.tier)}</button>
       <p class="tt-hint" data-hint>Tap to open</p>
       <div class="tt-got" data-got></div>
-      <div class="tt-actions" data-done hidden><button class="tc-btn gold" data-close>Done</button></div>
+      <div class="tt-actions" data-done hidden><button class="tc-btn" data-qs hidden></button><a class="tc-btn" href="/collection/" data-coll hidden>View collection</a><button class="tc-btn gold" data-close>Done</button></div>
     </div>`, true);
   const box = m.querySelector('.tp');
   const tap = m.querySelector('[data-tap]');
@@ -151,6 +152,13 @@ function openPresent(p) {
       <div class="tt-cards" style="max-width: ${Math.ceil(perRow * (300 * s + 10))}px">${cards.map((c, i) => `<div style="animation-delay: ${i * 110}ms">${cardHTML(c, ctxRef, s)}</div>`).join('')}</div>
       ${res.data.tokens ? `<p class="tt-hint">+${Number(res.data.tokens).toLocaleString('en-GB')} tokens</p>` : ''}`;
     m.querySelector('[data-done]').hidden = false;
+    // The cards are out: the pop-up scrolls again, so everything can be reached.
+    m.classList.remove('fixed');
+    m.querySelector('[data-done] [data-close]').focus({ preventScroll: true });
+    if (!res.data.test) {
+      m.querySelector('[data-coll]').hidden = false;
+      offerQuickSell(m, cards);
+    }
     refreshNav();
     if (!res.data.test) m.addEventListener('click', e => { if (e.target.closest('[data-close]')) drawTree(panelEl, ctxRef, superUser); });
   });
@@ -305,6 +313,27 @@ function star() {
       <div class="tt-show">${cardHTML(data, ctxRef, window.innerWidth < 640 ? 0.7 : 0.9)}</div>
       <div class="tt-actions">${data.test ? '' : '<a class="tc-btn" href="/collection/">View collection</a>'}<button class="tc-btn gold" data-close>Close</button></div>`);
     if (!data.test) { T.star = data.id; T.star_card = data; draw(); }
+  });
+}
+
+// "Quick sell all" for the cards a present gave, at the quick sell prices.
+async function offerQuickSell(m, cards) {
+  const { data: shop } = await sb.rpc('card_shop');
+  const price = c => Number(shop?.quicksell?.[c.kind] || 0);
+  const sell = cards.filter(c => c.pull_id && price(c) > 0);
+  const total = sell.reduce((t, c) => t + price(c), 0);
+  const b = m.querySelector('[data-qs]');
+  if (!sell.length || !b) return;
+  b.textContent = `Quick sell all · ${total.toLocaleString('en-GB')} tokens`;
+  b.hidden = false;
+  b.addEventListener('click', async () => {
+    if (!confirm(`Sell ${sell.length === cards.length ? 'every card in this present' : `${sell.length} of these cards`} for ${total.toLocaleString('en-GB')} tokens? They're gone for good.`)) return;
+    b.disabled = true;
+    const { data, error } = await sb.rpc('card_quicksell', { p_pulls: sell.map(c => c.pull_id) });
+    if (error) { toast(error.message); b.disabled = false; return; }
+    toast(`Sold ${data.sold} card${data.sold === 1 ? '' : 's'} for ${Number(data.tokens).toLocaleString('en-GB')} tokens`, false);
+    b.hidden = true;
+    refreshNav();
   });
 }
 
