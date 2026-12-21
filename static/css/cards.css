@@ -174,7 +174,7 @@
 .tt-present:focus-visible { outline: 3px solid #a5fdff; outline-offset: 4px; }
 .tp { position: relative; display: block; width: 180px; height: 190px; perspective: 900px; --rw: 16px; }
 .tp-scene { position: absolute; left: 50%; top: 62%; width: 0; height: 0; transform-style: preserve-3d; transform: rotateX(-24deg) rotateY(-36deg); }
-.tp-box, .tp-lid, .tp-bow { position: absolute; left: 0; top: 0; transform-style: preserve-3d; }
+.tp-box, .tp-lid { position: absolute; left: 0; top: 0; transform-style: preserve-3d; }
 .tp i { position: absolute; display: block; background: var(--paper); backface-visibility: hidden; }
 .tp i b { position: absolute; top: 0; bottom: 0; left: calc(50% - var(--rw) / 2); width: var(--rw); background: var(--ribbon); box-shadow: 0 0 2px rgba(0, 0, 0, .35); }
 .tp i::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
@@ -182,10 +182,10 @@
 .tp .bf { transform: translateZ(60px); } .tp .bb { transform: rotateY(180deg) translateZ(60px); }
 .tp .br { transform: rotateY(90deg) translateZ(60px); } .tp .bl { transform: rotateY(-90deg) translateZ(60px); }
 .tp .bi { left: -60px; top: -60px; width: 120px; height: 120px; transform: translateY(-43px) rotateX(90deg); background: radial-gradient(circle, #fff4c4, #b8860b 45%, #3a2602 80%); }
-.tp .lf, .tp .lb, .tp .lr, .tp .ll { left: -63px; top: -67px; width: 126px; height: 24px; }
+.tp .lf, .tp .lb, .tp .lr, .tp .ll { left: -63.5px; top: -67.5px; width: 127px; height: 25px; }
 .tp .lf { transform: translateZ(63px); } .tp .lb { transform: rotateY(180deg) translateZ(63px); }
 .tp .lr { transform: rotateY(90deg) translateZ(63px); } .tp .ll { transform: rotateY(-90deg) translateZ(63px); }
-.tp .lt { left: -63px; top: -63px; width: 126px; height: 126px; transform: translateY(-67px) rotateX(90deg); }
+.tp .lt { left: -64px; top: -64px; width: 128px; height: 128px; transform: translateY(-67px) rotateX(90deg); }
 .tp .lt b.h { top: calc(50% - var(--rw) / 2); bottom: auto; left: 0; right: 0; width: auto; height: var(--rw); }
 /* light and shade on each side */
 .tp .bf::after, .tp .lf::after { background: linear-gradient(180deg, rgba(255, 255, 255, .1), rgba(0, 0, 0, .12)); }
@@ -193,14 +193,15 @@
 .tp .bl::after, .tp .ll::after, .tp .bb::after, .tp .lb::after { background: rgba(0, 0, 0, .3); }
 .tp .lt::after { background: linear-gradient(135deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, 0) 60%); }
 .tp .bf::after { box-shadow: inset 0 10px 10px -6px rgba(0, 0, 0, .45); }
-/* the bow, standing up on the lid and turned to face you */
-.tp-bow { transform: translateY(-67px) rotateY(36deg); }
-.tp-bow i { background: var(--knot); backface-visibility: visible; }
-.tp .bw1, .tp .bw2 { top: -40px; width: 50px; height: 38px; border-radius: 50% 50% 46% 46%; background: none; border: 10px solid var(--knot); box-shadow: inset -3px -4px 6px rgba(0, 0, 0, .35), 0 2px 3px rgba(0, 0, 0, .3); }
+/* the bow: flat, over the middle of the lid, flying off with it */
+.tp-bow { position: absolute; left: 90px; top: 60px; width: 0; height: 0; transition: transform .8s cubic-bezier(.25, .7, .3, 1), opacity .5s ease-out .35s; }
+.tp-bow i { background: var(--knot); }
+.tp.open .tp-bow { transform: translate(60px, -190px) rotate(28deg); opacity: 0; }
+.tp.shake .tp-bow { animation: tp-bow-shake .75s ease-in-out; }
+@keyframes tp-bow-shake { 0%, 100% { transform: none; } 20% { transform: translate(-4px, -7px) rotate(-6deg); } 40% { transform: translate(3px, 0) rotate(5deg); } 60% { transform: translate(-2px, -4px) rotate(-4deg); } 80% { transform: translate(1px, 0) rotate(2deg); } }
+.tp .bw1, .tp .bw2 { box-sizing: border-box; top: -36px; width: 50px; height: 40px; border-radius: 50% 50% 46% 46%; background: none; border: 10px solid var(--knot); box-shadow: inset -3px -4px 6px rgba(0, 0, 0, .35), 0 2px 3px rgba(0, 0, 0, .3); }
 .tp .bw1 { left: -50px; transform: rotate(-22deg); transform-origin: 100% 100%; } .tp .bw2 { left: 0; transform: rotate(22deg); transform-origin: 0 100%; }
-.tp .kn { left: -12px; top: -22px; width: 24px; height: 20px; border-radius: 45%; background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 45%), var(--knot); box-shadow: 0 2px 3px rgba(0, 0, 0, .35); }
-.tp .tl1, .tp .tl2 { top: -8px; width: 12px; height: 34px; border-radius: 0 0 3px 3px; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%); }
-.tp .tl1 { left: -14px; transform: rotate(18deg); transform-origin: 50% 0; } .tp .tl2 { left: 2px; transform: rotate(-16deg); transform-origin: 50% 0; }
+.tp .kn { left: -12px; top: -14px; width: 24px; height: 18px; border-radius: 45%; background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 45%), var(--knot); box-shadow: 0 2px 3px rgba(0, 0, 0, .35); }
 .tp-shadow { position: absolute; left: 20px; right: 10px; bottom: 6px; height: 30px; border-radius: 50%; background: radial-gradient(ellipse, rgba(0, 0, 0, .55), rgba(0, 0, 0, 0) 70%); }
 .tp-aura { position: absolute; inset: -20px; border-radius: 50%; display: none; }
 .tp-glow { position: absolute; left: 20px; right: 20px; top: -40px; height: 170px; border-radius: 50%; background: radial-gradient(ellipse at 50% 70%, rgba(255, 240, 190, .95), rgba(255, 214, 90, .4) 35%, rgba(255, 214, 90, 0) 70%); opacity: 0; transform: scale(.4); transition: opacity .5s ease-out .25s, transform .7s ease-out .25s; pointer-events: none; }
@@ -225,7 +226,7 @@
 @keyframes tp-aura { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .tp.t3 .tp-aura, .tp.t4 .tp-aura, .tp.t5 .tp-aura { animation: none; } }
 .tt-open { display: flex; flex-direction: column; align-items: center; gap: 12px; min-width: min(560px, 92vw); }
-.tt-bigpresent { display: block; margin-bottom: 30px; transition: opacity .4s; }
+.tt-bigpresent { display: block; transition: opacity .4s; }
 .tt-bigpresent .tp { transform: scale(var(--k, 1.6)); transform-origin: 0 0; }
 .tt-bigpresent.gone { display: none; }
 .tt-hint { margin: 0; font-family: "Barlow Condensed", sans-serif; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #fbf1d4; text-align: center; }
