@@ -11,14 +11,14 @@ export const LOGO = '/images/trading-cards/logo.png';
 const PACK_PHOTO = '/images/players/oli-graham.jpg';
 
 // Order for sorting and for revealing a pack, commonest first.
-export const KINDS = ['base', 'xmas', 'foil', 'holo', 'bauble', 'snowglobe', 'location', 'stage-winner', 'alt-art', 'full-art', 'totw', 'committee', 'moments', 'rivalry', 'captain', 'legend', 'signature', 'one-of-one', 'tribute', 'special'];
+export const KINDS = ['base', 'xmas', 'foil', 'holo', 'bauble', 'snowglobe', 'location', 'stage-winner', 'alt-art', 'full-art', 'totw', 'committee', 'moments', 'rivalry', 'captain', 'legend', 'signature', 'star', 'one-of-one', 'tribute', 'special'];
 // Kinds whose card isn't a full rectangle: nothing is drawn around them.
 export const SHAPED = ['bauble'];
 export const KIND_LABEL = {
   base: 'Base', foil: 'Foil', holo: 'Holo', legend: 'Legend', moments: 'Moments',
   'stage-winner': 'Stage Winner', signature: 'Signature', 'one-of-one': '1 of 1', tribute: 'Tribute', special: 'Special 1 of 1', location: 'Location',
   rivalry: 'Rivalry', committee: 'Committee', captain: 'A Team Captain', 'full-art': 'Full Art', 'alt-art': 'Alternate Art', totw: 'Team of the Week',
-  xmas: 'Christmas Series', snowglobe: 'Snow Globe', bauble: 'Bauble',
+  xmas: 'Christmas Series', snowglobe: 'Snow Globe', bauble: 'Bauble', star: 'Christmas Star',
 };
 export const CHASE = ['legend', 'moments', 'stage-winner', 'signature', 'one-of-one', 'tribute', 'special', 'location', 'rivalry', 'committee', 'captain', 'full-art', 'alt-art', 'totw'];
 export const rank = kind => KINDS.indexOf(kind);
@@ -832,6 +832,55 @@ function baubleFace(c) {
   </div>`;
 }
 
+// The Christmas Star: the reward for hanging every Bauble on the Christmas
+// tree, of any player the winner picks. A night sky with nebula clouds and
+// gold constellations in a fine gold frame, the photo in an oval under a
+// slender north star.
+const NORTH_STAR = 'M50 0 L55 42 L100 50 L55 58 L50 100 L45 58 L0 50 L45 42 Z M50 22 L53 47 L78 50 L53 53 L50 78 L47 53 L22 50 L47 47 Z';
+
+function starFace(c, st) {
+  const gold = 'linear-gradient(100deg, #8a6206, #f6dc8a 22%, #b8860b 45%, #fff3c4 60%, #a87808 80%, #e9c55a)';
+  const corner = r => `<path transform="${r}" d="M6 40 V14 Q6 6 14 6 H40 M12 40 V18 Q12 12 18 12 H40 M22 22 m-3 0 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0" fill="none" stroke="url(#tcStarRule)" stroke-width="1.2"></path>`;
+  const cell = (k, v) => `<div style="flex: 1; text-align: center"><div class="tc-cond" style="font-weight: 600; font-size: 9px; letter-spacing: 2.5px; color: #c9a54e">${k}</div><div style="font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: 24px; line-height: 1.05; color: #fbf1d4">${esc(v)}</div></div>`;
+  const rule = '<div aria-hidden="true" style="width: 1px; align-self: stretch; background: linear-gradient(180deg, rgba(201,165,78,0), #c9a54e, rgba(201,165,78,0))"></div>';
+  return `<div class="tc-face" style="padding: 3px; background: ${gold}">
+    <div style="position: relative; height: 100%; border-radius: 13px; overflow: hidden; background: radial-gradient(1px 1px at 7px 9px, rgba(255,255,255,0.8) 0, rgba(255,255,255,0) 1.2px) 0 0 / 37px 41px, radial-gradient(1px 1px at 21px 30px, rgba(255,244,214,0.55) 0, rgba(255,244,214,0) 1.2px) 0 0 / 53px 47px, radial-gradient(1.5px 1.5px at 40px 12px, rgba(200,225,255,0.7) 0, rgba(200,225,255,0) 1.6px) 0 0 / 71px 89px, radial-gradient(ellipse 70% 45% at 18% 26%, rgba(122,52,170,0.55), rgba(122,52,170,0) 70%), radial-gradient(ellipse 60% 40% at 86% 18%, rgba(196,62,128,0.38), rgba(196,62,128,0) 70%), radial-gradient(ellipse 80% 45% at 78% 82%, rgba(36,128,150,0.42), rgba(36,128,150,0) 70%), radial-gradient(ellipse 55% 35% at 15% 88%, rgba(70,60,170,0.45), rgba(70,60,170,0) 70%), radial-gradient(circle at 50% 4%, rgba(255,236,190,0.3), rgba(255,236,190,0) 35%), linear-gradient(180deg, #0a0c24 0%, #070a1d 55%, #04061a 100%)">
+      <svg aria-hidden="true" width="294" height="414" viewBox="0 0 294 414" style="position: absolute; inset: 0">
+        <defs>
+          <linearGradient id="tcStarRule" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6dc8a"></stop><stop offset="0.5" stop-color="#b8860b"></stop><stop offset="1" stop-color="#fff3c4"></stop></linearGradient>
+          <linearGradient id="tcStarGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffbe8"></stop><stop offset="0.45" stop-color="#f6dc8a"></stop><stop offset="1" stop-color="#b8860b"></stop></linearGradient>
+        </defs>
+        <rect x="6" y="6" width="282" height="402" rx="9" fill="none" stroke="url(#tcStarRule)" stroke-width="1"></rect>
+        <rect x="11" y="11" width="272" height="392" rx="6" fill="none" stroke="rgba(201,165,78,0.45)" stroke-width="0.6"></rect>
+        ${corner('')}${corner('translate(294 0) scale(-1 1)')}${corner('translate(0 414) scale(1 -1)')}${corner('translate(294 414) scale(-1 -1)')}
+        <g stroke="url(#tcStarGold)" stroke-width="0.7" opacity="0.7"><path d="M147 8 V34 M147 64 V74 M120 41 L90 26 M174 41 L204 26 M126 54 L104 62 M168 54 L190 62"></path></g>
+        <g fill="none" stroke="rgba(246,220,138,0.55)" stroke-width="0.6"><path d="M28 64 L52 84 L44 112 L70 130 L62 160"></path><path d="M262 140 L240 160 L252 188 L232 206 M252 188 L276 200"></path><path d="M34 252 L58 236 L80 252 L72 276"></path><path d="M226 250 L250 262 L264 244"></path><ellipse cx="147" cy="164" rx="122" ry="112" stroke="rgba(246,220,138,0.22)" stroke-dasharray="1 5"></ellipse></g>
+        <g fill="#fff4d6">${[[28, 64, 1.6], [52, 84, 1.2], [44, 112, 1.8], [70, 130, 1.1], [62, 160, 1.5], [262, 140, 1.7], [240, 160, 1.1], [252, 188, 1.9], [232, 206, 1.2], [276, 200, 1.3], [34, 252, 1.3], [58, 236, 1.7], [80, 252, 1.1], [72, 276, 1.4], [226, 250, 1.2], [250, 262, 1.6], [264, 244, 1.1]].map(([x, y, rr]) => `<circle cx="${x}" cy="${y}" r="${rr}" style="filter: drop-shadow(0 0 2px rgba(255,236,190,0.9))"></circle>`).join('')}</g>
+        <path d="${NORTH_STAR}" transform="translate(119 21) scale(0.56)" fill="url(#tcStarGold)" stroke="#8a6206" stroke-width="1.2" stroke-linejoin="round" style="filter: drop-shadow(0 0 6px rgba(246,220,138,0.8))"></path>
+      </svg>
+      ${spark(18, 182, 9, 0.4)}${spark(258, 96, 8, 1.6)}${spark(22, 322, 6, 2.2)}${spark(270, 296, 8, 1)}
+      <div style="position: absolute; left: 57px; top: 66px; width: 180px; height: 196px; border-radius: 50%; padding: 3px; background: ${gold}; box-shadow: 0 0 0 4px #070a1d, 0 0 0 5px #c9a54e, 0 0 26px rgba(150,110,220,0.45), 0 10px 24px rgba(0,0,0,0.6)">
+        <div style="position: relative; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; background: #0a0c24">
+          ${photo(c, 'star', { bg: 'radial-gradient(ellipse at 30% 30%, rgba(122,52,170,0.7), rgba(122,52,170,0) 60%), radial-gradient(ellipse at 75% 75%, rgba(36,128,150,0.6), rgba(36,128,150,0) 60%), #0a0c24', ink: 'color: #f6dc8a; text-shadow: none; font-family: \'Cormorant Garamond\', serif; font-weight: 600;', size: 64, style: 'object-position: 50% 22%' })}
+          <div aria-hidden="true" style="position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 18px rgba(5,10,28,0.55)"></div>
+        </div>
+      </div>
+      <div style="position: absolute; left: 14px; right: 14px; top: 276px; text-align: center">
+        <div style="display: flex; align-items: center; justify-content: center; gap: 8px">
+          <span aria-hidden="true" style="flex: 1; max-width: 34px; height: 1px; background: linear-gradient(90deg, rgba(201,165,78,0), #c9a54e)"></span>
+          <span aria-hidden="true" style="width: 5px; height: 5px; transform: rotate(45deg); background: #f6dc8a"></span>
+          <div style="font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: ${Math.min(25, Math.floor(25 * 12 / Math.max(12, String(c.name).length)))}px; line-height: 1.1; letter-spacing: 2px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: linear-gradient(180deg, #fffbe8 0%, #f6dc8a 55%, #c9a54e 100%); -webkit-background-clip: text; background-clip: text; color: transparent">${esc(c.name)}</div>
+          <span aria-hidden="true" style="width: 5px; height: 5px; transform: rotate(45deg); background: #f6dc8a"></span>
+          <span aria-hidden="true" style="flex: 1; max-width: 34px; height: 1px; background: linear-gradient(90deg, #c9a54e, rgba(201,165,78,0))"></span>
+        </div>
+        <div style="margin-top: 2px; font-family: 'Cormorant Garamond', serif; font-style: italic; font-weight: 500; font-size: 14px; letter-spacing: 1px; color: #d9c48a">The Christmas Star · MMXXVI</div>
+      </div>
+      <div style="position: absolute; left: 30px; right: 30px; top: 334px; display: flex; align-items: center; gap: 4px">${cell('AVG', st.avg)}${rule}${cell('F9', st.f9)}${rule}${cell('CHECKOUT', st.co)}</div>
+      <div class="tc-cond" style="position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; font-weight: 600; font-size: 9px; letter-spacing: 4px; color: #a8893f">UOS DARTS</div>
+    </div>
+  </div>`;
+}
+
 // The face of a card: its markup, and whether it lies on its side.
 // ctx: { stats: { slug: {avg, f9, co} }, owner: 'username' }
 export function cardFace(c, ctx = {}) {
@@ -856,6 +905,7 @@ export function cardFace(c, ctx = {}) {
     case 'xmas': return { html: xmasFace(c, st), land: false };
     case 'snowglobe': return { html: snowGlobeFace(c, st), land: false };
     case 'bauble': return { html: baubleFace(c), land: false };
+    case 'star': return { html: starFace(c, st), land: false };
     default: return { html: tierFace(c, st, 'base'), land: false };
   }
 }

@@ -11,6 +11,8 @@ export const SECTIONS = [
   { key: 'market', label: 'Market', href: '/cards/market/' },
   { key: 'trades', label: 'Trades', href: '/cards/trades/' },
   { key: 'sbc', label: 'SBCs', href: '/cards/sbc/' },
+  // Only shown while the Christmas tree is up (card_shop says so).
+  { key: 'tree', label: 'Christmas Tree', href: '/cards/christmas-tree/', seasonal: true },
 ];
 export const ADMIN = [
   { key: 'odds', label: 'Drop Rates', href: '/cards/drop-rates/' },
@@ -21,7 +23,7 @@ const all = () => [...SECTIONS, ...ADMIN];
 
 export function navHTML(current, { isSuper = false } = {}) {
   const here = all().find(s => s.key === current) || SECTIONS[0];
-  const item = s => `<a href="${s.href}" class="${s.key === current ? 'on' : ''}"${s.key === current ? ' aria-current="page"' : ''}>${esc(s.label)}<span class="tc-tabcount" data-navcount="${s.key}" hidden></span></a>`;
+  const item = s => `<a href="${s.href}" class="${s.key === current ? 'on' : ''}"${s.key === current ? ' aria-current="page"' : ''}${s.seasonal && s.key !== current ? ` data-navseason="${s.key}" hidden` : ''}>${esc(s.label)}<span class="tc-tabcount" data-navcount="${s.key}" hidden></span></a>`;
   return `<div class="cn-bar">
     <div class="cn-menu">
       <button class="cn-toggle" type="button" aria-expanded="false" aria-controls="cn-list" data-navtoggle>
@@ -46,6 +48,7 @@ function load() {
       if (tokensNow == null && shop.data) tokensNow = Number(shop.data.tokens || 0);
       const d = daily.data;
       return {
+        tree: shop.data?.tree ? 0 : null,
         trades: (trades.data?.trades || []).filter(t => t.open && !t.mine && t.valid).length,
         daily: d ? (d.login.claimed ? 0 : 1) + (d.wheel.spun ? 0 : 1) + (d.hl && d.hl.done ? 0 : 1) : 0,
       };
@@ -83,10 +86,12 @@ export function wireNav(root) {
     const b = root.querySelector('[data-navtokens]');
     if (b && tokensNow != null) b.textContent = tokensNow.toLocaleString('en-GB');
     let total = 0;
+    // A seasonal page shows in the menu while it's running.
+    root.querySelectorAll('[data-navseason]').forEach(a => { a.hidden = c[a.dataset.navseason] == null; });
     for (const [key, n] of Object.entries(c)) {
       const el = root.querySelector(`[data-navcount="${key}"]`);
       if (el && n) { el.textContent = n; el.hidden = false; }
-      total += n;
+      total += n || 0;
     }
     const a = root.querySelector('[data-navcount="all"]');
     if (a && total) { a.textContent = total; a.hidden = false; }
