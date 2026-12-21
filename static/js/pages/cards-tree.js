@@ -104,8 +104,8 @@ function presentSpot(p, i, all) {
 }
 
 // Trading in: any 10 Baubles for a Bauble you pick, any 5 Snow Globes for a
-// Snow Globe you pick. Spare copies go first, then ones not on the tree or
-// shelf, then the rest.
+// Snow Globe you pick. handIn suggests which to hand in: spare copies first,
+// then ones not on the tree or shelf, then the rest.
 const SWAP = { bauble: { need: 10, many: 'Baubles', one: 'Bauble', list: () => T.baubles }, snowglobe: { need: 5, many: 'Snow Globes', one: 'Snow Globe', list: () => T.globes } };
 
 function handIn(kind, target) {
@@ -120,71 +120,75 @@ function handIn(kind, target) {
   return mine.map(x => ({ ...x, r: rank(x) })).sort((a, b) => a.r - b.r || (a.id === target) - (b.id === target)).slice(0, SWAP[kind].need);
 }
 
+// Trading in, in two steps: pick the 10 Baubles (or 5 Snow Globes) to hand
+// in, then pick the one you get for them.
 function tradeIn() {
-  const section = kind => {
+  let kind = 'bauble';
+  let chosen = new Set();
+  let step = 1;
+  let target = null;
+  const m = modal('<div class="tt-help tt-swapbox" data-swapbox></div>');
+  const box = m.querySelector('[data-swapbox]');
+  // In test mode there are no real cards, so show two of each to pick from.
+  const mine = () => (T.testing
+    ? SWAP[kind].list().flatMap((c, i) => [{ pull: -2 * i - 1, id: c.id, kind }, { pull: -2 * i - 2, id: c.id, kind }])
+    : (T.spares || []).filter(x => x.kind === kind));
+  const card = id => SWAP[kind].list().find(c => c.id === id);
+  const s = window.innerWidth < 640 ? 0.2 : 0.24;
+
+  const render = () => {
     const S = SWAP[kind];
-    const have = (T.spares || []).filter(x => x.kind === kind).length;
-    return `<div class="tt-swap" data-kind="${kind}">
-      <p><b>${S.need} ${S.many} for 1 you pick.</b> You have ${T.testing ? 'all of them (test mode)' : have}.</p>
-      <div class="tt-swaplist">${S.list().map(c => `<button class="tc-reset tt-player" data-target="${esc(c.id)}" aria-pressed="false">${esc(c.name)}${c.owned && !T.testing ? '' : ' <i>new</i>'}</button>`).join('')}</div>
-    </div>`;
+    const list = mine();
+    const tabs = `<div class="tt-tabs">${Object.keys(SWAP).map(k => `<button class="tc-btn small${k === kind ? ' gold' : ''}" data-kind="${k}">${SWAP[k].many} (${SWAP[k].need} for 1)</button>`).join('')}</div>`;
+    if (step === 1) {
+      const where = kind === 'bauble' ? 'tree' : 'shelf';
+      box.innerHTML = `<p class="tt-modal-title">Trade in</p>${tabs}
+        <p>Pick ${S.need} ${S.many} to hand in. <b>${chosen.size}/${S.need}</b></p>
+        ${list.length ? `<div class="tt-handin">${list.map(x => {
+          const c = card(x.id);
+          const copies = list.filter(y => y.id === x.id).length;
+          return `<button class="tc-reset tt-handcard" data-pull="${x.pull}" aria-pressed="${chosen.has(x.pull)}">${cardHTML({ ...c, kind }, ctxRef, s)}${c.placed && copies === 1 ? `<span>on the ${where}</span>` : ''}</button>`;
+        }).join('')}</div>` : `<p class="muted">You don't have any ${S.many} yet.</p>`}
+        ${list.length < S.need ? `<p class="muted small">You need ${S.need - list.length} more to trade in.</p>` : ''}
+        <div class="tt-actions"><button class="tc-btn" data-close>Close</button>${list.length >= S.need ? `<button class="tc-btn" data-spares>Pick spares for me</button>` : ''}<button class="tc-btn gold" data-next${chosen.size === S.need ? '' : ' disabled'}>Next</button></div>`;
+    } else {
+      box.innerHTML = `<p class="tt-modal-title">Pick your ${S.one}</p>
+        <p>For the ${S.need} you're handing in.</p>
+        <div class="tt-swaplist">${S.list().map(c => `<button class="tc-reset tt-player" data-target="${esc(c.id)}" aria-pressed="${c.id === target}">${esc(c.name)}${c.owned && !T.testing ? '' : ' <i>new</i>'}</button>`).join('')}</div>
+        <div class="tt-actions"><button class="tc-btn" data-back>Back</button><button class="tc-btn gold" data-go${target ? '' : ' disabled'}>${target ? `Trade in for ${esc(card(target).name)}` : 'Pick one'}</button></div>`;
+    }
   };
-  const m = modal(`<div class="tt-help tt-swapbox">
-    <p class="tt-modal-title">Trade in</p>
-    ${section('bauble')}${section('snowglobe')}
-    <p class="muted small" data-using></p>
-    <div class="tt-actions"><button class="tc-btn" data-close>Close</button><button class="tc-btn gold" data-go disabled>Pick a card</button></div>
-  </div>`);
-  const go = m.querySelector('[data-go]');
-  const using = m.querySelector('[data-using]');
-  let pick = null;
-  m.querySelectorAll('[data-target]').forEach(b => b.addEventListener('click', () => {
-    const kind = b.closest('[data-kind]').dataset.kind;
+
+  box.addEventListener('click', async e => {
+    const b = e.target.closest('button');
+    if (!b) return;
     const S = SWAP[kind];
-    pick = { kind, target: b.dataset.target, name: b.textContent.replace(' new', '') };
-    m.querySelectorAll('[data-target]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-    if (T.testing) {
-      using.textContent = '';
-      go.disabled = false;
-      go.textContent = `Get ${pick.name}'s ${S.one}`;
+    if (b.dataset.kind) { kind = b.dataset.kind; chosen = new Set(); step = 1; target = null; render(); return; }
+    if (b.dataset.pull) {
+      const id = Number(b.dataset.pull);
+      if (chosen.has(id)) chosen.delete(id);
+      else if (chosen.size < S.need) chosen.add(id);
+      render();
       return;
     }
-    const cards = handIn(kind, pick.target);
-    if (cards.length < S.need) {
-      using.textContent = `You need ${S.need - cards.length} more ${S.need - cards.length === 1 ? S.one : S.many}.`;
-      go.disabled = true;
-      go.textContent = 'Not enough yet';
-      return;
+    if ('spares' in b.dataset) { chosen = new Set(handIn(kind, null).map(x => x.pull)); if (T.testing) chosen = new Set(mine().slice(0, S.need).map(x => x.pull)); render(); return; }
+    if ('next' in b.dataset) { step = 2; render(); return; }
+    if ('back' in b.dataset) { step = 1; render(); return; }
+    if (b.dataset.target) { target = b.dataset.target; render(); return; }
+    if ('go' in b.dataset) {
+      if (!target) return;
+      if (!T.testing && !confirm(`Hand in these ${S.need} ${S.many} for ${card(target).name}'s ${S.one}? They're gone for good.`)) return;
+      b.disabled = true;
+      const { data, error } = await sb.rpc('card_tree_swap', { p_pulls: T.testing ? [] : [...chosen], p_target: target });
+      if (error) { toast(error.message); b.disabled = false; return; }
+      m.remove();
+      modal(`<p class="tt-modal-title">${data.test ? 'Test trade in: nothing changed' : `${esc(data.name)}'s ${SWAP[data.kind].one} is yours`}</p>
+        <div class="tt-show">${cardHTML(data, ctxRef, window.innerWidth < 640 ? 0.7 : 0.9)}</div>
+        <div class="tt-actions"><button class="tc-btn gold" data-close>Done</button></div>`);
+      if (!data.test) drawTree(panelEl, ctxRef, superUser);
     }
-    // Grouped by player, with a note on any that would come off the tree or
-    // shelf because it's your only copy.
-    const left = new Map();
-    (T.spares || []).filter(x => x.kind === kind).forEach(x => left.set(x.id, (left.get(x.id) || 0) + 1));
-    const used = new Map();
-    cards.forEach(x => used.set(x.id, (used.get(x.id) || 0) + 1));
-    const where = kind === 'bauble' ? 'tree' : 'shelf';
-    const parts = [...used].map(([id, n]) => {
-      const c = S.list().find(x => x.id === id);
-      const last = n >= left.get(id) && c?.placed;
-      return `${c?.name || id}${n > 1 ? ` ×${n}` : ''}${last ? ` (comes off the ${where})` : ''}`;
-    });
-    using.textContent = `Hands in: ${parts.join(', ')}.`;
-    pick.pulls = cards.map(x => x.pull);
-    go.disabled = false;
-    go.textContent = `Get ${pick.name}'s ${S.one}`;
-  }));
-  go.addEventListener('click', async () => {
-    if (!pick) return;
-    if (!T.testing && !confirm(`Hand in ${SWAP[pick.kind].need} ${SWAP[pick.kind].many} for ${pick.name}'s ${SWAP[pick.kind].one}? They're gone for good.`)) return;
-    go.disabled = true;
-    const { data, error } = await sb.rpc('card_tree_swap', { p_pulls: pick.pulls || [], p_target: pick.target });
-    if (error) { toast(error.message); go.disabled = false; return; }
-    m.remove();
-    modal(`<p class="tt-modal-title">${data.test ? 'Test trade in: nothing changed' : `${esc(data.name)}'s ${SWAP[data.kind].one} is yours`}</p>
-      <div class="tt-show">${cardHTML(data, ctxRef, window.innerWidth < 640 ? 0.7 : 0.9)}</div>
-      <div class="tt-actions"><button class="tc-btn gold" data-close>Done</button></div>`);
-    if (!data.test) drawTree(panelEl, ctxRef, superUser);
   });
+  render();
 }
 
 function help() {
