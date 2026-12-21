@@ -766,28 +766,28 @@ function totwFace(c) {
 const flake = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1f5c3a" stroke-width="2.2" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M12 2l-2.5 2.5M12 2l2.5 2.5M12 22l-2.5-2.5M12 22l2.5-2.5"></path></svg>';
 
 // Christmas Series comes in three prestige levels like Base: red knit from
-// packs, green knit with gold trim at Prestige I, and frosted midnight blue
-// with an icy band and a moving holo frame at Prestige II.
+// packs, frosted midnight blue with an icy band and a moving holo frame at
+// Prestige I, and green knit with gold trim at Prestige II.
 const XMAS_LOOK = [
   { frame: 'repeating-linear-gradient(90deg, #a3192a 0px, #a3192a 5px, #8c1322 5px, #8c1322 6px), #a3192a', edge: '#e9d9b0', knit: '#b51e30', weave: ['rgba(255,255,255,0.05)', 'rgba(0,0,0,0.12)'],
     band: '#f1e4c3', bandLine: '#1f5c3a', flake: '#1f5c3a', name: '#fbf3df', nameShadow: '#6e0f1a', star: '#f1e4c3', ring: '0 0 0 3px #f1e4c3, 0 0 0 5px #1f5c3a',
     chip: '#f1e4c3', chipLine: '#1f5c3a', label: '#6e0f1a', value: '#3a0a12', foot: '#f6e7c4', footStrong: '#fbf3df', chev: '#f1e4c3' },
-  { frame: GOLD_RING, edge: '#fff3c4', knit: '#1f6b3f', weave: ['rgba(255,255,255,0.06)', 'rgba(0,0,0,0.14)'],
-    band: 'linear-gradient(90deg, #b8860b, #f6dc8a 30%, #fff3c4 50%, #e0b23a 70%, #b8860b)', bandLine: '#8c1322', flake: '#8c1322', name: '#fff4c4', nameShadow: '#0f2e1a', star: '#ffd75a', ring: '0 0 0 3px #f6dc8a, 0 0 0 5px #8c1322',
-    chip: '#fbf1d4', chipLine: '#b8860b', label: '#1f5c3a', value: '#0f2e1a', foot: '#ffe9a8', footStrong: '#fff4c4', chev: '#ffd75a' },
   { frame: HOLO_FRAME, edge: '#e8fbff', knit: 'radial-gradient(ellipse at 50% 0%, rgba(165,215,255,0.35), rgba(165,215,255,0) 60%), linear-gradient(180deg, #1d3a6e 0%, #12285a 55%, #0b1a40 100%)', weave: ['rgba(200,230,255,0.07)', 'rgba(0,0,20,0.18)'],
     band: 'linear-gradient(90deg, #cfe3f5, #ffffff 30%, #e3f1ff 50%, #ffffff 70%, #cfe3f5)', bandLine: '#7ab8e8', flake: '#3b7fc4', name: '#ffffff', nameShadow: 'rgba(122,190,255,0.9)', star: '#e8fbff', ring: '0 0 0 3px #e8f4ff, 0 0 0 5px #7ab8e8, 0 0 18px rgba(165,215,255,0.6)',
     chip: 'rgba(232,244,255,0.12)', chipLine: '#a9d6ff', label: '#cfe9ff', value: '#ffffff', foot: '#b9d8f5', footStrong: '#ffffff', chev: '#e8fbff' },
+  { frame: GOLD_RING, edge: '#fff3c4', knit: '#1f6b3f', weave: ['rgba(255,255,255,0.06)', 'rgba(0,0,0,0.14)'],
+    band: 'linear-gradient(90deg, #b8860b, #f6dc8a 30%, #fff3c4 50%, #e0b23a 70%, #b8860b)', bandLine: '#8c1322', flake: '#8c1322', name: '#fff4c4', nameShadow: '#0f2e1a', star: '#ffd75a', ring: '0 0 0 3px #f6dc8a, 0 0 0 5px #8c1322',
+    chip: '#fbf1d4', chipLine: '#b8860b', label: '#1f5c3a', value: '#0f2e1a', foot: '#ffe9a8', footStrong: '#fff4c4', chev: '#ffd75a' },
 ];
 
 function xmasFace(c, st) {
   const lvl = lvlOf(c);
   const L = XMAS_LOOK[lvl];
   const flakes = flake.replace('stroke="#1f5c3a"', `stroke="${L.flake}"`).repeat(7);
-  return `<div class="tc-face${lvl === 1 ? ' tc-foil-move' : lvl === 2 ? ' tc-holo-move' : ''}" style="padding: 6px; background: ${L.frame}; ${lvl ? 'background-size: 200% 100%; ' : ''}box-shadow: inset 0 0 0 2px ${L.edge}">
+  return `<div class="tc-face${lvl === 2 ? ' tc-foil-move' : lvl === 1 ? ' tc-holo-move' : ''}" style="padding: 6px; background: ${L.frame}; ${lvl ? 'background-size: 200% 100%; ' : ''}box-shadow: inset 0 0 0 2px ${L.edge}">
     <div style="position: relative; height: 100%; border-radius: 11px; overflow: hidden; background: repeating-linear-gradient(135deg, ${L.weave[0]} 0px, ${L.weave[0]} 3px, rgba(0,0,0,0) 3px, rgba(0,0,0,0) 6px), repeating-linear-gradient(45deg, ${L.weave[1]} 0px, ${L.weave[1]} 3px, rgba(0,0,0,0) 3px, rgba(0,0,0,0) 6px), ${L.knit}; display: flex; flex-direction: column; gap: 7px; padding: 0 8px 8px">
-      ${lvl === 2 ? `${moving('linear-gradient(115deg, rgba(255,255,255,0) 20%, rgba(255,111,216,0.10) 32%, rgba(122,252,255,0.16) 42%, rgba(255,245,122,0.10) 52%, rgba(255,255,255,0) 64%)')}${spark(10, 250, 9, 0.3)}${spark(268, 52, 9, 1.4)}${spark(12, 300, 8, 2.1)}${spark(270, 296, 10, 0.9)}${spark(140, 290, 7, 1.7)}` : ''}
-      ${lvl === 1 ? glint('rgba(255,243,196,0.35)', 60) : ''}
+      ${lvl === 1 ? `${moving('linear-gradient(115deg, rgba(255,255,255,0) 20%, rgba(255,111,216,0.10) 32%, rgba(122,252,255,0.16) 42%, rgba(255,245,122,0.10) 52%, rgba(255,255,255,0) 64%)')}${spark(10, 250, 9, 0.3)}${spark(268, 52, 9, 1.4)}${spark(12, 300, 8, 2.1)}${spark(270, 296, 10, 0.9)}${spark(140, 290, 7, 1.7)}` : ''}
+      ${lvl === 2 ? glint('rgba(255,243,196,0.35)', 60) : ''}
       <div aria-hidden="true" style="position: relative; margin: 0 -8px; height: 26px; flex: none; background: ${L.band}; display: flex; align-items: center; justify-content: space-around; border-bottom: 3px solid ${L.bandLine}">${flakes}</div>
       <div style="position: relative; display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 30px">
         <div class="tc-name" style="flex: 1; min-width: 0; padding: 0; font-weight: 800; font-size: 26px; letter-spacing: 0.5px; color: ${L.name}; text-shadow: 0 2px 0 ${L.nameShadow}">${esc(c.name)}</div>
@@ -795,9 +795,9 @@ function xmasFace(c, st) {
         <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="${lvl ? L.star : 'none'}" stroke="${L.star}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.2 4.6 5 .7-3.6 3.5.9 5L12 14.4 7.5 16.8l.9-5L4.8 8.3l5-.7z"></path></svg>
       </div>
       <div style="position: relative; height: 224px; flex: none; border-radius: 10px; overflow: hidden; box-shadow: ${L.ring}">
-        ${photo(c, 'xmas', { bg: lvl === 2 ? 'linear-gradient(160deg, #2a5a9a, #0b1a40)' : 'linear-gradient(160deg, #2a6b47, #123826)', ink: 'color: rgba(251,243,223,0.85);' })}
+        ${photo(c, 'xmas', { bg: lvl === 1 ? 'linear-gradient(160deg, #2a5a9a, #0b1a40)' : 'linear-gradient(160deg, #2a6b47, #123826)', ink: 'color: rgba(251,243,223,0.85);' })}
       </div>
-      ${stats(st, { bg: L.chip, border: lvl === 2 ? `border: 1px solid ${L.chipLine}; box-shadow: inset 0 1px 0 rgba(255,255,255,0.25); padding: 5px 0;` : `border-bottom: 3px solid ${L.chipLine}; box-shadow: none; padding: 5px 0;`, label: L.label, value: `color: ${L.value}` })}
+      ${stats(st, { bg: L.chip, border: lvl === 1 ? `border: 1px solid ${L.chipLine}; box-shadow: inset 0 1px 0 rgba(255,255,255,0.25); padding: 5px 0;` : `border-bottom: 3px solid ${L.chipLine}; box-shadow: none; padding: 5px 0;`, label: L.label, value: `color: ${L.value}` })}
       <div class="tc-foot" style="position: relative; padding: 0 2px; color: ${L.foot}"><span>UoS Darts</span><span style="font-weight: 600; letter-spacing: 0.5px; color: ${L.footStrong}">CHRISTMAS SERIES${prestigeTag(lvl)}</span></div>
     </div>
   </div>`;
