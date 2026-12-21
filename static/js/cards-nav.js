@@ -112,7 +112,7 @@ function christmasHello() {
   m.setAttribute('aria-label', 'Christmas is here');
   m.innerHTML = `<div class="tt-modal-in"><div class="tt-help">
     <p class="tt-modal-title">Christmas is here</p>
-    <p>There's a Christmas pack in the shop, full of Christmas cards, Baubles and Snow Globes.</p>
+    <p>There's a Christmas pack in the shop, full of Christmas cards, Baubles and Snow Globes, and we've put 500 tokens in your account to get you started.</p>
     <p>Hang every Bauble on the Christmas tree to light the star and pick a Christmas Star card of anyone you like. Put Snow Globes on the shelf and the present left under the tree each night gets better.</p>
     <p>It all comes down at 5pm on 28 December. Merry Christmas!</p>
     <div class="tt-actions"><button class="tc-btn" data-close>Later</button><a class="tc-btn gold" href="/cards/christmas-tree/">See the tree</a></div>
