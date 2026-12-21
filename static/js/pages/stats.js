@@ -35,7 +35,7 @@ const M = [
   { k: 's100pct', g: 'scoring', l: '100+ visit %', s: '100+%', v: r => ratio(r.s100, r.svis), fmt: pc, note: 'Of scoring visits (left 51 or more)' },
   { k: 's140pct', g: 'scoring', l: '140+ visit %', s: '140+%', v: r => ratio(r.s140, r.svis), fmt: pc, note: 'Of scoring visits' },
   { k: 'tons_leg', g: 'scoring', l: '100+ visits per leg', s: 'Tons/leg', v: r => ratio((r.c100 ?? 0) + (r.c140 ?? 0) + (r.c180 ?? 0), r.legs, 1), fmt: v => v == null ? '–' : Number(v).toFixed(2) },
-  { k: 'c180_leg', g: 'scoring', l: 'Legs with a 180', s: '180 legs%', v: r => ratio(r.legs180, r.legs_live ?? r.legs), fmt: pc },
+  { k: 'c180_leg', g: 'scoring', l: 'Legs with a 180', s: '180 legs%', v: r => ratio(r.legs180, r.legs), fmt: pc },
   // Legs
   { k: 'legs', g: 'legs', l: 'Legs played', s: 'Legs', v: r => r.legs ?? 0, fmt: n0 },
   { k: 'legs_won', g: 'legs', l: 'Legs won', s: 'Won', v: r => r.legs_won ?? 0, fmt: n0 },
