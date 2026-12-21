@@ -87,6 +87,42 @@ export function minDarts(rem) {
   return null;
 }
 
+// The most darts that could have been thrown at a double in a visit. A dart
+// is at a double when the score left before it could be finished with one
+// dart (an even number up to 40, or 50 for the bull). Every way the visit
+// could have gone is tried, and the best count kept:
+//  - a checkout in `darts` darts, the last one a double that lands it;
+//  - a bust, ending on the dart that went bust;
+//  - any other visit, three darts adding up to `score`.
+// So 120 checked out allows 1 (T20, 20, D20), 110 allows 2 (T20, then two at
+// the bull), and a bust from 78 allows 2 (T18, then two at 24 and 12).
+const DART_SCORES = [...new Set([0, 25, 50, ...nums, ...nums.map(n => n * 2), ...nums.map(n => n * 3)])];
+const DOUBLE_SCORES = new Set([50, ...nums.map(n => n * 2)]);
+const onADouble = left => (left >= 2 && left <= 40 && left % 2 === 0) || left === 50;
+
+export function maxDoubles(rem, score, { darts = 3, checkout = false, bust = false } = {}) {
+  let best = 0;
+  const go = (left, used, count, total) => {
+    const at = count + (onADouble(left) ? 1 : 0);
+    for (const v of DART_SCORES) {
+      const after = left - v;
+      const last = used + 1 === (checkout ? darts : 3);
+      if (checkout) {
+        if (last) { if (after === 0 && DOUBLE_SCORES.has(v)) best = Math.max(best, at); }
+        else if (after >= 2) go(after, used + 1, at, total + v);
+      } else if (bust) {
+        if (after < 0 || after === 1 || (after === 0 && !DOUBLE_SCORES.has(v))) best = Math.max(best, at);
+        else if (after >= 2 && !last) go(after, used + 1, at, total + v);
+      } else if (total + v <= score && after >= 2) {
+        if (last) { if (total + v === score) best = Math.max(best, at); }
+        else go(after, used + 1, at, total + v);
+      }
+    }
+  };
+  if (rem >= 2) go(rem, 0, 0, 0);
+  return best;
+}
+
 export function isValidVisit(score) {
   return Number.isInteger(score) && score >= 0 && score <= 180 && !IMPOSSIBLE.has(score);
 }

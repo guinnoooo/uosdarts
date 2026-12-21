@@ -7,7 +7,7 @@ import { oomScores, liveChance, pctPair, isThin, teamPreview } from '../winprob.
 import { matchPrices, fewDarts } from '../prices.js';
 import { loadAccount, account, slipEvent, myBetsOn, myBetsHtml, betBarHtml, accaHas, accaToggle } from '../betting.js';
 import { matchMarkets, marketsAllowed, pickLabel, legTitle } from '../markets.js';
-import { checkout, minDarts, isValidVisit, playerStats, QUICK_SCORES } from '../darts.js';
+import { checkout, minDarts, isValidVisit, playerStats, QUICK_SCORES, maxDoubles } from '../darts.js';
 import { makeBot, botLevel, throwVisit } from '../dartbot.js';
 
 const app = document.getElementById('app');
@@ -625,7 +625,7 @@ function remoteZone(d) {
 // Two questions on a checkout: total darts thrown, then how many of those
 // were aimed at a double. The second one gives the doubles percentage.
 function checkoutModal() {
-  const { min, darts } = S.pendingCheckout;
+  const { min, darts, score } = S.pendingCheckout;
   if (darts === null) {
     return `<div class="modal"><div class="modal-box">
       <h3>Game shot!</h3>
@@ -638,7 +638,7 @@ function checkoutModal() {
   return `<div class="modal"><div class="modal-box">
     <h3>${darts} dart${darts > 1 ? 's' : ''} thrown</h3>
     <p class="modal-q">How many darts at double?</p>
-    <div class="modal-btns">${Array.from({ length: darts }, (_, i) => i + 1)
+    <div class="modal-btns">${Array.from({ length: Math.max(1, maxDoubles(score, score, { darts, checkout: true })) }, (_, i) => i + 1)
       .map(n => `<button data-codbl="${n}" class="primary">${n}</button>`).join('')}</div>
     <button data-act="back-co" class="link">Back</button>
   </div></div>`;
@@ -647,11 +647,11 @@ function checkoutModal() {
 // Asked after a visit that left the player still on a finish, so misses count
 // towards the doubles percentage rather than being invisible.
 function doublesModal() {
-  const { wasOn } = S.pendingDoubles;
+  const { wasOn, max } = S.pendingDoubles;
   return `<div class="modal"><div class="modal-box">
     <h3>Was on ${wasOn}</h3>
     <p class="modal-q">How many darts at double?</p>
-    <div class="modal-btns">${[0, 1, 2, 3]
+    <div class="modal-btns">${Array.from({ length: max + 1 }, (_, i) => i)
       .map(n => `<button data-missdbl="${n}" class="primary">${n}</button>`).join('')}</div>
     <button data-act="cancel-dbl" class="link">Cancel</button>
   </div></div>`;
@@ -1356,12 +1356,12 @@ async function submit(score) {
   if (bust && !confirm(`${score} from ${rem} is a bust. Record it as a bust?`)) return;
   S.entry = '';
 
-  // Ask about darts at a double only when the visit ends on 50 or less (or busts
-  // from there). Higher than that they were almost certainly setting up, and
-  // the question just slows the scorer down.
-  const after = bust ? rem : rem - score;
-  if (minDarts(rem) !== null && after <= 50) {
-    S.pendingDoubles = { score, wasOn: rem };
+  // Ask about darts at a double whenever this visit could have had any (a
+  // bust from 78 can: T18, then two at a double), offering only as many as
+  // were possible. Otherwise the question just slows the scorer down.
+  const max = maxDoubles(rem, score, { bust });
+  if (max > 0) {
+    S.pendingDoubles = { score, wasOn: rem, max };
     render();
     return;
   }
