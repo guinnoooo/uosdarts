@@ -113,16 +113,14 @@
 .tc-back { position: absolute; inset: 0; border-radius: 12px; background: #0c0d10; overflow: hidden; }
 .tc-back-in { position: absolute; inset: 6px; border-radius: 6px; overflow: hidden; background: linear-gradient(165deg, #4a505a 0%, #2a2e35 46%, #1c1f25 100%); }
 
-/* Christmas cards. Snow falls in the Snow Globe all the time, even in a grid
-   of still cards, and the Bauble swings on its hook. */
-@keyframes tc-sg-fall { from { transform: translateY(-60px); } to { transform: translateY(260px); } }
+/* Christmas cards. The Bauble swings on its hook. (The Snow Globe's snow is
+   a live effect, run from js/card-live.js.) */
 @keyframes tc-bb-swing { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
-.tc-sg-fall { animation: tc-sg-fall linear infinite; }
 .tc-bb-swing { animation: tc-bb-swing 4s ease-in-out infinite; transform-origin: 50% 0; }
 .tc-still .tc-bb-swing { animation: none; }
 /* The sheen in the card viewer stays on the bauble, not the card's corners. */
 .tc-viewer-card:has(.tc-bb-swing) .tc-gloss { clip-path: circle(calc(146px * var(--s, 1)) at calc(150px * var(--s, 1)) calc(204px * var(--s, 1))); }
-@media (prefers-reduced-motion: reduce) { .tc-sg-fall, .tc-bb-swing { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tc-bb-swing { animation: none; } }
 
 /* ------------------------------------------------------------ packs */
 
