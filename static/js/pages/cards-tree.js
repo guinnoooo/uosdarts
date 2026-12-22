@@ -227,6 +227,8 @@ function help() {
 // Opening a present: it wiggles, the lid and bow fly off, light spills out,
 // then the cards come out.
 function openPresent(p) {
+  // A second tap on the same present (or a quick double tap) does nothing.
+  if (!(T.presents || []).includes(p) || document.querySelector('.tt-open')) return;
   // The present is as big as the screen allows, up to 1.6 times its size.
   const k = Math.max(0.8, Math.min(1.6, (window.innerHeight - 200) / 340, (window.innerWidth - 40) / 288));
   const m = modal(`<div class="tt-open" data-stage>
@@ -247,7 +249,13 @@ function openPresent(p) {
       sb.rpc('card_tree_open_present', p.day ? { p_day: p.day } : { p_tier: p.tier }),
       new Promise(ok => setTimeout(ok, 800)),
     ]);
-    if (res.error) { toast(res.error.message); m.remove(); return; }
+    if (res.error) { toast(res.error.message); m.remove(); drawTree(panelEl, ctxRef, superUser); return; }
+    // Opened: take it from under the tree straight away, however the pop-up
+    // is closed.
+    if (!res.data.test) {
+      T.presents = T.presents.filter(x => x !== p);
+      draw();
+    }
     box.classList.remove('shake');
     box.classList.add('open');
     await new Promise(ok => setTimeout(ok, 900));
@@ -269,7 +277,6 @@ function openPresent(p) {
       offerQuickSell(m, cards);
     }
     refreshNav();
-    if (!res.data.test) m.addEventListener('click', e => { if (e.target.closest('[data-close]')) drawTree(panelEl, ctxRef, superUser); });
   });
 }
 
