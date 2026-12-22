@@ -803,16 +803,32 @@ function xmasFace(c, st) {
   </div>`;
 }
 
-// The stand: a turned wooden plinth, shaded like a cylinder. The glass sits
-// into its top, a thin inlay runs round it, it flares out to a wooden foot,
-// and an antique brass nameplate is screwed to the front.
+// The stand: a turned wooden plinth seen from just above, so its front rim
+// curves down and the glass sits behind it. It flares out to a foot, a thin
+// inlay runs round it, and an antique brass nameplate is screwed to the
+// front. Drawn as one SVG; ids are numbered so several cards can share a page.
+let globeIds = 0;
 function globeBase() {
-  const wood = 'linear-gradient(90deg, #1c0b04, #5a2a12 14%, #a35a2e 32%, #c9773f 40%, #7d3c1a 60%, #3e1a0a 84%, #170803)';
-  return `<div aria-hidden="true" style="position: absolute; left: 50%; top: 236px; width: 220px; height: 16px; margin-left: -110px; border-radius: 50%; background: radial-gradient(ellipse, rgba(0,0,0,0.6), rgba(0,0,0,0) 70%)"></div>
-    <div aria-hidden="true" style="position: absolute; left: 50%; top: 226px; width: 198px; height: 18px; margin-left: -99px; border-radius: 50%; background: linear-gradient(90deg, #120501, #3e1b0a 16%, #7a3d1c 34%, #93512a 41%, #5a2a12 62%, #2a1006 84%, #0e0401); box-shadow: inset 0 -3px 4px rgba(0,0,0,0.5)"></div>
-    <div aria-hidden="true" style="position: absolute; left: 50%; top: 199px; width: 184px; height: 36px; margin-left: -92px; clip-path: polygon(5% 0, 95% 0, 100% 100%, 0 100%); background: linear-gradient(180deg, rgba(0,0,0,0) 6px, rgba(196,160,104,0.5) 6px, rgba(196,160,104,0.5) 7px, rgba(0,0,0,0) 7px), linear-gradient(180deg, rgba(0,0,0,0.35), rgba(0,0,0,0) 30%, rgba(0,0,0,0) 80%, rgba(0,0,0,0.3)), repeating-linear-gradient(178deg, rgba(0,0,0,0.14) 0px, rgba(0,0,0,0.14) 1px, rgba(0,0,0,0) 1px, rgba(0,0,0,0) 4px), ${wood}"></div>
-    <div aria-hidden="true" style="position: absolute; left: 50%; top: 190px; width: 174px; height: 18px; margin-left: -87px; border-radius: 50%; background: radial-gradient(ellipse at 45% 35%, #9a5630, #6b3418 55%, #3a190a 100%); box-shadow: inset 0 1px 0 rgba(255,214,170,0.28), inset 0 -2px 3px rgba(0,0,0,0.45)"></div>
-    <div class="tc-cond" style="position: absolute; left: 50%; top: 212px; width: 90px; height: 16px; margin-left: -45px; border-radius: 1px; display: flex; align-items: center; justify-content: center; background: radial-gradient(1.5px 1.5px at 6px 50%, #4d3815 60%, rgba(77,56,21,0) 100%), radial-gradient(1.5px 1.5px at 84px 50%, #4d3815 60%, rgba(77,56,21,0) 100%), linear-gradient(180deg, #d8c08a, #a8874a 55%, #7a5f2e); box-shadow: 0 0 0 1px rgba(40,26,8,0.8), 0 1px 2px rgba(0,0,0,0.5); font-weight: 800; font-size: 8.5px; letter-spacing: 2px; color: #2b1d08; text-shadow: 0 1px 0 rgba(255,240,200,0.35)">UOS DARTS</div>`;
+  const n = ++globeIds;
+  const id = k => `gb${n}${k}`;
+  return `<svg aria-hidden="true" width="204" height="60" viewBox="0 0 204 60" style="position: absolute; left: 50%; top: 194px; margin-left: -102px; overflow: visible">
+      <defs>
+        <linearGradient id="${id('w')}" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#1c0b04"/><stop offset="0.14" stop-color="#5a2a12"/><stop offset="0.32" stop-color="#a35a2e"/><stop offset="0.4" stop-color="#c9773f"/><stop offset="0.6" stop-color="#7d3c1a"/><stop offset="0.84" stop-color="#3e1a0a"/><stop offset="1" stop-color="#170803"/></linearGradient>
+        <linearGradient id="${id('s')}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="0.75" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.35"/></linearGradient>
+        <pattern id="${id('g')}" width="204" height="4" patternUnits="userSpaceOnUse"><rect y="0" width="204" height="1" fill="#000" fill-opacity="0.14"/></pattern>
+        <radialGradient id="${id('d')}"><stop offset="0" stop-color="#000" stop-opacity="0.6"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+      </defs>
+      <ellipse cx="102" cy="52" rx="110" ry="8" fill="url(#${id('d')})"/>
+      <path d="M2 42 Q102 57 202 42 L202 47 Q102 62 2 47 Z" fill="url(#${id('w')})"/>
+      <path d="M2 42 Q102 57 202 42 L193 39 Q102 53 11 39 Z" fill="#5a2a12"/>
+      <path d="M2 42 Q102 57 202 42 L202 47 Q102 62 2 47 Z" fill="url(#${id('s')})"/>
+      <path d="M19 4 Q102 19 185 4 L193 39 Q102 53 11 39 Z" fill="url(#${id('w')})"/>
+      <path d="M19 4 Q102 19 185 4 L193 39 Q102 53 11 39 Z" fill="url(#${id('g')})"/>
+      <path d="M19 4 Q102 19 185 4 L193 39 Q102 53 11 39 Z" fill="url(#${id('s')})"/>
+      <path d="M17 11 Q102 26 187 11" fill="none" stroke="#c4a068" stroke-opacity="0.45" stroke-width="0.8"/>
+      <path d="M19 4 Q102 19 185 4" fill="none" stroke="#ffd6aa" stroke-opacity="0.3" stroke-width="1"/>
+    </svg>
+    <div class="tc-cond" style="position: absolute; left: 50%; top: 214px; width: 90px; height: 16px; margin-left: -45px; border-radius: 1px; display: flex; align-items: center; justify-content: center; background: radial-gradient(1.5px 1.5px at 6px 50%, #4d3815 60%, rgba(77,56,21,0) 100%), radial-gradient(1.5px 1.5px at 84px 50%, #4d3815 60%, rgba(77,56,21,0) 100%), linear-gradient(180deg, #d8c08a, #a8874a 55%, #7a5f2e); box-shadow: 0 0 0 1px rgba(40,26,8,0.8), 0 1px 2px rgba(0,0,0,0.5); font-weight: 800; font-size: 8.5px; letter-spacing: 2px; color: #2b1d08; text-shadow: 0 1px 0 rgba(255,240,200,0.35)">UOS DARTS</div>`;
 }
 
 function snowGlobeFace(c, st) {
