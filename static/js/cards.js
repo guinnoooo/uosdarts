@@ -803,6 +803,17 @@ function xmasFace(c, st) {
   </div>`;
 }
 
+// The stand: a turned wooden plinth, shaded like a cylinder, with a brass
+// collar holding the glass, a brass foot and an engraved nameplate.
+function globeBase() {
+  const brass = 'linear-gradient(90deg, #5a3d08, #b8860b 15%, #ffe9a8 34%, #d9a632 50%, #8a6206 78%, #4a3205)';
+  return `<div aria-hidden="true" style="position: absolute; left: 50%; top: 236px; width: 220px; height: 16px; margin-left: -110px; border-radius: 50%; background: radial-gradient(ellipse, rgba(0,0,0,0.6), rgba(0,0,0,0) 70%)"></div>
+    <div aria-hidden="true" style="position: absolute; left: 50%; top: 228px; width: 196px; height: 18px; margin-left: -98px; border-radius: 50%; background: ${brass}; box-shadow: inset 0 -3px 4px rgba(0,0,0,0.45)"></div>
+    <div aria-hidden="true" style="position: absolute; left: 50%; top: 200px; width: 184px; height: 37px; margin-left: -92px; clip-path: polygon(5% 0, 95% 0, 100% 100%, 0 100%); background: repeating-linear-gradient(178deg, rgba(0,0,0,0.14) 0px, rgba(0,0,0,0.14) 1px, rgba(0,0,0,0) 1px, rgba(0,0,0,0) 4px), linear-gradient(90deg, #1c0b04, #5a2a12 14%, #a35a2e 32%, #c9773f 40%, #7d3c1a 60%, #3e1a0a 84%, #170803)"></div>
+    <div aria-hidden="true" style="position: absolute; left: 50%; top: 190px; width: 168px; height: 20px; margin-left: -84px; border-radius: 50%; background: ${brass}; box-shadow: inset 0 3px 2px rgba(255,246,207,0.55), inset 0 -4px 5px rgba(0,0,0,0.5), 0 3px 5px rgba(0,0,0,0.55)"></div>
+    <div class="tc-cond" style="position: absolute; left: 50%; top: 213px; width: 92px; height: 17px; margin-left: -46px; border-radius: 2px; display: flex; align-items: center; justify-content: center; background: linear-gradient(180deg, #fff3c4, #d9a632 45%, #a8780e); box-shadow: 0 0 0 1px #5a3d08, 0 1px 2px rgba(0,0,0,0.6); font-weight: 800; font-size: 9px; letter-spacing: 2px; color: #3e2a03; text-shadow: 0 1px 0 rgba(255,246,207,0.6)">UOS DARTS</div>`;
+}
+
 function snowGlobeFace(c, st) {
   const fall = Array.from({ length: 22 }, (_, i) => `<span data-fall="${5 + (i % 5)},${-(i * 0.7).toFixed(1)}" aria-hidden="true" style="position: absolute; left: ${(i * 37 + 11) % 92 + 4}%; top: ${(i * 47) % 190 - 40}px; width: ${3 + (i % 3)}px; height: ${3 + (i % 3)}px; border-radius: 50%; background: #ffffff; opacity: 0.9"></span>`).join('');
   return `<div class="tc-face tc-holo-move" style="padding: 4px; background: ${HOLO_FRAME}; background-size: 200% 100%">
@@ -811,14 +822,14 @@ function snowGlobeFace(c, st) {
       <div class="tc-namerow"><div class="tc-name" style="padding: 0; font-weight: 800; font-size: 25px; color: #ffffff; text-shadow: 0 0 8px rgba(165,253,255,0.6), 0 0 14px rgba(255,155,227,0.35)">${esc(c.name)}</div><span class="tc-cond" style="font-weight: 700; font-size: 11px; letter-spacing: 3px; color: #cfe9ff">CHRISTMAS</span></div>
       <div style="position: relative; height: 252px; flex: none">
         <div style="position: absolute; inset: 0">
-          <div data-live="snow" style="position: absolute; left: 33px; top: 0; width: 214px; height: 214px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 2px rgba(220,240,255,0.7), 0 0 22px rgba(122,252,255,0.35), inset 0 0 30px rgba(0,0,0,0.5)">
+          <div data-live="snow" style="position: absolute; left: 50%; margin-left: -107px; top: 0; width: 214px; height: 214px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 2px rgba(220,240,255,0.7), 0 0 22px rgba(122,252,255,0.35), inset 0 0 30px rgba(0,0,0,0.5)">
             ${photo(c, 'snowglobe', { bg: 'radial-gradient(ellipse at 50% 35%, #4b3d78, #1d2a44)', ink: 'color: rgba(232,251,255,0.85);', size: 84 })}
             <div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 46px; background: radial-gradient(ellipse at 50% 100%, #ffffff 0%, #e8f3ff 55%, rgba(232,243,255,0) 75%)"></div>
             ${fall}
             <div aria-hidden="true" style="position: absolute; left: 28px; top: 18px; width: 70px; height: 110px; border-radius: 50%; background: linear-gradient(160deg, rgba(255,255,255,0.45), rgba(255,255,255,0)); transform: rotate(18deg)"></div>
             <div aria-hidden="true" style="position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 30px rgba(0,0,0,0.5)"></div>
           </div>
-          <div class="tc-cond" style="position: absolute; left: 50px; right: 50px; top: 196px; height: 50px; clip-path: polygon(8% 0, 92% 0, 100% 100%, 0 100%); background: linear-gradient(100deg, #6b4a06, #ffe27a 25%, #c08a10 45%, #fff6cf 60%, #b07c08 80%, #ffd75a); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; letter-spacing: 3px; color: #3a2a04">UOS DARTS</div>
+          ${globeBase()}
         </div>
       </div>
       ${stats(st, { bg: 'rgba(18,30,66,0.92)', border: 'border: 1px solid rgba(181,200,255,0.5); padding: 5px 0;', label: '#cfe0ff', value: 'color: #ffffff' })}
