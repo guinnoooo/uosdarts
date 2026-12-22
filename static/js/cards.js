@@ -803,15 +803,16 @@ function xmasFace(c, st) {
   </div>`;
 }
 
-// The stand: a turned wooden plinth, shaded like a cylinder, with a brass
-// collar holding the glass, a brass foot and an engraved nameplate.
+// The stand: a turned wooden plinth, shaded like a cylinder. The glass sits
+// into its top, a thin inlay runs round it, it flares out to a wooden foot,
+// and an antique brass nameplate is screwed to the front.
 function globeBase() {
-  const brass = 'linear-gradient(90deg, #5a3d08, #b8860b 15%, #ffe9a8 34%, #d9a632 50%, #8a6206 78%, #4a3205)';
+  const wood = 'linear-gradient(90deg, #1c0b04, #5a2a12 14%, #a35a2e 32%, #c9773f 40%, #7d3c1a 60%, #3e1a0a 84%, #170803)';
   return `<div aria-hidden="true" style="position: absolute; left: 50%; top: 236px; width: 220px; height: 16px; margin-left: -110px; border-radius: 50%; background: radial-gradient(ellipse, rgba(0,0,0,0.6), rgba(0,0,0,0) 70%)"></div>
-    <div aria-hidden="true" style="position: absolute; left: 50%; top: 228px; width: 196px; height: 18px; margin-left: -98px; border-radius: 50%; background: ${brass}; box-shadow: inset 0 -3px 4px rgba(0,0,0,0.45)"></div>
-    <div aria-hidden="true" style="position: absolute; left: 50%; top: 200px; width: 184px; height: 37px; margin-left: -92px; clip-path: polygon(5% 0, 95% 0, 100% 100%, 0 100%); background: repeating-linear-gradient(178deg, rgba(0,0,0,0.14) 0px, rgba(0,0,0,0.14) 1px, rgba(0,0,0,0) 1px, rgba(0,0,0,0) 4px), linear-gradient(90deg, #1c0b04, #5a2a12 14%, #a35a2e 32%, #c9773f 40%, #7d3c1a 60%, #3e1a0a 84%, #170803)"></div>
-    <div aria-hidden="true" style="position: absolute; left: 50%; top: 190px; width: 168px; height: 20px; margin-left: -84px; border-radius: 50%; background: ${brass}; box-shadow: inset 0 3px 2px rgba(255,246,207,0.55), inset 0 -4px 5px rgba(0,0,0,0.5), 0 3px 5px rgba(0,0,0,0.55)"></div>
-    <div class="tc-cond" style="position: absolute; left: 50%; top: 213px; width: 92px; height: 17px; margin-left: -46px; border-radius: 2px; display: flex; align-items: center; justify-content: center; background: linear-gradient(180deg, #fff3c4, #d9a632 45%, #a8780e); box-shadow: 0 0 0 1px #5a3d08, 0 1px 2px rgba(0,0,0,0.6); font-weight: 800; font-size: 9px; letter-spacing: 2px; color: #3e2a03; text-shadow: 0 1px 0 rgba(255,246,207,0.6)">UOS DARTS</div>`;
+    <div aria-hidden="true" style="position: absolute; left: 50%; top: 226px; width: 198px; height: 18px; margin-left: -99px; border-radius: 50%; background: linear-gradient(90deg, #120501, #3e1b0a 16%, #7a3d1c 34%, #93512a 41%, #5a2a12 62%, #2a1006 84%, #0e0401); box-shadow: inset 0 -3px 4px rgba(0,0,0,0.5)"></div>
+    <div aria-hidden="true" style="position: absolute; left: 50%; top: 199px; width: 184px; height: 36px; margin-left: -92px; clip-path: polygon(5% 0, 95% 0, 100% 100%, 0 100%); background: linear-gradient(180deg, rgba(0,0,0,0) 6px, rgba(196,160,104,0.5) 6px, rgba(196,160,104,0.5) 7px, rgba(0,0,0,0) 7px), linear-gradient(180deg, rgba(0,0,0,0.35), rgba(0,0,0,0) 30%, rgba(0,0,0,0) 80%, rgba(0,0,0,0.3)), repeating-linear-gradient(178deg, rgba(0,0,0,0.14) 0px, rgba(0,0,0,0.14) 1px, rgba(0,0,0,0) 1px, rgba(0,0,0,0) 4px), ${wood}"></div>
+    <div aria-hidden="true" style="position: absolute; left: 50%; top: 190px; width: 174px; height: 18px; margin-left: -87px; border-radius: 50%; background: radial-gradient(ellipse at 45% 35%, #9a5630, #6b3418 55%, #3a190a 100%); box-shadow: inset 0 1px 0 rgba(255,214,170,0.28), inset 0 -2px 3px rgba(0,0,0,0.45)"></div>
+    <div class="tc-cond" style="position: absolute; left: 50%; top: 212px; width: 90px; height: 16px; margin-left: -45px; border-radius: 1px; display: flex; align-items: center; justify-content: center; background: radial-gradient(1.5px 1.5px at 6px 50%, #4d3815 60%, rgba(77,56,21,0) 100%), radial-gradient(1.5px 1.5px at 84px 50%, #4d3815 60%, rgba(77,56,21,0) 100%), linear-gradient(180deg, #d8c08a, #a8874a 55%, #7a5f2e); box-shadow: 0 0 0 1px rgba(40,26,8,0.8), 0 1px 2px rgba(0,0,0,0.5); font-weight: 800; font-size: 8.5px; letter-spacing: 2px; color: #2b1d08; text-shadow: 0 1px 0 rgba(255,240,200,0.35)">UOS DARTS</div>`;
 }
 
 function snowGlobeFace(c, st) {
