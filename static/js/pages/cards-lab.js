@@ -7,7 +7,7 @@ import { sb, esc } from '../db.js';
 import { cardHTML, setTilt, KIND_LABEL, REFRACTOR_TIERS, GEM_TIERS } from '../cards.js';
 
 const SETS = [
-  { kind: 'refractor', title: 'Refractors', blurb: 'They refract as you move them. Each tier refracts harder, and the rarer ones shimmer with fine lines as they turn.', tiers: REFRACTOR_TIERS },
+  { kind: 'refractor', title: 'Refractors', blurb: 'They refract as you move them. Red, Blue and Green are one rarity (/20) in three colours; the Superfractor refracts hardest of all.', tiers: REFRACTOR_TIERS },
   { kind: 'gem', title: 'Precious Metal Gems', blurb: 'A mirror foil frame. Each rarer stone adds sparkle, cut facets and light running round the frame.', tiers: GEM_TIERS },
 ];
 const DEFAULT_PLAYER = 'luke-egan';

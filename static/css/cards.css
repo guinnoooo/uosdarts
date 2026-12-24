@@ -166,7 +166,7 @@
 @keyframes tc-gm-run { to { transform: rotate(360deg); } }
 @keyframes tc-gm-line { 0% { transform: translateX(-100%); } 100% { transform: translateX(400%); } }
 .tc-gm-drift { position: absolute; inset: 0; pointer-events: none; background-size: 100% 300%; animation: tc-gm-drift 10s linear infinite alternate; }
-.tc-gm-glance { position: absolute; top: 0; bottom: 0; left: 0; width: 30%; pointer-events: none; background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.45), rgba(255,255,255,0)); mix-blend-mode: overlay; animation: tc-gm-glance 6s ease-in-out infinite; will-change: transform; }
+.tc-gm-glance { position: absolute; top: 0; bottom: 0; left: 0; width: 34%; pointer-events: none; background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.7), rgba(255,255,255,0)); mix-blend-mode: overlay; animation: tc-gm-glance 6s ease-in-out infinite; will-change: transform; }
 .tc-gm-glance.fast { animation-duration: 3.2s; }
 .tc-gm-run { position: absolute; left: -100px; top: -40px; width: 500px; height: 500px; animation: tc-gm-run 3.5s linear infinite; will-change: transform; }
 .tc-gm-line { position: absolute; top: 0; bottom: 0; left: 0; width: 30%; background: linear-gradient(90deg, rgba(255,255,255,0), #ffffff, rgba(255,255,255,0)); animation: tc-gm-line 2.6s linear infinite; }
