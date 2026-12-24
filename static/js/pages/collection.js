@@ -294,6 +294,7 @@ function view(c, lvl = c.prestige || 0, idx = 0) {
     <div class="tc-sell" data-sell></div>`;
   document.body.appendChild(root);
   document.body.style.overflow = 'hidden';
+  document.body.classList.add('tc-viewing');
 
   const stage = root.querySelector('[data-stage]');
   const el = root.querySelector('[data-card]');
@@ -333,7 +334,7 @@ function view(c, lvl = c.prestige || 0, idx = 0) {
   });
   stage.addEventListener('pointercancel', end);
 
-  const close = () => { root.remove(); document.body.style.overflow = ''; document.removeEventListener('keydown', onKey); };
+  const close = () => { root.remove(); document.body.style.overflow = ''; document.body.classList.remove('tc-viewing'); document.removeEventListener('keydown', onKey); };
   const step = d => { const j = idx + d; if (j < 0 || j >= serials.length) return; close(); view(c, lvl, j); };
   const onKey = e => {
     if (e.key === 'Escape') close();

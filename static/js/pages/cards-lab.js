@@ -19,7 +19,7 @@ const tierName = c => (c.kind === 'refractor' ? REFRACTOR_TIERS : c.kind === 'ge
 const runText = c => (c.print_run === 1 ? '1/1' : c.print_run ? `/${c.print_run}` : 'Unnumbered');
 
 export async function drawLab(panel, ctx) {
-  const [{ data, error }, { data: odds }] = await Promise.all([sb.rpc('card_lab'), sb.rpc('card_get_odds')]);
+  const [{ data, error }, { data: odds }, { data: bonus }] = await Promise.all([sb.rpc('card_lab'), sb.rpc('card_get_odds'), sb.rpc('card_xmas_bonus_preview')]);
   if (error) { showLoadError(panel, error); return; }
   const s3 = odds?.season3;
   const cards = data || [];
@@ -32,8 +32,12 @@ export async function drawLab(panel, ctx) {
     // One button puts every card here live, with their drop rates, and opens
     // the Christmas Day packs (if it's still Christmas Day).
     const xmasOn = s3 && Date.now() < Date.parse(s3.ends);
+    const packs = p => Object.entries(p || {}).map(([k, n]) => `${n} ${k === 'xmasjumbo' ? 'Jumbo' : 'Christmas Day'} pack${n > 1 ? 's' : ''}`).join(', ');
+    const tiers = (bonus || []).map(t => `<tr><td>${esc(t.name)}</td><td>${t.accounts}</td><td>${t.tokens.toLocaleString('en-GB')} tokens${t.packs && Object.keys(t.packs).length ? `, ${packs(t.packs)}` : ''}</td></tr>`).join('');
     const launch = s3 && !s3.live ? `<div class="tc-sales">
-        <div><b>Season 3 is ready</b><br><span class="muted small">Launching puts the ${s3.cards} cards below into packs with their drop rates${xmasOn ? ', and opens the Christmas Day and Christmas Day Jumbo packs until midnight tonight' : ''}. The rates can be changed on the Drop Rates page afterwards.</span></div>
+        <div><b>Season 3 is ready</b><br><span class="muted small">Launching puts the ${s3.cards} cards below into packs with their drop rates${xmasOn ? ', opens the Christmas Day and Christmas Day Jumbo packs until midnight tonight' : ''}, and gives everyone their Christmas Day bonus. The rates can be changed on the Drop Rates page afterwards.</span>
+          ${tiers ? `<table class="tc-lab-bonus"><thead><tr><th>Bonus tier</th><th>Accounts</th><th>Each gets</th></tr></thead><tbody>${tiers}</tbody></table>
+          <p class="muted small">Tiers come from games played, matches scored, packs opened and tokens spent on them, bets placed and staked, daily games, chat, trades and market sales, and fantasy gameweeks, each capped so no one thing decides it.</p>` : ''}</div>
         <button class="tc-btn gold" data-launch>Launch Season 3</button>
       </div>` : '';
     panel.innerHTML = `${launch}<p class="tc-lab-note">Only super admins can see this page. ${live ? `${live} of these ${cards.length} cards are live.` : `None of these ${cards.length} cards are live yet, so nobody else can get them.`}</p>
@@ -54,11 +58,11 @@ export async function drawLab(panel, ctx) {
       }).join('')}`;
 
     panel.querySelector('[data-launch]')?.addEventListener('click', async e => {
-      if (!confirm(`Launch Season 3 now? ${s3.cards} new cards go into packs straight away${xmasOn ? ' and the Christmas Day packs open' : ''}. This can't be undone from here.`)) return;
+      if (!confirm(`Launch Season 3 now? ${s3.cards} new cards go into packs straight away${xmasOn ? ', the Christmas Day packs open' : ''} and everyone gets their Christmas bonus. This can't be undone from here.`)) return;
       e.currentTarget.disabled = true;
       const { data: res, error: err } = await sb.rpc('card_launch_season3');
       if (err) { toast(err.message); e.currentTarget.disabled = false; return; }
-      toast(`Season 3 is live: ${res.cards} new cards`, false);
+      toast(`Season 3 is live: ${res.cards} new cards, and ${res.bonus.accounts} players got their Christmas bonus`, false);
       drawLab(panel, ctx);
     });
     panel.querySelector('[data-player]').addEventListener('change', e => { who = e.target.value; draw(); });
@@ -106,6 +110,7 @@ function inspect(c, ctx) {
       <br><span style="color: #8f8f8f; font-size: .85rem">Drag the card to tilt it</span></div>`;
   document.body.appendChild(root);
   document.body.style.overflow = 'hidden';
+  document.body.classList.add('tc-viewing');
 
   const stage = root.querySelector('[data-stage]');
   const el = root.querySelector('[data-card]');
@@ -131,7 +136,7 @@ function inspect(c, ctx) {
   const end = () => { start = null; el.classList.remove('dragging'); tilt(0, 0); };
   stage.addEventListener('pointerup', end);
   stage.addEventListener('pointercancel', end);
-  const close = () => { root.remove(); document.body.style.overflow = ''; document.removeEventListener('keydown', onKey); };
+  const close = () => { root.remove(); document.body.style.overflow = ''; document.body.classList.remove('tc-viewing'); document.removeEventListener('keydown', onKey); };
   const onKey = e => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', onKey);
   root.querySelector('[data-close]').addEventListener('click', close);

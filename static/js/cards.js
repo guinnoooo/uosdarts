@@ -1065,42 +1065,45 @@ function gemFace(c, st) {
 // Big Drinker: the card is the shape of a tulip pint glass, like the Bauble
 // is a bauble (the outline is measured from a real glass). The player shows
 // through the beer under a head of foam; bubbles rise and light catches the
-// curved sides. The bubbles are SVG animation rather than CSS, because Safari
-// stops CSS animations inside a clip-path shape like the glass.
+// curved sides. Everything inside the glass outline is still; the bubbles and
+// the name sit over it, inside the glass by position rather than by clipping,
+// so moving bubbles never make the glass redraw.
 const PINT = 'M 53 6 C 52.7 11.7 51.8 21.5 51 40 C 50.2 58.5 47.5 93 48 117 C 48.5 141 51.2 164.8 54 184 C 56.8 203.2 61.7 215.8 65 232 C 68.3 248.2 72 266.8 74 281 C 76 295.2 76.8 305 77 317 C 77.2 329 75.8 340.8 75 353 C 74.2 365.2 70.8 381.8 72 390 C 73.2 398.2 80.3 400 82 402 Q 90 416 150 416 Q 210 416 218 402 C 219.7 400 226.8 398.2 228 390 C 229.2 381.8 225.8 365.2 225 353 C 224.2 340.8 222.8 329 223 317 C 223.2 305 224 295.2 226 281 C 228 266.8 231.7 248.2 235 232 C 238.3 215.8 243.2 203.2 246 184 C 248.8 164.8 251.5 141 252 117 C 252.5 93 249.8 58.5 249 40 C 248.2 21.5 247.3 11.7 247 6 Z';
 const PINT_IN = 'M 59 12 C 58.7 17.7 57.8 21.5 57 40 C 56.2 58.5 53.5 93 54 117 C 54.5 141 57.2 164.8 60 184 C 62.8 203.2 67.7 215.8 71 232 C 74.3 248.2 78 266.8 80 281 C 82 295.2 82.8 305 83 317 C 83.2 329 81.8 340.8 81 353 C 80.2 365.2 76.8 381.8 78 390 C 79.2 398.2 86.3 400 88 402 Q 96 404 150 404 Q 204 404 212 402 C 213.7 400 220.8 398.2 222 390 C 223.2 381.8 219.8 365.2 219 353 C 218.2 340.8 216.8 329 217 317 C 217.2 305 218 295.2 220 281 C 222 266.8 225.7 248.2 229 232 C 232.3 215.8 237.2 203.2 240 184 C 242.8 164.8 245.5 141 246 117 C 246.5 93 243.8 58.5 243 40 C 242.2 21.5 241.3 17.7 241 12 Z';
 const PINT_L = 'M 62 40 C 61.5 52.8 58.5 93 59 117 C 59.5 141 62.2 164.8 65 184 C 67.8 203.2 72.7 215.8 76 232 C 79.3 248.2 83 266.8 85 281 C 87 295.2 87.8 305 88 317 C 88.2 329 86.3 347 86 353';
 const PINT_R = 'M 238 40 C 238.5 52.8 241.5 93 241 117 C 240.5 141 237.8 164.8 235 184 C 232.2 203.2 227.3 215.8 224 232 C 220.7 248.2 217 266.8 215 281 C 213 295.2 212.2 305 212 317 C 211.8 329 213.7 347 214 353';
 // Bubbles and condensation in fixed spots, so a card looks the same each time.
 const seeded = (n, seed, f) => { let x = seed; const rnd = () => ((x = (x * 9301 + 49297) % 233280) / 233280); return Array.from({ length: n }, () => f(rnd)); };
-const PINT_BUBBLES = seeded(30, 7, rnd => [Math.round(84 + rnd() * 132), [2, 3, 3, 4, 5][Math.floor(rnd() * 5)], (rnd() * 4).toFixed(2), (3 + rnd() * 2.5).toFixed(2)]);
-const PINT_DROPS = seeded(22, 3, rnd => { const w = [3, 4, 5, 6, 7][Math.floor(rnd() * 5)]; return [Math.round(70 + rnd() * 160), Math.round(110 + rnd() * 240), w, Math.round(w * (1.1 + rnd() * 0.5))]; });
+const PINT_BUBBLES = seeded(18, 7, rnd => [Math.round(84 + rnd() * 132), [2, 3, 3, 4, 5][Math.floor(rnd() * 5)], (rnd() * 4).toFixed(2), (3 + rnd() * 2.5).toFixed(2)]);
+const PINT_DROPS = seeded(14, 3, rnd => { const w = [3, 4, 5, 6, 7][Math.floor(rnd() * 5)]; return [Math.round(70 + rnd() * 160), Math.round(110 + rnd() * 240), w, Math.round(w * (1.1 + rnd() * 0.5))]; });
 
 function drinkerFace(c) {
   const foam = 84, base = 374;
   const size = Math.min(34, Math.round(280 / Math.max(8, String(c.name).length)));
-  return `<div class="tc-face" style="overflow: visible; border-radius: 0; filter: drop-shadow(0 16px 18px rgba(0,0,0,0.55))">
+  // The shadow is drawn once behind the glass. A CSS drop-shadow here would be
+  // worked out again every frame the bubbles move.
+  return `<div class="tc-face" style="overflow: visible; border-radius: 0">
+    <svg aria-hidden="true" viewBox="0 0 300 420" style="position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible">
+      <defs><filter id="tcPintShadow" x="-30%" y="-20%" width="160%" height="150%"><feGaussianBlur stdDeviation="9"></feGaussianBlur></filter></defs>
+      <path d="${PINT}" transform="translate(0 16)" fill="rgba(0,0,0,0.55)" filter="url(#tcPintShadow)"></path>
+    </svg>
     <div style="position: absolute; inset: 0; clip-path: path('${PINT}')">
       <div aria-hidden="true" style="position: absolute; inset: 0; background: #2a1606"></div>
       <div style="position: absolute; left: -6%; top: ${foam - 20}px; width: 112%; height: ${base - foam + 40}px">${photo(c, 'drinker', { style: 'object-position: 50% 20%' })}</div>
       <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: ${foam}px; bottom: 0; background: linear-gradient(180deg, rgba(246,190,70,0.55) 0%, rgba(214,132,28,0.72) 45%, rgba(150,78,10,0.88) 100%); mix-blend-mode: multiply"></div>
       <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: ${foam}px; bottom: 0; background: radial-gradient(ellipse at 30% 30%, rgba(255,214,120,0.45), rgba(255,180,60,0) 60%); mix-blend-mode: screen"></div>
-      <svg class="tc-pint-fizz" aria-hidden="true" viewBox="0 0 300 420" style="position: absolute; inset: 0; width: 100%; height: 100%">
-        <defs><radialGradient id="tcPintBubble" cx="0.35" cy="0.35" r="0.65"><stop offset="0" stop-color="#fffff0" stop-opacity="0.95"></stop><stop offset="1" stop-color="#ffecaa" stop-opacity="0.5"></stop></radialGradient></defs>
-        ${PINT_BUBBLES.map(([x, z, d, t]) => `<circle cx="${x + z / 2}" cy="${base - 6}" r="${z / 2}" fill="url(#tcPintBubble)" opacity="0"><animate attributeName="cy" from="${base - 6}" to="${base - 296}" dur="${t}s" begin="-${d}s" repeatCount="indefinite"></animate><animate attributeName="opacity" values="0;0.95;0.8;0" keyTimes="0;0.08;0.92;1" dur="${t}s" begin="-${d}s" repeatCount="indefinite"></animate></circle>`).join('')}
-      </svg>
       <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: ${base}px; bottom: 0; background: linear-gradient(180deg, rgba(255,255,255,0.32), rgba(255,255,255,0.12) 40%, rgba(255,255,255,0.28))"></div>
       <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 0; height: ${foam + 2}px; background: radial-gradient(ellipse 60px 14px at 30% 30%, rgba(255,255,255,0.7), rgba(255,255,255,0)), radial-gradient(ellipse 50px 12px at 72% 55%, rgba(255,255,255,0.5), rgba(255,255,255,0)), radial-gradient(ellipse at 50% 0%, rgba(255,255,255,0.6), rgba(255,255,255,0) 70%), linear-gradient(180deg, #fffcf3 0%, #fbf4e2 35%, #f4e8cc 75%, #e9d6ad 100%)"></div>
       <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: ${foam - 8}px; height: 26px; background: linear-gradient(180deg, rgba(233,214,173,0) 0%, rgba(233,214,173,0.95) 30%, rgba(214,160,70,0.5) 70%, rgba(214,160,70,0) 100%)"></div>
       <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: ${foam}px; height: 120px; background: radial-gradient(ellipse 16px 6px at 14% 12%, rgba(246,236,214,0.55), rgba(246,236,214,0)), radial-gradient(ellipse 10px 4px at 18% 30%, rgba(246,236,214,0.4), rgba(246,236,214,0)), radial-gradient(ellipse 14px 5px at 85% 18%, rgba(246,236,214,0.5), rgba(246,236,214,0)), radial-gradient(ellipse 9px 4px at 82% 42%, rgba(246,236,214,0.35), rgba(246,236,214,0))"></div>
       ${PINT_DROPS.map(([x, y, w, h]) => `<span aria-hidden="true" style="position: absolute; left: ${x}px; top: ${y}px; width: ${w}px; height: ${h}px; border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0.25) 35%, rgba(255,255,255,0.05) 70%); box-shadow: 0 1px 1px rgba(0,0,0,0.25)"></span>`).join('')}
-      <div class="tc-glint" aria-hidden="true" style="position: absolute; top: -40%; left: 0; width: 60px; height: 180%; background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,0.3), rgba(255,255,255,0)); pointer-events: none"></div>
-      <div class="tc-cond" style="position: absolute; left: 50%; top: ${foam + 50}px; width: 200px; margin-left: -100px; display: flex; flex-direction: column; align-items: center; text-align: center">
-        <div style="font-weight: 700; font-size: 13px; letter-spacing: 5px; padding-left: 5px; color: #fff3c4; text-shadow: 0 1px 2px rgba(0,0,0,0.7)">BIG DRINKER</div>
-        <div style="margin-top: 2px; font-weight: 800; font-size: ${size}px; line-height: 1; letter-spacing: 1px; padding-left: 1px; color: #ffffff; text-transform: uppercase; white-space: nowrap; text-shadow: 0 2px 0 rgba(90,45,5,0.7), 0 0 14px rgba(0,0,0,0.5)">${esc(c.name)}</div>
-        <div aria-hidden="true" style="margin: 8px auto 0; width: 120px; height: 2px; background: linear-gradient(90deg, rgba(255,243,196,0), #fff3c4, rgba(255,243,196,0))"></div>
-        <div style="margin-top: 6px; font-weight: 700; font-size: 10px; letter-spacing: 4px; padding-left: 4px; color: rgba(255,243,196,0.85); text-shadow: 0 1px 2px rgba(0,0,0,0.7)">UOS DARTS</div>
-      </div>
+    </div>
+    ${PINT_BUBBLES.map(([x, z, d, t]) => `<span class="tc-pint-rise" aria-hidden="true" style="left: ${x}px; top: ${base - 6}px; width: ${z}px; height: ${z}px; animation-delay: -${d}s; animation-duration: ${t}s"></span>`).join('')}
+    <div class="tc-cond" style="position: absolute; left: 50%; top: ${foam + 50}px; width: 200px; margin-left: -100px; display: flex; flex-direction: column; align-items: center; text-align: center">
+      <div style="font-weight: 700; font-size: 13px; letter-spacing: 5px; padding-left: 5px; color: #fff3c4; text-shadow: 0 1px 2px rgba(0,0,0,0.7)">BIG DRINKER</div>
+      <div style="margin-top: 2px; font-weight: 800; font-size: ${size}px; line-height: 1; letter-spacing: 1px; padding-left: 1px; color: #ffffff; text-transform: uppercase; white-space: nowrap; text-shadow: 0 2px 0 rgba(90,45,5,0.7), 0 0 14px rgba(0,0,0,0.5)">${esc(c.name)}</div>
+      <div aria-hidden="true" style="margin: 8px auto 0; width: 120px; height: 2px; background: linear-gradient(90deg, rgba(255,243,196,0), #fff3c4, rgba(255,243,196,0))"></div>
+      <div style="margin-top: 6px; font-weight: 700; font-size: 10px; letter-spacing: 4px; padding-left: 4px; color: rgba(255,243,196,0.85); text-shadow: 0 1px 2px rgba(0,0,0,0.7)">UOS DARTS</div>
     </div>
     <svg aria-hidden="true" viewBox="0 0 300 420" style="position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none">
       <defs>
@@ -1278,10 +1281,10 @@ export const PACKS = {
     photo: '/images/players/adam-butcher.jpg', photoPos: '50% 20%', small: 'Contains 5 collectible cards of UoS Darts players.', smallInk: '#a9c2e8', seal: '#081631', crumple: 0.7, glint: 0.26,
     extra: () => xmasSnow(),
   },
-  // Christmas Day only, until midnight at the end of the 25th. Better odds
-  // than the usual packs, and a Season 3 card guaranteed in each.
+  // Christmas Day only, until midnight at the end of the 25th. Much better
+  // odds of a special than the usual packs; the Jumbo guarantees two.
   xmasday: {
-    label: 'Christmas Day', count: 5, seasonal: 'Christmas Day · until midnight', blurb: 'Five cards. A Season 3 special in every pack, and better odds for the rest.',
+    label: 'Christmas Day', count: 5, seasonal: 'Christmas Day · until midnight', blurb: 'Five cards, with much better odds of a special card.',
     bg: 'linear-gradient(170deg, #8e1422 0%, #4a0710 55%, #7a1020 100%)',
     stripe: 'linear-gradient(90deg, #b8862e, #f6d98a, #c9973a, #ffe9a8, #b8862e)', stripeMove: false, stripeH: 10,
     title: '', titleStyle: 'font-size: 36px; background: linear-gradient(180deg, #fff6d8 0%, #f3d27a 55%, #b8862e 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 0 #3a0509) drop-shadow(0 0 10px rgba(255,220,140,0.4))',
@@ -1291,7 +1294,7 @@ export const PACKS = {
     extra: () => xmasSnow(),
   },
   xmasjumbo: {
-    label: 'Jumbo', name: 'Christmas Day Jumbo', count: 15, seasonal: 'Christmas Day · until midnight', blurb: 'Fifteen cards. Two Season 3 specials in every pack, and better odds for the rest.',
+    label: 'Jumbo', name: 'Christmas Day Jumbo', count: 15, seasonal: 'Christmas Day · until midnight', blurb: 'Fifteen cards. Two special cards in every pack, and better odds for the rest.',
     bg: 'linear-gradient(170deg, #0f4a2a 0%, #062414 55%, #0d3e23 100%)',
     stripe: 'linear-gradient(90deg, #b8862e, #f6d98a, #c9973a, #ffe9a8, #b8862e)', stripeMove: false, stripeH: 10,
     title: '', titleStyle: 'font-size: 50px; background: linear-gradient(180deg, #fff6d8 0%, #f3d27a 55%, #b8862e 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 0 #02140a) drop-shadow(0 0 10px rgba(255,220,140,0.4))',

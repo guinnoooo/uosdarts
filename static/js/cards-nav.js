@@ -43,10 +43,12 @@ export function navHTML(current, { isSuper = false } = {}) {
 // often (the collection) just put them back.
 let info = null;
 let tokensNow = null;
+let xmasBonus = null;
 function load() {
   if (!info) {
     info = Promise.all([sb.rpc('card_shop'), sb.rpc('card_trades'), sb.rpc('card_daily')]).then(([shop, trades, daily]) => {
       if (tokensNow == null && shop.data) tokensNow = Number(shop.data.tokens || 0);
+      xmasBonus = shop.data?.xmas_bonus || null;
       const d = daily.data;
       return {
         tree: shop.data?.tree ? 0 : null,
@@ -88,7 +90,8 @@ export function wireNav(root) {
     const b = root.querySelector('[data-navtokens]');
     if (b && tokensNow != null) b.textContent = tokensNow.toLocaleString('en-GB');
     let total = 0;
-    if (c.christmas != null) christmasHello();
+    if (xmasBonus) christmasBonus(xmasBonus);
+    else if (c.christmas != null) christmasHello();
     // A seasonal page shows in the menu while it's running.
     root.querySelectorAll('[data-navseason]').forEach(a => { a.hidden = c[a.dataset.navseason] == null; });
     for (const [key, n] of Object.entries(c)) {
@@ -120,6 +123,32 @@ function christmasHello() {
     <div class="tt-actions"><button class="tc-btn" data-close>Later</button><a class="tc-btn gold" href="/cards/christmas-tree/">See the tree</a></div>
   </div></div>`;
   document.body.appendChild(m);
+  m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) m.remove(); });
+  m.addEventListener('keydown', e => { if (e.key === 'Escape') m.remove(); });
+  m.querySelector('a').focus({ preventScroll: true });
+}
+
+// The Christmas Day loyalty bonus, shown once (the server remembers it's been
+// read, so it shows on whichever device someone opens first).
+function christmasBonus(b) {
+  if (document.querySelector('.tt-modal')) return;
+  const packs = Object.entries(b.packs || {}).filter(([, n]) => n > 0)
+    .map(([k, n]) => `${n} free ${k === 'xmasjumbo' ? 'Christmas Day Jumbo' : 'Christmas Day'} pack${n > 1 ? 's' : ''}`);
+  const gift = [`${Number(b.tokens).toLocaleString('en-GB')} tokens`, ...packs];
+  const list = gift.length > 1 ? `${gift.slice(0, -1).join(', ')} and ${gift[gift.length - 1]}` : gift[0];
+  const m = document.createElement('div');
+  m.className = 'tt-modal tc-scope';
+  m.setAttribute('role', 'dialog');
+  m.setAttribute('aria-label', 'Your Christmas bonus');
+  m.innerHTML = `<div class="tt-modal-in"><div class="tt-help">
+    <p class="tt-modal-title">Merry Christmas</p>
+    <p>Thanks for everything you've done on the site this year. You're <b>${esc(b.name)}</b>, so you get ${list}.</p>
+    <p>Season 3 is out too: Refractors, Precious Metal Gems and Big Drinkers are in every pack, and the Christmas Day packs are in the shop until midnight.</p>
+    ${packs.length ? '<p>Your free packs are waiting in the shop, and they don\'t run out at midnight.</p>' : ''}
+    <div class="tt-actions"><button class="tc-btn" data-close>Later</button><a class="tc-btn gold" href="/cards/packs/">To the shop</a></div>
+  </div></div>`;
+  document.body.appendChild(m);
+  sb.rpc('card_xmas_bonus_seen').then(() => {}, () => {});
   m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) m.remove(); });
   m.addEventListener('keydown', e => { if (e.key === 'Escape') m.remove(); });
   m.querySelector('a').focus({ preventScroll: true });
