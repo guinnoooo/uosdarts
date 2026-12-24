@@ -700,7 +700,7 @@ function fullArtFace(c) {
 
 // A screen print: the photo in two inks over a dartboard's rings, with the
 // name stacked large behind.
-// Alternate Art is limited to 100 of each and can't be prestiged.
+// Alternate Art is limited to 50 of each and can't be prestiged.
 function altArtFace(c) {
   const i = c.info || {};
   const [ink, paper] = i.inks || ['#141414', '#f5c400'];
