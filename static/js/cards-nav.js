@@ -142,9 +142,11 @@ function christmasBonus(b) {
   m.setAttribute('aria-label', 'Your Christmas bonus');
   m.innerHTML = `<div class="tt-modal-in"><div class="tt-help">
     <p class="tt-modal-title">Merry Christmas</p>
-    <p>Thanks for everything you've done on the site this year. You're <b>${esc(b.name)}</b>, so you get ${list}.</p>
+    <p>Thank you for a brilliant year, I've had loads of fun making this site and I appreciate the reception it's had.</p>
+    <p>As a thank you, you're in the <b>${esc(b.name)}</b> tier and get ${list}.</p>
     <p>Season 3 is out too: Refractors, Precious Metal Gems and Big Drinkers are in every pack, and the Christmas Day packs are in the shop until midnight.</p>
     ${packs.length ? '<p>Your free packs are waiting in the shop, and they don\'t run out at midnight.</p>' : ''}
+    <p class="tt-sign">Mikey</p>
     <div class="tt-actions"><button class="tc-btn" data-close>Later</button><a class="tc-btn gold" href="/cards/packs/">To the shop</a></div>
   </div></div>`;
   document.body.appendChild(m);
