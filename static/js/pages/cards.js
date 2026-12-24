@@ -9,6 +9,7 @@ import { loadCardImages } from '../card-images.js';
 import { drawTrades } from './cards-trades.js';
 import { drawSbc } from './cards-sbc.js';
 import { drawTree } from './cards-tree.js';
+import { drawLab } from './cards-lab.js';
 import { navHTML, wireNav, setNavTokens, refreshNav } from '../cards-nav.js';
 import { PACKS, packName, CHASE, SHAPED, KINDS, KIND_LABEL, prestigeName, FILTER_DEFS, rank, loadStats, packHTML, packArt, cardHTML, cardFace, portraitFace, cardBack } from '../cards.js';
 
@@ -33,7 +34,7 @@ async function loadInner() {
 }
 
 // Which page this is, from its address.
-const PAGES = { '/cards/': 'home', '/cards/packs/': 'packs', '/cards/market/': 'market', '/cards/trades/': 'trades', '/cards/sbc/': 'sbc', '/cards/drop-rates/': 'odds', '/cards/flash-sales/': 'flash', '/cards/christmas-tree/': 'tree' };
+const PAGES = { '/cards/': 'home', '/cards/packs/': 'packs', '/cards/market/': 'market', '/cards/trades/': 'trades', '/cards/sbc/': 'sbc', '/cards/drop-rates/': 'odds', '/cards/flash-sales/': 'flash', '/cards/christmas-tree/': 'tree', '/cards/card-lab/': 'lab' };
 const PATHS = Object.fromEntries(Object.entries(PAGES).map(([p, k]) => [k, p]));
 // Old links used /cards/?tab=market and so on.
 const oldTab = new URLSearchParams(location.search).get('tab');
@@ -42,8 +43,8 @@ const tab = PAGES[location.pathname] || 'home';
 let isSuper = false;
 
 async function drawShop() {
-  const page = (tab === 'odds' || tab === 'flash') && !isSuper ? 'home' : tab;
-  const titles = { home: 'Trading Cards', packs: 'Open Packs', market: 'Market', trades: 'Trades', sbc: 'Squad Building Challenges', odds: 'Drop Rates', flash: 'Flash Sales', tree: 'Christmas Tree' };
+  const page = (tab === 'odds' || tab === 'flash' || tab === 'lab') && !isSuper ? 'home' : tab;
+  const titles = { home: 'Trading Cards', packs: 'Open Packs', market: 'Market', trades: 'Trades', sbc: 'Squad Building Challenges', odds: 'Drop Rates', flash: 'Flash Sales', tree: 'Christmas Tree', lab: 'Card Lab' };
   app.innerHTML = `${FILTER_DEFS}<div class="tc-page tc-scope">
     ${navHTML(page, { isSuper })}
     <h1 class="cn-title">${titles[page]}</h1>
@@ -58,6 +59,7 @@ async function drawShop() {
   if (tab === 'trades') { drawTrades(panel, ctx); return; }
   if (page === 'sbc') { drawSbc(panel, ctx, isSuper); return; }
   if (page === 'tree') { drawTree(panel, ctx, isSuper); return; }
+  if (page === 'lab') { drawLab(panel, ctx); return; }
   panel.innerHTML = '<p class="muted">Loading the packs…</p>';
   const { data: shop, error } = await sb.rpc('card_shop');
   if (error) { panel.innerHTML = `<p class="error">${esc(error.message)}</p>`; return; }
@@ -171,6 +173,7 @@ async function drawHome(panel) {
     ${isSuper ? `<h2 class="cn-sub">Admin</h2><div class="cn-tiles">
       ${tile('/cards/drop-rates/', 'Drop Rates', 'Odds, pack prices, quick sell and the wheel')}
       ${tile('/cards/flash-sales/', 'Flash Sales', 'Run a sale, show or hide packs')}
+      ${tile('/cards/card-lab/', 'Card Lab', 'Try new card designs before they go in packs')}
     </div>` : ''}`;
 }
 // 1:02:05 or 4:09, from milliseconds.

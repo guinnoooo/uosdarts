@@ -17,6 +17,7 @@ export const SECTIONS = [
 export const ADMIN = [
   { key: 'odds', label: 'Drop Rates', href: '/cards/drop-rates/' },
   { key: 'flash', label: 'Flash Sales', href: '/cards/flash-sales/' },
+  { key: 'lab', label: 'Card Lab', href: '/cards/card-lab/' },
 ];
 
 const all = () => [...SECTIONS, ...ADMIN];
