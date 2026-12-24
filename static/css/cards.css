@@ -175,12 +175,10 @@
 .tc-still .tc-gm-drift, .tc-still .tc-gm-glance, .tc-still .tc-gm-run, .tc-still .tc-gm-line, .tc-still .tc-gm-spark, .tc-still .tc-gm-holo { animation: none; }
 @media (prefers-reduced-motion: reduce) { .tc-gm-drift, .tc-gm-glance, .tc-gm-run, .tc-gm-line, .tc-gm-spark, .tc-gm-holo { animation: none; } }
 
-/* Big Drinker: bubbles rise through the beer all the time, even on a card at
-   rest (they only pause for reduced motion, where the delays leave them spread
-   up the glass). */
-@keyframes tc-pint-rise { 0% { transform: translateY(0); opacity: 0; } 8% { opacity: .95; } 92% { opacity: .8; } 100% { transform: translateY(-290px); opacity: 0; } }
-.tc-pint-rise { position: absolute; border-radius: 50%; pointer-events: none; background: radial-gradient(circle at 35% 35%, rgba(255,255,240,.95), rgba(255,236,170,.5) 70%); animation: tc-pint-rise 4s linear infinite; will-change: transform; }
-.tc-viewer-card:has(.tc-pint-rise) .tc-gloss { display: none; }
+/* Big Drinker: the bubbles rise all the time (SVG animation, see cards.js), so
+   only reduced motion hides them. */
+@media (prefers-reduced-motion: reduce) { .tc-pint-fizz { display: none; } }
+.tc-viewer-card:has(.tc-pint-fizz) .tc-gloss { display: none; }
 
 /* Jack McTight: the press comes down, holds, and lifts a touch, over and over. */
 @keyframes tc-press-rod { 0%, 100% { transform: scaleY(1); } 40%, 72% { transform: scaleY(2.1); } }
@@ -192,7 +190,7 @@
 .tc-press-squash { transform-origin: 50% 100%; animation: tc-press-squash 3.6s ease-in-out infinite; }
 .tc-press-needle { animation: tc-press-needle 3.6s ease-in-out infinite; }
 .tc-still .tc-press-rod, .tc-still .tc-press-plate, .tc-still .tc-press-squash, .tc-still .tc-press-needle { animation: none; }
-@media (prefers-reduced-motion: reduce) { .tc-pint-rise { animation-play-state: paused; } .tc-press-rod, .tc-press-plate, .tc-press-squash, .tc-press-needle { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tc-press-rod, .tc-press-plate, .tc-press-squash, .tc-press-needle { animation: none; } }
 
 /* The Christmas tree room (pages/cards-tree.js). Drawn at 720 x 760 and
    scaled to fit; snow in the window and the globes is a live effect. */
