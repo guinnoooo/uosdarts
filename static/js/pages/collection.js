@@ -5,7 +5,7 @@
 import { sb, esc, toast, toUsername, showLoadError } from '../db.js';
 import { loadCardImages } from '../card-images.js';
 import { navHTML, wireNav } from '../cards-nav.js';
-import { KINDS, KIND_LABEL, CHASE, loadStats, cardHTML, cardFace, rank, prestigeName } from '../cards.js';
+import { KINDS, KIND_LABEL, CHASE, loadStats, cardHTML, cardFace, rank, prestigeName, setTilt } from '../cards.js';
 
 const app = document.getElementById('app');
 const ctx = { stats: {}, owner: '' };
@@ -303,6 +303,8 @@ function view(c, lvl = c.prestige || 0, idx = 0) {
     el.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`;
     // Foils that follow the tilt (the Vendor's security thread) read --tilt.
     el.style.setProperty('--tilt', rx + ry);
+    // Refractors refract with the tilt itself.
+    setTilt(el, rx, ry);
     gloss.style.backgroundPosition = `${50 + ry * 2.5}% 0`;
   };
   // Stop the browser picking up the card's photo and dragging it away

@@ -131,6 +131,50 @@
 .tc-viewer-card:has(.tc-bb-swing) .tc-gloss { clip-path: circle(calc(146px * var(--s, 1)) at calc(150px * var(--s, 1)) calc(204px * var(--s, 1))); }
 @media (prefers-reduced-motion: reduce) { .tc-bb-swing { animation: none; } }
 
+/* Refractors (drafts, in the Card Lab). Everything follows the tilt: --rf-x and
+   --rf-y in degrees, --rf-m (0 to 1) for how far it's tipped, --rf-gx / --rf-gy for the
+   light. The card viewer and the Card Lab set these as you move a card; left
+   alone a refractor rocks itself, so it still catches the light in a pack.
+   --k is how hard the tier refracts and --pk how much reaches the photo. */
+@property --rf-x { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --rf-y { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --rf-m { syntax: "<number>"; inherits: true; initial-value: 0; }
+@keyframes tc-rf-rock { 0%, 100% { --rf-x: 4; --rf-y: -14; --rf-m: .6; } 50% { --rf-x: -4; --rf-y: 14; --rf-m: .6; } }
+.tc-rf { animation: tc-rf-rock 7s ease-in-out infinite; }
+.tc-viewer .tc-rf, .tc-lab-live .tc-rf, .tc-still .tc-rf { animation: none; }
+/* The refracting layers are bigger than the card and slide with the tilt
+   (moving them, not their backgrounds, so there are no seams and a phone
+   doesn't repaint them). */
+.tc-rf-chrome, .tc-rf-bands, .tc-rf-diff, .tc-rf-photo, .tc-rf-photodiff, .tc-rf-glare, .tc-rf-rimglare { position: absolute; inset: 0; pointer-events: none; }
+.tc-rf-bands, .tc-rf-photo { inset: -100%; }
+.tc-rf-diff, .tc-rf-photodiff { inset: -20%; }
+.tc-rf-chrome { background: linear-gradient(calc(135deg + var(--rf-y, 0) * 2deg), #d6dce3 0%, #7f8994 22%, #f2f5f8 41%, #6e7883 60%, #dfe4e9 80%, #8d97a2 100%); }
+.tc-rf-bands { transform: translate(calc(var(--rf-y, 0) * 7px), calc(var(--rf-x, 0) * 7px)); mix-blend-mode: overlay; opacity: calc(var(--k) * (.45 + var(--rf-m, 0) * .55)); filter: saturate(calc(1 + var(--k))) hue-rotate(calc(var(--rf-y, 0) * 3deg)); }
+.tc-rf-diff { transform: translate(calc(var(--rf-y, 0) * 2.4px), calc(var(--rf-x, 0) * 2.4px)); mix-blend-mode: color-dodge; opacity: calc(var(--k) * var(--rf-m, 0) * .75); }
+.tc-rf-diff2 { transform: translate(calc(var(--rf-y, 0) * -1.8px), calc(var(--rf-x, 0) * 2px)); opacity: calc(var(--k) * var(--rf-m, 0) * .55); }
+.tc-rf-photo { transform: translate(calc(var(--rf-y, 0) * 8px), calc(var(--rf-x, 0) * 8px)); mix-blend-mode: soft-light; opacity: calc(var(--pk) * (.4 + var(--rf-m, 0) * .6)); filter: hue-rotate(calc(var(--rf-y, 0) * 3deg)); }
+.tc-rf-photodiff { transform: translate(calc(var(--rf-y, 0) * 2.4px), calc(var(--rf-x, 0) * 2.4px)); mix-blend-mode: overlay; opacity: calc(var(--pk) * var(--rf-m, 0) * .3); }
+.tc-rf-glare { background: radial-gradient(circle at var(--rf-gx, 50%) var(--rf-gy, 40%), rgba(255,255,255,.75) 0%, rgba(255,255,255,.25) 22%, rgba(255,255,255,0) 50%); mix-blend-mode: overlay; opacity: calc(.25 + var(--rf-m, 0) * .75); }
+.tc-rf-rimglare { border-radius: 16px; background: radial-gradient(circle at var(--rf-gx, 50%) var(--rf-gy, 40%), rgba(255,255,255,.9), rgba(255,255,255,0) 40%); mix-blend-mode: overlay; opacity: calc(var(--k) * var(--rf-m, 0)); }
+@media (prefers-reduced-motion: reduce) { .tc-rf { animation: none; } }
+
+/* Precious Metal Gems (drafts, in the Card Lab): the foil drifts, light
+   glances across, and the rarer stones sparkle and have light running round
+   the frame. */
+@keyframes tc-gm-drift { 0% { background-position: 50% 0%; } 100% { background-position: 50% 100%; } }
+@keyframes tc-gm-glance { 0%, 65% { transform: translateX(-160%) skewX(-20deg); } 100% { transform: translateX(380%) skewX(-20deg); } }
+@keyframes tc-gm-run { to { transform: rotate(360deg); } }
+@keyframes tc-gm-line { 0% { transform: translateX(-100%); } 100% { transform: translateX(400%); } }
+.tc-gm-drift { position: absolute; inset: 0; pointer-events: none; background-size: 100% 300%; animation: tc-gm-drift 10s linear infinite alternate; }
+.tc-gm-glance { position: absolute; top: 0; bottom: 0; left: 0; width: 30%; pointer-events: none; background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.45), rgba(255,255,255,0)); mix-blend-mode: overlay; animation: tc-gm-glance 6s ease-in-out infinite; will-change: transform; }
+.tc-gm-glance.fast { animation-duration: 3.2s; }
+.tc-gm-run { position: absolute; left: -100px; top: -40px; width: 500px; height: 500px; animation: tc-gm-run 3.5s linear infinite; will-change: transform; }
+.tc-gm-line { position: absolute; top: 0; bottom: 0; left: 0; width: 30%; background: linear-gradient(90deg, rgba(255,255,255,0), #ffffff, rgba(255,255,255,0)); animation: tc-gm-line 2.6s linear infinite; }
+.tc-gm-spark { position: absolute; pointer-events: none; animation: tc-twinkle 2.8s ease-in-out infinite; }
+.tc-gm-holo { animation: tc-drift 3.5s linear infinite; }
+.tc-still .tc-gm-drift, .tc-still .tc-gm-glance, .tc-still .tc-gm-run, .tc-still .tc-gm-line, .tc-still .tc-gm-spark, .tc-still .tc-gm-holo { animation: none; }
+@media (prefers-reduced-motion: reduce) { .tc-gm-drift, .tc-gm-glance, .tc-gm-run, .tc-gm-line, .tc-gm-spark, .tc-gm-holo { animation: none; } }
+
 /* The Christmas tree room (pages/cards-tree.js). Drawn at 720 x 760 and
    scaled to fit; snow in the window and the globes is a live effect. */
 .tt-test { padding: 10px 12px; border-radius: 8px; background: rgba(224, 178, 58, .12); border: 1px solid rgba(224, 178, 58, .4); font-size: .9rem; }
@@ -738,6 +782,14 @@ html.tc-opening, html.tc-opening body, .tc-open, .tc-open button { touch-action:
 .cn-tile.gold { background: linear-gradient(160deg, #2a2416, #15130f); border-color: #5a4a26; }
 .cn-tile.gold b { color: var(--gold); }
 .cn-sub { margin: 22px 0 10px; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 1.1rem; letter-spacing: 2px; text-transform: uppercase; color: #8f8a7f; }
+.tc-lab-note { margin: 0 0 14px; padding: 8px 12px; border: 1px solid rgba(255, 176, 122, .4); border-radius: 8px; color: #ffb07a; font-size: .9rem; }
+.tc-lab-pick { display: inline-flex; align-items: center; gap: 8px; font-size: .9rem; color: #c9c3b6; }
+.tc-lab-row { display: flex; flex-wrap: wrap; gap: 18px; }
+.tc-lab-item { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.tc-lab-item span { font-weight: 700; font-size: .95rem; letter-spacing: 1.5px; text-transform: uppercase; color: #e9e6df; }
+.tc-lab-item i { font-style: normal; color: #8f8a7f; }
+.tc-lab-card { touch-action: none; cursor: pointer; transition: transform .45s cubic-bezier(.2, .8, .2, 1); will-change: transform; }
+.tc-lab-card.tc-lab-live { transition: none; }
 @media (max-width: 639px) { .cn-tiles { grid-template-columns: 1fr 1fr; } .cn-tile { min-height: 88px; padding: 12px; } .cn-tile b { font-size: 1.2rem; } .cn-tile span { font-size: .8rem; } }
 
 /* Squad Building Challenges */

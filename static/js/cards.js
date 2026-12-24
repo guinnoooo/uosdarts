@@ -19,6 +19,7 @@ export const KIND_LABEL = {
   'stage-winner': 'Stage Winner', signature: 'Signature', 'one-of-one': '1 of 1', tribute: 'Tribute', special: 'Special 1 of 1', location: 'Location',
   rivalry: 'Rivalry', committee: 'Committee', captain: 'A Team Captain', 'full-art': 'Full Art', 'alt-art': 'Alternate Art', totw: 'Team of the Week',
   xmas: 'Christmas Series', snowglobe: 'Snow Globe', bauble: 'Bauble', star: 'Christmas Star',
+  refractor: 'Refractor', gem: 'Precious Metal Gems',
 };
 export const CHASE = ['legend', 'moments', 'stage-winner', 'signature', 'one-of-one', 'tribute', 'special', 'location', 'rivalry', 'committee', 'captain', 'full-art', 'alt-art', 'totw'];
 export const rank = kind => KINDS.indexOf(kind);
@@ -934,6 +935,118 @@ function starFace(c, st) {
   </div>`;
 }
 
+// ------------------------------------------------------------ refractors and gems
+// Drafts, shown only in the Card Lab for now (they aren't in KINDS, so no
+// pack, filter or market knows about them yet). info.tier picks the tier.
+//
+// Refractors refract as you move them. The tilt comes in as --rf-x and --rf-y
+// (degrees, -22 to 22, set by the card viewer and the Card Lab), --rf-m (how far
+// it's tilted, 0 to 1) and --rf-gx / --rf-gy (where the light sits). Left alone, a
+// refractor rocks itself gently (css/cards.css). Each tier refracts harder
+// (--k) and lets more of it over the photo (--pk); the rarer ones add fine
+// diffraction lines that shimmer as the card turns.
+// Passes a tilt to a card (and anything inside it) for the refractors.
+export function setTilt(el, rx, ry) {
+  el.style.setProperty('--rf-x', rx.toFixed(2));
+  el.style.setProperty('--rf-y', ry.toFixed(2));
+  el.style.setProperty('--rf-m', Math.min(1, Math.hypot(rx, ry) / 22).toFixed(3));
+  el.style.setProperty('--rf-gx', `${(50 + ry * 2.2).toFixed(1)}%`);
+  el.style.setProperty('--rf-gy', `${(40 - rx * 2.2).toFixed(1)}%`);
+}
+const RAINBOW_SPEC = '#ff4d5e, #ff9a3d, #ffe45c, #7dff8a, #4de1ff, #5c7bff, #c45cff, #ff4d5e';
+export const REFRACTOR_TIERS = {
+  refractor: { label: 'Refractor', run: null, k: 0.45, pk: 0.25, rimW: 4, diff: false, cross: false, contrast: 1, spec: RAINBOW_SPEC, wash: 'rgba(255,255,255,0)', rim: 'linear-gradient(135deg, #e9edf1, #9aa4ae 40%, #f6f8fa 60%, #8d97a2)', accent: '#9aa4ae', badge: '#59626d', name: '', panel: 'linear-gradient(180deg, #23272d, #111317)' },
+  red: { label: 'Red Refractor', run: 50, k: 0.6, pk: 0.35, rimW: 5, diff: true, cross: false, contrast: 1.05, spec: '#ff2d48, #ff8a3d, #ffd0d4, #ff4d8a, #ff2d48, #ffb15c, #ff2d48', wash: 'linear-gradient(135deg, #ff8a92, #d01e2e 50%, #ffa3aa)', rim: 'linear-gradient(135deg, #ff8b95, #b3121f 40%, #ffd0d4 60%, #8a0a17)', accent: '#ff3b4b', badge: '#c81a2a', name: 'linear-gradient(180deg, #ffe3e6 0%, #ff7a86 45%, #a3101e 55%, #ffd0d4 100%)', panel: 'linear-gradient(180deg, #2a1215, #120708)' },
+  blue: { label: 'Blue Refractor', run: 25, k: 0.72, pk: 0.5, rimW: 6, diff: true, cross: true, contrast: 1.1, spec: '#2d6bff, #4de1ff, #c45cff, #e3edff, #2d6bff, #7dffea, #5c7bff, #2d6bff', wash: 'linear-gradient(135deg, #9cc0ff, #1f5fd1 50%, #bcd3ff)', rim: 'linear-gradient(135deg, #a9c8ff, #1a4fb8 40%, #e3edff 60%, #0d2f7a)', accent: '#4d8dff', badge: '#1f5fd1', name: 'linear-gradient(180deg, #eef4ff 0%, #8fb6ff 45%, #133f99 55%, #d6e5ff 100%)', panel: 'linear-gradient(180deg, #121a2c, #070b14)' },
+  green: { label: 'Green Refractor', run: 10, k: 0.86, pk: 0.65, rimW: 7, diff: true, cross: true, contrast: 1.15, spec: '#1fd66a, #c8ff5c, #4de1ff, #e0ffec, #1fd66a, #ffe45c, #3dffb0, #1fd66a', wash: 'linear-gradient(135deg, #8ae8ae, #0f8a3e 50%, #c2f7d6)', rim: 'linear-gradient(135deg, #a8f0c4, #0b7a37 40%, #e0ffec 60%, #05481f)', accent: '#3ddc84', badge: '#0f8a3e', name: 'linear-gradient(180deg, #ffffff 0%, #b8f5cf 45%, #0f8a3e 55%, #e0ffec 100%)', panel: 'linear-gradient(180deg, #0f2418, #06110b)' },
+  super: { label: 'Superfractor', run: 1, k: 1, pk: 0.8, rimW: 8, diff: true, cross: true, contrast: 1.3, spec: '#ffd75a, #fff6d8, #ff9a3d, #ffe45c, #ff6fd8, #4de1ff, #fff6d8, #ffd75a', wash: 'linear-gradient(135deg, #ffd75a, #a87406 50%, #ffe27a)', rim: 'linear-gradient(135deg, #fff6d8, #b8860b 35%, #ffe27a 55%, #8a5a08 80%, #fff3c4)', accent: '#ffd75a', badge: '#8a5a08', name: 'linear-gradient(180deg, #fff6d8 0%, #ffe27a 40%, #b8860b 55%, #fff3c4 100%)', panel: 'linear-gradient(180deg, #2a2108, #120d03)' },
+};
+
+function refractorFace(c, st) {
+  const T = REFRACTOR_TIERS[(c.info || {}).tier] || REFRACTOR_TIERS.refractor;
+  const bands = `linear-gradient(115deg, ${T.spec}, ${T.spec})`;
+  const lines = (a, p) => `repeating-linear-gradient(${a}deg, ${T.spec} ${p}px)`;
+  const serial = T.run ? (T.run === 1 ? '1/1' : `${String(c.serial || 1).padStart(2, '0')}/${T.run}`) : '';
+  const name = T.name
+    ? `<div class="tc-name" style="position: absolute; left: 10px; right: 10px; bottom: 9px; padding: 0; font-style: italic; font-weight: 800; font-size: 30px; line-height: 1.05; background: ${T.name}; -webkit-background-clip: text; background-clip: text; color: transparent">${esc(c.name)}</div>`
+    : `<div class="tc-name" style="position: absolute; left: 10px; right: 10px; bottom: 9px; padding: 0; font-style: italic; font-weight: 800; font-size: 30px; line-height: 1.05; color: #ffffff">${esc(c.name)}</div>`;
+  return `<div class="tc-face tc-rf" style="--k: ${T.k}; --pk: ${T.pk}; background: ${T.rim}">
+    <div style="position: absolute; inset: ${T.rimW}px; border-radius: 11px; overflow: hidden">
+      <div class="tc-rf-chrome" aria-hidden="true" style="filter: contrast(${T.contrast})"></div>
+      ${layer(T.wash).replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: multiply')}
+      <div class="tc-rf-bands" aria-hidden="true" style="background-image: ${bands}"></div>
+      ${T.diff ? `<div class="tc-rf-diff" aria-hidden="true" style="background-image: ${lines(60, 9)}"></div>` : ''}
+      ${T.cross ? `<div class="tc-rf-diff tc-rf-diff2" aria-hidden="true" style="background-image: ${lines(-30, 7)}"></div>` : ''}
+      ${layer('repeating-linear-gradient(45deg, rgba(255,255,255,0.14) 0px, rgba(255,255,255,0.14) 1px, rgba(255,255,255,0) 1px, rgba(255,255,255,0) 4px)')}
+      <div style="position: absolute; left: 6px; right: 6px; top: 6px; height: 278px; border-radius: 6px 6px 0 0; overflow: hidden">
+        ${photo(c, 'refractor', { style: 'object-position: 50% 25%' })}
+        <div class="tc-rf-photo" aria-hidden="true" style="background-image: ${bands}"></div>
+        ${T.cross ? `<div class="tc-rf-photodiff" aria-hidden="true" style="background-image: ${lines(60, 9)}"></div>` : ''}
+        ${serial ? `<span class="tc-cond" style="position: absolute; right: 8px; top: 8px; padding: 2px 8px; border-radius: 3px; font-weight: 800; font-size: 14px; letter-spacing: 1px; color: #ffffff; background: ${T.badge}; box-shadow: inset 0 1px 0 rgba(255,255,255,0.5), 0 2px 4px rgba(0,0,0,0.5)">${serial}</span>` : ''}
+      </div>
+      <div style="position: absolute; left: 6px; right: 6px; top: 238px; height: 76px; clip-path: polygon(0 34%, 100% 0, 100% 100%, 0 100%); background: ${T.panel}">
+        <div aria-hidden="true" style="position: absolute; inset: 0; clip-path: polygon(0 34%, 100% 0, 100% 8%, 0 42%); background: ${T.accent}"></div>
+        ${name}
+      </div>
+      <div style="position: absolute; left: 6px; right: 6px; top: 320px">${stats(st, { bg: 'rgba(255,255,255,0.62)', label: '#3c4550', value: 'color: #10141a', border: 'box-shadow: inset 0 1px 0 #ffffff; padding: 4px 0;' })}</div>
+      <div class="tc-cond" style="position: absolute; left: 10px; right: 10px; bottom: 6px; display: flex; justify-content: space-between; font-weight: 800; font-size: 11px; letter-spacing: 2px; color: #10141a"><span>UOS DARTS</span><span>${T.label.toUpperCase()}</span></div>
+      <div class="tc-rf-glare" aria-hidden="true"></div>
+    </div>
+    <div class="tc-rf-rimglare" aria-hidden="true"></div>
+  </div>`;
+}
+
+// Precious Metal Gems: a mirror foil frame round a clean photo, with a quiet
+// black panel. Each rarer stone adds more: sparkles, cut facets in the foil,
+// light running round the frame, and for the Diamond a rainbow shine.
+export const GEM_TIERS = {
+  ruby: { label: 'Ruby', run: 100, deep: '#2a0206', mid: '#b0101f', light: '#ff8a95', shine: '#ffe3e6', frame: 14, sparks: 0, fast: false, facets: false, runner: false, prism: false, foilName: '', holoName: '', foilNum: '', line: false, flare: false, edge: 'rgba(255,255,255,0.3)' },
+  sapphire: { label: 'Sapphire', run: 50, deep: '#020f2c', mid: '#1a4fb8', light: '#8fb6ff', shine: '#e3edff', frame: 15, sparks: 6, fast: true, facets: false, runner: false, prism: false, foilName: '', holoName: '', foilNum: 'linear-gradient(180deg, #ffffff, #8fb6ff 50%, #e3edff)', line: false, flare: false, edge: 'rgba(143,182,255,0.55)' },
+  emerald: { label: 'Emerald', run: 10, deep: '#01200f', mid: '#0b7a37', light: '#7fe3a6', shine: '#e0ffec', frame: 16, sparks: 12, fast: true, facets: true, runner: true, prism: false, foilName: 'linear-gradient(180deg, #ffffff 0%, #b8f5cf 45%, #3ddc84 55%, #e0ffec 100%)', holoName: '', foilNum: 'linear-gradient(180deg, #ffffff, #7fe3a6 50%, #e0ffec)', line: true, flare: false, edge: 'rgba(127,227,166,0.6)' },
+  diamond: { label: 'Diamond', run: 1, deep: '#23272f', mid: '#8f99a6', light: '#ffffff', shine: '#ffffff', frame: 18, sparks: 24, fast: true, facets: true, runner: true, prism: true, foilName: '', holoName: 'linear-gradient(90deg, #ffffff, #ffc9ec, #b8ecff, #fff3b0, #ffffff, #ffc9ec)', foilNum: 'linear-gradient(90deg, #ffffff, #ffd6f0, #c9f0ff, #fff7c2, #ffffff)', line: true, flare: true, edge: 'rgba(255,255,255,0.75)' },
+};
+// Sparkles in fixed spots, so a card looks the same every time it's drawn.
+const GEM_SPARKS = [[22, 30, 10, 0.2], [262, 18, 8, 1.4], [8, 150, 12, 2.1], [282, 120, 9, 0.7], [140, 6, 8, 2.6], [10, 260, 10, 1.1], [284, 250, 12, 0.4], [60, 404, 8, 1.8], [236, 402, 10, 2.4], [150, 408, 9, 0.9], [4, 340, 8, 2.9], [286, 360, 9, 1.6], [100, 4, 7, 0.5], [200, 8, 10, 2.2], [2, 60, 9, 1.3], [288, 70, 7, 2.7], [6, 210, 8, 0.1], [286, 190, 10, 1.9], [30, 410, 7, 2.5], [270, 410, 8, 0.6], [6, 400, 9, 1.7], [288, 300, 7, 2.3], [176, 2, 9, 1.0], [120, 410, 8, 2.0]];
+const gemSpark = ([x, y, z, d], ink) => `<span class="tc-gm-spark" aria-hidden="true" style="left: ${x}px; top: ${y}px; width: ${z}px; height: ${z}px; animation-delay: ${d}s; background: radial-gradient(circle, ${ink} 0%, ${ink} 16%, rgba(255,255,255,0) 60%), linear-gradient(0deg, rgba(255,255,255,0) 44%, ${ink} 50%, rgba(255,255,255,0) 56%), linear-gradient(90deg, rgba(255,255,255,0) 44%, ${ink} 50%, rgba(255,255,255,0) 56%)"></span>`;
+
+function gemFace(c, st) {
+  const T = GEM_TIERS[(c.info || {}).tier] || GEM_TIERS.ruby;
+  const foil = `linear-gradient(180deg, ${T.deep} 0%, ${T.mid} 9%, ${T.shine} 13%, ${T.mid} 18%, ${T.deep} 30%, ${T.mid} 41%, ${T.light} 46%, ${T.deep} 55%, ${T.mid} 66%, ${T.shine} 70%, ${T.mid} 75%, ${T.deep} 86%, ${T.mid} 94%, ${T.light} 100%)`;
+  const f = T.frame;
+  const num = T.run === 1 ? '1/1' : `${String(c.serial || 1).padStart(2, '0')}/${T.run}`;
+  const nameStyle = 'position: absolute; left: 12px; right: 12px; top: 22px; padding: 0; font-weight: 700; font-size: 24px; letter-spacing: 3px; line-height: 1';
+  const name = T.holoName
+    ? `<div class="tc-name tc-gm-holo" style="${nameStyle}; background-image: ${T.holoName}; background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent">${esc(c.name)}</div>`
+    : T.foilName
+      ? `<div class="tc-name" style="${nameStyle}; background: ${T.foilName}; -webkit-background-clip: text; background-clip: text; color: transparent">${esc(c.name)}</div>`
+      : `<div class="tc-name" style="${nameStyle}; color: #ffffff">${esc(c.name)}</div>`;
+  const cell = (k, v) => `<div><div style="font-weight: 600; font-size: 9px; letter-spacing: 2px; color: #8b8f96">${k}</div><div style="font-weight: 700; font-size: 19px; color: #ffffff">${esc(v)}</div></div>`;
+  const facets = 'conic-gradient(from 15deg at 30% 30%, rgba(255,255,255,0.25) 0deg 30deg, rgba(0,0,0,0.2) 30deg 75deg, rgba(255,255,255,0.12) 75deg 130deg, rgba(0,0,0,0.25) 130deg 190deg, rgba(255,255,255,0.3) 190deg 240deg, rgba(0,0,0,0.15) 240deg 300deg, rgba(255,255,255,0.18) 300deg 360deg), conic-gradient(from 80deg at 72% 74%, rgba(255,255,255,0.2) 0deg 50deg, rgba(0,0,0,0.22) 50deg 110deg, rgba(255,255,255,0.1) 110deg 170deg, rgba(0,0,0,0.18) 170deg 230deg, rgba(255,255,255,0.25) 230deg 290deg, rgba(0,0,0,0.12) 290deg 360deg)';
+  return `<div class="tc-face" style="background: ${T.deep}">
+    <div class="tc-gm-drift" aria-hidden="true" style="background-image: ${foil}"></div>
+    ${T.prism ? `<div class="tc-holo-move" aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(115deg, #ffc9ec, #b8ecff, #fff3b0, #c9ffd9, #e0c9ff, #ffc9ec, #b8ecff); background-size: 200% 100%; mix-blend-mode: overlay; opacity: 0.75"></div>` : ''}
+    ${T.facets ? layer(facets).replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: overlay') : ''}
+    ${T.runner ? `<div aria-hidden="true" style="position: absolute; inset: 0; overflow: hidden; pointer-events: none"><div class="tc-gm-run" style="background: conic-gradient(from 0deg, rgba(255,255,255,0) 0deg, rgba(255,255,255,0) 290deg, ${T.light} 335deg, #ffffff 350deg, rgba(255,255,255,0) 360deg)"></div></div>` : ''}
+    <div class="tc-gm-glance${T.fast ? ' fast' : ''}" aria-hidden="true"></div>
+    ${GEM_SPARKS.slice(0, T.sparks).map(p => gemSpark(p, T.shine)).join('')}
+    <div style="position: absolute; left: ${f}px; right: ${f}px; top: ${f}px; height: 262px; border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 1px rgba(255,255,255,0.6), 0 0 0 4px rgba(0,0,0,0.35)">
+      ${photo(c, 'gem', { style: 'object-position: 50% 22%' })}
+      ${T.flare ? `<div class="tc-holo-move" aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(115deg, rgba(255,201,236,0), rgba(255,201,236,0.35), rgba(184,236,255,0.35), rgba(255,243,176,0.35), rgba(255,201,236,0)); background-size: 200% 100%; mix-blend-mode: screen"></div>` : ''}
+    </div>
+    <div class="tc-cond" style="position: absolute; left: ${f}px; right: ${f}px; top: ${f + 272}px; bottom: ${f}px; border-radius: 3px; overflow: hidden; background: #0b0c0e; box-shadow: 0 0 0 1px ${T.edge}">
+      <div style="position: absolute; left: 12px; top: 9px; font-weight: 600; font-size: 10px; letter-spacing: 3px; color: ${T.light}; text-transform: uppercase">${T.label}</div>
+      ${name}
+      <div style="position: absolute; left: 12px; right: 12px; top: 50px; height: 1px; overflow: hidden; background: linear-gradient(90deg, ${T.light}, rgba(255,255,255,0.1))">${T.line ? '<div class="tc-gm-line"></div>' : ''}</div>
+      <div style="position: absolute; left: 12px; right: 12px; top: 57px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))">
+        ${cell('AVG', st.avg)}${cell('F9', st.f9)}${cell('CHECKOUT', st.co)}
+        <div style="text-align: right"><div style="font-weight: 600; font-size: 9px; letter-spacing: 2px; color: #8b8f96">NO.</div>${T.foilNum
+          ? `<div style="font-weight: 800; font-size: 19px; white-space: nowrap; background: ${T.foilNum}; -webkit-background-clip: text; background-clip: text; color: transparent">${num}</div>`
+          : `<div style="font-weight: 700; font-size: 19px; white-space: nowrap; color: ${T.light}">${num}</div>`}</div>
+      </div>
+    </div>
+  </div>`;
+}
+
 // The face of a card: its markup, and whether it lies on its side.
 // ctx: { stats: { slug: {avg, f9, co} }, owner: 'username' }
 export function cardFace(c, ctx = {}) {
@@ -959,6 +1072,8 @@ export function cardFace(c, ctx = {}) {
     case 'snowglobe': return { html: snowGlobeFace(c, st), land: false };
     case 'bauble': return { html: baubleFace(c), land: false };
     case 'star': return { html: starFace(c, st), land: false };
+    case 'refractor': return { html: refractorFace(c, st), land: false };
+    case 'gem': return { html: gemFace(c, st), land: false };
     default: return { html: tierFace(c, st, 'base'), land: false };
   }
 }
