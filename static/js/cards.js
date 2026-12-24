@@ -1066,10 +1066,10 @@ function gemFace(c, st) {
 // is a bauble (the outline is measured from a real glass). The player shows
 // through the beer under a head of foam; bubbles rise and light catches the
 // curved sides.
-const PINT = 'M 53 6 C 52.7 11.7 51.8 21.5 51 40 C 50.2 58.5 47.5 93 48 117 C 48.5 141 51.2 164.8 54 184 C 56.8 203.2 61.7 215.8 65 232 C 68.3 248.2 72 266.8 74 281 C 76 295.2 76.8 305 77 317 C 77.2 329 75.8 340.8 75 353 C 74.2 365.2 70.8 381.8 72 390 C 73.2 398.2 80.3 400 82 402 Q 90 416 150 416 Q 216 416 224 402 C 225.8 400 233.8 398.2 235 390 C 236.2 381.8 232.2 365.2 231 353 C 229.8 340.8 228.3 329 228 317 C 227.7 305 227.5 295.2 229 281 C 230.5 266.8 234 248.2 237 232 C 240 215.8 244.5 203.2 247 184 C 249.5 164.8 251.8 141 252 117 C 252.2 93 249.2 58.5 248 40 C 246.8 21.5 245.5 11.7 245 6 Z';
-const PINT_IN = 'M 59 12 C 58.2 21.5 57.8 21.5 57 40 C 56.2 58.5 53.5 93 54 117 C 54.5 141 57.2 164.8 60 184 C 62.8 203.2 67.7 215.8 71 232 C 74.3 248.2 78 266.8 80 281 C 82 295.2 82.8 305 83 317 C 83.2 329 81.8 340.8 81 353 C 80.2 365.2 76.8 381.8 78 390 C 79.2 398.2 86.3 400 88 402 Q 96 404 150 404 Q 210 404 218 402 C 219.8 400 227.8 398.2 229 390 C 230.2 381.8 226.2 365.2 225 353 C 223.8 340.8 222.3 329 222 317 C 221.7 305 221.5 295.2 223 281 C 224.5 266.8 228 248.2 231 232 C 234 215.8 238.5 203.2 241 184 C 243.5 164.8 245.8 141 246 117 C 246.2 93 243.2 58.5 242 40 C 241.2 21.5 239.8 21.5 239 12 Z';
+const PINT = 'M 53 6 C 52.7 11.7 51.8 21.5 51 40 C 50.2 58.5 47.5 93 48 117 C 48.5 141 51.2 164.8 54 184 C 56.8 203.2 61.7 215.8 65 232 C 68.3 248.2 72 266.8 74 281 C 76 295.2 76.8 305 77 317 C 77.2 329 75.8 340.8 75 353 C 74.2 365.2 70.8 381.8 72 390 C 73.2 398.2 80.3 400 82 402 Q 90 416 150 416 Q 210 416 218 402 C 219.7 400 226.8 398.2 228 390 C 229.2 381.8 225.8 365.2 225 353 C 224.2 340.8 222.8 329 223 317 C 223.2 305 224 295.2 226 281 C 228 266.8 231.7 248.2 235 232 C 238.3 215.8 243.2 203.2 246 184 C 248.8 164.8 251.5 141 252 117 C 252.5 93 249.8 58.5 249 40 C 248.2 21.5 247.3 11.7 247 6 Z';
+const PINT_IN = 'M 59 12 C 58.7 17.7 57.8 21.5 57 40 C 56.2 58.5 53.5 93 54 117 C 54.5 141 57.2 164.8 60 184 C 62.8 203.2 67.7 215.8 71 232 C 74.3 248.2 78 266.8 80 281 C 82 295.2 82.8 305 83 317 C 83.2 329 81.8 340.8 81 353 C 80.2 365.2 76.8 381.8 78 390 C 79.2 398.2 86.3 400 88 402 Q 96 404 150 404 Q 204 404 212 402 C 213.7 400 220.8 398.2 222 390 C 223.2 381.8 219.8 365.2 219 353 C 218.2 340.8 216.8 329 217 317 C 217.2 305 218 295.2 220 281 C 222 266.8 225.7 248.2 229 232 C 232.3 215.8 237.2 203.2 240 184 C 242.8 164.8 245.5 141 246 117 C 246.5 93 243.8 58.5 243 40 C 242.2 21.5 241.3 17.7 241 12 Z';
 const PINT_L = 'M 62 40 C 61.5 52.8 58.5 93 59 117 C 59.5 141 62.2 164.8 65 184 C 67.8 203.2 72.7 215.8 76 232 C 79.3 248.2 83 266.8 85 281 C 87 295.2 87.8 305 88 317 C 88.2 329 86.3 347 86 353';
-const PINT_R = 'M 239 40 C 239.7 52.8 243.2 93 243 117 C 242.8 141 240.5 164.8 238 184 C 235.5 203.2 231 215.8 228 232 C 225 248.2 221.5 266.8 220 281 C 218.5 295.2 218.7 305 219 317 C 219.3 329 221.5 347 222 353';
+const PINT_R = 'M 238 40 C 238.5 52.8 241.5 93 241 117 C 240.5 141 237.8 164.8 235 184 C 232.2 203.2 227.3 215.8 224 232 C 220.7 248.2 217 266.8 215 281 C 213 295.2 212.2 305 212 317 C 211.8 329 213.7 347 214 353';
 // Bubbles and condensation in fixed spots, so a card looks the same each time.
 const seeded = (n, seed, f) => { let x = seed; const rnd = () => ((x = (x * 9301 + 49297) % 233280) / 233280); return Array.from({ length: n }, () => f(rnd)); };
 const PINT_BUBBLES = seeded(30, 7, rnd => [Math.round(84 + rnd() * 132), [2, 3, 3, 4, 5][Math.floor(rnd() * 5)], (rnd() * 4).toFixed(2), (3 + rnd() * 2.5).toFixed(2)]);
@@ -1098,21 +1098,24 @@ function drinkerFace(c) {
         <div style="margin-top: 6px; font-weight: 700; font-size: 10px; letter-spacing: 4px; padding-left: 4px; color: rgba(255,243,196,0.85); text-shadow: 0 1px 2px rgba(0,0,0,0.7)">UOS DARTS</div>
       </div>
     </div>
-    <div aria-hidden="true" style="position: absolute; left: 50px; right: 50px; top: -3px; height: 16px; border-radius: 50% 50% 0 0 / 100% 100% 0 0; background: linear-gradient(180deg, #ffffff, #fbf4e2); box-shadow: 0 -1px 0 rgba(200,170,120,0.35)"></div>
     <svg aria-hidden="true" viewBox="0 0 300 420" style="position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none">
       <defs>
+        <linearGradient id="tcPintHead" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffffff"></stop><stop offset="1" stop-color="#fbf4e2"></stop></linearGradient>
         <filter id="tcPintSoft" x="-20%" y="-5%" width="140%" height="110%"><feGaussianBlur stdDeviation="2.2"></feGaussianBlur></filter>
         <linearGradient id="tcPintEdge" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#ffffff" stop-opacity="0.95"></stop><stop offset="0.12" stop-color="#ffffff" stop-opacity="0.35"></stop><stop offset="0.5" stop-color="#ffffff" stop-opacity="0.15"></stop><stop offset="0.88" stop-color="#ffffff" stop-opacity="0.35"></stop><stop offset="1" stop-color="#ffffff" stop-opacity="0.9"></stop></linearGradient>
       </defs>
+      <path d="M 53 7 C 54 -4 100 -9 150 -9 C 200 -9 246 -4 247 7 Z" fill="url(#tcPintHead)"></path>
+      <path d="M 70 -1 C 100 -7 200 -7 230 -1" fill="none" stroke="#ffffff" stroke-opacity="0.8" stroke-width="3" stroke-linecap="round" filter="url(#tcPintSoft)"></path>
       <path d="${PINT_L}" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="9" stroke-linecap="round" filter="url(#tcPintSoft)"></path>
       <path d="${PINT_L}" fill="none" stroke="#ffffff" stroke-opacity="0.8" stroke-width="1.6" stroke-linecap="round" transform="translate(6 0)"></path>
       <path d="${PINT_R}" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="4" stroke-linecap="round" filter="url(#tcPintSoft)"></path>
       <path d="${PINT}" fill="none" stroke="url(#tcPintEdge)" stroke-width="3" stroke-linejoin="round"></path>
       <path d="${PINT_IN}" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1.2" stroke-linejoin="round"></path>
-      <path d="M53 6 L245 6" stroke="#ffffff" stroke-opacity="0.9" stroke-width="2"></path>
-      <ellipse cx="150" cy="${base + 4}" rx="70" ry="5" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="1.4"></ellipse>
-      <ellipse cx="150" cy="${base + 20}" rx="62" ry="5" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="1.2"></ellipse>
-      <ellipse cx="150" cy="${base + 24}" rx="30" ry="3" fill="rgba(255,255,255,0.18)"></ellipse>
+      <path d="M 53 6 Q 150 13 247 6" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="1.6"></path>
+      <ellipse cx="150" cy="${base}" rx="71" ry="5" fill="rgba(110,58,10,0.6)"></ellipse>
+      <path d="M 79 ${base} A 71 5 0 0 0 221 ${base}" fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="1.3"></path>
+      <path d="M 92 401 Q 150 411 208 401" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="1.2"></path>
+      <ellipse cx="150" cy="406" rx="40" ry="3" fill="rgba(255,255,255,0.16)"></ellipse>
     </svg>
   </div>`;
 }
