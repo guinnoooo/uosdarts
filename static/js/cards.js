@@ -1276,15 +1276,40 @@ export const PACKS = {
     sub: '#e6f0ff', subText: 'TRADING CARDS · CHRISTMAS 2026', subStyle: 'font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,0.9), 0 0 6px rgba(0,0,0,0.6)',
     chip: 'border: 1px solid rgba(255,255,255,0.75); color: #ffffff', extraChip: '<b style="padding: 2px 6px; background: #c41e30; color: #fff4f0">LIMITED</b>',
     photo: '/images/players/adam-butcher.jpg', photoPos: '50% 20%', small: 'Contains 5 collectible cards of UoS Darts players.', smallInk: '#a9c2e8', seal: '#081631', crumple: 0.7, glint: 0.26,
-    extra: () => {
-      const drift = (pos, at) => `<div aria-hidden="true" style="position: absolute; left: 0; right: 0; ${pos}; height: 16px; background: ${at}"></div>`;
-      const flakes = Array.from({ length: 24 }, (_, i) => `<span class="tc-xp-flake" aria-hidden="true" style="position: absolute; left: ${(i * 41 + 7) % 250}px; top: ${(i * 53) % 360}px; width: ${2 + (i % 3)}px; height: ${2 + (i % 3)}px; border-radius: 50%; background: #ffffff; opacity: ${(0.5 + (i % 4) * 0.12).toFixed(2)}; animation-duration: ${7 + (i % 6)}s; animation-delay: -${(i * 0.9).toFixed(1)}s"></span>`).join('');
-      return drift('top: 30px', 'radial-gradient(ellipse 22px 9px at 12px 0px, #ffffff 0%, #ffffff 70%, rgba(255,255,255,0) 72%), radial-gradient(ellipse 30px 11px at 60px 0px, #f4f9ff 0%, #f4f9ff 70%, rgba(255,255,255,0) 72%), radial-gradient(ellipse 26px 8px at 118px 0px, #ffffff 0%, #ffffff 70%, rgba(255,255,255,0) 72%), radial-gradient(ellipse 34px 12px at 180px 0px, #f4f9ff 0%, #f4f9ff 70%, rgba(255,255,255,0) 72%), radial-gradient(ellipse 24px 9px at 240px 0px, #ffffff 0%, #ffffff 70%, rgba(255,255,255,0) 72%)')
-        + drift('bottom: 32px', 'radial-gradient(ellipse 40px 14px at 30px 16px, #eef6ff 0%, #eef6ff 70%, rgba(255,255,255,0) 72%), radial-gradient(ellipse 60px 12px at 120px 16px, #ffffff 0%, #ffffff 70%, rgba(255,255,255,0) 72%), radial-gradient(ellipse 50px 15px at 220px 16px, #eef6ff 0%, #eef6ff 70%, rgba(255,255,255,0) 72%)')
-        + flakes;
-    },
+    extra: () => xmasSnow(),
+  },
+  // Christmas Day only, until midnight at the end of the 25th. Better odds
+  // than the usual packs, and a Season 3 card guaranteed in each.
+  xmasday: {
+    label: 'Christmas Day', count: 5, seasonal: 'Christmas Day · until midnight', blurb: 'Five cards. A Season 3 special in every pack, and better odds for the rest.',
+    bg: 'linear-gradient(170deg, #8e1422 0%, #4a0710 55%, #7a1020 100%)',
+    stripe: 'linear-gradient(90deg, #b8862e, #f6d98a, #c9973a, #ffe9a8, #b8862e)', stripeMove: false, stripeH: 10,
+    title: '', titleStyle: 'font-size: 36px; background: linear-gradient(180deg, #fff6d8 0%, #f3d27a 55%, #b8862e 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 0 #3a0509) drop-shadow(0 0 10px rgba(255,220,140,0.4))',
+    sub: '#ffe3b0', subText: 'TRADING CARDS · CHRISTMAS DAY', subStyle: 'font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,0.9), 0 0 6px rgba(0,0,0,0.6)',
+    chip: 'border: 1px solid rgba(255,226,160,0.85); color: #ffe9b8', extraChip: '<b style="padding: 2px 6px; background: #e8c46a; color: #4a0710">CHRISTMAS DAY</b>',
+    photo: '/images/players/james-henderson.jpg', photoPos: '50% 20%', small: 'Contains 5 collectible cards of UoS Darts players.', smallInk: '#e0a9a0', seal: '#3a0509', crumple: 0.7, glint: 0.3,
+    extra: () => xmasSnow(),
+  },
+  xmasjumbo: {
+    label: 'Jumbo', name: 'Christmas Day Jumbo', count: 15, seasonal: 'Christmas Day · until midnight', blurb: 'Fifteen cards. Two Season 3 specials in every pack, and better odds for the rest.',
+    bg: 'linear-gradient(170deg, #0f4a2a 0%, #062414 55%, #0d3e23 100%)',
+    stripe: 'linear-gradient(90deg, #b8862e, #f6d98a, #c9973a, #ffe9a8, #b8862e)', stripeMove: false, stripeH: 10,
+    title: '', titleStyle: 'font-size: 50px; background: linear-gradient(180deg, #fff6d8 0%, #f3d27a 55%, #b8862e 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 0 #02140a) drop-shadow(0 0 10px rgba(255,220,140,0.4))',
+    sub: '#d8f0c8', subText: 'TRADING CARDS · CHRISTMAS DAY', subStyle: 'font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,0.9), 0 0 6px rgba(0,0,0,0.6)',
+    chip: 'border: 1px solid rgba(255,226,160,0.85); color: #ffe9b8', extraChip: '<b style="padding: 2px 6px; background: #c41e30; color: #fff4f0">CHRISTMAS DAY</b>',
+    photo: '/images/players/adam-khalil.jpg', photoPos: '50% 20%', small: 'Contains 15 collectible cards of UoS Darts players.', smallInk: '#9cc4a8', seal: '#02140a', crumple: 0.75, glint: 0.3,
+    extra: () => xmasSnow(),
   },
 };
+
+// Snow drifts and falling flakes on the Christmas packs.
+function xmasSnow() {
+  const drift = (pos, at) => `<div aria-hidden="true" style="position: absolute; left: 0; right: 0; ${pos}; height: 16px; background: ${at}"></div>`;
+  const flakes = Array.from({ length: 24 }, (_, i) => `<span class="tc-xp-flake" aria-hidden="true" style="position: absolute; left: ${(i * 41 + 7) % 250}px; top: ${(i * 53) % 360}px; width: ${2 + (i % 3)}px; height: ${2 + (i % 3)}px; border-radius: 50%; background: #ffffff; opacity: ${(0.5 + (i % 4) * 0.12).toFixed(2)}; animation-duration: ${7 + (i % 6)}s; animation-delay: -${(i * 0.9).toFixed(1)}s"></span>`).join('');
+  return drift('top: 30px', 'radial-gradient(ellipse 22px 9px at 12px 0px, #ffffff 0%, #ffffff 70%, rgba(255,255,255,0) 72%), radial-gradient(ellipse 30px 11px at 60px 0px, #f4f9ff 0%, #f4f9ff 70%, rgba(255,255,255,0) 72%), radial-gradient(ellipse 26px 8px at 118px 0px, #ffffff 0%, #ffffff 70%, rgba(255,255,255,0) 72%), radial-gradient(ellipse 34px 12px at 180px 0px, #f4f9ff 0%, #f4f9ff 70%, rgba(255,255,255,0) 72%), radial-gradient(ellipse 24px 9px at 240px 0px, #ffffff 0%, #ffffff 70%, rgba(255,255,255,0) 72%)')
+    + drift('bottom: 32px', 'radial-gradient(ellipse 40px 14px at 30px 16px, #eef6ff 0%, #eef6ff 70%, rgba(255,255,255,0) 72%), radial-gradient(ellipse 60px 12px at 120px 16px, #ffffff 0%, #ffffff 70%, rgba(255,255,255,0) 72%), radial-gradient(ellipse 50px 15px at 220px 16px, #eef6ff 0%, #eef6ff 70%, rgba(255,255,255,0) 72%)')
+    + flakes;
+}
 
 // What a pack is called in the shop: "Gold pack", "Player Pick".
 export const packName = k => PACKS[k].name || `${PACKS[k].label} pack`;
