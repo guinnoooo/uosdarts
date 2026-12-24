@@ -1282,9 +1282,9 @@ export const PACKS = {
     extra: () => xmasSnow(),
   },
   // Christmas Day only, until midnight at the end of the 25th. Much better
-  // odds of a special than the usual packs; the Jumbo guarantees two.
+  // odds of a special than the usual packs; the Jumbo guarantees one.
   xmasday: {
-    label: 'Christmas Day', count: 5, seasonal: 'Christmas Day · until midnight', blurb: 'Five cards, with much better odds of a special card.',
+    label: 'Christmas Day', count: 5, seasonal: 'Christmas Day · until midnight', blurb: 'Five cards, with better odds of a special card.',
     bg: 'linear-gradient(170deg, #8e1422 0%, #4a0710 55%, #7a1020 100%)',
     stripe: 'linear-gradient(90deg, #b8862e, #f6d98a, #c9973a, #ffe9a8, #b8862e)', stripeMove: false, stripeH: 10,
     title: '', titleStyle: 'font-size: 36px; background: linear-gradient(180deg, #fff6d8 0%, #f3d27a 55%, #b8862e 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 0 #3a0509) drop-shadow(0 0 10px rgba(255,220,140,0.4))',
@@ -1294,7 +1294,7 @@ export const PACKS = {
     extra: () => xmasSnow(),
   },
   xmasjumbo: {
-    label: 'Jumbo', name: 'Christmas Day Jumbo', count: 15, seasonal: 'Christmas Day · until midnight', blurb: 'Fifteen cards. Two special cards in every pack, and better odds for the rest.',
+    label: 'Jumbo', name: 'Christmas Day Jumbo', count: 15, seasonal: 'Christmas Day · until midnight', blurb: 'Fifteen cards. A special card in every pack, and better odds for the rest.',
     bg: 'linear-gradient(170deg, #0f4a2a 0%, #062414 55%, #0d3e23 100%)',
     stripe: 'linear-gradient(90deg, #b8862e, #f6d98a, #c9973a, #ffe9a8, #b8862e)', stripeMove: false, stripeH: 10,
     title: '', titleStyle: 'font-size: 50px; background: linear-gradient(180deg, #fff6d8 0%, #f3d27a 55%, #b8862e 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 0 #02140a) drop-shadow(0 0 10px rgba(255,220,140,0.4))',
