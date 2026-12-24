@@ -11,15 +11,15 @@ export const LOGO = '/images/trading-cards/logo.png';
 const PACK_PHOTO = '/images/players/oli-graham.jpg';
 
 // Order for sorting and for revealing a pack, commonest first.
-export const KINDS = ['base', 'xmas', 'foil', 'holo', 'bauble', 'snowglobe', 'location', 'stage-winner', 'alt-art', 'full-art', 'totw', 'committee', 'moments', 'rivalry', 'captain', 'legend', 'signature', 'star', 'one-of-one', 'tribute', 'special'];
+export const KINDS = ['base', 'xmas', 'foil', 'holo', 'refractor', 'bauble', 'snowglobe', 'drinker', 'location', 'stage-winner', 'alt-art', 'gem', 'full-art', 'totw', 'committee', 'moments', 'rivalry', 'captain', 'legend', 'signature', 'star', 'one-of-one', 'tribute', 'special'];
 // Kinds whose card isn't a full rectangle: nothing is drawn around them.
-export const SHAPED = ['bauble'];
+export const SHAPED = ['bauble', 'drinker'];
 export const KIND_LABEL = {
   base: 'Base', foil: 'Foil', holo: 'Holo', legend: 'Legend', moments: 'Moments',
   'stage-winner': 'Stage Winner', signature: 'Signature', 'one-of-one': '1 of 1', tribute: 'Tribute', special: 'Special 1 of 1', location: 'Location',
   rivalry: 'Rivalry', committee: 'Committee', captain: 'A Team Captain', 'full-art': 'Full Art', 'alt-art': 'Alternate Art', totw: 'Team of the Week',
   xmas: 'Christmas Series', snowglobe: 'Snow Globe', bauble: 'Bauble', star: 'Christmas Star',
-  refractor: 'Refractor', gem: 'Precious Metal Gems',
+  refractor: 'Refractor', gem: 'Precious Metal Gems', drinker: 'Big Drinker',
 };
 export const CHASE = ['legend', 'moments', 'stage-winner', 'signature', 'one-of-one', 'tribute', 'special', 'location', 'rivalry', 'committee', 'captain', 'full-art', 'alt-art', 'totw'];
 export const rank = kind => KINDS.indexOf(kind);
@@ -433,6 +433,7 @@ function tributeFace(c) {
 // design, named in info.design. They come up as 1 of 1s.
 function specialFace(c) {
   const d = (c.info || {}).design;
+  if (d === 'tight') return tightFace(c);
   if (NOTES[d]) return noteFace(c, NOTES[d]);
   return oneOfOneFace(c, {});
 }
@@ -936,8 +937,8 @@ function starFace(c, st) {
 }
 
 // ------------------------------------------------------------ refractors and gems
-// Drafts, shown only in the Card Lab for now (they aren't in KINDS, so no
-// pack, filter or market knows about them yet). info.tier picks the tier.
+// In the catalogue but switched off until they launch; super admins see them
+// in the Card Lab. info.tier picks the tier.
 //
 // Refractors refract as you move them. The tilt comes in as --rf-x and --rf-y
 // (degrees, -22 to 22, set by the card viewer and the Card Lab), --rf-m (how far
@@ -967,7 +968,8 @@ function refractorFace(c, st) {
   const T = REFRACTOR_TIERS[(c.info || {}).tier] || REFRACTOR_TIERS.refractor;
   const bands = `linear-gradient(115deg, ${T.spec}, ${T.spec})`;
   const lines = (a, p) => `repeating-linear-gradient(${a}deg, ${T.spec} ${p}px)`;
-  const serial = T.run ? (T.run === 1 ? '1/1' : `${String(c.serial || 1).padStart(2, '0')}/${T.run}`) : '';
+  const run = c.print_run || T.run;
+  const serial = run ? (run === 1 ? '1/1' : `${String(c.serial || 1).padStart(2, '0')}/${run}`) : '';
   const name = T.name
     ? `<div class="tc-name" style="position: absolute; left: 10px; right: 10px; bottom: 9px; padding: 0; font-style: italic; font-weight: 800; font-size: 30px; line-height: 1.05; background: ${T.name}; -webkit-background-clip: text; background-clip: text; color: transparent">${esc(c.name)}</div>`
     : `<div class="tc-name" style="position: absolute; left: 10px; right: 10px; bottom: 9px; padding: 0; font-style: italic; font-weight: 800; font-size: 30px; line-height: 1.05; color: #ffffff">${esc(c.name)}</div>`;
@@ -1020,7 +1022,8 @@ function gemFace(c, st) {
   const f = T.frame;
   // The polished metal rim round the photo and the panel.
   const rim = `linear-gradient(135deg, #ffffff 0%, ${T.light} 18%, ${T.mid} 40%, ${T.shine} 55%, ${T.deep} 75%, ${T.light} 100%)`;
-  const num = T.run === 1 ? '1/1' : `${String(c.serial || 1).padStart(2, '0')}/${T.run}`;
+  const run = c.print_run || T.run;
+  const num = run === 1 ? '1/1' : `${String(c.serial || 1).padStart(2, '0')}/${run}`;
   const nameStyle = 'position: absolute; left: 12px; right: 12px; top: 22px; padding: 0; font-weight: 700; font-size: 24px; letter-spacing: 3px; line-height: 1';
   const name = T.holoName
     ? `<div class="tc-name tc-gm-holo" style="${nameStyle}; background-image: ${T.holoName}; background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent">${esc(c.name)}</div>`
@@ -1059,6 +1062,107 @@ function gemFace(c, st) {
   </div>`;
 }
 
+// Big Drinker: the card is the shape of a tulip pint glass, like the Bauble
+// is a bauble (the outline is measured from a real glass). The player shows
+// through the beer under a head of foam; bubbles rise and light catches the
+// curved sides.
+const PINT = 'M 53 6 C 52.7 11.7 51.8 21.5 51 40 C 50.2 58.5 47.5 93 48 117 C 48.5 141 51.2 164.8 54 184 C 56.8 203.2 61.7 215.8 65 232 C 68.3 248.2 72 266.8 74 281 C 76 295.2 76.8 305 77 317 C 77.2 329 75.8 340.8 75 353 C 74.2 365.2 70.8 381.8 72 390 C 73.2 398.2 80.3 400 82 402 Q 90 416 150 416 Q 216 416 224 402 C 225.8 400 233.8 398.2 235 390 C 236.2 381.8 232.2 365.2 231 353 C 229.8 340.8 228.3 329 228 317 C 227.7 305 227.5 295.2 229 281 C 230.5 266.8 234 248.2 237 232 C 240 215.8 244.5 203.2 247 184 C 249.5 164.8 251.8 141 252 117 C 252.2 93 249.2 58.5 248 40 C 246.8 21.5 245.5 11.7 245 6 Z';
+const PINT_IN = 'M 59 12 C 58.2 21.5 57.8 21.5 57 40 C 56.2 58.5 53.5 93 54 117 C 54.5 141 57.2 164.8 60 184 C 62.8 203.2 67.7 215.8 71 232 C 74.3 248.2 78 266.8 80 281 C 82 295.2 82.8 305 83 317 C 83.2 329 81.8 340.8 81 353 C 80.2 365.2 76.8 381.8 78 390 C 79.2 398.2 86.3 400 88 402 Q 96 404 150 404 Q 210 404 218 402 C 219.8 400 227.8 398.2 229 390 C 230.2 381.8 226.2 365.2 225 353 C 223.8 340.8 222.3 329 222 317 C 221.7 305 221.5 295.2 223 281 C 224.5 266.8 228 248.2 231 232 C 234 215.8 238.5 203.2 241 184 C 243.5 164.8 245.8 141 246 117 C 246.2 93 243.2 58.5 242 40 C 241.2 21.5 239.8 21.5 239 12 Z';
+const PINT_L = 'M 62 40 C 61.5 52.8 58.5 93 59 117 C 59.5 141 62.2 164.8 65 184 C 67.8 203.2 72.7 215.8 76 232 C 79.3 248.2 83 266.8 85 281 C 87 295.2 87.8 305 88 317 C 88.2 329 86.3 347 86 353';
+const PINT_R = 'M 239 40 C 239.7 52.8 243.2 93 243 117 C 242.8 141 240.5 164.8 238 184 C 235.5 203.2 231 215.8 228 232 C 225 248.2 221.5 266.8 220 281 C 218.5 295.2 218.7 305 219 317 C 219.3 329 221.5 347 222 353';
+// Bubbles and condensation in fixed spots, so a card looks the same each time.
+const seeded = (n, seed, f) => { let x = seed; const rnd = () => ((x = (x * 9301 + 49297) % 233280) / 233280); return Array.from({ length: n }, () => f(rnd)); };
+const PINT_BUBBLES = seeded(30, 7, rnd => [Math.round(84 + rnd() * 132), [2, 3, 3, 4, 5][Math.floor(rnd() * 5)], (rnd() * 4).toFixed(2), (3 + rnd() * 2.5).toFixed(2)]);
+const PINT_DROPS = seeded(22, 3, rnd => { const w = [3, 4, 5, 6, 7][Math.floor(rnd() * 5)]; return [Math.round(70 + rnd() * 160), Math.round(110 + rnd() * 240), w, Math.round(w * (1.1 + rnd() * 0.5))]; });
+
+function drinkerFace(c) {
+  const foam = 84, base = 374;
+  const size = Math.min(34, Math.round(280 / Math.max(8, String(c.name).length)));
+  return `<div class="tc-face" style="overflow: visible; border-radius: 0; filter: drop-shadow(0 16px 18px rgba(0,0,0,0.55))">
+    <div style="position: absolute; inset: 0; clip-path: path('${PINT}')">
+      <div aria-hidden="true" style="position: absolute; inset: 0; background: #2a1606"></div>
+      <div style="position: absolute; left: -6%; top: ${foam - 20}px; width: 112%; height: ${base - foam + 40}px">${photo(c, 'drinker', { style: 'object-position: 50% 20%' })}</div>
+      <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: ${foam}px; bottom: 0; background: linear-gradient(180deg, rgba(246,190,70,0.55) 0%, rgba(214,132,28,0.72) 45%, rgba(150,78,10,0.88) 100%); mix-blend-mode: multiply"></div>
+      <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: ${foam}px; bottom: 0; background: radial-gradient(ellipse at 30% 30%, rgba(255,214,120,0.45), rgba(255,180,60,0) 60%); mix-blend-mode: screen"></div>
+      ${PINT_BUBBLES.map(([x, z, d, t]) => `<span class="tc-pint-rise" aria-hidden="true" style="left: ${x}px; top: ${base - 6}px; width: ${z}px; height: ${z}px; animation-delay: -${d}s; animation-duration: ${t}s"></span>`).join('')}
+      <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: ${base}px; bottom: 0; background: linear-gradient(180deg, rgba(255,255,255,0.32), rgba(255,255,255,0.12) 40%, rgba(255,255,255,0.28))"></div>
+      <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 0; height: ${foam + 2}px; background: radial-gradient(ellipse 60px 14px at 30% 30%, rgba(255,255,255,0.7), rgba(255,255,255,0)), radial-gradient(ellipse 50px 12px at 72% 55%, rgba(255,255,255,0.5), rgba(255,255,255,0)), radial-gradient(ellipse at 50% 0%, rgba(255,255,255,0.6), rgba(255,255,255,0) 70%), linear-gradient(180deg, #fffcf3 0%, #fbf4e2 35%, #f4e8cc 75%, #e9d6ad 100%)"></div>
+      <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: ${foam - 8}px; height: 26px; background: linear-gradient(180deg, rgba(233,214,173,0) 0%, rgba(233,214,173,0.95) 30%, rgba(214,160,70,0.5) 70%, rgba(214,160,70,0) 100%)"></div>
+      <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: ${foam}px; height: 120px; background: radial-gradient(ellipse 16px 6px at 14% 12%, rgba(246,236,214,0.55), rgba(246,236,214,0)), radial-gradient(ellipse 10px 4px at 18% 30%, rgba(246,236,214,0.4), rgba(246,236,214,0)), radial-gradient(ellipse 14px 5px at 85% 18%, rgba(246,236,214,0.5), rgba(246,236,214,0)), radial-gradient(ellipse 9px 4px at 82% 42%, rgba(246,236,214,0.35), rgba(246,236,214,0))"></div>
+      ${PINT_DROPS.map(([x, y, w, h]) => `<span aria-hidden="true" style="position: absolute; left: ${x}px; top: ${y}px; width: ${w}px; height: ${h}px; border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0.25) 35%, rgba(255,255,255,0.05) 70%); box-shadow: 0 1px 1px rgba(0,0,0,0.25)"></span>`).join('')}
+      <div class="tc-glint" aria-hidden="true" style="position: absolute; top: -40%; left: 0; width: 60px; height: 180%; background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,0.3), rgba(255,255,255,0)); pointer-events: none"></div>
+      <div class="tc-cond" style="position: absolute; left: 50%; top: ${foam + 50}px; width: 200px; margin-left: -100px; display: flex; flex-direction: column; align-items: center; text-align: center">
+        <div style="font-weight: 700; font-size: 13px; letter-spacing: 5px; padding-left: 5px; color: #fff3c4; text-shadow: 0 1px 2px rgba(0,0,0,0.7)">BIG DRINKER</div>
+        <div style="margin-top: 2px; font-weight: 800; font-size: ${size}px; line-height: 1; letter-spacing: 1px; padding-left: 1px; color: #ffffff; text-transform: uppercase; white-space: nowrap; text-shadow: 0 2px 0 rgba(90,45,5,0.7), 0 0 14px rgba(0,0,0,0.5)">${esc(c.name)}</div>
+        <div aria-hidden="true" style="margin: 8px auto 0; width: 120px; height: 2px; background: linear-gradient(90deg, rgba(255,243,196,0), #fff3c4, rgba(255,243,196,0))"></div>
+        <div style="margin-top: 6px; font-weight: 700; font-size: 10px; letter-spacing: 4px; padding-left: 4px; color: rgba(255,243,196,0.85); text-shadow: 0 1px 2px rgba(0,0,0,0.7)">UOS DARTS</div>
+      </div>
+    </div>
+    <div aria-hidden="true" style="position: absolute; left: 50px; right: 50px; top: -3px; height: 16px; border-radius: 50% 50% 0 0 / 100% 100% 0 0; background: linear-gradient(180deg, #ffffff, #fbf4e2); box-shadow: 0 -1px 0 rgba(200,170,120,0.35)"></div>
+    <svg aria-hidden="true" viewBox="0 0 300 420" style="position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none">
+      <defs>
+        <filter id="tcPintSoft" x="-20%" y="-5%" width="140%" height="110%"><feGaussianBlur stdDeviation="2.2"></feGaussianBlur></filter>
+        <linearGradient id="tcPintEdge" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#ffffff" stop-opacity="0.95"></stop><stop offset="0.12" stop-color="#ffffff" stop-opacity="0.35"></stop><stop offset="0.5" stop-color="#ffffff" stop-opacity="0.15"></stop><stop offset="0.88" stop-color="#ffffff" stop-opacity="0.35"></stop><stop offset="1" stop-color="#ffffff" stop-opacity="0.9"></stop></linearGradient>
+      </defs>
+      <path d="${PINT_L}" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="9" stroke-linecap="round" filter="url(#tcPintSoft)"></path>
+      <path d="${PINT_L}" fill="none" stroke="#ffffff" stroke-opacity="0.8" stroke-width="1.6" stroke-linecap="round" transform="translate(6 0)"></path>
+      <path d="${PINT_R}" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="4" stroke-linecap="round" filter="url(#tcPintSoft)"></path>
+      <path d="${PINT}" fill="none" stroke="url(#tcPintEdge)" stroke-width="3" stroke-linejoin="round"></path>
+      <path d="${PINT_IN}" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1.2" stroke-linejoin="round"></path>
+      <path d="M53 6 L245 6" stroke="#ffffff" stroke-opacity="0.9" stroke-width="2"></path>
+      <ellipse cx="150" cy="${base + 4}" rx="70" ry="5" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="1.4"></ellipse>
+      <ellipse cx="150" cy="${base + 20}" rx="62" ry="5" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="1.2"></ellipse>
+      <ellipse cx="150" cy="${base + 24}" rx="30" ry="3" fill="rgba(255,255,255,0.18)"></ellipse>
+    </svg>
+  </div>`;
+}
+
+// Jack McTight, the Tight 1/1: he's in a hydraulic press. The ram drives the
+// plate down and squashes his photo, and the gauge swings into the red.
+function tightFace(c) {
+  const YEL = 'linear-gradient(90deg, #b88f00, #f5c400 30%, #ffe066 50%, #f5c400 70%, #a88200)';
+  const STEEL = 'linear-gradient(180deg, #d6dce3, #8d97a2 45%, #5e6670 55%, #b9c2ce)';
+  const HAZARD = 'repeating-linear-gradient(-45deg, #f5c400 0px, #f5c400 8px, #16181c 8px, #16181c 16px)';
+  const bolt = (x, y) => `<div aria-hidden="true" style="position: absolute; left: ${x}px; top: ${y}px; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffffff, #8d97a2 55%, #3a3f46); box-shadow: 0 1px 2px rgba(0,0,0,0.6)"></div>`;
+  const i = c.info || {};
+  return `<div class="tc-face tc-cond" style="background: radial-gradient(ellipse at 50% 40%, #2b2f36, #101216 80%)">
+    ${layer('repeating-linear-gradient(0deg, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 1px, rgba(0,0,0,0) 1px, rgba(0,0,0,0) 22px), repeating-linear-gradient(90deg, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 1px, rgba(0,0,0,0) 1px, rgba(0,0,0,0) 22px)')}
+    <div aria-hidden="true" style="position: absolute; left: 12px; top: 14px; width: 32px; height: 312px; border-radius: 4px; background: ${YEL}; box-shadow: 3px 0 8px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(0,0,0,0.25)"></div>
+    <div aria-hidden="true" style="position: absolute; right: 12px; top: 14px; width: 32px; height: 312px; border-radius: 4px; background: ${YEL}; box-shadow: -3px 0 8px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(0,0,0,0.25)"></div>
+    <div style="position: absolute; left: 12px; right: 12px; top: 14px; height: 46px; border-radius: 4px; background: linear-gradient(180deg, #ffe066, #f5c400 40%, #c99a00); box-shadow: 0 4px 8px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(0,0,0,0.25); display: flex; align-items: center; justify-content: center">
+      <span style="padding: 3px 10px 3px 12px; border-radius: 2px; background: #16181c; font-weight: 800; font-size: 14px; letter-spacing: 2px; color: #f5c400">${esc((i.title || 'Maximum Tightness').toUpperCase())}</span>
+    </div>
+    ${bolt(18, 20)}${bolt(270, 20)}${bolt(18, 44)}${bolt(270, 44)}${bolt(22, 300)}${bolt(266, 300)}
+    <div aria-hidden="true" style="position: absolute; left: 50%; top: 56px; width: 64px; height: 30px; margin-left: -32px; border-radius: 0 0 6px 6px; background: ${STEEL}; box-shadow: 0 3px 6px rgba(0,0,0,0.6)"></div>
+    <div class="tc-press-rod" aria-hidden="true" style="position: absolute; left: 50%; top: 84px; width: 26px; height: 18px; margin-left: -13px; background: linear-gradient(90deg, #6e7883, #f4f6f8 35%, #b9c2ce 55%, #ffffff 70%, #6e7883)"></div>
+    <div class="tc-press-plate" aria-hidden="true" style="position: absolute; left: 50px; right: 50px; top: 100px; height: 16px; border-radius: 2px; background: ${STEEL}; box-shadow: 0 4px 8px rgba(0,0,0,0.6)"><div style="position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: ${HAZARD}"></div></div>
+    <div class="tc-press-squash" style="position: absolute; left: 58px; right: 58px; top: 118px; height: 172px; border-radius: 4px; overflow: hidden; box-shadow: 0 4px 10px rgba(0,0,0,0.6)">
+      ${photo(c, 'special', { size: 60, style: 'object-position: 50% 25%' })}
+      <div aria-hidden="true" style="position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.45) 100%)"></div>
+    </div>
+    <div aria-hidden="true" style="position: absolute; left: 44px; right: 44px; top: 290px; height: 22px; border-radius: 2px; background: ${STEEL}; box-shadow: 0 4px 8px rgba(0,0,0,0.6)"></div>
+    <div aria-hidden="true" style="position: absolute; left: 44px; right: 44px; top: 312px; height: 14px; background: ${HAZARD}; box-shadow: 0 3px 6px rgba(0,0,0,0.5)"></div>
+    <svg aria-hidden="true" viewBox="0 0 300 420" style="position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible">
+      <path d="M182 72 C 236 72 250 84 250 110 L 250 300 C 250 318 210 322 172 322" fill="none" stroke="#16181c" stroke-width="6" stroke-linecap="round"></path>
+      <path d="M182 72 C 236 72 250 84 250 110 L 250 300 C 250 318 210 322 172 322" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="2" stroke-linecap="round"></path>
+    </svg>
+    <div style="position: absolute; left: 50%; top: 296px; width: 52px; height: 52px; margin-left: -26px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffffff, #b9c2ce 55%, #4a515e); box-shadow: 0 3px 6px rgba(0,0,0,0.6)">
+      <svg aria-hidden="true" viewBox="0 0 44 44" style="position: absolute; left: 4px; top: 4px; width: 44px; height: 44px">
+        <circle cx="22" cy="22" r="21" fill="#f7f3ea"></circle>
+        <path d="M29.5 5.6 A 18 18 0 0 1 40 22" fill="none" stroke="#d01e2e" stroke-width="4"></path>
+        <g stroke="#16181c" stroke-width="1"><path d="M5 22 L9 22"></path><path d="M10 10 L13 13"></path><path d="M22 4 L22 8"></path><path d="M34 10 L31 13"></path></g>
+        <g class="tc-press-needle" style="transform-origin: 22px 22px"><path d="M22 22 L22 7" stroke="#16181c" stroke-width="2" stroke-linecap="round"></path></g>
+        <circle cx="22" cy="22" r="2.5" fill="#16181c"></circle>
+      </svg>
+    </div>
+    <div style="position: absolute; left: 12px; right: 12px; top: 352px; bottom: 12px; border-radius: 6px; background: #0b0c0e; box-shadow: inset 0 0 0 1px rgba(245,196,0,0.6); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+      <div style="font-weight: 800; font-size: 30px; line-height: 1; letter-spacing: 2px; padding-left: 2px; color: #f5c400; white-space: nowrap; text-shadow: 0 2px 0 rgba(0,0,0,0.6)">${esc((i.nickname || c.name).replace(/^(.*?)(Mc)(.*)$/i, (m, a, b, d) => `${a.toUpperCase()}Mc${d.toUpperCase()}`))}</div>
+      <div style="font-weight: 700; font-size: 12px; letter-spacing: 3px; padding-left: 3px; color: #e9e6df">1/1 · ${esc(c.name.toUpperCase().replace('MCK', 'McK'))} · UOS DARTS</div>
+    </div>
+    <div aria-hidden="true" style="position: absolute; inset: 0; border-radius: 16px; box-shadow: inset 0 0 0 3px #f5c400, inset 0 0 0 5px rgba(0,0,0,0.5); pointer-events: none"></div>
+  </div>`;
+}
+
 // The face of a card: its markup, and whether it lies on its side.
 // ctx: { stats: { slug: {avg, f9, co} }, owner: 'username' }
 export function cardFace(c, ctx = {}) {
@@ -1086,6 +1190,7 @@ export function cardFace(c, ctx = {}) {
     case 'star': return { html: starFace(c, st), land: false };
     case 'refractor': return { html: refractorFace(c, st), land: false };
     case 'gem': return { html: gemFace(c, st), land: false };
+    case 'drinker': return { html: drinkerFace(c), land: false };
     default: return { html: tierFace(c, st, 'base'), land: false };
   }
 }
