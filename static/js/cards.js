@@ -937,23 +937,30 @@ function starFace(c, st) {
 }
 
 // ------------------------------------------------------------ refractors and gems
-// In the catalogue but switched off until they launch; super admins see them
-// in the Card Lab. info.tier picks the tier.
+// info.tier picks the tier.
 //
 // Refractors refract as you move them. The tilt comes in as --rf-x and --rf-y
 // (degrees, -22 to 22, set by the card viewer and the Card Lab), --rf-m (how far
-// it's tilted, 0 to 1) and --rf-gx / --rf-gy (where the light sits). Left alone, a
+// it's tilted, 0 to 1); the glare follows from those. Left alone, a
 // refractor rocks itself gently (css/cards.css). Each tier refracts harder
 // (--k) and lets more of it over the photo (--pk); the numbered ones add fine
 // diffraction lines that shimmer as the card turns. Red, Blue and Green are
 // one rarity (/20) and refract alike; only their colour differs.
 // Passes a tilt to a card (and anything inside it) for the refractors.
+// The settings go on the refracting layers themselves rather than the whole
+// card, so a tilt only restyles the few elements that use them.
+const RF_LAYERS = '.tc-rf-chrome, .tc-rf-bands, .tc-rf-diff, .tc-rf-photo, .tc-rf-photodiff, .tc-rf-glare, .tc-rf-rimglare';
+const rfLayers = new WeakMap();
 export function setTilt(el, rx, ry) {
-  el.style.setProperty('--rf-x', rx.toFixed(2));
-  el.style.setProperty('--rf-y', ry.toFixed(2));
-  el.style.setProperty('--rf-m', Math.min(1, Math.hypot(rx, ry) / 22).toFixed(3));
-  el.style.setProperty('--rf-gx', `${(50 + ry * 2.2).toFixed(1)}%`);
-  el.style.setProperty('--rf-gy', `${(40 - rx * 2.2).toFixed(1)}%`);
+  let list = rfLayers.get(el);
+  if (!list || (list.length && !el.contains(list[0]))) { list = [...el.querySelectorAll(RF_LAYERS)]; rfLayers.set(el, list); }
+  if (!list.length) return;
+  const x = rx.toFixed(2), y = ry.toFixed(2), m = Math.min(1, Math.hypot(rx, ry) / 22).toFixed(3);
+  for (const l of list) {
+    l.style.setProperty('--rf-x', x);
+    l.style.setProperty('--rf-y', y);
+    l.style.setProperty('--rf-m', m);
+  }
 }
 const RAINBOW_SPEC = '#ff4d5e, #ff9a3d, #ffe45c, #7dff8a, #4de1ff, #5c7bff, #c45cff, #ff4d5e';
 export const REFRACTOR_TIERS = {
@@ -1034,7 +1041,7 @@ function gemFace(c, st) {
   const facets = 'conic-gradient(from 15deg at 30% 30%, rgba(255,255,255,0.25) 0deg 30deg, rgba(0,0,0,0.2) 30deg 75deg, rgba(255,255,255,0.12) 75deg 130deg, rgba(0,0,0,0.25) 130deg 190deg, rgba(255,255,255,0.3) 190deg 240deg, rgba(0,0,0,0.15) 240deg 300deg, rgba(255,255,255,0.18) 300deg 360deg), conic-gradient(from 80deg at 72% 74%, rgba(255,255,255,0.2) 0deg 50deg, rgba(0,0,0,0.22) 50deg 110deg, rgba(255,255,255,0.1) 110deg 170deg, rgba(0,0,0,0.18) 170deg 230deg, rgba(255,255,255,0.25) 230deg 290deg, rgba(0,0,0,0.12) 290deg 360deg)';
   return `<div class="tc-face" style="background: ${T.deep}">
     <div class="tc-gm-drift" aria-hidden="true" style="background-image: ${foil}"></div>
-    ${T.prism ? `<div class="tc-holo-move" aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(115deg, #ffc9ec, #b8ecff, #fff3b0, #c9ffd9, #e0c9ff, #ffc9ec, #b8ecff); background-size: 200% 100%; mix-blend-mode: overlay; opacity: 0.75"></div>` : ''}
+    ${T.prism ? `<div class="tc-gm-sheen" aria-hidden="true" style="background-image: linear-gradient(115deg, #ffc9ec, #b8ecff, #fff3b0, #c9ffd9, #e0c9ff, #ffc9ec, #b8ecff); mix-blend-mode: overlay; opacity: 0.75"></div>` : ''}
     ${layer(facets).replace('pointer-events: none', `pointer-events: none; mix-blend-mode: overlay; opacity: ${T.facets}`)}
     ${layer(GEM_GLITTER).replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: overlay; opacity: 0.8')}
     ${T.runner ? `<div aria-hidden="true" style="position: absolute; inset: 0; overflow: hidden; pointer-events: none"><div class="tc-gm-run" style="background: conic-gradient(from 0deg, rgba(255,255,255,0) 0deg, rgba(255,255,255,0) 290deg, ${T.light} 335deg, #ffffff 350deg, rgba(255,255,255,0) 360deg)"></div></div>` : ''}
@@ -1046,7 +1053,7 @@ function gemFace(c, st) {
     <div aria-hidden="true" style="position: absolute; left: ${f - 3}px; right: ${f - 3}px; top: ${f + 269}px; bottom: ${f - 3}px; border-radius: 5px; background: ${rim}; box-shadow: 0 2px 6px rgba(0,0,0,0.5)"></div>
     <div style="position: absolute; left: ${f}px; right: ${f}px; top: ${f}px; height: 262px; border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,0.5)">
       ${photo(c, 'gem', { style: 'object-position: 50% 22%' })}
-      ${T.flare ? `<div class="tc-holo-move" aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(115deg, rgba(255,201,236,0), rgba(255,201,236,0.35), rgba(184,236,255,0.35), rgba(255,243,176,0.35), rgba(255,201,236,0)); background-size: 200% 100%; mix-blend-mode: screen"></div>` : ''}
+      ${T.flare ? `<div class="tc-gm-sheen" aria-hidden="true" style="background-image: linear-gradient(115deg, rgba(255,201,236,0), rgba(255,201,236,0.35), rgba(184,236,255,0.35), rgba(255,243,176,0.35), rgba(255,201,236,0)); mix-blend-mode: screen"></div>` : ''}
     </div>
     <div class="tc-cond" style="position: absolute; left: ${f}px; right: ${f}px; top: ${f + 272}px; bottom: ${f}px; border-radius: 3px; overflow: hidden; background: #0b0c0e; box-shadow: 0 0 0 1px ${T.edge}">
       <div style="position: absolute; left: 12px; top: 9px; font-weight: 600; font-size: 10px; letter-spacing: 3px; color: ${T.light}; text-transform: uppercase">${T.label}</div>
