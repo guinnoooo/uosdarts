@@ -943,8 +943,9 @@ function starFace(c, st) {
 // (degrees, -22 to 22, set by the card viewer and the Card Lab), --rf-m (how far
 // it's tilted, 0 to 1) and --rf-gx / --rf-gy (where the light sits). Left alone, a
 // refractor rocks itself gently (css/cards.css). Each tier refracts harder
-// (--k) and lets more of it over the photo (--pk); the rarer ones add fine
-// diffraction lines that shimmer as the card turns.
+// (--k) and lets more of it over the photo (--pk); the numbered ones add fine
+// diffraction lines that shimmer as the card turns. Red, Blue and Green are
+// one rarity (/20) and refract alike; only their colour differs.
 // Passes a tilt to a card (and anything inside it) for the refractors.
 export function setTilt(el, rx, ry) {
   el.style.setProperty('--rf-x', rx.toFixed(2));
@@ -956,9 +957,9 @@ export function setTilt(el, rx, ry) {
 const RAINBOW_SPEC = '#ff4d5e, #ff9a3d, #ffe45c, #7dff8a, #4de1ff, #5c7bff, #c45cff, #ff4d5e';
 export const REFRACTOR_TIERS = {
   refractor: { label: 'Refractor', run: null, k: 0.45, pk: 0.25, rimW: 4, diff: false, cross: false, contrast: 1, spec: RAINBOW_SPEC, wash: 'rgba(255,255,255,0)', rim: 'linear-gradient(135deg, #e9edf1, #9aa4ae 40%, #f6f8fa 60%, #8d97a2)', accent: '#9aa4ae', badge: '#59626d', name: '', panel: 'linear-gradient(180deg, #23272d, #111317)' },
-  red: { label: 'Red Refractor', run: 50, k: 0.6, pk: 0.35, rimW: 5, diff: true, cross: false, contrast: 1.05, spec: '#ff2d48, #ff8a3d, #ffd0d4, #ff4d8a, #ff2d48, #ffb15c, #ff2d48', wash: 'linear-gradient(135deg, #ff8a92, #d01e2e 50%, #ffa3aa)', rim: 'linear-gradient(135deg, #ff8b95, #b3121f 40%, #ffd0d4 60%, #8a0a17)', accent: '#ff3b4b', badge: '#c81a2a', name: 'linear-gradient(180deg, #ffe3e6 0%, #ff7a86 45%, #a3101e 55%, #ffd0d4 100%)', panel: 'linear-gradient(180deg, #2a1215, #120708)' },
-  blue: { label: 'Blue Refractor', run: 25, k: 0.72, pk: 0.5, rimW: 6, diff: true, cross: true, contrast: 1.1, spec: '#2d6bff, #4de1ff, #c45cff, #e3edff, #2d6bff, #7dffea, #5c7bff, #2d6bff', wash: 'linear-gradient(135deg, #9cc0ff, #1f5fd1 50%, #bcd3ff)', rim: 'linear-gradient(135deg, #a9c8ff, #1a4fb8 40%, #e3edff 60%, #0d2f7a)', accent: '#4d8dff', badge: '#1f5fd1', name: 'linear-gradient(180deg, #eef4ff 0%, #8fb6ff 45%, #133f99 55%, #d6e5ff 100%)', panel: 'linear-gradient(180deg, #121a2c, #070b14)' },
-  green: { label: 'Green Refractor', run: 10, k: 0.86, pk: 0.65, rimW: 7, diff: true, cross: true, contrast: 1.15, spec: '#1fd66a, #c8ff5c, #4de1ff, #e0ffec, #1fd66a, #ffe45c, #3dffb0, #1fd66a', wash: 'linear-gradient(135deg, #8ae8ae, #0f8a3e 50%, #c2f7d6)', rim: 'linear-gradient(135deg, #a8f0c4, #0b7a37 40%, #e0ffec 60%, #05481f)', accent: '#3ddc84', badge: '#0f8a3e', name: 'linear-gradient(180deg, #ffffff 0%, #b8f5cf 45%, #0f8a3e 55%, #e0ffec 100%)', panel: 'linear-gradient(180deg, #0f2418, #06110b)' },
+  red: { label: 'Red Refractor', run: 20, k: 0.75, pk: 0.55, rimW: 6, diff: true, cross: true, contrast: 1.1, spec: '#ff2d48, #ff8a3d, #ffd0d4, #ff4d8a, #ff2d48, #ffb15c, #ff2d48', wash: 'linear-gradient(135deg, #ff8a92, #d01e2e 50%, #ffa3aa)', rim: 'linear-gradient(135deg, #ff8b95, #b3121f 40%, #ffd0d4 60%, #8a0a17)', accent: '#ff3b4b', badge: '#c81a2a', name: 'linear-gradient(180deg, #ffe3e6 0%, #ff7a86 45%, #a3101e 55%, #ffd0d4 100%)', panel: 'linear-gradient(180deg, #2a1215, #120708)' },
+  blue: { label: 'Blue Refractor', run: 20, k: 0.75, pk: 0.55, rimW: 6, diff: true, cross: true, contrast: 1.1, spec: '#2d6bff, #4de1ff, #c45cff, #e3edff, #2d6bff, #7dffea, #5c7bff, #2d6bff', wash: 'linear-gradient(135deg, #9cc0ff, #1f5fd1 50%, #bcd3ff)', rim: 'linear-gradient(135deg, #a9c8ff, #1a4fb8 40%, #e3edff 60%, #0d2f7a)', accent: '#4d8dff', badge: '#1f5fd1', name: 'linear-gradient(180deg, #eef4ff 0%, #8fb6ff 45%, #133f99 55%, #d6e5ff 100%)', panel: 'linear-gradient(180deg, #121a2c, #070b14)' },
+  green: { label: 'Green Refractor', run: 20, k: 0.75, pk: 0.55, rimW: 6, diff: true, cross: true, contrast: 1.1, spec: '#1fd66a, #c8ff5c, #4de1ff, #e0ffec, #1fd66a, #ffe45c, #3dffb0, #1fd66a', wash: 'linear-gradient(135deg, #8ae8ae, #0f8a3e 50%, #c2f7d6)', rim: 'linear-gradient(135deg, #a8f0c4, #0b7a37 40%, #e0ffec 60%, #05481f)', accent: '#3ddc84', badge: '#0f8a3e', name: 'linear-gradient(180deg, #ffffff 0%, #b8f5cf 45%, #0f8a3e 55%, #e0ffec 100%)', panel: 'linear-gradient(180deg, #0f2418, #06110b)' },
   super: { label: 'Superfractor', run: 1, k: 1, pk: 0.8, rimW: 8, diff: true, cross: true, contrast: 1.3, spec: '#ffd75a, #fff6d8, #ff9a3d, #ffe45c, #ff6fd8, #4de1ff, #fff6d8, #ffd75a', wash: 'linear-gradient(135deg, #ffd75a, #a87406 50%, #ffe27a)', rim: 'linear-gradient(135deg, #fff6d8, #b8860b 35%, #ffe27a 55%, #8a5a08 80%, #fff3c4)', accent: '#ffd75a', badge: '#8a5a08', name: 'linear-gradient(180deg, #fff6d8 0%, #ffe27a 40%, #b8860b 55%, #fff3c4 100%)', panel: 'linear-gradient(180deg, #2a2108, #120d03)' },
 };
 
@@ -997,22 +998,28 @@ function refractorFace(c, st) {
 }
 
 // Precious Metal Gems: a mirror foil frame round a clean photo, with a quiet
-// black panel. Each rarer stone adds more: sparkles, cut facets in the foil,
-// light running round the frame, and for the Diamond a rainbow shine.
+// black panel. The frame is cut like a stone (facets, glitter, a polished
+// bevel, metal rims and glints at the corners). Each rarer stone adds more:
+// sparkles, deeper facets, light running round the frame, and for the
+// Diamond a rainbow shine.
 export const GEM_TIERS = {
-  ruby: { label: 'Ruby', run: 100, deep: '#2a0206', mid: '#b0101f', light: '#ff8a95', shine: '#ffe3e6', frame: 14, sparks: 0, fast: false, facets: false, runner: false, prism: false, foilName: '', holoName: '', foilNum: '', line: false, flare: false, edge: 'rgba(255,255,255,0.3)' },
-  sapphire: { label: 'Sapphire', run: 50, deep: '#020f2c', mid: '#1a4fb8', light: '#8fb6ff', shine: '#e3edff', frame: 15, sparks: 6, fast: true, facets: false, runner: false, prism: false, foilName: '', holoName: '', foilNum: 'linear-gradient(180deg, #ffffff, #8fb6ff 50%, #e3edff)', line: false, flare: false, edge: 'rgba(143,182,255,0.55)' },
-  emerald: { label: 'Emerald', run: 10, deep: '#01200f', mid: '#0b7a37', light: '#7fe3a6', shine: '#e0ffec', frame: 16, sparks: 12, fast: true, facets: true, runner: true, prism: false, foilName: 'linear-gradient(180deg, #ffffff 0%, #b8f5cf 45%, #3ddc84 55%, #e0ffec 100%)', holoName: '', foilNum: 'linear-gradient(180deg, #ffffff, #7fe3a6 50%, #e0ffec)', line: true, flare: false, edge: 'rgba(127,227,166,0.6)' },
-  diamond: { label: 'Diamond', run: 1, deep: '#23272f', mid: '#8f99a6', light: '#ffffff', shine: '#ffffff', frame: 18, sparks: 24, fast: true, facets: true, runner: true, prism: true, foilName: '', holoName: 'linear-gradient(90deg, #ffffff, #ffc9ec, #b8ecff, #fff3b0, #ffffff, #ffc9ec)', foilNum: 'linear-gradient(90deg, #ffffff, #ffd6f0, #c9f0ff, #fff7c2, #ffffff)', line: true, flare: true, edge: 'rgba(255,255,255,0.75)' },
+  ruby: { label: 'Ruby', run: 100, deep: '#2a0206', mid: '#b0101f', light: '#ff8a95', shine: '#ffe3e6', frame: 14, sparks: 0, fast: false, facets: 0.55, runner: false, prism: false, foilName: '', holoName: '', foilNum: '', line: false, flare: false, edge: 'rgba(255,255,255,0.3)' },
+  sapphire: { label: 'Sapphire', run: 50, deep: '#020f2c', mid: '#1a4fb8', light: '#8fb6ff', shine: '#e3edff', frame: 15, sparks: 6, fast: true, facets: 0.75, runner: false, prism: false, foilName: '', holoName: '', foilNum: 'linear-gradient(180deg, #ffffff, #8fb6ff 50%, #e3edff)', line: false, flare: false, edge: 'rgba(143,182,255,0.55)' },
+  emerald: { label: 'Emerald', run: 10, deep: '#01200f', mid: '#0b7a37', light: '#7fe3a6', shine: '#e0ffec', frame: 16, sparks: 12, fast: true, facets: 1, runner: true, prism: false, foilName: 'linear-gradient(180deg, #ffffff 0%, #b8f5cf 45%, #3ddc84 55%, #e0ffec 100%)', holoName: '', foilNum: 'linear-gradient(180deg, #ffffff, #7fe3a6 50%, #e0ffec)', line: true, flare: false, edge: 'rgba(127,227,166,0.6)' },
+  diamond: { label: 'Diamond', run: 1, deep: '#23272f', mid: '#8f99a6', light: '#ffffff', shine: '#ffffff', frame: 18, sparks: 24, fast: true, facets: 1, runner: true, prism: true, foilName: '', holoName: 'linear-gradient(90deg, #ffffff, #ffc9ec, #b8ecff, #fff3b0, #ffffff, #ffc9ec)', foilNum: 'linear-gradient(90deg, #ffffff, #ffd6f0, #c9f0ff, #fff7c2, #ffffff)', line: true, flare: true, edge: 'rgba(255,255,255,0.75)' },
 };
 // Sparkles in fixed spots, so a card looks the same every time it's drawn.
 const GEM_SPARKS = [[22, 30, 10, 0.2], [262, 18, 8, 1.4], [8, 150, 12, 2.1], [282, 120, 9, 0.7], [140, 6, 8, 2.6], [10, 260, 10, 1.1], [284, 250, 12, 0.4], [60, 404, 8, 1.8], [236, 402, 10, 2.4], [150, 408, 9, 0.9], [4, 340, 8, 2.9], [286, 360, 9, 1.6], [100, 4, 7, 0.5], [200, 8, 10, 2.2], [2, 60, 9, 1.3], [288, 70, 7, 2.7], [6, 210, 8, 0.1], [286, 190, 10, 1.9], [30, 410, 7, 2.5], [270, 410, 8, 0.6], [6, 400, 9, 1.7], [288, 300, 7, 2.3], [176, 2, 9, 1.0], [120, 410, 8, 2.0]];
+// Glitter caught in the foil: tiny points of light on a repeating tile.
+const GEM_GLITTER = 'radial-gradient(1px 1px at 12% 18%, #ffffff, rgba(255,255,255,0)) 0 0 / 23px 29px, radial-gradient(1.5px 1.5px at 70% 40%, #ffffff, rgba(255,255,255,0)) 0 0 / 31px 37px, radial-gradient(1px 1px at 40% 80%, #ffffff, rgba(255,255,255,0)) 0 0 / 41px 43px';
 const gemSpark = ([x, y, z, d], ink) => `<span class="tc-gm-spark" aria-hidden="true" style="left: ${x}px; top: ${y}px; width: ${z}px; height: ${z}px; animation-delay: ${d}s; background: radial-gradient(circle, ${ink} 0%, ${ink} 16%, rgba(255,255,255,0) 60%), linear-gradient(0deg, rgba(255,255,255,0) 44%, ${ink} 50%, rgba(255,255,255,0) 56%), linear-gradient(90deg, rgba(255,255,255,0) 44%, ${ink} 50%, rgba(255,255,255,0) 56%)"></span>`;
 
 function gemFace(c, st) {
   const T = GEM_TIERS[(c.info || {}).tier] || GEM_TIERS.ruby;
   const foil = `linear-gradient(180deg, ${T.deep} 0%, ${T.mid} 9%, ${T.shine} 13%, ${T.mid} 18%, ${T.deep} 30%, ${T.mid} 41%, ${T.light} 46%, ${T.deep} 55%, ${T.mid} 66%, ${T.shine} 70%, ${T.mid} 75%, ${T.deep} 86%, ${T.mid} 94%, ${T.light} 100%)`;
   const f = T.frame;
+  // The polished metal rim round the photo and the panel.
+  const rim = `linear-gradient(135deg, #ffffff 0%, ${T.light} 18%, ${T.mid} 40%, ${T.shine} 55%, ${T.deep} 75%, ${T.light} 100%)`;
   const num = T.run === 1 ? '1/1' : `${String(c.serial || 1).padStart(2, '0')}/${T.run}`;
   const nameStyle = 'position: absolute; left: 12px; right: 12px; top: 22px; padding: 0; font-weight: 700; font-size: 24px; letter-spacing: 3px; line-height: 1';
   const name = T.holoName
@@ -1025,11 +1032,16 @@ function gemFace(c, st) {
   return `<div class="tc-face" style="background: ${T.deep}">
     <div class="tc-gm-drift" aria-hidden="true" style="background-image: ${foil}"></div>
     ${T.prism ? `<div class="tc-holo-move" aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(115deg, #ffc9ec, #b8ecff, #fff3b0, #c9ffd9, #e0c9ff, #ffc9ec, #b8ecff); background-size: 200% 100%; mix-blend-mode: overlay; opacity: 0.75"></div>` : ''}
-    ${T.facets ? layer(facets).replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: overlay') : ''}
+    ${layer(facets).replace('pointer-events: none', `pointer-events: none; mix-blend-mode: overlay; opacity: ${T.facets}`)}
+    ${layer(GEM_GLITTER).replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: overlay; opacity: 0.8')}
     ${T.runner ? `<div aria-hidden="true" style="position: absolute; inset: 0; overflow: hidden; pointer-events: none"><div class="tc-gm-run" style="background: conic-gradient(from 0deg, rgba(255,255,255,0) 0deg, rgba(255,255,255,0) 290deg, ${T.light} 335deg, #ffffff 350deg, rgba(255,255,255,0) 360deg)"></div></div>` : ''}
     <div class="tc-gm-glance${T.fast ? ' fast' : ''}" aria-hidden="true"></div>
+    <div aria-hidden="true" style="position: absolute; inset: 0; border-radius: 16px; pointer-events: none; box-shadow: inset 2px 2px 0 rgba(255,255,255,0.55), inset -2px -2px 0 rgba(0,0,0,0.45), inset 0 0 0 4px rgba(255,255,255,0.08)"></div>
     ${GEM_SPARKS.slice(0, T.sparks).map(p => gemSpark(p, T.shine)).join('')}
-    <div style="position: absolute; left: ${f}px; right: ${f}px; top: ${f}px; height: 262px; border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 1px rgba(255,255,255,0.6), 0 0 0 4px rgba(0,0,0,0.35)">
+    ${[[f - 11, f - 11], [300 - f - 11, f - 11], [f - 11, 420 - f - 11], [300 - f - 11, 420 - f - 11]].map(([x, y], i) => gemSpark([x, y, 22, i * 0.7], '#ffffff')).join('')}
+    <div aria-hidden="true" style="position: absolute; left: ${f - 3}px; right: ${f - 3}px; top: ${f - 3}px; height: 268px; border-radius: 5px; background: ${rim}; box-shadow: 0 2px 6px rgba(0,0,0,0.5)"></div>
+    <div aria-hidden="true" style="position: absolute; left: ${f - 3}px; right: ${f - 3}px; top: ${f + 269}px; bottom: ${f - 3}px; border-radius: 5px; background: ${rim}; box-shadow: 0 2px 6px rgba(0,0,0,0.5)"></div>
+    <div style="position: absolute; left: ${f}px; right: ${f}px; top: ${f}px; height: 262px; border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,0.5)">
       ${photo(c, 'gem', { style: 'object-position: 50% 22%' })}
       ${T.flare ? `<div class="tc-holo-move" aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(115deg, rgba(255,201,236,0), rgba(255,201,236,0.35), rgba(184,236,255,0.35), rgba(255,243,176,0.35), rgba(255,201,236,0)); background-size: 200% 100%; mix-blend-mode: screen"></div>` : ''}
     </div>
