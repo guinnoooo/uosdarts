@@ -175,10 +175,12 @@
 .tc-still .tc-gm-drift, .tc-still .tc-gm-glance, .tc-still .tc-gm-run, .tc-still .tc-gm-line, .tc-still .tc-gm-spark, .tc-still .tc-gm-holo { animation: none; }
 @media (prefers-reduced-motion: reduce) { .tc-gm-drift, .tc-gm-glance, .tc-gm-run, .tc-gm-line, .tc-gm-spark, .tc-gm-holo { animation: none; } }
 
-/* Big Drinker: the bubbles rise all the time (SVG animation, see cards.js), so
-   only reduced motion hides them. */
-@media (prefers-reduced-motion: reduce) { .tc-pint-fizz { display: none; } }
-.tc-viewer-card:has(.tc-pint-fizz) .tc-gloss { display: none; }
+/* Big Drinker: bubbles rise through the beer all the time, even on a card at
+   rest. With reduced motion they stop partway up the glass. */
+@keyframes tc-pint-rise { 0% { transform: translateY(0); opacity: 0; } 8% { opacity: .95; } 92% { opacity: .8; } 100% { transform: translateY(-290px); opacity: 0; } }
+.tc-pint-rise { position: absolute; border-radius: 50%; pointer-events: none; background: radial-gradient(circle at 35% 35%, rgba(255,255,240,.95), rgba(255,236,170,.5) 70%); animation: tc-pint-rise 4s linear infinite; will-change: transform, opacity; }
+@media (prefers-reduced-motion: reduce) { .tc-pint-rise { animation-play-state: paused; } }
+.tc-viewer-card:has(.tc-pint-rise) .tc-gloss { display: none; }
 
 /* Jack McTight: the press comes down, holds, and lifts a touch, over and over. */
 @keyframes tc-press-rod { 0%, 100% { transform: scaleY(1); } 40%, 72% { transform: scaleY(2.1); } }
@@ -498,8 +500,11 @@ html.tc-opening, html.tc-opening body, .tc-open, .tc-open button { touch-action:
 .tc-progress { height: 6px; border-radius: 3px; background: #222; overflow: hidden; margin: 6px 0 18px; }
 .tc-progress div { height: 100%; background: linear-gradient(90deg, #b8892c, #f8e7b0); }
 
-/* looking at one card */
-.tc-viewer { position: fixed; inset: 0; z-index: 1000; overflow-y: auto; background: rgba(5, 6, 8, .96); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 18px; padding: 20px; box-sizing: border-box; }
+/* looking at one card. The page underneath is hidden while it's open (it's
+   all but covered anyway), so its animations don't cost anything; there's no
+   backdrop blur for the same reason. */
+body.tc-viewing .tc-page { visibility: hidden; }
+.tc-viewer { position: fixed; inset: 0; z-index: 1000; overflow-y: auto; background: rgba(5, 6, 8, .96); display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 18px; padding: 20px; box-sizing: border-box; }
 .tc-viewer-stage { perspective: 1100px; touch-action: none; cursor: grab; user-select: none; }
 .tc-viewer-stage:active { cursor: grabbing; }
 .tc-viewer-card { position: relative; transform-style: preserve-3d; transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
@@ -801,6 +806,9 @@ html.tc-opening, html.tc-opening body, .tc-open, .tc-open button { touch-action:
 .cn-sub { margin: 22px 0 10px; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 1.1rem; letter-spacing: 2px; text-transform: uppercase; color: #8f8a7f; }
 .tc-lab-note { margin: 0 0 14px; padding: 8px 12px; border: 1px solid rgba(255, 176, 122, .4); border-radius: 8px; color: #ffb07a; font-size: .9rem; }
 .tc-lab-pick { display: inline-flex; align-items: center; gap: 8px; font-size: .9rem; color: #c9c3b6; }
+.tc-lab-bonus { margin: 10px 0 6px; border-collapse: collapse; font-size: .9rem; }
+.tc-lab-bonus th, .tc-lab-bonus td { padding: 4px 14px 4px 0; text-align: left; }
+.tc-lab-bonus th { color: #8f8a7f; font-weight: 600; }
 .tc-lab-who { margin: 18px 0 8px; font-size: 1rem; letter-spacing: 1.5px; text-transform: uppercase; color: #c9c3b6; }
 .tc-lab-row { display: flex; flex-wrap: wrap; gap: 14px; }
 .tc-lab-item { display: flex; flex-direction: column; align-items: center; gap: 8px; }

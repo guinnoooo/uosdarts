@@ -268,6 +268,8 @@ const GROUPS = {
   std: ['Normal cards', 'Every card in a Standard pack, the first four in a Premium pack and the first three in a Christmas pack.'],
   xmas: ['Christmas card', 'The fourth card of a Christmas pack, always one of the Christmas cards.'],
   xmas5: ['Christmas last card', 'The fifth card of a Christmas pack: a Christmas Series, Bauble, Snow Globe or special card.'],
+  xd: ['Christmas Day cards', 'The first four cards of a Christmas Day pack and the first eleven of a Christmas Day Jumbo.'],
+  xdhi: ['Christmas Day Holo or better', 'The last card of a Christmas Day pack and the twelfth and thirteenth of a Jumbo. The last two of a Jumbo are always special cards.'],
   hi: ['Holo or better', 'The last card of a Premium pack, the last two of a Jumbo, the first two of a Gold pack, and all four in a Player Pick.'],
   chase: ['Special cards', 'Once a special card is drawn, which kind it is. Each kind\'s share is split evenly between its cards that are still available, so one Tribute drops as often as one 1 of 1.'],
   wheel: ['Daily wheel', 'How likely each slice of the daily wheel spin is. Every slice is drawn the same size and players aren\'t shown these chances. The two Standard pack and two 50 token slices are separate slices.'],
