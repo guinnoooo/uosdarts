@@ -1,40 +1,53 @@
-// The Card Lab (super admins only): new card designs drawn by the real card
-// code, with any player's photo and stats, before they go in a pack. Hover
-// or drag a card to tilt it, or tap it to inspect it full size. Nothing here
-// is saved and nobody else can see it.
+// The Card Lab (super admins only): every Refractor, Precious Metal Gem, Big
+// Drinker and the Tight 1/1, drawn by the real card code from the catalogue,
+// live or not. Cards sit still until you hover or drag one, which tilts it;
+// tap one to inspect it full size. Nothing here is saved and nobody else can
+// see it.
 
-import { sb, esc } from '../db.js';
+import { sb, esc, showLoadError } from '../db.js';
 import { cardHTML, setTilt, KIND_LABEL, REFRACTOR_TIERS, GEM_TIERS } from '../cards.js';
 
 const SETS = [
-  { kind: 'refractor', title: 'Refractors', blurb: 'They refract as you move them. Red, Blue and Green are one rarity (/20) in three colours; the Superfractor refracts hardest of all.', tiers: REFRACTOR_TIERS },
-  { kind: 'gem', title: 'Precious Metal Gems', blurb: 'A mirror foil frame. Each rarer stone adds sparkle, cut facets and light running round the frame.', tiers: GEM_TIERS },
+  { key: 'refractor', title: 'Refractors', blurb: 'Unnumbered, then Red, Blue and Green numbered to 20, then a Superfractor 1/1. They refract as they move.', tiers: Object.keys(REFRACTOR_TIERS) },
+  { key: 'gem', title: 'Precious Metal Gems', blurb: 'Ruby /100, Sapphire /50, Emerald /10 and a Diamond 1/1.', tiers: Object.keys(GEM_TIERS) },
+  { key: 'drinker', title: 'Big Drinkers', blurb: 'Shaped like a pint glass, unnumbered.' },
+  { key: 'special', title: 'Specials', blurb: 'One of one.' },
 ];
-const DEFAULT_PLAYER = 'luke-egan';
 
 const clamp = v => Math.max(-22, Math.min(22, v));
-const runText = t => (t.run === 1 ? '1/1' : t.run ? `/${t.run}` : 'Unnumbered');
+const tierName = c => (c.kind === 'refractor' ? REFRACTOR_TIERS : c.kind === 'gem' ? GEM_TIERS : {})[(c.info || {}).tier]?.label || KIND_LABEL[c.kind];
+const runText = c => (c.print_run === 1 ? '1/1' : c.print_run ? `/${c.print_run}` : 'Unnumbered');
 
 export async function drawLab(panel, ctx) {
-  const { data } = await sb.from('players').select('slug, name, is_team').order('name');
-  const players = (data || []).filter(p => p.slug && !p.is_team);
-  let slug = players.some(p => p.slug === DEFAULT_PLAYER) ? DEFAULT_PLAYER : players[0]?.slug;
+  const { data, error } = await sb.rpc('card_lab');
+  if (error) { showLoadError(panel, error); return; }
+  const cards = data || [];
+  const names = [...new Set(cards.map(c => c.name))].sort();
+  let who = '';
 
   const draw = () => {
-    const p = players.find(x => x.slug === slug) || { slug, name: 'Test Player' };
-    const card = (kind, tier) => ({ id: `${kind}:${p.slug}:${tier}`, kind, player_slug: p.slug, name: p.name, info: { tier }, serial: 7 });
-    panel.innerHTML = `<p class="tc-lab-note">Only super admins can see this page. These cards aren't in any pack yet, and nothing here is saved.</p>
-      <label class="tc-lab-pick">Player <select data-player>${players.map(x => `<option value="${esc(x.slug)}"${x.slug === slug ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
-      ${SETS.map(set => `<h2 class="cn-sub">${set.title}</h2>
-        <p class="muted small">${set.blurb} Hover or drag a card to tilt it, or tap it to look closer.</p>
-        <div class="tc-lab-row">${Object.entries(set.tiers).map(([tier, t]) => `<div class="tc-lab-item">
-          <div class="tc-lab-card" data-kind="${set.kind}" data-tier="${tier}">${cardHTML(card(set.kind, tier), ctx, 0.8)}</div>
-          <span class="tc-cond">${esc(t.label)} <i>${runText(t)}</i></span>
-        </div>`).join('')}</div>`).join('')}`;
+    const shown = cards.filter(c => !who || c.name === who);
+    const live = cards.filter(c => c.active).length;
+    panel.innerHTML = `<p class="tc-lab-note">Only super admins can see this page. ${live ? `${live} of these ${cards.length} cards are live.` : `None of these ${cards.length} cards are live yet, so nobody else can get them.`}</p>
+      <label class="tc-lab-pick">Player <select data-player><option value="">Everyone</option>${names.map(n => `<option${n === who ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+      ${SETS.map(set => {
+        const list = shown.filter(c => c.kind === set.key);
+        if (!list.length) return '';
+        // Refractors and Gems: one row per player, tiers in order.
+        const rows = set.tiers
+          ? [...new Set(list.map(c => c.name))].map(n => set.tiers.map(t => list.find(c => c.name === n && c.info?.tier === t)).filter(Boolean))
+          : [list];
+        return `<h2 class="cn-sub">${set.title} <span class="muted small">${list.length}</span></h2>
+          <p class="muted small">${set.blurb} Hover or drag a card to tilt it, or tap it to look closer.</p>
+          ${rows.map(row => `${set.tiers ? `<h3 class="tc-lab-who">${esc(row[0].name)}</h3>` : ''}<div class="tc-lab-row">${row.map(c => `<div class="tc-lab-item">
+            <div class="tc-lab-card tc-still" data-id="${esc(c.id)}">${cardHTML(c, ctx, 0.55)}</div>
+            <span class="tc-cond">${set.tiers ? esc(tierName(c)) : esc(c.name)} <i>${runText(c)}</i>${c.active || !live ? '' : ' <i>· not live</i>'}</span>
+          </div>`).join('')}</div>`).join('')}`;
+      }).join('')}`;
 
-    panel.querySelector('[data-player]').addEventListener('change', e => { slug = e.target.value; draw(); });
-    panel.querySelectorAll('[data-kind]').forEach(el => {
-      const c = card(el.dataset.kind, el.dataset.tier);
+    panel.querySelector('[data-player]').addEventListener('change', e => { who = e.target.value; draw(); });
+    panel.querySelectorAll('[data-id]').forEach(el => {
+      const c = cards.find(x => x.id === el.dataset.id);
       let down = null;
       const tilt = e => {
         const r = el.getBoundingClientRect();
@@ -42,11 +55,13 @@ export async function drawLab(panel, ctx) {
         el.style.transform = `perspective(900px) rotateX(${rx}deg) rotateY(${ry}deg)`;
         setTilt(el, rx, ry);
       };
-      const rest = () => { el.classList.remove('tc-lab-live'); el.style.transform = ''; setTilt(el, 0, 0); };
-      el.addEventListener('pointerenter', () => el.classList.add('tc-lab-live'));
+      // A card only moves while you're on it, so a page of them stays light.
+      const wake = () => { el.classList.remove('tc-still'); el.classList.add('tc-lab-live'); };
+      const rest = () => { el.classList.remove('tc-lab-live'); el.classList.add('tc-still'); el.style.transform = ''; setTilt(el, 0, 0); };
+      el.addEventListener('pointerenter', wake);
       el.addEventListener('pointermove', tilt);
       el.addEventListener('pointerleave', rest);
-      el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; el.classList.add('tc-lab-live'); tilt(e); });
+      el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; wake(); tilt(e); });
       el.addEventListener('pointerup', e => {
         // A tap opens it; a drag was just a tilt.
         if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 8) inspect(c, ctx);
@@ -65,14 +80,13 @@ function inspect(c, ctx) {
   root.className = 'tc-viewer tc-scope';
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-label', `${c.name}, ${KIND_LABEL[c.kind]}`);
-  const T = (c.kind === 'refractor' ? REFRACTOR_TIERS : GEM_TIERS)[c.info.tier];
   root.innerHTML = `<button class="tc-btn small tc-close" data-close>Close</button>
     <div class="tc-viewer-stage" data-stage>
       <div class="tc-viewer-card" data-card style="--s: ${s}; filter: drop-shadow(0 30px 30px rgba(0,0,0,0.7))">
         ${cardHTML(c, ctx, s)}<div class="tc-gloss" data-gloss style="background-position: 50% 0"></div>
       </div>
     </div>
-    <div class="tc-viewer-info"><h2>${esc(c.name)}</h2>${esc(KIND_LABEL[c.kind])} · ${esc(T.label)} ${runText(T)}
+    <div class="tc-viewer-info"><h2>${esc(c.name)}</h2>${esc(KIND_LABEL[c.kind])}${c.kind === 'refractor' || c.kind === 'gem' ? ` · ${esc(tierName(c))}` : ''}${c.kind === 'special' ? '' : ` · ${runText(c)}`}${c.active ? '' : ' · not live yet'}
       <br><span style="color: #8f8f8f; font-size: .85rem">Drag the card to tilt it</span></div>`;
   document.body.appendChild(root);
   document.body.style.overflow = 'hidden';

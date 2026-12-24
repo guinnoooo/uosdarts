@@ -175,6 +175,23 @@
 .tc-still .tc-gm-drift, .tc-still .tc-gm-glance, .tc-still .tc-gm-run, .tc-still .tc-gm-line, .tc-still .tc-gm-spark, .tc-still .tc-gm-holo { animation: none; }
 @media (prefers-reduced-motion: reduce) { .tc-gm-drift, .tc-gm-glance, .tc-gm-run, .tc-gm-line, .tc-gm-spark, .tc-gm-holo { animation: none; } }
 
+/* Big Drinker: bubbles rise through the beer. */
+@keyframes tc-pint-rise { 0% { transform: translateY(0); opacity: 0; } 8% { opacity: .95; } 92% { opacity: .8; } 100% { transform: translateY(-290px); opacity: 0; } }
+.tc-pint-rise { position: absolute; border-radius: 50%; pointer-events: none; background: radial-gradient(circle at 35% 35%, rgba(255,255,240,.95), rgba(255,236,170,.5) 70%); animation: tc-pint-rise 4s linear infinite; will-change: transform; }
+.tc-viewer-card:has(.tc-pint-rise) .tc-gloss { display: none; }
+
+/* Jack McTight: the press comes down, holds, and lifts a touch, over and over. */
+@keyframes tc-press-rod { 0%, 100% { transform: scaleY(1); } 40%, 72% { transform: scaleY(2.1); } }
+@keyframes tc-press-plate { 0%, 100% { transform: translateY(0); } 40%, 72% { transform: translateY(20px); } }
+@keyframes tc-press-squash { 0%, 100% { transform: scale(1, 1); } 40%, 72% { transform: scale(1.06, .88); } }
+@keyframes tc-press-needle { 0%, 100% { transform: rotate(-70deg); } 40% { transform: rotate(60deg); } 55% { transform: rotate(52deg); } 72% { transform: rotate(64deg); } }
+.tc-press-rod { transform-origin: 50% 0; animation: tc-press-rod 3.6s ease-in-out infinite; }
+.tc-press-plate { animation: tc-press-plate 3.6s ease-in-out infinite; }
+.tc-press-squash { transform-origin: 50% 100%; animation: tc-press-squash 3.6s ease-in-out infinite; }
+.tc-press-needle { animation: tc-press-needle 3.6s ease-in-out infinite; }
+.tc-still .tc-pint-rise, .tc-still .tc-press-rod, .tc-still .tc-press-plate, .tc-still .tc-press-squash, .tc-still .tc-press-needle { animation: none; }
+@media (prefers-reduced-motion: reduce) { .tc-pint-rise, .tc-press-rod, .tc-press-plate, .tc-press-squash, .tc-press-needle { animation: none; } }
+
 /* The Christmas tree room (pages/cards-tree.js). Drawn at 720 x 760 and
    scaled to fit; snow in the window and the globes is a live effect. */
 .tt-test { padding: 10px 12px; border-radius: 8px; background: rgba(224, 178, 58, .12); border: 1px solid rgba(224, 178, 58, .4); font-size: .9rem; }
@@ -784,9 +801,10 @@ html.tc-opening, html.tc-opening body, .tc-open, .tc-open button { touch-action:
 .cn-sub { margin: 22px 0 10px; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 1.1rem; letter-spacing: 2px; text-transform: uppercase; color: #8f8a7f; }
 .tc-lab-note { margin: 0 0 14px; padding: 8px 12px; border: 1px solid rgba(255, 176, 122, .4); border-radius: 8px; color: #ffb07a; font-size: .9rem; }
 .tc-lab-pick { display: inline-flex; align-items: center; gap: 8px; font-size: .9rem; color: #c9c3b6; }
-.tc-lab-row { display: flex; flex-wrap: wrap; gap: 18px; }
+.tc-lab-who { margin: 18px 0 8px; font-size: 1rem; letter-spacing: 1.5px; text-transform: uppercase; color: #c9c3b6; }
+.tc-lab-row { display: flex; flex-wrap: wrap; gap: 14px; }
 .tc-lab-item { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.tc-lab-item span { font-weight: 700; font-size: .95rem; letter-spacing: 1.5px; text-transform: uppercase; color: #e9e6df; }
+.tc-lab-item span { font-weight: 700; font-size: .8rem; letter-spacing: 1px; text-transform: uppercase; color: #e9e6df; }
 .tc-lab-item i { font-style: normal; color: #8f8a7f; }
 .tc-lab-card { touch-action: none; cursor: pointer; transition: transform .45s cubic-bezier(.2, .8, .2, 1); will-change: transform; }
 .tc-lab-card.tc-lab-live { transition: none; }
