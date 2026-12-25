@@ -10,8 +10,9 @@ import { drawTrades } from './cards-trades.js';
 import { drawSbc } from './cards-sbc.js';
 import { drawTree } from './cards-tree.js';
 import { drawLab } from './cards-lab.js';
+import { drawGive } from './cards-give.js';
 import { navHTML, wireNav, setNavTokens, refreshNav } from '../cards-nav.js';
-import { PACKS, packName, CHASE, SHAPED, KINDS, KIND_LABEL, prestigeName, FILTER_DEFS, rank, loadStats, packHTML, packArt, cardHTML, cardFace, portraitFace, cardBack, qsPrice } from '../cards.js';
+import { PACKS, packName, CHASE, SHAPED, KINDS, KIND_LABEL, prestigeName, FILTER_DEFS, rank, loadStats, packHTML, packArt, cardHTML, cardFace, portraitFace, cardBack, qsPrice, rarity } from '../cards.js';
 
 const app = document.getElementById('app');
 const ctx = { stats: {}, owner: '' };
@@ -34,7 +35,7 @@ async function loadInner() {
 }
 
 // Which page this is, from its address.
-const PAGES = { '/cards/': 'home', '/cards/packs/': 'packs', '/cards/market/': 'market', '/cards/trades/': 'trades', '/cards/sbc/': 'sbc', '/cards/drop-rates/': 'odds', '/cards/flash-sales/': 'flash', '/cards/christmas-tree/': 'tree', '/cards/card-lab/': 'lab' };
+const PAGES = { '/cards/': 'home', '/cards/packs/': 'packs', '/cards/market/': 'market', '/cards/trades/': 'trades', '/cards/sbc/': 'sbc', '/cards/drop-rates/': 'odds', '/cards/flash-sales/': 'flash', '/cards/christmas-tree/': 'tree', '/cards/card-lab/': 'lab', '/cards/give/': 'give' };
 const PATHS = Object.fromEntries(Object.entries(PAGES).map(([p, k]) => [k, p]));
 // Old links used /cards/?tab=market and so on.
 const oldTab = new URLSearchParams(location.search).get('tab');
@@ -43,8 +44,8 @@ const tab = PAGES[location.pathname] || 'home';
 let isSuper = false;
 
 async function drawShop() {
-  const page = (tab === 'odds' || tab === 'flash' || tab === 'lab') && !isSuper ? 'home' : tab;
-  const titles = { home: 'Trading Cards', packs: 'Open Packs', market: 'Market', trades: 'Trades', sbc: 'Squad Building Challenges', odds: 'Drop Rates', flash: 'Flash Sales', tree: 'Christmas Tree', lab: 'Card Lab' };
+  const page = (tab === 'odds' || tab === 'flash' || tab === 'lab' || tab === 'give') && !isSuper ? 'home' : tab;
+  const titles = { home: 'Trading Cards', packs: 'Open Packs', market: 'Market', trades: 'Trades', sbc: 'Squad Building Challenges', odds: 'Drop Rates', flash: 'Flash Sales', tree: 'Christmas Tree', lab: 'Card Lab', give: 'Give' };
   app.innerHTML = `${FILTER_DEFS}<div class="tc-page tc-scope">
     ${navHTML(page, { isSuper })}
     <h1 class="cn-title">${titles[page]}</h1>
@@ -60,6 +61,7 @@ async function drawShop() {
   if (page === 'sbc') { drawSbc(panel, ctx, isSuper); return; }
   if (page === 'tree') { drawTree(panel, ctx, isSuper); return; }
   if (page === 'lab') { drawLab(panel, ctx); return; }
+  if (page === 'give') { drawGive(panel); return; }
   panel.innerHTML = '<p class="muted">Loading the packs…</p>';
   const { data: shop, error } = await sb.rpc('card_shop');
   if (error) { panel.innerHTML = `<p class="error">${esc(error.message)}</p>`; return; }
@@ -76,7 +78,7 @@ async function drawShop() {
   const can = k => open && (!!saleFor(k) || !hidden.includes(k) || testing.includes(k)) && cost(k) <= bal;
   // Hidden packs only show while they're on a flash sale (or to a super
   // admin testing them).
-  const packs = Object.keys(PACKS).filter(k => !hidden.includes(k) || testing.includes(k) || sales.some(s => s.pack === k));
+  const packs = SHOP_PACKS().filter(k => !hidden.includes(k) || testing.includes(k) || sales.some(s => s.pack === k));
   const saleInfo = s => {
     const bits = [];
     if (s.stock) bits.push(`${tokens(s.stock - s.sold)} of ${tokens(s.stock)} left`);
@@ -105,6 +107,7 @@ async function drawShop() {
       </div>`;
   };
   panel.innerHTML = `${open ? '' : '<div class="tc-banner"><span><b>Coming soon</b> · Packs go on sale shortly. Prices are below so you can save up.</span></div>'}
+    ${(shop?.gifts || []).map(g => `<div class="tc-banner tc-pickwait tc-giftwait"><span><b>${esc(g.name)}</b> · a ${g.count}-card pack made just for you${g.note ? `: ${esc(g.note)}` : ''}</span><button class="tc-btn gold small" data-gift="${g.id}">Open</button></div>`).join('')}
     ${Object.keys(shop?.vouchers || {}).length ? `<div class="tc-banner tc-pickwait"><span><b>Free packs</b> from the daily wheel, ready to open.</span><span class="tc-freepacks">${Object.entries(shop.vouchers).filter(([k]) => PACKS[k]).map(([k, n]) => `<button class="tc-btn gold small" data-free="${k}">Open ${esc(packName(k))}${n > 1 ? ` (${n})` : ''}</button>`).join('')}</span></div>` : ''}
     ${shop?.pick ? '<div class="tc-banner tc-pickwait"><span><b>Your Player Pick is waiting.</b> Choose which card to keep.</span><button class="tc-btn gold small" data-resume>Choose</button></div>' : ''}
     ${onSale.length ? `<div class="tc-shop tc-shop-sales">${onSale.map(item).join('')}</div>` : ''}
@@ -115,6 +118,7 @@ async function drawShop() {
   }));
   panel.querySelectorAll('[data-test]').forEach(b => b.addEventListener('click', () => openPack(b.dataset.test, null, null, false, true)));
   panel.querySelectorAll('[data-free]').forEach(b => b.addEventListener('click', () => openPack(b.dataset.free, null, null, true)));
+  panel.querySelectorAll('[data-gift]').forEach(b => b.addEventListener('click', () => openPack('gift', null, null, false, false, (shop.gifts || []).find(g => String(g.id) === b.dataset.gift))));
   panel.querySelector('[data-resume]')?.addEventListener('click', () => openPack('pick', null, shop.pick.cards));
   // Count each sale down, and reload the shop when one runs out.
   clearInterval(flashTick);
@@ -134,6 +138,8 @@ async function drawShop() {
 }
 
 let flashTick = null;
+// Packs sold in the shop: all of them but the one-off gift pack.
+const SHOP_PACKS = () => Object.keys(PACKS).filter(k => k !== 'gift');
 // What each kind of card quick sells for, from the shop.
 let qsPrices = {};
 
@@ -154,6 +160,7 @@ async function drawHome(panel) {
   const from = prices.length ? Math.min(...prices) : 0;
   const banners = [
     shop.pick && '<a class="cn-banner" href="/cards/packs/"><b>Your Player Pick is waiting.</b> Choose which card to keep.</a>',
+    ...(shop.gifts || []).map(g => `<a class="cn-banner gold" href="/cards/packs/"><b>A pack just for you:</b> ${esc(g.name)}, ${g.count} cards${g.note ? `. ${esc(g.note)}` : ''}</a>`),
     free.length && `<a class="cn-banner" href="/cards/packs/"><b>Free packs to open:</b> ${free.map(([k, n]) => `${n > 1 ? `${n} × ` : ''}${esc(packName(k))}`).join(', ')}</a>`,
     ...sbcs.map(x => `<a class="cn-banner" href="/cards/sbc/"><b>${esc(x.title)} is live.</b> ${x.tiers.filter(t => t.done).length} of ${x.tiers.length} tiers done. Ends ${esc(ends(x.ends_at))}</a>`),
     shop.christmas && '<a class="cn-banner xmas" href="/cards/christmas-tree/"><b>Christmas is here:</b> a Christmas pack in the shop, and the tree to decorate</a>',
@@ -174,6 +181,7 @@ async function drawHome(panel) {
       ${tile('/cards/drop-rates/', 'Drop Rates', 'Odds, pack prices, quick sell and the wheel')}
       ${tile('/cards/flash-sales/', 'Flash Sales', 'Run a sale, show or hide packs')}
       ${tile('/cards/card-lab/', 'Card Lab', 'Try new card designs before they go in packs')}
+      ${tile('/cards/give/', 'Give', 'Custom packs, cards, free packs or tokens for a player')}
     </div>` : ''}`;
 }
 // 1:02:05 or 4:09, from milliseconds.
@@ -198,7 +206,7 @@ async function drawFlash(panel) {
       <h3>Start a flash sale</h3>
       <p class="muted small">Starts straight away. Set how many packs, how long it runs, or both: it ends at whichever comes first. A hidden pack can be sold this way without showing it in the shop.</p>
       <form data-flashform class="tc-flashform">
-        <label>Pack <select name="pack">${Object.keys(PACKS).map(k => `<option value="${k}">${esc(packName(k))}${hidden.includes(k) ? ' (hidden)' : ''}</option>`).join('')}</select></label>
+        <label>Pack <select name="pack">${SHOP_PACKS().map(k => `<option value="${k}">${esc(packName(k))}${hidden.includes(k) ? ' (hidden)' : ''}</option>`).join('')}</select></label>
         <label>Price in tokens <input name="price" type="number" min="0" step="1" inputmode="numeric" required></label>
         <label>Packs for sale <input name="stock" type="number" min="1" step="1" inputmode="numeric" placeholder="No limit"></label>
         <label>Minutes <input name="minutes" type="number" min="1" max="10080" step="1" inputmode="numeric" placeholder="Until sold out"></label>
@@ -219,7 +227,7 @@ async function drawFlash(panel) {
     <section>
       <h3>Packs in the shop</h3>
       <p class="muted small">A hidden pack can't be bought except in a flash sale.</p>
-      <div class="tc-flashvis">${Object.keys(PACKS).map(k => `
+      <div class="tc-flashvis">${SHOP_PACKS().map(k => `
         <label><input type="checkbox" data-show="${k}"${hidden.includes(k) ? '' : ' checked'}> ${esc(packName(k))}</label>`).join('')}</div>
     </section>
   </div>`;
@@ -580,9 +588,11 @@ let O = null; // the opening in progress
 
 // preset: a Player Pick already opened but not chosen from, shown straight
 // at the choosing step. test: a super admin trying a pack out; it opens as
-// normal but nothing is paid for or kept (card_test_open).
-function openPack(kind, sale = null, preset = null, free = false, test = false) {
+// normal but nothing is paid for or kept (card_test_open). gift: a one-off
+// pack a super admin made for this player ({ id, name, count }).
+function openPack(kind, sale = null, preset = null, free = false, test = false, gift = null) {
   closeOpening();
+  if (gift) Object.assign(PACKS.gift, { name: gift.name, count: gift.count });
   const C = clips();
   const root = document.createElement('div');
   root.className = 'tc-open tc-scope';
@@ -662,19 +672,22 @@ function openPack(kind, sale = null, preset = null, free = false, test = false) 
   $('[data-close]').addEventListener('click', closeOpening);
   $('[data-again]').addEventListener('click', () => openPack(kind, sale, null, free, test));
   if (test) $('a[href="/collection/"]').hidden = true;
+  if (gift) $('[data-again]').hidden = true;
   root.addEventListener('keydown', e => { if (e.key === 'Escape') closeOpening(); });
   fit();
   render();
 
   const got = preset ? Promise.resolve({ data: preset })
     : test ? sb.rpc('card_test_open', { p_pack: kind })
+    : gift ? sb.rpc('card_open_gift', { p_id: gift.id })
     : sb.rpc('card_open_pack', free ? { p_pack: kind, p_free: true } : sale ? { p_pack: kind, p_sale: sale } : { p_pack: kind });
   got.then(({ data, error }) => {
     if (!O || O.root !== root) return;
     if (error) { toast(error.message || 'Could not open the pack'); closeOpening(); return; }
     O.pick = data?.[0]?.pick_id || null;
-    // Commonest first, so the best card is the last one turned over.
-    O.cards = (data || []).slice().sort((a, b) => tier(a.kind) - tier(b.kind) || rank(a.kind) - rank(b.kind));
+    // Commonest first, so the rarest card is the last one turned over (see
+    // rarity in cards.js: 1 of 1s, Superfractors and Diamonds last).
+    O.cards = (data || []).slice().sort((a, b) => rarity(b) - rarity(a));
     buildCards();
     // Wait (up to 2.5s) until every picture in the pack and on its cards is
     // loaded and decoded, so none of that work lands in the middle of the tear.
@@ -782,14 +795,6 @@ function finishTear() {
   O.els.strip.classList.add('tc-away');
   later(() => { if (O === me) { O.phase = 'sliding'; render(); } }, 380);
   later(() => { if (O === me) { O.phase = 'stack'; render(); } }, 1650);
-}
-
-// Where a card comes in the pile: rarer ones further back, so the best card
-// is the last one turned over. 1 of 1s last, then Legends, then other
-// special cards.
-const XMAS_SPECIAL = ['snowglobe', 'bauble'];
-function tier(kind) {
-  return kind === 'one-of-one' || kind === 'tribute' || kind === 'special' ? 3 : kind === 'legend' ? 2 : CHASE.includes(kind) || XMAS_SPECIAL.includes(kind) ? 1 : 0;
 }
 
 function next() {

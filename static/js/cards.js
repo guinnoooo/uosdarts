@@ -1354,6 +1354,26 @@ export const PACKS = {
     photo: '/images/players/adam-khalil.jpg', photoPos: '50% 20%', small: 'Contains 15 collectible cards of UoS Darts players.', smallInk: '#9cc4a8', seal: '#02140a', crumple: 0.75, glint: 0.3,
     extra: () => xmasSnow(),
   },
+  // A one-off pack a super admin makes for someone (card_gifts). Never in the
+  // shop; it shows up for that player to open. Its count is set from the
+  // gift before it's drawn.
+  gift: {
+    label: 'Special', name: 'Special Delivery', count: 10, blurb: 'A pack made just for you.',
+    bg: 'radial-gradient(ellipse at 60% 30%, #2b1f3d 0%, #120c1c 60%, #07050b 100%)',
+    stripe: 'linear-gradient(90deg, #b8862e, #f6d98a, #c9973a, #ffe9a8, #b8862e)', stripeMove: false, stripeH: 10,
+    title: 'tc-gold', sub: '#d9c6f0', subText: 'A ONE-OFF PACK, JUST FOR YOU', subStyle: 'font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,0.9)',
+    chip: 'border: 1px solid rgba(232,208,140,0.85); color: #f3dc9a', extraChip: '<b style="padding: 2px 6px; background: #e8c46a; color: #1a1025">GIFT</b>',
+    photo: '/images/packs/gold.jpg', small: 'A gift from UoS Darts.', smallInk: '#9d8ab8', seal: '#120c1c', crumple: 0.7, glint: 0.3,
+    // A gold ribbon round the pack, tied in a bow.
+    extra: () => `<div aria-hidden="true" style="position: absolute; left: 204px; top: 0; bottom: 0; width: 20px; background: linear-gradient(90deg, #8a5a08, #f6d98a 40%, #ffe9a8 55%, #b8862e)"></div>
+      <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 170px; height: 20px; background: linear-gradient(180deg, #8a5a08, #f6d98a 40%, #ffe9a8 55%, #b8862e)"></div>
+      <svg aria-hidden="true" width="90" height="60" viewBox="0 0 90 60" style="position: absolute; left: 169px; top: 150px; overflow: visible">
+        <path d="M45 30 C 25 5, 2 8, 6 26 C 9 40, 30 38, 45 30 Z" fill="#e0b23a" stroke="#8a5a08" stroke-width="2"></path>
+        <path d="M45 30 C 65 5, 88 8, 84 26 C 81 40, 60 38, 45 30 Z" fill="#e0b23a" stroke="#8a5a08" stroke-width="2"></path>
+        <path d="M40 34 L 30 58 L 39 54 L 43 60 L 46 36 Z M50 34 L 60 58 L 51 54 L 47 60 L 44 36 Z" fill="#c9973a" stroke="#8a5a08" stroke-width="1.5"></path>
+        <circle cx="45" cy="31" r="7" fill="#ffe27a" stroke="#8a5a08" stroke-width="2"></circle>
+      </svg>`,
+  },
 };
 
 // Snow drifts and falling flakes on the Christmas packs.
