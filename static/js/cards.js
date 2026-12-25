@@ -1023,8 +1023,18 @@ export const REFRACTOR_TIERS = {
   super: { label: 'Superfractor', run: 1, k: 1, pk: 0.8, rimW: 8, diff: true, cross: true, contrast: 1.3, spec: '#ffd75a, #fff6d8, #ff9a3d, #ffe45c, #ff6fd8, #4de1ff, #fff6d8, #ffd75a', wash: 'linear-gradient(135deg, #ffd75a, #a87406 50%, #ffe27a)', rim: 'linear-gradient(135deg, #fff6d8, #b8860b 35%, #ffe27a 55%, #8a5a08 80%, #fff3c4)', accent: '#ffd75a', badge: '#8a5a08', name: 'linear-gradient(180deg, #fff6d8 0%, #ffe27a 40%, #b8860b 55%, #fff3c4 100%)', panel: 'linear-gradient(180deg, #2a2108, #120d03)' },
 };
 
+// The unnumbered Refractor can be prestiged. Each level refracts more
+// strongly as the card turns: Prestige I in polished chrome with fine
+// diffraction lines, Prestige II in a pearly opal with crossed lines.
+// Neither uses gold or a colour, so they stay apart from the numbered tiers.
+const REFRACTOR_PRESTIGE = [null,
+  { ...REFRACTOR_TIERS.refractor, k: 0.62, pk: 0.4, rimW: 6, diff: true, contrast: 1.15, rim: 'linear-gradient(135deg, #ffffff, #aab4be 26%, #e4f4ff 44%, #ffe6f4 50%, #fffbe0 56%, #8d97a2 74%, #ffffff)', accent: '#c9d1d9', name: 'linear-gradient(180deg, #ffffff 0%, #e6ebf0 45%, #9aa4ae 56%, #ffffff 100%)' },
+  { ...REFRACTOR_TIERS.refractor, k: 0.88, pk: 0.6, rimW: 7, diff: true, cross: true, contrast: 1.2, spec: '#ff7cc8, #7ad8ff, #fff08a, #8affc0, #b88aff, #ff7cc8', rim: 'linear-gradient(135deg, #fde2f3, #bfe9ff 25%, #fff7d6 45%, #c8f5dc 65%, #e4d4ff 85%, #fde2f3)', accent: '#d9c8ff', badge: '#6b5aa8', name: 'linear-gradient(180deg, #ffffff 0%, #ffd9f0 35%, #b9e8ff 60%, #fff6c8 100%)', panel: 'linear-gradient(180deg, #241f2e, #110e16)' },
+];
 function refractorFace(c, st) {
-  const T = REFRACTOR_TIERS[(c.info || {}).tier] || REFRACTOR_TIERS.refractor;
+  const tier = (c.info || {}).tier || 'refractor';
+  const lvl = tier === 'refractor' ? lvlOf(c) : 0;
+  const T = lvl ? REFRACTOR_PRESTIGE[lvl] : REFRACTOR_TIERS[tier] || REFRACTOR_TIERS.refractor;
   const bands = `linear-gradient(115deg, ${T.spec}, ${T.spec})`;
   const lines = (a, p) => `repeating-linear-gradient(${a}deg, ${T.spec} ${p}px)`;
   const run = c.print_run || T.run;
@@ -1045,13 +1055,14 @@ function refractorFace(c, st) {
         <div class="tc-rf-photo" aria-hidden="true" style="background-image: ${bands}"></div>
         ${T.cross ? `<div class="tc-rf-photodiff" aria-hidden="true" style="background-image: ${lines(60, 9)}"></div>` : ''}
         ${serial ? `<span class="tc-cond" style="position: absolute; right: 8px; top: 8px; padding: 2px 8px; border-radius: 3px; font-weight: 800; font-size: 14px; letter-spacing: 1px; color: #ffffff; background: ${T.badge}; box-shadow: inset 0 1px 0 rgba(255,255,255,0.5), 0 2px 4px rgba(0,0,0,0.5)">${serial}</span>` : ''}
+        ${lvl ? `<span style="position: absolute; right: 8px; top: 8px; display: flex; padding: 3px 4px 1px; border-radius: 3px; background: ${T.badge}; box-shadow: inset 0 1px 0 rgba(255,255,255,0.5), 0 2px 4px rgba(0,0,0,0.5)">${chevrons(lvl, '#ffffff')}</span>` : ''}
       </div>
       <div style="position: absolute; left: 6px; right: 6px; top: 238px; height: 76px; clip-path: polygon(0 34%, 100% 0, 100% 100%, 0 100%); background: ${T.panel}">
         <div aria-hidden="true" style="position: absolute; inset: 0; clip-path: polygon(0 34%, 100% 0, 100% 8%, 0 42%); background: ${T.accent}"></div>
         ${name}
       </div>
       <div style="position: absolute; left: 6px; right: 6px; top: 320px">${stats(st, { bg: 'rgba(255,255,255,0.62)', label: '#3c4550', value: 'color: #10141a', border: 'box-shadow: inset 0 1px 0 #ffffff; padding: 4px 0;' })}</div>
-      <div class="tc-cond" style="position: absolute; left: 10px; right: 10px; bottom: 6px; display: flex; justify-content: space-between; font-weight: 800; font-size: 11px; letter-spacing: 2px; color: #10141a"><span>UOS DARTS</span><span>${T.label.toUpperCase()}</span></div>
+      <div class="tc-cond" style="position: absolute; left: 10px; right: 10px; bottom: 6px; display: flex; justify-content: space-between; font-weight: 800; font-size: 11px; letter-spacing: 2px; color: #10141a"><span>UOS DARTS</span><span>${T.label.toUpperCase()}${prestigeTag(lvl)}</span></div>
       <div class="tc-rf-glare" aria-hidden="true"></div>
     </div>
     <div class="tc-rf-rimglare" aria-hidden="true"></div>

@@ -12,7 +12,7 @@ const ctx = { stats: {}, owner: '' };
 // who: whose collection is showing (null is your own). all: show every card
 // face, owned or not, and who owns each one. Both are for super admins.
 // set and kind: which set of cards is showing, then which type within it.
-const S = { cards: [], set: 'all', kind: 'all', owned: null, who: null, whoName: '', all: false, people: [], qs: {}, sort: 'rare' };
+const S = { cards: [], set: 'all', kind: 'all', owned: null, who: null, whoName: '', all: false, people: [], qs: {}, sort: 'rare', player: '' };
 // The sets the collection is split into, each with the card types in it.
 const SETS = [
   ['all', 'All', null],
@@ -71,7 +71,12 @@ function draw() {
   // Start on the cards you own, once you own any.
   if (S.owned === null) S.owned = owned.length > 0;
   const inView = c => S.all || !S.owned || c.copies > 0;
-  const setCards = S.cards.filter(c => inSet(c, S.set));
+  // Everyone with a card, for the player filter. A Rivalry counts for both.
+  const people = new Map();
+  for (const c of S.cards) for (const [slug, name] of cardPlayers(c)) if (!people.has(slug)) people.set(slug, name);
+  if (S.player && !people.has(S.player)) S.player = '';
+  const pool = S.player ? S.cards.filter(c => cardPlayers(c).some(([slug]) => slug === S.player)) : S.cards;
+  const setCards = pool.filter(c => inSet(c, S.set));
   // The types in this set that have any cards, rarest first.
   const kinds = S.set === 'all' ? [] : [...new Set(setCards.map(c => c.kind))];
   if (!kinds.includes(S.kind)) S.kind = 'all';
@@ -106,6 +111,10 @@ function draw() {
         <button class="tc-reset${S.owned ? ' on' : ''}" data-owned="1" aria-pressed="${S.owned}">${S.who ? 'Theirs' : 'Mine'}<span>${owned.length}</span></button>
         <button class="tc-reset${S.owned ? '' : ' on'}" data-owned="0" aria-pressed="${!S.owned}">Whole set<span>${S.cards.length}</span></button>
       </div>
+      <select class="tc-sortsel" data-player aria-label="Player">
+        <option value="">Every player</option>
+        ${[...people].sort((a, b) => a[1].localeCompare(b[1])).map(([slug, name]) => `<option value="${esc(slug)}"${slug === S.player ? ' selected' : ''}>${esc(name)}</option>`).join('')}
+      </select>
       <select class="tc-sortsel" data-sort aria-label="Sort">
         <option value="rare"${S.sort === 'rare' ? ' selected' : ''}>Rarest first</option>
         <option value="copies"${S.sort === 'copies' ? ' selected' : ''}>Most copies</option>
@@ -113,7 +122,7 @@ function draw() {
       </select>
     </div>
     <div class="tc-filters tc-sets" role="group" aria-label="Which set">
-      ${SETS.filter(([k]) => k === 'all' || S.cards.some(c => inSet(c, k))).map(([k, name]) => `<button class="tc-filter${S.set === k ? ' on' : ''}" data-set="${k}" aria-pressed="${S.set === k}">${name}<span>${ratio(S.cards.filter(c => inSet(c, k)))}</span></button>`).join('')}
+      ${SETS.filter(([k]) => k === 'all' || pool.some(c => inSet(c, k))).map(([k, name]) => `<button class="tc-filter${S.set === k ? ' on' : ''}" data-set="${k}" aria-pressed="${S.set === k}">${name}<span>${ratio(pool.filter(c => inSet(c, k)))}</span></button>`).join('')}
     </div>
     ${kinds.length > 1 ? `<div class="tc-filters tc-kinds" role="group" aria-label="Which type">
       <button class="tc-filter${S.kind === 'all' ? ' on' : ''}" data-kind="all" aria-pressed="${S.kind === 'all'}">Every type</button>
@@ -133,6 +142,7 @@ function draw() {
   app.querySelectorAll('[data-set]').forEach(b => b.addEventListener('click', () => { S.set = b.dataset.set; S.kind = 'all'; draw(); }));
   app.querySelectorAll('[data-kind]').forEach(b => b.addEventListener('click', () => { S.kind = b.dataset.kind; draw(); }));
   app.querySelector('[data-sort]').addEventListener('change', e => { S.sort = e.target.value; draw(); });
+  app.querySelector('[data-player]').addEventListener('change', e => { S.player = e.target.value; draw(); });
   app.querySelectorAll('[data-owned]').forEach(b => b.addEventListener('click', () => { S.owned = b.dataset.owned === '1'; draw(); }));
   app.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => view(S.cards.find(c => c.id === b.dataset.view))));
   app.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => {
@@ -249,6 +259,16 @@ const kindName = c => (c.kind === 'refractor' ? REFRACTOR_TIERS[(c.info || {}).t
   : c.kind === 'gem' && GEM_TIERS[(c.info || {}).tier] ? `${GEM_TIERS[c.info.tier].label} Gem` : '') || KIND_LABEL[c.kind];
 const label = (c, lvl = c.prestige) => esc(kindName(c)) + (lvl ? ` · ${prestigeName(lvl)}` : '') + (which(c) ? ` · ${esc(which(c))}` : '');
 // The card types that can be prestiged: three of a level make one of the next.
+// The players on a card, as [slug, name]: one for most cards, both for a
+// Rivalry, none for a Location (a venue, not a player).
+function cardPlayers(c) {
+  const i = c.info || {};
+  if (c.kind === 'location') return [];
+  if (i.a?.slug || i.b?.slug) return [i.a, i.b].filter(p => p?.slug).map(p => [p.slug, p.name || p.slug]);
+  return c.player_slug ? [[c.player_slug, c.name]] : [];
+}
+
+// Kinds that can be prestiged (and the unnumbered Refractor).
 const TIERED = ['base', 'xmas', 'foil', 'holo', 'legend', 'stage-winner', 'location', 'full-art'];
 
 const numbers = c => (c.serials || []).map(n => `#${String(n).padStart(2, '0')}`).join(', ');
@@ -297,7 +317,7 @@ function view(c, lvl = c.prestige || 0, idx = 0) {
   const serials = c.serials || [];
   idx = Math.max(0, Math.min(idx, serials.length - 1));
   const many = serials.length > 1;
-  const tiered = TIERED.includes(c.kind);
+  const tiered = TIERED.includes(c.kind) || (c.kind === 'refractor' && (c.info?.tier || 'refractor') === 'refractor');
   const levels = c.levels || [c.copies, 0, 0], spare = c.spare || [0, 0, 0];
   const land = cardFace(c, ctx).land;
   const w = land ? 420 : 300, h = land ? 300 : 420;
