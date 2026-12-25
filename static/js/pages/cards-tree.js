@@ -5,7 +5,7 @@
 // card_tree_claim); this page only draws the room.
 
 import { sb, esc, toast } from '../db.js';
-import { cardHTML } from '../cards.js';
+import { cardHTML, qsPrice } from '../cards.js';
 import { cardImage } from '../card-images.js';
 import { refreshNav } from '../cards-nav.js';
 
@@ -505,7 +505,7 @@ function star() {
 // "Quick sell all" for the cards a present gave, at the quick sell prices.
 async function offerQuickSell(m, cards) {
   const { data: shop } = await sb.rpc('card_shop');
-  const price = c => Number(shop?.quicksell?.[c.kind] || 0);
+  const price = c => qsPrice(shop?.quicksell, c);
   const sell = cards.filter(c => c.pull_id && price(c) > 0);
   const total = sell.reduce((t, c) => t + price(c), 0);
   const b = m.querySelector('[data-qs]');

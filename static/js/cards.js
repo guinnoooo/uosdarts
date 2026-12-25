@@ -57,6 +57,17 @@ export function rarityBand(c) {
   return (RARITY_BANDS.find(([, gs]) => gs.includes(g)) || ['Rare'])[0];
 }
 
+// A card's quick sell price from the shop's price list. Refractors and Gems
+// are priced by tier (the rarer, the more); everything else by type.
+// Prestige I pays 3 times and Prestige II 9 times. Matches _card_qs_value.
+export function qsKey(c) {
+  const tier = (c.info || {}).tier;
+  if (c.kind === 'refractor') return !tier || tier === 'refractor' ? 'refractor' : tier === 'super' ? 'superfractor' : 'refractor-colour';
+  if (c.kind === 'gem') return `gem-${tier || 'ruby'}`;
+  return c.kind;
+}
+export const qsPrice = (prices, c, lvl = 0) => Number((prices || {})[qsKey(c)] ?? (prices || {})[c.kind] ?? 0) * [1, 3, 9][lvl || 0];
+
 // ------------------------------------------------------------ stats
 
 // Career averages for the Base, Foil and Holo cards, by player slug.
