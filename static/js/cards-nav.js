@@ -45,9 +45,11 @@ export function navHTML(current, { isSuper = false } = {}) {
 let info = null;
 let tokensNow = null;
 let xmasBonus = null;
+let message = null;
 function load() {
   if (!info) {
-    info = Promise.all([sb.rpc('card_shop'), sb.rpc('card_trades'), sb.rpc('card_daily')]).then(([shop, trades, daily]) => {
+    info = Promise.all([sb.rpc('card_shop'), sb.rpc('card_trades'), sb.rpc('card_daily'), sb.rpc('card_message')]).then(([shop, trades, daily, msg]) => {
+      message = msg.data || null;
       if (tokensNow == null && shop.data) tokensNow = Number(shop.data.tokens || 0);
       xmasBonus = shop.data?.xmas_bonus || null;
       const d = daily.data;
@@ -91,7 +93,8 @@ export function wireNav(root) {
     const b = root.querySelector('[data-navtokens]');
     if (b && tokensNow != null) b.textContent = tokensNow.toLocaleString('en-GB');
     let total = 0;
-    if (xmasBonus) christmasBonus(xmasBonus);
+    if (message) { showMessage(message); message = null; }
+    else if (xmasBonus) christmasBonus(xmasBonus);
     else if (c.christmas != null) christmasHello();
     // A seasonal page shows in the menu while it's running.
     root.querySelectorAll('[data-navseason]').forEach(a => { a.hidden = c[a.dataset.navseason] == null; });
@@ -127,6 +130,25 @@ function christmasHello() {
   m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) m.remove(); });
   m.addEventListener('keydown', e => { if (e.key === 'Escape') m.remove(); });
   m.querySelector('a').focus({ preventScroll: true });
+}
+
+// A message from a super admin: just their words and a button, shown once
+// (marked read as it shows, so it doesn't come back on another device).
+function showMessage(msg) {
+  if (document.querySelector('.tt-modal')) return;
+  const m = document.createElement('div');
+  m.className = 'tt-modal tc-scope';
+  m.setAttribute('role', 'dialog');
+  m.setAttribute('aria-label', 'A message');
+  m.innerHTML = `<div class="tt-modal-in"><div class="tt-help">
+    <p class="tt-modal-title">${esc(msg.body)}</p>
+    <div class="tt-actions"><button class="tc-btn gold" data-close>OK</button></div>
+  </div></div>`;
+  document.body.appendChild(m);
+  sb.rpc('card_message_seen', { p_id: msg.id }).then(() => {}, () => {});
+  m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) m.remove(); });
+  m.addEventListener('keydown', e => { if (e.key === 'Escape') m.remove(); });
+  m.querySelector('button').focus({ preventScroll: true });
 }
 
 // The Christmas Day loyalty bonus, shown once (the server remembers it's been
