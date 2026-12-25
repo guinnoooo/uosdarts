@@ -718,22 +718,30 @@ function committeeFace(c) {
   </div>`;
 }
 
+const FA_HOLO = 'rgba(255,111,216,0.55), rgba(122,252,255,0.55), rgba(255,245,122,0.5), rgba(176,139,255,0.55), rgba(255,111,216,0.55)';
+const FA_HOLO_GOLD = 'rgba(255,226,122,0.6), rgba(255,154,213,0.5), rgba(255,246,216,0.6), rgba(122,252,255,0.5), rgba(255,215,90,0.6), rgba(255,226,122,0.6)';
 // The photo fills the card. A soft holo sweep, a hairline inside the edge
 // and the name in gold at the foot.
 function fullArtFace(c) {
   const i = c.info || {};
   const lvl = lvlOf(c);
-  // Prestige I: a stronger holo sweep, a second shine and a glow on the name.
-  // Prestige II: a gold flare from the top, sparkles and a glowing name.
-  // Neither level has a border.
-  return `<div class="tc-face" style="background: #0b0b0e">
+  // Prestige I and II keep the same card (no border) and add holo foil that
+  // answers the tilt, using the refractors' layers: it brightens and slides
+  // as the card turns, with a spot of glare. Prestige II's foil is stronger
+  // and warmer, adds fine diffraction lines, a gold flare from the top and a
+  // glowing name.
+  const holo = lvl === 2 ? FA_HOLO_GOLD : FA_HOLO;
+  const bands = `linear-gradient(115deg, ${holo}, ${holo})`;
+  return `<div class="tc-face" style="background: #0b0b0e${lvl ? `; --k: ${lvl === 2 ? 0.5 : 0.38}; --pk: ${lvl === 2 ? 0.34 : 0.26}` : ''}">
     ${photo(c, 'full-art', { style: `object-position: ${i.pos || '50% 30%'}; filter: contrast(1.08) saturate(1.05)` })}
     ${moving(`linear-gradient(115deg, rgba(255,111,216,0) 30%, rgba(255,111,216,${lvl ? 0.34 : 0.22}) 40%, rgba(122,252,255,${lvl ? 0.34 : 0.22}) 48%, rgba(255,245,122,${lvl ? 0.3 : 0.2}) 56%, rgba(255,111,216,0) 66%)`, 'mix-blend-mode: color-dodge')}
     ${lvl === 2 ? layer('radial-gradient(ellipse 90% 45% at 50% -5%, rgba(255,214,90,0.35) 0%, rgba(255,214,90,0) 70%)').replace('pointer-events: none', 'pointer-events: none; mix-blend-mode: screen') : ''}
     ${layer('linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0) 18%, rgba(0,0,0,0) 62%, rgba(0,0,0,0.9) 100%)')}
-    ${lvl === 1 ? glint('rgba(255,255,255,0.3)') + glint('rgba(165,253,255,0.18)', 40, 0.45)
-      : lvl === 2 ? glint('rgba(255,246,207,0.32)') + glint('rgba(255,246,207,0.2)', 40, 0.45) + spark(240, 70, 13, 0) + spark(30, 210, 10, 1) + spark(250, 260, 14, 1.8) + spark(120, 40, 9, 2.4)
-      : ''}
+    ${lvl ? `<div class="tc-rf-bands" aria-hidden="true" style="background-image: ${bands}"></div>
+      <div class="tc-rf-photo" aria-hidden="true" style="background-image: ${bands}; mix-blend-mode: screen"></div>
+      ${lvl === 2 ? `<div class="tc-rf-diff" aria-hidden="true" style="background-image: repeating-linear-gradient(60deg, rgba(255,255,255,0) 0px, rgba(255,246,216,0.35) 1px, rgba(255,255,255,0) 3px, rgba(255,255,255,0) 9px)"></div>` : ''}
+      <div class="tc-rf-glare" aria-hidden="true"></div>
+      ${lvl === 2 ? '<div class="tc-rf-rimglare" aria-hidden="true"></div>' : ''}` : ''}
     <div class="tc-cond" style="position: absolute; left: 22px; top: 20px; font-weight: 700; font-size: 11px; letter-spacing: 5px; color: #f8e7b0">FULL ART${chevInline(lvl, lvl === 2 ? '#ffe27a' : '#f8e7b0')}</div>
     <div class="tc-cond" style="position: absolute; right: 22px; top: 20px; font-weight: 700; font-size: 10px; letter-spacing: 2px; color: rgba(255,255,255,0.8)">${seasonText(c)}</div>
     <div class="tc-gold tc-cond" style="position: absolute; left: 20px; right: 20px; bottom: 44px; font-weight: 900; font-size: ${lvl === 2 ? 44 : 40}px; line-height: 0.9; text-transform: uppercase; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.8))${lvl === 1 ? ' drop-shadow(0 0 8px rgba(255,226,122,0.3))' : lvl === 2 ? ' drop-shadow(0 0 10px rgba(255,214,90,0.6)) drop-shadow(0 0 22px rgba(255,214,90,0.3))' : ''}">${esc(c.name).replace(' ', '<br>')}</div>
