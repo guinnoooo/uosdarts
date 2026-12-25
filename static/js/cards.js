@@ -24,6 +24,39 @@ export const KIND_LABEL = {
 export const CHASE = ['legend', 'moments', 'stage-winner', 'signature', 'one-of-one', 'tribute', 'special', 'location', 'rivalry', 'committee', 'captain', 'full-art', 'alt-art', 'totw'];
 export const rank = kind => KINDS.indexOf(kind);
 
+// How rare a card really is, rarest first. Cards are ranked by how likely
+// each one is to come out of a pack (from the special card weights and how
+// many cards share them), so a Superfractor or a Diamond sits with the other
+// 1 of 1s rather than with its own type. Refractors and Gems are split by
+// tier the same way the packs split them. If the weights change a lot, this
+// order wants looking at again.
+export const RARITY_BANDS = [
+  ['1 of 1s', ['one-of-one']],
+  ['Ultra rare', ['gem-emerald', 'refractor-colour', 'signature', 'legend']],
+  ['Very rare', ['committee', 'moments', 'gem-sapphire', 'stage-winner', 'location', 'gem-ruby']],
+  ['Rare', ['alt-art', 'captain', 'full-art', 'refractor', 'drinker', 'rivalry', 'totw']],
+  ['Christmas', ['star', 'snowglobe', 'bauble', 'xmas']],
+  ['Base, Foil and Holo', ['holo', 'foil', 'base']],
+];
+const RARITY_ORDER = RARITY_BANDS.flatMap(([, g]) => g);
+// The group a card is drawn in, as the packs see it (see _card_chase_grp).
+export function rarityGroup(c) {
+  if (c.print_run === 1 || ['one-of-one', 'tribute', 'special'].includes(c.kind)) return 'one-of-one';
+  const tier = (c.info || {}).tier;
+  if (c.kind === 'refractor') return tier === 'refractor' || !tier ? 'refractor' : 'refractor-colour';
+  if (c.kind === 'gem') return `gem-${tier || 'ruby'}`;
+  return c.kind;
+}
+// 0 is the rarest. Anything not listed goes just above Base, Foil and Holo.
+export function rarity(c) {
+  const i = RARITY_ORDER.indexOf(rarityGroup(c));
+  return i < 0 ? RARITY_ORDER.indexOf('holo') - 0.5 : i;
+}
+export function rarityBand(c) {
+  const g = rarityGroup(c);
+  return (RARITY_BANDS.find(([, gs]) => gs.includes(g)) || ['Rare'])[0];
+}
+
 // ------------------------------------------------------------ stats
 
 // Career averages for the Base, Foil and Holo cards, by player slug.
