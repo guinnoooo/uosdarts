@@ -5,7 +5,7 @@
 import { sb, esc, toast, toUsername, showLoadError } from '../db.js';
 import { loadCardImages } from '../card-images.js';
 import { navHTML, wireNav } from '../cards-nav.js';
-import { KIND_LABEL, CHASE, loadStats, cardHTML, cardFace, prestigeName, setTilt, rarity, rarityBand, RARITY_BANDS, REFRACTOR_TIERS, GEM_TIERS } from '../cards.js';
+import { KIND_LABEL, CHASE, loadStats, cardHTML, cardFace, prestigeName, setTilt, rarity, rarityBand, RARITY_BANDS, REFRACTOR_TIERS, GEM_TIERS, qsPrice } from '../cards.js';
 
 const app = document.getElementById('app');
 const ctx = { stats: {}, owner: '' };
@@ -176,7 +176,7 @@ async function quicksellDupes(e) {
 // ----------------------------------------------------------- quick sell mode
 
 // A stack can be picked if you own it and its kind can be quick sold.
-const canPick = c => c.copies > 0 && qsValue(c.kind, 0) > 0;
+const canPick = c => c.copies > 0 && qsValue(c, 0) > 0;
 
 // Your copies of a card, fetched once each while picking.
 function copiesOf(id) {
@@ -198,7 +198,7 @@ async function toSell(c) {
 async function picked() {
   const cards = S.cards.filter(c => Q.picked.has(c.id));
   const lists = await Promise.all(cards.map(toSell));
-  return cards.map((c, i) => ({ c, go: lists[i], each: qsValue(c.kind, 0) }));
+  return cards.map((c, i) => ({ c, go: lists[i], each: qsValue(c, 0) }));
 }
 
 // Works out what the picked stacks would sell for and updates the bar.
@@ -263,7 +263,7 @@ function slot(c, s) {
       <button class="tc-reset tc-pick${on ? ' on' : ''}" data-pick="${esc(c.id)}" aria-pressed="${on}"${can ? '' : ' disabled'} aria-label="${on ? 'Unpick' : 'Pick'} ${esc(c.name)}, ${esc(KIND_LABEL[c.kind])}">
         ${cardHTML(card, ctx, s)}${c.copies > 1 ? `<span class="tc-count">×${c.copies}</span>` : ''}
       </button>
-      <div class="tc-meta"><b>${esc(c.name)}</b><span>${can ? `${label(c)} · ${qsValue(c.kind, 0).toLocaleString('en-GB')} each` : 'Can\'t be quick sold'}</span></div>
+      <div class="tc-meta"><b>${esc(c.name)}</b><span>${can ? `${label(c)} · ${qsValue(c, 0).toLocaleString('en-GB')} each` : 'Can\'t be quick sold'}</span></div>
     </div>`;
   }
   if (c.copies > 0) {
@@ -427,10 +427,9 @@ function prestigeBox(levels, spare, lvl, readOnly = false) {
   return `<div class="tc-prestige"><div class="tc-plevels" role="group" aria-label="Prestige level">${tabs}</div>${action}</div>`;
 }
 
-// What one copy sells straight back for: the price set for its kind, times
-// 3 for a Prestige I and 9 for a Prestige II.
+// What one copy sells straight back for (see qsPrice).
 let sellMode = null;
-const qsValue = (kind, lvl) => Number(S.qs[kind] || 0) * [1, 3, 9][lvl || 0];
+const qsValue = (c, lvl) => qsPrice(S.qs, c, lvl);
 
 // Selling: each copy you pulled (not the free ones) can go on the market
 // with a starting bid and, if you like, a buy now price, or be quick sold
@@ -445,7 +444,7 @@ async function sellBox(c, box, lvl = null, sold = () => {}, serial = null) {
   const shown = serial === null ? null : copies.find(x => x.serial === serial);
   const pick = shown ? (shown.listing ? null : shown) : copies.find(x => !x.listing);
   const free = copies.filter(x => !x.listing);
-  const each = qsValue(c.kind, lvl || 0);
+  const each = qsValue(c, lvl || 0);
   // Quick sell or put on the market, one at a time. Cheap cards open on
   // quick sell, the rest on the market, and the last one you used is kept.
   const mode = !each ? 'market' : sellMode || (['base', 'foil', 'holo'].includes(c.kind) ? 'qs' : 'market');

@@ -11,7 +11,7 @@ import { drawSbc } from './cards-sbc.js';
 import { drawTree } from './cards-tree.js';
 import { drawLab } from './cards-lab.js';
 import { navHTML, wireNav, setNavTokens, refreshNav } from '../cards-nav.js';
-import { PACKS, packName, CHASE, SHAPED, KINDS, KIND_LABEL, prestigeName, FILTER_DEFS, rank, loadStats, packHTML, packArt, cardHTML, cardFace, portraitFace, cardBack } from '../cards.js';
+import { PACKS, packName, CHASE, SHAPED, KINDS, KIND_LABEL, prestigeName, FILTER_DEFS, rank, loadStats, packHTML, packArt, cardHTML, cardFace, portraitFace, cardBack, qsPrice } from '../cards.js';
 
 const app = document.getElementById('app');
 const ctx = { stats: {}, owner: '' };
@@ -907,7 +907,7 @@ function showResults() {
 function offerQuickSell() {
   const me = O;
   const b = O.root.querySelector('[data-qsall]');
-  const worth = c => Number(qsPrices[c.kind] || 0);
+  const worth = c => qsPrice(qsPrices, c);
   const sell = O.cards.filter(c => c.pull_id && worth(c) > 0);
   const total = sell.reduce((t, c) => t + worth(c), 0);
   b.hidden = !sell.length;
