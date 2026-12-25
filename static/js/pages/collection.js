@@ -5,13 +5,25 @@
 import { sb, esc, toast, toUsername, showLoadError } from '../db.js';
 import { loadCardImages } from '../card-images.js';
 import { navHTML, wireNav } from '../cards-nav.js';
-import { KINDS, KIND_LABEL, CHASE, loadStats, cardHTML, cardFace, rank, prestigeName, setTilt } from '../cards.js';
+import { KIND_LABEL, CHASE, loadStats, cardHTML, cardFace, prestigeName, setTilt, rarity, rarityBand, RARITY_BANDS, REFRACTOR_TIERS, GEM_TIERS } from '../cards.js';
 
 const app = document.getElementById('app');
 const ctx = { stats: {}, owner: '' };
 // who: whose collection is showing (null is your own). all: show every card
 // face, owned or not, and who owns each one. Both are for super admins.
-const S = { cards: [], filter: 'all', owned: null, who: null, whoName: '', all: false, people: [], qs: {}, sort: 'rare' };
+// set and kind: which set of cards is showing, then which type within it.
+const S = { cards: [], set: 'all', kind: 'all', owned: null, who: null, whoName: '', all: false, people: [], qs: {}, sort: 'rare' };
+// The sets the collection is split into, each with the card types in it.
+const SETS = [
+  ['all', 'All', null],
+  ['specials', 'Specials', CHASE],
+  ['s3', 'Season 3', ['refractor', 'gem', 'drinker']],
+  ['xmas', 'Christmas', ['xmas', 'bauble', 'snowglobe', 'star']],
+  ['everyday', 'Base, Foil and Holo', ['base', 'foil', 'holo']],
+];
+const inSet = (c, set) => set === 'all' || (SETS.find(x => x[0] === set)?.[2] || []).includes(c.kind);
+// Rarest first, then the higher prestige, then by name.
+const byRarity = (a, b) => rarity(a) - rarity(b) || (b.prestige || 0) - (a.prestige || 0) || a.name.localeCompare(b.name);
 // Quick sell mode: tap stacks to pick them, then sell them all at once.
 // picked: the card ids picked. keep: hold back one copy of each.
 const Q = { on: false, picked: new Set(), keep: true, copies: new Map() };
@@ -44,7 +56,7 @@ async function refresh() {
 
 function show(data) {
   ctx.owner = S.who ? S.whoName : myName;
-  S.cards = (data || []).sort((a, b) => rank(b.kind) - rank(a.kind) || a.name.localeCompare(b.name));
+  S.cards = (data || []).sort(byRarity);
   draw();
 }
 
@@ -52,18 +64,24 @@ function draw() {
   const owned = S.cards.filter(c => c.copies > 0);
   const pulled = owned.reduce((t, c) => t + c.copies, 0);
   const pct = S.cards.length ? Math.round(100 * owned.length / S.cards.length) : 0;
-  const count = k => {
-    const all = S.cards.filter(c => k === 'all' || c.kind === k);
-    return `${all.filter(c => c.copies > 0).length}/${all.length}`;
-  };
-  const order = ['all', ...KINDS.slice().reverse()];
+  const ratio = list => `${list.filter(c => c.copies > 0).length}/${list.length}`;
   // Start on the cards you own, once you own any.
   if (S.owned === null) S.owned = owned.length > 0;
-  const shown = S.cards.filter(c => (S.filter === 'all' || c.kind === S.filter) && (S.all || !S.owned || c.copies > 0));
+  const inView = c => S.all || !S.owned || c.copies > 0;
+  const setCards = S.cards.filter(c => inSet(c, S.set));
+  // The types in this set that have any cards, rarest first.
+  const kinds = S.set === 'all' ? [] : [...new Set(setCards.map(c => c.kind))];
+  if (!kinds.includes(S.kind)) S.kind = 'all';
+  const shown = setCards.filter(c => (S.kind === 'all' || c.kind === S.kind) && inView(c));
   // Most copies first puts your duplicates at the top; ties keep the usual
   // rarest-first order.
-  if (S.sort === 'copies') shown.sort((a, b) => b.copies - a.copies || rank(b.kind) - rank(a.kind) || a.name.localeCompare(b.name));
-  if (S.sort === 'name') shown.sort((a, b) => a.name.localeCompare(b.name) || rank(b.kind) - rank(a.kind));
+  if (S.sort === 'copies') shown.sort((a, b) => b.copies - a.copies || byRarity(a, b));
+  if (S.sort === 'name') shown.sort((a, b) => a.name.localeCompare(b.name) || byRarity(a, b));
+  // Rarest first comes in bands (1 of 1s, Ultra rare and so on), each with a
+  // heading and how many of it you have.
+  const bands = S.sort === 'rare'
+    ? RARITY_BANDS.map(([name]) => [name, shown.filter(c => rarityBand(c) === name), setCards.filter(c => (S.kind === 'all' || c.kind === S.kind) && rarityBand(c) === name)]).filter(([, list]) => list.length)
+    : [[null, shown, []]];
   // Phones get three small cards a row; tap one to see it large.
   const phone = window.innerWidth < 640;
   const s = phone ? Math.min(0.36, (Math.min(window.innerWidth, 640) - 64) / 3 / 300) : 0.46;
@@ -91,10 +109,14 @@ function draw() {
         <option value="name"${S.sort === 'name' ? ' selected' : ''}>A to Z</option>
       </select>
     </div>
-    <div class="tc-filters">
-      ${order.filter(k => k === 'all' || k === S.filter || S.cards.some(c => c.kind === k)).map(k => `<button class="tc-filter${S.filter === k ? ' on' : ''}" data-filter="${k}">${k === 'all' ? 'All' : esc(KIND_LABEL[k])}<span>${count(k)}</span></button>`).join('')}
+    <div class="tc-filters tc-sets" role="group" aria-label="Which set">
+      ${SETS.filter(([k]) => k === 'all' || S.cards.some(c => inSet(c, k))).map(([k, name]) => `<button class="tc-filter${S.set === k ? ' on' : ''}" data-set="${k}" aria-pressed="${S.set === k}">${name}<span>${ratio(S.cards.filter(c => inSet(c, k)))}</span></button>`).join('')}
     </div>
-    ${shown.length ? `<div class="tc-grid tc-still${phone ? ' compact' : ''}">${shown.map(c => slot(c, s)).join('')}</div>`
+    ${kinds.length > 1 ? `<div class="tc-filters tc-kinds" role="group" aria-label="Which type">
+      <button class="tc-filter${S.kind === 'all' ? ' on' : ''}" data-kind="all" aria-pressed="${S.kind === 'all'}">Every type</button>
+      ${kinds.map(k => `<button class="tc-filter${S.kind === k ? ' on' : ''}" data-kind="${k}" aria-pressed="${S.kind === k}">${esc(KIND_LABEL[k])}<span>${ratio(setCards.filter(c => c.kind === k))}</span></button>`).join('')}
+    </div>` : ''}
+    ${shown.length ? bands.map(([name, list, all]) => `${name ? `<h2 class="tc-band">${esc(name)}<span>${ratio(all)}</span></h2>` : ''}<div class="tc-grid tc-still${phone ? ' compact' : ''}">${list.map(c => slot(c, s)).join('')}</div>`).join('')
       : `<p class="muted">${S.owned ? (S.who ? 'None of these yet.' : 'You have none of these yet. <a href="/cards/packs/">Open a pack</a>, or buy one on the <a href="/cards/market/">market</a>.') : 'No cards here yet.'}</p>`}
     ${Q.on ? `<div class="tc-qsbar" data-qsbar>
       <span data-qstotal>Tap the stacks to sell</span>
@@ -105,7 +127,8 @@ function draw() {
   </div>`;
   wireNav(app);
 
-  app.querySelectorAll('[data-filter]').forEach(b => b.addEventListener('click', () => { S.filter = b.dataset.filter; draw(); }));
+  app.querySelectorAll('[data-set]').forEach(b => b.addEventListener('click', () => { S.set = b.dataset.set; S.kind = 'all'; draw(); }));
+  app.querySelectorAll('[data-kind]').forEach(b => b.addEventListener('click', () => { S.kind = b.dataset.kind; draw(); }));
   app.querySelector('[data-sort]').addEventListener('change', e => { S.sort = e.target.value; draw(); });
   app.querySelectorAll('[data-owned]').forEach(b => b.addEventListener('click', () => { S.owned = b.dataset.owned === '1'; draw(); }));
   app.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => view(S.cards.find(c => c.id === b.dataset.view))));
@@ -212,9 +235,12 @@ async function sellPicked(e) {
   await refresh();
 }
 
-// Which one of a player's Stage Winner or Moments cards this is.
+// Which one of a player's Stage Winner, Moments or Location cards this is.
 const which = c => (c.kind === 'stage-winner' ? (c.info || {}).event : c.kind === 'moments' ? (c.info || {}).title : c.kind === 'location' ? (c.info || {}).town : '') || '';
-const label = (c, lvl = c.prestige) => esc(KIND_LABEL[c.kind]) + (lvl ? ` · ${prestigeName(lvl)}` : '') + (which(c) ? ` · ${esc(which(c))}` : '');
+// Refractors and Gems go by their tier ("Superfractor", "Diamond Gem").
+const kindName = c => (c.kind === 'refractor' ? REFRACTOR_TIERS[(c.info || {}).tier]?.label
+  : c.kind === 'gem' && GEM_TIERS[(c.info || {}).tier] ? `${GEM_TIERS[c.info.tier].label} Gem` : '') || KIND_LABEL[c.kind];
+const label = (c, lvl = c.prestige) => esc(kindName(c)) + (lvl ? ` · ${prestigeName(lvl)}` : '') + (which(c) ? ` · ${esc(which(c))}` : '');
 // The card types that can be prestiged: three of a level make one of the next.
 const TIERED = ['base', 'xmas', 'foil', 'holo', 'legend', 'stage-winner', 'location', 'full-art'];
 
