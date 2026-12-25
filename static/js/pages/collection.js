@@ -49,6 +49,9 @@ async function loadInner() {
 }
 
 async function refresh() {
+  // Copies change whenever the collection does (a sale, a prestige, a pack),
+  // so quick sell mode looks them up again.
+  Q.copies.clear();
   const { data, error } = S.who ? await sb.rpc('super_card_collection', { p_user: S.who }) : await sb.rpc('card_collection');
   if (error) throw error;
   show(data);
@@ -137,7 +140,7 @@ function draw() {
     if (Q.picked.has(id)) Q.picked.delete(id); else Q.picked.add(id);
     draw();
   }));
-  app.querySelector('[data-qsmode]')?.addEventListener('click', () => { Q.on = !Q.on; Q.picked.clear(); draw(); });
+  app.querySelector('[data-qsmode]')?.addEventListener('click', () => { Q.on = !Q.on; Q.picked.clear(); Q.copies.clear(); draw(); });
   app.querySelector('[data-qskeep]')?.addEventListener('change', e => { Q.keep = e.target.checked; tally(); });
   app.querySelector('[data-qsall]')?.addEventListener('click', () => {
     const can = shown.filter(canPick);
@@ -178,7 +181,8 @@ async function quicksellDupes(e) {
 // A stack can be picked if you own it and its kind can be quick sold.
 const canPick = c => c.copies > 0 && qsValue(c, 0) > 0;
 
-// Your copies of a card, fetched once each while picking.
+// Your copies of a card, fetched once each while picking (and again just
+// before selling, and whenever the collection reloads).
 function copiesOf(id) {
   if (!Q.copies.has(id)) Q.copies.set(id, sb.rpc('card_my_copies', { p_card: id }).then(({ data }) => data || []));
   return Q.copies.get(id);
@@ -219,16 +223,19 @@ async function tally() {
 async function sellPicked(e) {
   const b = e.currentTarget;
   b.disabled = true;
+  // Look the copies up fresh, so a card used up since it was picked (sold,
+  // prestiged, traded) isn't sent and doesn't stop the whole sale.
+  Q.copies.clear();
   const list = await picked();
   const go = list.flatMap(x => x.go);
   const tokens = list.reduce((t, x) => t + x.go.length * x.each, 0);
-  if (!go.length) return;
+  if (!go.length) { b.disabled = false; return; }
   const stacks = list.filter(x => x.go.length).length;
   const ok = confirm(`Quick sell ${go.length} card${go.length === 1 ? '' : 's'} from ${stacks} stack${stacks === 1 ? '' : 's'} for ${tokens.toLocaleString('en-GB')} tokens?`
     + `\n\n${Q.keep ? 'One of each is kept. ' : ''}Prestiged cards, free copies and cards on the market aren't touched. Sold cards are gone for good.`);
   if (!ok) { b.disabled = false; return; }
   const { data: r, error } = await sb.rpc('card_quicksell', { p_pulls: go.map(x => x.id) });
-  if (error) { toast(error.message); b.disabled = false; return; }
+  if (error) { toast(error.message); Q.copies.clear(); tally(); b.disabled = false; return; }
   toast(`Sold ${r.sold} card${r.sold === 1 ? '' : 's'} for ${Number(r.tokens).toLocaleString('en-GB')} tokens`, false);
   Q.picked.clear();
   Q.copies.clear();
