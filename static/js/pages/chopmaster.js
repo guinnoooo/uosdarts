@@ -106,7 +106,7 @@ function draw() {
   const m = S.can_manage;
   app.innerHTML = `<div class="ch">
     <h1>Chopmaster</h1>
-    <p class="muted ch-sub">Run by Sam Wilkins. A chop is ${esc(S.config.drink)}.</p>
+    <p class="muted ch-sub">Run by Sam Wilkins.</p>
     ${cur ? hero(D) : over(D)}
     ${m && cur ? controls(D) : ''}
     ${cur ? `
@@ -120,10 +120,11 @@ function draw() {
     ${outList(D, m)}
     <h2>How it works</h2>
     <ul class="ch-rules">
-      <li>Each round has a ${S.config.window_hours}-hour window, with ${S.config.break_hours} hours off before the next one for a breather.</li>
-      <li>The Chopmaster sends a video of a chop at any point in their window. A chop is ${esc(S.config.drink)}.</li>
-      <li>The first ones to reply go through, as many as that round takes. Everyone else is out.</li>
-      <li>The first reply is the next Chopmaster, and the Chopmaster is through automatically.</li>
+      <li>Each round has a ${S.config.window_hours}-hour window, then ${S.config.break_hours} hours off.</li>
+      <li>The Chopmaster sends a video of a chop during their window.</li>
+      <li>A chop is 440ml of beer, cider or wine. No spirits.</li>
+      <li>The first replies go through, as many as the round allows. Everyone else is out.</li>
+      <li>The first reply is the next Chopmaster. The Chopmaster goes through automatically.</li>
     </ul>
   </div>`;
   wire(D);
@@ -198,9 +199,8 @@ function waitRow(p, m) {
 function road(D) {
   const sch = S.config.schedule;
   const cur = D.cur ? D.cur.n : sch.length + 1;
-  return `<h2>The road to the end</h2>
-    <ol class="ch-road">${sch.map((n, i) => `<li class="${i + 1 < cur ? 'past' : i + 1 === cur ? 'now' : ''}"><span>Round ${i + 1}</span><b>${n}</b></li>`).join('')}</ol>
-    <p class="muted ch-note">How many go through in each round.</p>`;
+  return `<h2>Places each round</h2>
+    <ol class="ch-road">${sch.map((n, i) => `<li class="${i + 1 < cur ? 'past' : i + 1 === cur ? 'now' : ''}"><span>Round ${i + 1}</span><b>${n}</b></li>`).join('')}</ol>`;
 }
 
 function outList(D, m) {
@@ -212,7 +212,7 @@ function outList(D, m) {
       <p class="ch-outhead">Round ${n}</p>
       <ul class="ch-list out">${list.map(p => `<li class="ch-row">${photo(p)}<span class="ch-n">${nameOf(p)}</span>
         ${m ? `<span class="ch-acts">${D.cur ? `<button class="small" data-back="${p.id}">Put back</button>` : ''}<button class="small" data-remove="${p.id}" aria-label="Remove ${esc(p.name)} from Chopmaster">Remove</button></span>` : ''}</li>`).join('')}</ul>`).join('')}
-    ${m ? '<p class="muted ch-note">Put back brings someone into the current round. Remove takes them off Chopmaster altogether, for anyone added by mistake.</p>' : ''}`;
+    ${m ? '<p class="muted ch-note">Put back returns them to this round. Remove deletes them from Chopmaster.</p>' : ''}`;
 }
 
 // Sam's controls. Replies are recorded by tapping Replied on each name in the
@@ -225,7 +225,7 @@ function controls(D) {
   const nextCm = D.first;
   return `<section class="panel ch-run">
     <h2>Run it</h2>
-    <p class="muted ch-note">Tap <b>Replied</b> on each name in the order the replies come in. The first one is the next Chopmaster.</p>
+    <p class="muted ch-note">Tap <b>Replied</b> in the order replies come in. The first is the next Chopmaster.</p>
     <form class="ch-add" data-add>
       <label>Add someone<input name="name" list="ch-players" placeholder="Name" autocomplete="off" required></label>
       <label class="ch-check"><input type="checkbox" name="replied" checked> They've replied</label>
@@ -240,7 +240,7 @@ function controls(D) {
         <label>Chopmaster<select name="cm"><option value="">To be decided</option>${still.map(p => `<option value="${p.id}"${p.id === cur.chopmaster ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
         <button>Save</button>
       </form>
-      <p class="muted ch-note">The window always lasts ${S.config.window_hours} hours from the start.</p>
+      <p class="muted ch-note">The window lasts ${S.config.window_hours} hours.</p>
     </details>
     <div class="ch-runbtns">
       <button class="primary" data-close>End round ${cur.n}</button>
