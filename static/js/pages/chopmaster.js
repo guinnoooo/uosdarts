@@ -264,10 +264,8 @@ function wire(D) {
   app.querySelectorAll('[data-reply]').forEach(b => b.addEventListener('click', () => act('chop_reply', { p_person: Number(b.dataset.reply) })));
   app.querySelectorAll('[data-unreply]').forEach(b => b.addEventListener('click', () => act('chop_unreply', { p_person: Number(b.dataset.unreply) })));
   app.querySelectorAll('[data-first]').forEach(b => b.addEventListener('click', () => act('chop_make_first', { p_person: Number(b.dataset.first) })));
-  app.querySelectorAll('[data-out]').forEach(b => b.addEventListener('click', () => {
-    const p = D.people.get(Number(b.dataset.out));
-    if (confirm(`Put ${p.name} out now?`)) act('chop_set_out', { p_person: p.id, p_out: true });
-  }));
+  // Replied and Out save straight away; Undo and Put back take them back.
+  app.querySelectorAll('[data-out]').forEach(b => b.addEventListener('click', () => act('chop_set_out', { p_person: Number(b.dataset.out), p_out: true })));
   app.querySelectorAll('[data-remove]').forEach(b => b.addEventListener('click', () => {
     const p = D.people.get(Number(b.dataset.remove));
     if (confirm(`Remove ${p.name} from Chopmaster altogether? This can't be undone.`)) act('chop_remove_person', { p_person: p.id });
