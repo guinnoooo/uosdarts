@@ -179,7 +179,7 @@ function throughRow(x, cur, m) {
   return `<li class="ch-row${x.ord === 1 ? ' first' : ''}">
     <span class="ch-pos">${x.ord ?? ''}</span>${photo(x.p)}
     <span class="ch-n">${nameOf(x.p)}${isCm ? '<span class="ch-tag">Chopmaster</span>' : x.ord === 1 ? '<span class="ch-tag gold">Next Chopmaster</span>' : ''}</span>
-    ${m && !isCm ? `<span class="ch-acts">${x.ord !== 1 ? `<button class="small" data-first="${x.person}">Make first</button>` : ''}<button class="small" data-unreply="${x.person}" aria-label="Take back ${esc(x.p?.name)}'s reply">Undo</button></span>` : ''}
+    ${m ? `<span class="ch-acts">${!isCm ? `${x.ord !== 1 ? `<button class="small" data-first="${x.person}">Make first</button>` : ''}<button class="small" data-unreply="${x.person}" aria-label="Take back ${esc(x.p?.name)}'s reply">Undo</button>` : ''}<button class="small" data-out="${x.person}">Out</button></span>` : ''}
   </li>`;
 }
 
@@ -206,7 +206,8 @@ function outList(D, m) {
     ${[...byRound].sort((a, b) => b[0] - a[0]).map(([n, list]) => `
       <p class="ch-outhead">Round ${n}</p>
       <ul class="ch-list out">${list.map(p => `<li class="ch-row">${photo(p)}<span class="ch-n">${nameOf(p)}</span>
-        ${m && D.cur && n === D.cur.n ? `<span class="ch-acts"><button class="small" data-back="${p.id}">Put back</button></span>` : ''}</li>`).join('')}</ul>`).join('')}`;
+        ${m ? `<span class="ch-acts">${D.cur ? `<button class="small" data-back="${p.id}">Put back</button>` : ''}<button class="small" data-remove="${p.id}" aria-label="Remove ${esc(p.name)} from Chopmaster">Remove</button></span>` : ''}</li>`).join('')}</ul>`).join('')}
+    ${m ? '<p class="muted ch-note">Put back brings someone into the current round. Remove takes them off Chopmaster altogether, for anyone added by mistake.</p>' : ''}`;
 }
 
 // Sam's controls. Replies are recorded by tapping Replied on each name in the
@@ -266,6 +267,10 @@ function wire(D) {
   app.querySelectorAll('[data-out]').forEach(b => b.addEventListener('click', () => {
     const p = D.people.get(Number(b.dataset.out));
     if (confirm(`Put ${p.name} out now?`)) act('chop_set_out', { p_person: p.id, p_out: true });
+  }));
+  app.querySelectorAll('[data-remove]').forEach(b => b.addEventListener('click', () => {
+    const p = D.people.get(Number(b.dataset.remove));
+    if (confirm(`Remove ${p.name} from Chopmaster altogether? This can't be undone.`)) act('chop_remove_person', { p_person: p.id });
   }));
   app.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => act('chop_set_out', { p_person: Number(b.dataset.back), p_out: false })));
   app.querySelector('[data-close]')?.addEventListener('click', () => {

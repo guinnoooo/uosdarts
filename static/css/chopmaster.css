@@ -58,6 +58,7 @@
   border: 1px solid var(--line); border-radius: 999px; color: var(--text-2);
 }
 .ch-list.out .ch-n a { color: var(--text-2); }
+.ch-list.out .ch-acts button.small { padding: .1rem .45rem; font-size: .72rem; }
 .ch-list.out .ch-photo { width: 24px; height: 24px; opacity: .6; font-size: .6rem; }
 .ch-outhead { margin: .8rem 0 .2rem; font-size: .8rem; color: var(--text-3); }
 .ch-note { font-size: .84rem; margin: .5rem 0 0; }
@@ -81,7 +82,13 @@
 /* ---------- Sam's controls ---------- */
 
 .ch-run { border-color: var(--accent-dim); }
-.ch-acts { flex: none; display: flex; gap: .3rem; }
+.ch-acts { flex: none; display: flex; gap: .3rem; margin-left: auto; }
+/* With Sam's buttons, a name keeps room to be read and the buttons drop
+   underneath when there isn't space. */
+.ch-row:has(.ch-acts) { flex-wrap: wrap; }
+.ch-row:has(.ch-acts) .ch-n { min-width: 8.5em; }
+.ch-list.out .ch-row:has(.ch-acts) { flex-wrap: nowrap; }
+.ch-list.out .ch-row:has(.ch-acts) .ch-n { min-width: 0; }
 .ch button.small { font-size: .78rem; padding: .3rem .55rem; }
 .ch-add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .6rem; margin: .9rem 0; }
 .ch-add label:first-child { flex: 1 1 200px; }
