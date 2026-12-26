@@ -25,6 +25,8 @@
 .ch-places b { color: var(--text); }
 .ch-next { margin: .7rem 0 0; padding-top: .7rem; border-top: 1px solid var(--line); font-size: .9rem; color: var(--text-2); }
 .ch-next b, .ch-next a { color: var(--accent-soft); }
+.ch-bet { margin: .6rem 0 0; font-size: .9rem; }
+.ch-bet a { color: var(--accent-soft); font-weight: 600; }
 .ch-hero.done .ch-list { margin-top: .8rem; }
 
 /* ---------- Photos ---------- */
@@ -52,6 +54,12 @@
   padding: 1px 5px; border-radius: 3px; border: 1px solid var(--line-strong); color: var(--text-2);
 }
 .ch-tag.gold { border-color: var(--accent-dim); color: var(--accent-soft); }
+/* Their price to win, linking to the market. */
+.ch-odds {
+  flex: none; min-width: 3.2rem; padding: .2rem .45rem; text-align: center; font-size: .8rem; font-weight: 700;
+  color: var(--accent-soft); border: 1px solid var(--accent-dim); border-radius: var(--r); text-decoration: none;
+}
+.ch-odds:hover { border-color: var(--accent); }
 .ch-list.out { display: flex; flex-wrap: wrap; gap: .35rem; }
 .ch-list.out .ch-row {
   min-height: 0; gap: .4rem; padding: .15rem .6rem .15rem .2rem;
