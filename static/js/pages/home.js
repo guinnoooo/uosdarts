@@ -1,6 +1,7 @@
 // The home page is static; this adds live events to the top of it. For now
-// that's Chopmaster while a round is on: the Chopmaster, how many are through
-// and the time left in the window (or when the next one opens).
+// that's Chopmaster, from start to finish (between windows too): the
+// Chopmaster, how many are through and the time left in the window (or when
+// the next one opens).
 
 import { sb, esc } from '../db.js';
 
@@ -34,10 +35,12 @@ function tick() {
   if (!round) return;
   const when = slot.querySelector('[data-chop-when]'), badge = slot.querySelector('[data-chop-badge]');
   const t = Date.now() + skew, start = Date.parse(round.starts_at), end = Date.parse(round.ends_at);
+  // Chopmaster is live the whole time it's running, between windows too; the
+  // line underneath says where the window is.
   const open = t >= start && t < end;
-  badge.className = `badge ${open ? 'live' : 'ready'}`;
-  badge.textContent = open ? 'Live' : t < start ? 'Next window' : 'Window closed';
-  when.textContent = open ? `Window open, ${left(end - t)} left` : t < start ? `Opens in ${left(start - t)}` : 'Waiting for Sam to confirm who\'s through';
+  badge.className = 'badge live';
+  badge.textContent = 'Live';
+  when.textContent = open ? `Window open, ${left(end - t)} left` : t < start ? `Next window opens in ${left(start - t)}` : 'Window closed, waiting for Sam to confirm who\'s through';
 }
 
 load();
