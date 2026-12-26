@@ -1,0 +1,107 @@
+/* Chopmaster: who's still in, the Chopmaster and the window. Built on the
+   site's own colours (app.css). */
+
+.ch-sub { margin: 0 0 1rem; font-size: .88rem; }
+
+/* ---------- The Chopmaster and the window ---------- */
+
+.ch-hero {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg);
+  padding: 1.1rem 1.1rem 1rem; margin: 0 0 1rem;
+}
+.ch-hero.open { border-color: var(--accent-dim); background: linear-gradient(180deg, #1c1810, var(--surface) 70%); }
+.ch-who { display: flex; align-items: center; gap: .9rem; }
+.ch-label { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--accent-mid); }
+.ch-name { margin: .1rem 0 0; font-size: 1.6rem; font-weight: 800; line-height: 1.1; }
+.ch-name a { color: var(--text); }
+.ch-round { margin: .25rem 0 0; font-size: .84rem; color: var(--text-2); }
+.ch-window { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .7rem; margin: 1rem 0 .8rem; }
+.ch-times { font-size: .9rem; }
+.ch-left { font-size: .9rem; font-weight: 700; color: var(--accent-soft); }
+.ch-hero.shut .ch-left { color: var(--text-2); font-weight: 500; }
+.ch-bar { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.ch-bar span { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+.ch-places { margin: .45rem 0 0; font-size: .86rem; color: var(--text-2); }
+.ch-places b { color: var(--text); }
+.ch-next { margin: .7rem 0 0; padding-top: .7rem; border-top: 1px solid var(--line); font-size: .9rem; color: var(--text-2); }
+.ch-next b, .ch-next a { color: var(--accent-soft); }
+.ch-hero.done .ch-list { margin-top: .8rem; }
+
+/* ---------- Photos ---------- */
+
+.ch-photo {
+  flex: none; width: 34px; height: 34px; border-radius: 50%; object-fit: cover; background: var(--surface-2);
+}
+.ch-photo.big { width: 72px; height: 72px; border: 2px solid var(--accent-dim); }
+.ch-blank {
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: .72rem; font-weight: 700; color: var(--text-2); border: 1px solid var(--line-strong);
+}
+.ch-blank.big { font-size: 1.4rem; }
+
+/* ---------- Lists ---------- */
+
+.ch-count { margin-left: .35rem; color: var(--text-3); font-weight: 600; }
+.ch-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: .35rem .9rem; }
+.ch-row { display: flex; align-items: center; gap: .6rem; min-height: 44px; padding: .2rem 0; border-bottom: 1px solid var(--line); }
+.ch-row.first .ch-n a, .ch-row.first .ch-n { color: var(--accent-soft); font-weight: 700; }
+.ch-pos { flex: none; width: 1.6rem; text-align: right; font-size: .8rem; color: var(--text-3); }
+.ch-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.25; }
+.ch-tag {
+  display: table; margin-top: .1rem; font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;
+  padding: 1px 5px; border-radius: 3px; border: 1px solid var(--line-strong); color: var(--text-2);
+}
+.ch-tag.gold { border-color: var(--accent-dim); color: var(--accent-soft); }
+.ch-list.out { display: flex; flex-wrap: wrap; gap: .35rem; }
+.ch-list.out .ch-row {
+  min-height: 0; gap: .4rem; padding: .15rem .6rem .15rem .2rem;
+  border: 1px solid var(--line); border-radius: 999px; color: var(--text-2);
+}
+.ch-list.out .ch-n a { color: var(--text-2); }
+.ch-list.out .ch-acts button.small { padding: .1rem .45rem; font-size: .72rem; }
+.ch-list.out .ch-photo { width: 24px; height: 24px; opacity: .6; font-size: .6rem; }
+.ch-outhead { margin: .8rem 0 .2rem; font-size: .8rem; color: var(--text-3); }
+.ch-note { font-size: .84rem; margin: .5rem 0 0; }
+
+/* ---------- The road ---------- */
+
+.ch-road { list-style: none; margin: 0; padding: 0; display: flex; gap: .35rem; overflow-x: auto; scrollbar-width: none; }
+.ch-road li {
+  flex: none; min-width: 64px; padding: .45rem .5rem; text-align: center;
+  border: 1px solid var(--line); border-radius: var(--r); background: var(--surface);
+}
+.ch-road span { display: block; font-size: 11px; color: var(--text-3); white-space: nowrap; }
+.ch-road b { font-size: 1.15rem; }
+.ch-road li.past { opacity: .45; }
+.ch-road li.now { border-color: var(--accent); background: #1c1810; }
+.ch-road li.now b { color: var(--accent-soft); }
+
+.ch-rules { margin: 0; padding-left: 1.1rem; color: var(--text-2); font-size: .9rem; }
+.ch-rules li { margin: .3rem 0; }
+
+/* ---------- Sam's controls ---------- */
+
+.ch-run { border-color: var(--accent-dim); }
+.ch-acts { flex: none; display: flex; gap: .3rem; margin-left: auto; }
+/* With Sam's buttons, a name keeps room to be read and the buttons drop
+   underneath when there isn't space. */
+.ch-row:has(.ch-acts) { flex-wrap: wrap; }
+.ch-row:has(.ch-acts) .ch-n { min-width: 8.5em; }
+.ch-list.out .ch-row:has(.ch-acts) { flex-wrap: nowrap; }
+.ch-list.out .ch-row:has(.ch-acts) .ch-n { min-width: 0; }
+.ch button.small { font-size: .78rem; padding: .3rem .55rem; }
+.ch-add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .6rem; margin: .9rem 0; }
+.ch-add label:first-child { flex: 1 1 200px; }
+.ch-add input[name=name], .ch-edit input, .ch-edit select {
+  font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--line-strong);
+  border-radius: var(--r); padding: .45rem .6rem;
+}
+.ch-check { flex-direction: row; align-items: center; gap: .4rem; padding-bottom: .5rem; }
+.ch-edit { margin: .4rem 0 .9rem; }
+.ch-edit summary { cursor: pointer; color: var(--accent-soft); font-size: .9rem; margin-bottom: .6rem; }
+.ch-runbtns { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+@media (max-width: 520px) {
+  .ch-name { font-size: 1.35rem; }
+  .ch-photo.big { width: 60px; height: 60px; }
+}
