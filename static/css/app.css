@@ -1788,7 +1788,21 @@ body.theme-villain button.primary, body.theme-villain .button-link.primary { col
 
 /* ---------------------------------------------------------------- home page */
 .home-group { margin: 22px 0 10px; font-size: .78rem; letter-spacing: 2px; text-transform: uppercase; color: var(--text-3); font-weight: 600; }
-.home-group:first-child { margin-top: 0; }
+.home-group:first-child, #home-live:empty + .home-group { margin-top: 0; }
+/* A live event at the top of the home page. */
+.home-live {
+  display: flex; flex-direction: column; gap: 6px; padding: 14px 16px;
+  border: 1px solid var(--accent-dim, #5a4a26); border-radius: 14px; color: var(--text); text-decoration: none;
+  background: linear-gradient(160deg, rgba(201, 169, 97, .14), var(--surface));
+  transition: border-color .15s ease, transform .15s ease;
+}
+.home-live:hover { border-color: var(--accent); transform: translateY(-2px); }
+.home-live-top { display: flex; align-items: center; gap: 10px; }
+.home-live-top b { font-size: 1.35rem; color: var(--accent); }
+.home-live-round { margin-left: auto; font-size: .82rem; color: var(--text-3); }
+.home-live-line { font-size: .95rem; color: var(--text-2); }
+.home-live-line b { color: var(--text); }
+.home-live-when { font-size: .88rem; font-weight: 600; color: var(--accent-soft); }
 .home-tiles { display: grid; grid-template-columns: repeat(var(--n, 2), 1fr); gap: 10px; }
 .home-tile {
   display: flex; align-items: center; min-height: 72px; padding: 14px 16px;

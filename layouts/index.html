@@ -8,6 +8,8 @@
 </section>
 
 <div class="wrap app-wrap home">
+  {{/* Live events (Chopmaster while a round is on), filled by home.js. */}}
+  <div id="home-live"></div>
   {{ range site.Data.sitemenu }}
   <h2 class="home-group">{{ .group }}</h2>
   {{/* Each group's tiles share its row evenly, so no row ends half empty. */}}
@@ -19,4 +21,8 @@
   </div>
   {{ end }}
 </div>
+{{ end }}
+
+{{ define "scripts" }}
+<script type="module" src="{{ "js/pages/home.js" | relURL }}?v={{ now.Unix }}"></script>
 {{ end }}
