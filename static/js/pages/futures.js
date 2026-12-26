@@ -6,7 +6,9 @@ import { sb, esc } from '../db.js';
 import { loadAccount, account, betBarHtml, slipEvent, betCard } from '../betting.js';
 
 const app = document.getElementById('app');
-const S = { markets: [], bets: [], slip: null, all: new Set(), open: new Set(), betsOpen: new Set() };
+// ?market=<id> opens that market (the Chopmaster page links here).
+const linked = Number(new URLSearchParams(location.search).get('market')) || null;
+const S = { markets: [], bets: [], slip: null, all: new Set(), open: new Set(linked ? [linked] : []), betsOpen: new Set() };
 const SHOW = 8;
 
 const when = d => new Date(d).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -80,6 +82,7 @@ function marketHtml(m) {
   return `<section class="panel outright">
     ${head}
     ${m.rules ? `<p class="muted small">${esc(m.rules)}</p>` : ''}
+    ${m.link ? `<p class="small"><a href="${esc(m.link)}">See who's still in, live</a></p>` : ''}
     ${state ? `<p class="small">${esc(state)}</p>` : ''}
     ${mine.length ? `<details class="my-bets fut-mybets" data-fbets="${m.id}"${S.betsOpen.has(m.id) ? ' open' : ''}>
       <summary><h3>Your bets <span class="muted">${mine.length}</span></h3></summary>

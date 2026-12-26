@@ -79,6 +79,10 @@ function photo(p, cls = '') {
 
 const nameOf = p => p ? (p.slug ? `<a href="/player/?p=${esc(p.slug)}">${esc(p.name)}</a>` : esc(p.name)) : '?';
 
+// Their price on GuinnessBet, while they're still in and the market's open.
+const odds = p => p?.price && !p.result && S.market_open && p.out == null
+  ? `<a class="ch-odds" href="/futures/?market=${S.config.futures_market}" aria-label="${esc(p.name)} to win, ${esc(p.price)}">${esc(p.price)}</a>` : '';
+
 function derive() {
   const people = new Map(S.people.map(p => [p.id, p]));
   const rounds = S.rounds;
@@ -160,6 +164,7 @@ function hero(D) {
     <div class="ch-bar" role="img" aria-label="${D.through.length} of ${cur.places} places taken"><span style="width: ${pct}%"></span></div>
     <p class="ch-places"><b>${D.through.length}</b> of ${cur.places} places taken${cur.places > D.through.length ? `, ${cur.places - D.through.length} left` : ''}</p>
     ${D.first ? `<p class="ch-next">First reply, so next Chopmaster: <b>${nameOf(D.first)}</b></p>` : ''}
+    ${S.market_open ? `<p class="ch-bet"><a href="/futures/?market=${S.config.futures_market}">Bet on who wins Chopmaster</a></p>` : ''}
   </section>`;
 }
 
@@ -178,14 +183,14 @@ function throughRow(x, cur, m) {
   const isCm = x.person === cur.chopmaster && x.ord == null;
   return `<li class="ch-row${x.ord === 1 ? ' first' : ''}">
     <span class="ch-pos">${x.ord ?? ''}</span>${photo(x.p)}
-    <span class="ch-n">${nameOf(x.p)}${isCm ? '<span class="ch-tag">Chopmaster</span>' : x.ord === 1 ? '<span class="ch-tag gold">Next Chopmaster</span>' : ''}</span>
+    <span class="ch-n">${nameOf(x.p)}${isCm ? '<span class="ch-tag">Chopmaster</span>' : x.ord === 1 ? '<span class="ch-tag gold">Next Chopmaster</span>' : ''}</span>${odds(x.p)}
     ${m ? `<span class="ch-acts">${!isCm ? `${x.ord !== 1 ? `<button class="small" data-first="${x.person}">Make first</button>` : ''}<button class="small" data-unreply="${x.person}" aria-label="Take back ${esc(x.p?.name)}'s reply">Undo</button>` : ''}<button class="small" data-out="${x.person}">Out</button></span>` : ''}
   </li>`;
 }
 
 function waitRow(p, m) {
   return `<li class="ch-row">
-    ${photo(p)}<span class="ch-n">${nameOf(p)}</span>
+    ${photo(p)}<span class="ch-n">${nameOf(p)}</span>${odds(p)}
     ${m ? `<span class="ch-acts"><button class="small primary" data-reply="${p.id}">Replied</button><button class="small" data-out="${p.id}">Out</button></span>` : ''}
   </li>`;
 }
