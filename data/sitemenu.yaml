@@ -51,6 +51,10 @@
       url: /odds/
       about: Bet tokens on matches
       match: [/odds/, /futures/, /leaderboard/, /my-bets/]
+    - label: Chopmaster
+      url: /chopmaster/
+      about: Who's still in, the Chopmaster and the window
+      match: [/chopmaster/]
 - group: Account
   links:
     - label: Log In / Account
