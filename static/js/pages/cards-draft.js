@@ -1,30 +1,45 @@
-// Draft: pick a captain from five cards, then fill a squad of five from
-// offers of five, and play up to four games against computer squads. The
-// database does all of it (draft_start, draft_pick, draft_play): it makes the
-// offers, rates the cards and throws the darts, and never sends a rating
-// here. This page shows the choices and plays back the legs.
+// Draft: pick a captain from five cards, then fill a squad of six from offers
+// of five, and play a knockout from the Round of 16 to the Final against
+// computer teams. A game is six singles, best of five, like a UDUK league
+// match, with a team decider if it finishes level. The database does all of
+// it (draft_start, draft_pick, draft_play): it makes the offers, rates the
+// cards and plays the legs, and never sends a card's rating here, only the
+// team's. This page shows the choices and plays back who won each leg.
 //
 // Only loaded on /cards/draft/, with its own stylesheet, so no other page
 // carries it.
 
 import { sb, esc, toast } from '../db.js';
-import { KIND_LABEL, REFRACTOR_TIERS, GEM_TIERS, cardHTML, cardFace, packName } from '../cards.js';
+import { KIND_LABEL, REFRACTOR_TIERS, GEM_TIERS, cardHTML, cardFace, cardBack, packName, rarity } from '../cards.js';
 
 let S = null;       // the state from the database
 let ctx = null;
 let panel = null;
 let busy = false;
-let show = null;    // a game being played back: { game, leg, visit, timer }
+let show = null;    // a game being played back: { game, squad, rating, at, timer }
+let dealt = '';     // the offer already dealt out, so a redraw doesn't deal it again
+let rated = 0;      // the draft whose team rating has been counted up
 
-const SIZE = 5;
+const SIZE = 6;
+const ROUNDS = ['Round of 16', 'Quarter-final', 'Semi-final', 'Final'];
+// How far a draft got, by its wins.
+const REACHED = ['Out in the Round of 16', 'Out in the Quarter-final', 'Out in the Semi-final', 'Runner-up', 'Champions'];
+const SHORT = ['R16', 'QF', 'SF', 'F', 'W'];
+// How long each beat of a game lasts, in milliseconds.
+const LEG = 1500, MATCH = 2100, DECIDER = 3000;
+// How wide the five cards are: small enough on a phone to see all of them.
+const wide = () => (innerWidth > 760 ? 150 : 98);
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 const fmt = n => Number(n).toLocaleString('en-GB');
-const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const typeName = c => (c.kind === 'refractor' ? REFRACTOR_TIERS[(c.info || {}).tier]?.label
   : c.kind === 'gem' && GEM_TIERS[(c.info || {}).tier] ? `${GEM_TIERS[c.info.tier].label} Gem` : '') || KIND_LABEL[c.kind] || c.kind;
-const signed = n => (n > 0 ? `+${n}` : String(n));
 const prize = r => [...Object.entries(r.packs || {}).map(([k, n]) => `${n > 1 ? `${n} × ` : ''}${packName(k)}`), r.tokens ? `${fmt(r.tokens)} tokens` : ''].filter(Boolean).join(' + ');
-// A card fitted to a width: Moments and Rivalries lie on their side.
+const last = n => n.split(' ').slice(-1)[0];
+// A card fitted to a width: Moments lie on their side.
 const fit = (c, w) => cardHTML(c, ctx, cardFace(c, ctx).land ? w / 420 : w / 300);
+// Base, Foil, Holo and Christmas are the everyday cards; the rest get a glow.
+const SPECIAL = c => !['base', 'foil', 'holo', 'xmas'].includes(c.kind);
 
 export async function drawDraft(el, context) {
   panel = el;
@@ -51,7 +66,7 @@ function render() {
   const d = S.draft;
   const body = show ? gameView() : !d || d.status === 'done' ? (d ? endView(d) : '') + introView(!!d) : d.status === 'picking' ? pickView(d) : readyView(d);
   panel.innerHTML = `<div class="dr">
-    ${!S.live ? '<p class="tc-lab-note">Test mode: only super admins can see this page. Drafts are free and nothing is won.</p>' : ''}
+    ${!S.live && !show ? '<p class="tc-lab-note">Test mode: only super admins can see this page. Drafts are free and nothing is won.</p>' : ''}
     ${body}
   </div>`;
   wire();
@@ -59,145 +74,193 @@ function render() {
 
 // ------------------------------------------------------------ before a draft
 
-const ladder = (wins = -1) => `<ol class="dr-ladder">${S.rewards.map((r, i) => `<li class="${i === wins ? 'on' : ''}"><b>${plural(i, 'win')}</b><span>${esc(prize(r))}</span></li>`).join('')}</ol>`;
+const ladder = (at = -1) => `<ol class="dr-ladder">${S.rewards.map((r, i) => `<li class="${i === at ? 'on' : ''}"><b>${REACHED[i]}</b><span>${esc(prize(r))}</span></li>`).join('')}</ol>`;
 
 function introView(again) {
   return `<section class="dr-intro">
     ${again ? '' : `<ul class="dr-rules">
-      <li>Pick a captain, then four more players, each from five cards.</li>
-      <li>Cards that go together get chemistry and play better. Links to your captain count double.</li>
-      <li>Each game is five legs, one per player. Win three to go through.</li>
-      <li>Lose a game and your draft is over. Four wins is the most you can get.</li>
+      <li>Pick a captain, then five more players, each from five cards.</li>
+      <li>Rarer cards play better than the same player's Base card.</li>
+      <li>Each game is six singles, best of five. Level at 3–3, it's a team decider: one leg of 1001.</li>
+      <li>Win four games to win the Draft. Lose one and you're out.</li>
       <li>The cards aren't yours to keep.</li>
     </ul>`}
     <button class="tc-btn gold" data-start>${S.live ? `${again ? 'Draft again' : 'Start a draft'} · ${fmt(S.entry)} tokens` : again ? 'New test draft' : 'Start a test draft'}</button>
     ${again ? '' : `<h2 class="cn-sub">Prizes</h2>${ladder()}`}
-    ${S.past.length ? `<h2 class="cn-sub">Your last drafts</h2><p class="dr-past">${S.past.map(p => `<span>${p.wins}</span>`).join('')}<small class="muted">wins, newest first</small></p>` : ''}
-    ${S.super ? '<h2 class="cn-sub">Admin</h2><p class="muted small">Ratings stay fixed until you update them from the latest stats.</p><button class="tc-btn small" data-refresh>Update ratings</button>' : ''}
+    ${S.past.length ? `<h2 class="cn-sub">Your last drafts</h2><ul class="dr-past">${S.past.map(p => `<li class="${p.wins === 4 ? 'won' : ''}"><b>${SHORT[p.wins]}</b><span>Team ${p.rating}</span></li>`).join('')}</ul>` : ''}
+    ${S.super ? '<h2 class="cn-sub">Admin</h2><p class="muted small">Works out every player\'s hidden rating again from the latest stats, and adds any new cards to Draft. Ratings don\'t change until you press it.</p><button class="tc-btn small" data-refresh>Update ratings</button>' : ''}
   </section>`;
 }
 
 // ------------------------------------------------------------ picking
 
+// The five cards are dealt face down, then turned over one at a time with the
+// rarest last. They can't be picked until they've all been turned.
 function pickView(d) {
-  const n = d.squad.length;
+  const n = d.squad.length, key = d.offer.map(c => c.id).join();
+  const deal = key !== dealt && !calm();
+  const w = wide();
+  const order = d.offer.map((c, i) => i).sort((a, b) => rarity(d.offer[b]) - rarity(d.offer[a]));
   return `<div class="dr-head"><h2>${n ? `Pick ${n + 1} of ${SIZE}` : 'Pick your captain'}</h2>${scrapBtn()}</div>
-    ${n ? squadStrip(d) : ''}
-    <div class="dr-offer">${d.offer.map(c => `<button class="tc-reset dr-choice" data-pick="${esc(c.id)}" aria-label="Pick ${esc(c.name)}, ${esc(typeName(c))}">
-      <span class="dr-card tc-still">${fit(c, 150)}</span>
-      <b>${esc(c.name)}</b><span class="dr-type">${esc(typeName(c))}</span>
-      ${linkTags(c.links, d.squad)}
+    ${squadStrip(d)}
+    <div class="dr-offer${deal ? ' dealing' : ''}" style="--w: ${w}px">${d.offer.map((c, i) => `<button class="tc-reset dr-choice${SPECIAL(c) ? ' special' : ''}" data-pick="${esc(c.id)}" style="--i: ${i}; --f: ${order.indexOf(i)}" aria-label="Pick ${esc(c.name)}, ${esc(typeName(c))}">
+      <span class="dr-card">
+        ${deal ? `<span class="dr-back" aria-hidden="true"><span class="tc-card" style="--s: ${w / 300}"><span class="tc-design">${cardBack()}</span></span></span>` : ''}
+        <span class="dr-front tc-still">${fit(c, w)}</span>
+      </span>
+      <span class="dr-label"><b>${esc(c.name)}</b><span class="dr-type">${esc(typeName(c))}</span></span>
     </button>`).join('')}</div>`;
-}
-
-function linkTags(links, squad) {
-  if (!links?.length) return '';
-  return `<span class="dr-tags">${links.map(l => `<span class="dr-tag${l.pts < 0 ? ' bad' : ''}">${signed(l.pts)} ${esc(l.label)}: ${esc(squad[l.with]?.name || '')}</span>`).join('')}</span>`;
 }
 
 const scrapBtn = () => (S.draft?.test && S.super ? '<button class="tc-linkbtn" data-scrap>Scrap this draft</button>' : '');
 
 function squadStrip(d) {
   const slots = Array.from({ length: SIZE }, (_, i) => d.squad[i]);
-  return `<ol class="dr-squad">${slots.map((c, i) => (c ? `<li>
-      <span class="dr-card tc-still">${fit(c, 62)}</span>
-      <span class="dr-sname">${esc(c.name.split(' vs ').map(n => n.split(' ').slice(-1)[0]).join(' v '))}</span>
-      <span class="dr-chem${d.chem[i] < 0 ? ' bad' : d.chem[i] ? ' good' : ''}" title="Chemistry">${signed(d.chem[i])}</span>
+  return `<ol class="dr-squad">${slots.map((c, i) => (c ? `<li class="${i === d.squad.length - 1 && d.status === 'picking' ? 'new' : ''}">
+      <span class="dr-card tc-still">${fit(c, 50)}</span>
+      <span class="dr-sname">${esc(last(c.name))}</span>
     </li>` : '<li class="empty"><span class="dr-blank"></span></li>')).join('')}</ol>`;
+}
+
+// The team's rating out of 100, as a ring that fills.
+const ring = (n, label = 'Team rating') => `<div class="dr-ring" style="--n: ${n}" role="img" aria-label="${label} ${n} out of 100"><b data-count="${n}">${n}</b><span>${label}</span></div>`;
+
+// Counts the team rating up the first time it's shown.
+function countUp(d) {
+  const el = panel.querySelector('.dr-ring'), num = el?.querySelector('[data-count]');
+  if (!num || rated === d.id || calm()) return;
+  rated = d.id;
+  const to = Number(num.dataset.count), t0 = performance.now();
+  const tick = t => {
+    if (!num.isConnected) return;
+    const k = Math.min(1, (t - t0) / 1100), v = Math.round(to * (1 - (1 - k) ** 3));
+    num.textContent = v;
+    el.style.setProperty('--n', v);
+    if (k < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
 }
 
 // ------------------------------------------------------------ between games
 
-function chemList(d) {
-  if (!d.links.length) return '<p class="muted small">No chemistry in this squad.</p>';
-  return `<ul class="dr-links">${d.links.map(l => `<li><b class="${l.pts < 0 ? 'bad' : 'good'}">${signed(l.pts * (l.i === 0 ? 2 : 1))}</b> ${esc(d.squad[l.i].name)} and ${esc(d.squad[l.j].name)}: ${esc(l.label)}</li>`).join('')}</ul>`;
-}
-
-const results = d => (d.games.length ? `<ul class="dr-results">${d.games.map((g, i) => `<li><b class="${g.won ? 'good' : 'bad'}">${g.won ? 'Won' : 'Lost'} ${g.for}–${g.against}</b> v ${esc(oppName(g))} <button class="tc-linkbtn" data-watch="${i}">Watch again</button></li>`).join('')}</ul>` : '');
+// The four rounds, with how each went so far.
+const bracket = d => `<ol class="dr-rounds">${ROUNDS.map((r, i) => {
+  const g = d.games[i];
+  return `<li class="${g ? (g.won ? 'won' : 'lost') : i === d.wins && d.status === 'playing' ? 'next' : ''}">
+    <span>${r}</span><b>${g ? score(g) : i === d.wins && d.status === 'playing' ? 'Next' : '–'}</b>
+    ${g ? `<button class="tc-linkbtn" data-watch="${i}">Watch</button>` : ''}</li>`;
+}).join('')}</ol>`;
+const score = g => `${g.for}–${g.against}${g.decider ? '*' : ''}`;
+const deciderNote = d => (d.games.some(g => g.decider) ? '<p class="muted small">* settled by the team decider</p>' : '');
 
 function readyView(d) {
-  return `<div class="dr-head"><h2>Game ${d.wins + 1} of 4</h2>${scrapBtn()}</div>
-    ${squadStrip(d)}
-    <button class="tc-btn gold" data-play>Play game ${d.wins + 1}</button>
-    ${results(d)}
-    <h3 class="cn-sub">Chemistry</h3>${chemList(d)}
+  return `<div class="dr-head"><h2>${ROUNDS[d.wins]}</h2>${scrapBtn()}</div>
+    <div class="dr-ready">${ring(d.rating)}<div>${squadStrip(d)}</div></div>
+    <button class="tc-btn gold" data-play>Play the ${ROUNDS[d.wins]}</button>
+    ${bracket(d)}${deciderNote(d)}
     <h3 class="cn-sub">Prizes</h3>${ladder(d.wins)}`;
 }
 
 function endView(d) {
-  return `<section class="dr-end">
-    <h2>${d.wins === 4 ? 'Four wins out of four' : plural(d.wins, 'win')}</h2>
+  return `<section class="dr-end${d.wins === 4 ? ' champions' : ''}">
+    <h2>${REACHED[d.wins]}</h2>
     <p class="dr-prize">${d.test ? 'You would have won' : 'You won'}: <b>${esc(prize(d.reward))}</b></p>
-    ${!d.test && Object.keys(d.reward.packs || {}).length ? '<p><a href="/cards/packs/">Open your packs</a></p>' : ''}
-    ${results(d)}
-    ${squadStrip(d)}
+    ${!d.test ? '<p><a href="/cards/packs/">Open your packs</a></p>' : ''}
+    ${bracket(d)}${deciderNote(d)}
+    <div class="dr-ready">${ring(d.rating)}<div>${squadStrip(d)}</div></div>
   </section>`;
 }
 
 // ------------------------------------------------------------ a game
 
-// A computer squad is named after its first player.
-const oppName = g => `${g.opp[0].name.split(' ')[0]}'s five`;
+// A computer team is named after its first player.
+const oppName = g => `Team ${last(g.opp[0].name)}`;
 
+// Where the playback has got to: match m (6 is the decider, 7 is the result)
+// with n legs of it shown.
 function watch(i) {
   clearTimeout(show?.timer);
-  show = { game: S.draft.games[i], squad: S.draft.squad, leg: 0, visit: 0, timer: 0 };
+  const d = S.draft;
+  show = { game: d.games[i], squad: d.squad, rating: d.rating, m: 0, n: 0, timer: 0 };
   render();
-  step();
+  panel.scrollIntoView({ block: 'start' });
+  show.timer = setTimeout(step, LEG);
 }
 
-// How many visits each side has had by `n` visits into a leg.
-function sides(leg, n) {
-  const lead = Math.ceil(n / 2), other = Math.floor(n / 2);
-  return leg.first === 1 ? [lead, other] : [other, lead];
-}
-const total = leg => leg.a.length + leg.b.length;
-const sum = l => l.reduce((t, x) => t + x, 0);
-const average = (scores, darts) => (darts ? (sum(scores) / darts * 3).toFixed(1) : '–');
+const pips = (legs, n, side) => `<span class="dr-pips">${[0, 1, 2].map(i => {
+  const won = legs.slice(0, n).filter(l => l.w === side).length;
+  return `<i class="${i < won ? 'on' : ''}${i === won - 1 && legs[n - 1]?.w === side ? ' new' : ''}"></i>`;
+}).join('')}</span>`;
 
 function gameView() {
-  const g = show.game, k = Math.min(show.leg, SIZE - 1), leg = g.legs[k], over = show.leg >= SIZE;
-  const done = g.legs.slice(0, show.leg);
-  const score = [done.filter(l => l.won).length, done.filter(l => !l.won).length];
-  const us = show.squad[k], them = g.opp[k];
-  return `<div class="dr-head"><h2>Game ${g.no}</h2><button class="tc-linkbtn" data-skip>${over ? '' : 'Skip to the result'}</button></div>
-    <p class="dr-score"><span>Your squad</span><b>${score[0]}–${score[1]}</b><span>${esc(oppName(g))}</span></p>
-    ${over ? `<p class="dr-verdict ${g.won ? 'good' : 'bad'}">${g.won ? (g.no === 4 ? 'You won all four' : 'You go through') : 'Your draft is over'}</p>
-      <button class="tc-btn gold" data-on>${g.won && g.no < 4 ? 'Carry on' : 'See your prize'}</button>`
-      : `<div class="dr-leg">
-        ${[us, them].map((c, s) => `<div class="dr-side">
-          <span class="dr-card tc-still">${fit(c, 104)}</span>
-          <span class="dr-sname">${esc(c.name)}</span>
-          <b class="dr-rem" data-rem="${s}">501</b>
-          <span class="dr-last" data-last="${s}">&nbsp;</span>
-        </div>`).join('')}
-      </div>`}
-    <ol class="dr-legs">${g.legs.map((l, i) => `<li class="${i === show.leg ? 'now' : ''}">
-      <span>${esc(show.squad[i].name)}</span>
-      ${i < show.leg ? `<b><i class="${l.won ? 'good' : ''}">${average(l.a, l.darts[0])}</i> <em>${l.won ? 'won' : 'lost'}</em> <i class="${l.won ? '' : 'good'}">${average(l.b, l.darts[1])}</i></b>` : '<b class="muted">v</b>'}
-      <span>${esc(g.opp[i].name)}</span></li>`).join('')}</ol>
-    ${show.leg ? '<p class="muted small">Numbers are three-dart averages for the leg.</p>' : ''}`;
+  const g = show.game, { m, n } = show, over = m > SIZE, done = g.matches.slice(0, m);
+  const us = done.filter(x => x.for === 3).length, them = done.length - us;
+  return `<div class="dr-head"><h2>${ROUNDS[g.no - 1]}</h2>${over ? '' : '<button class="tc-linkbtn" data-skip>Skip to the result</button>'}</div>
+    <div class="dr-board">
+      <div><span>Your team</span><small>Rated ${show.rating}</small></div>
+      <b data-score>${us}–${them}</b>
+      <div><span>${esc(oppName(g))}</span><small>Rated ${g.opp_rating}</small></div>
+    </div>
+    <div class="dr-stage" data-stage>${stage()}</div>
+    <ol class="dr-sheet">${g.matches.map((x, i) => sheetRow(x, i)).join('')}
+      ${g.decider && m >= SIZE ? `<li class="${over ? (g.won ? 'won' : 'lost') : 'now'}"><span>Your team</span><b>${over ? (g.won ? '1–0' : '0–1') : '1001'}</b><span>${esc(oppName(g))}</span></li>` : ''}
+    </ol>
+    <p class="muted small">Six singles, best of five. The small numbers are three-dart averages.</p>`;
 }
 
-// One visit at a time: only the two scores change, not the whole page.
+function sheetRow(x, i) {
+  const { game: g, squad, m } = show, played = i < m;
+  return `<li class="${played ? (x.for === 3 ? 'won' : 'lost') : i === m ? 'now' : ''}">
+    <span>${esc(squad[i].name)}${played ? `<small>${x.avg[0]}</small>` : ''}</span>
+    <b>${played ? `${x.for}–${x.against}` : 'v'}</b>
+    <span>${esc(g.opp[i].name)}${played ? `<small>${x.avg[1]}</small>` : ''}</span></li>`;
+}
+
+// The match being played: both cards, the legs won so far, and what just
+// happened.
+function stage() {
+  const g = show.game, { m, n } = show;
+  if (m > SIZE) {
+    const title = g.won ? (g.no === 4 ? 'Champions' : `Through to the ${ROUNDS[g.no]}`) : g.no === 4 ? 'Runner-up' : 'Knocked out';
+    return `<div class="dr-verdict ${g.won ? 'good' : 'bad'}"><b>${title}</b>
+      <span>${g.decider ? `3–3, then ${g.won ? 'your team' : esc(oppName(g))} won the decider in ${g.decider.d} darts` : `${g.for}–${g.against}`}</span>
+      <button class="tc-btn gold" data-on>${g.won && g.no < 4 ? 'Carry on' : 'See your prize'}</button></div>`;
+  }
+  if (m === SIZE) {
+    return `<div class="dr-verdict"><b>3–3. Team decider</b><span>One leg of 1001, everyone throwing</span></div>`;
+  }
+  const x = g.matches[m], a = show.squad[m], b = g.opp[m], leg = x.legs[n - 1], fin = n === x.legs.length;
+  const side = (c, s) => `<div class="dr-side${leg ? (leg.w === s ? ' took' : ' dropped') : ''}${fin ? (((s === 1) === (x.for === 3)) ? ' winner' : ' loser') : ''}">
+      <span class="dr-card tc-still">${fit(c, 104)}</span><b>${esc(c.name)}</b>${pips(x.legs, n, s)}</div>`;
+  const say = !leg ? `Match ${m + 1} of ${SIZE}`
+    : fin ? `${(x.for === 3 ? a : b).name} wins ${Math.max(x.for, x.against)}–${Math.min(x.for, x.against)}`
+      : `${(leg.w === 1 ? a : b).name} wins leg ${n} in ${leg.d} darts`;
+  return `${side(a, 1)}<p class="dr-say" aria-live="polite">${esc(say)}</p>${side(b, 2)}`;
+}
+
+// One beat: the next leg, or the next match. Only what changed is redrawn, so
+// the cards sit still while a match is on.
 function step() {
-  if (!show || !panel.isConnected || show.leg >= SIZE) return;
-  const leg = show.game.legs[show.leg], n = show.visit;
-  const [a, b] = sides(leg, n);
-  [[leg.a, a], [leg.b, b]].forEach(([scores, upto], s) => {
-    const rem = panel.querySelector(`[data-rem="${s}"]`), last = panel.querySelector(`[data-last="${s}"]`);
-    if (!rem) return;
-    rem.textContent = 501 - sum(scores.slice(0, upto));
-    last.textContent = upto ? `Scored ${scores[upto - 1]}` : '\u00a0';
-    // Whose visit it is next.
-    rem.closest('.dr-side').classList.toggle('on', n < total(leg) && (n % 2 === 0) === (leg.first === s + 1));
-  });
-  if (n >= total(leg)) {
-    show.timer = setTimeout(() => { show.leg++; show.visit = 0; render(); step(); }, 1100);
+  if (!show || !panel.isConnected) return;
+  const g = show.game, x = g.matches[show.m];
+  if (x && show.n < x.legs.length) {
+    show.n++;
+    const el = panel.querySelector('[data-stage]'), next = document.createElement('div');
+    next.innerHTML = stage();
+    el.querySelectorAll('.dr-side').forEach((s, i) => {
+      const t = next.querySelectorAll('.dr-side')[i];
+      s.className = t.className;
+      s.querySelector('.dr-pips').replaceWith(t.querySelector('.dr-pips'));
+    });
+    el.querySelector('.dr-say').replaceWith(next.querySelector('.dr-say'));
+    show.timer = setTimeout(step, show.n === x.legs.length ? MATCH : LEG);
     return;
   }
-  show.visit++;
-  show.timer = setTimeout(step, 230);
+  // The match is over: on to the next, the decider, or the result.
+  show.m += show.m === SIZE - 1 && !g.decider ? 2 : 1;
+  show.n = 0;
+  render();
+  if (show.m <= SIZE) show.timer = setTimeout(step, show.m === SIZE ? DECIDER : LEG);
 }
 
 function stop() {
@@ -209,14 +272,28 @@ function stop() {
 
 function wire() {
   const on = (sel, fn) => panel.querySelectorAll(sel).forEach(b => b.addEventListener('click', () => fn(b)));
-  on('[data-start]', async () => { if (await act('draft_start')) render(); });
+  const d = S.draft;
+  // Once every card is face up, the offer can be picked from.
+  const dealing = panel.querySelector('.dr-offer.dealing');
+  if (dealing) {
+    dealt = d.offer.map(c => c.id).join();
+    setTimeout(() => {
+      dealing.classList.remove('dealing');
+      dealing.querySelectorAll('.dr-back').forEach(b => b.remove());
+    }, 2150);
+  }
+  if (!show && d && (d.status === 'playing')) countUp(d);
+  on('[data-start]', async () => { if (await act('draft_start')) { render(); panel.scrollIntoView({ block: 'start' }); } });
   on('[data-pick]', async b => {
+    if (b.closest('.dealing')) return;
     b.classList.add('picked');
-    if (await act('draft_pick', { p_card: b.dataset.pick })) { render(); panel.scrollIntoView({ block: 'start' }); }
+    b.closest('.dr-offer').classList.add('chosen');
+    const seen = new Promise(r => { setTimeout(r, calm() ? 0 : 450); });
+    if (await act('draft_pick', { p_card: b.dataset.pick })) { await seen; render(); panel.scrollIntoView({ block: 'start' }); }
   });
   on('[data-play]', async () => { if (await act('draft_play')) watch(S.draft.games.length - 1); });
   on('[data-watch]', b => watch(Number(b.dataset.watch)));
-  on('[data-skip]', () => { clearTimeout(show.timer); show.leg = SIZE; render(); });
+  on('[data-skip]', () => { clearTimeout(show.timer); show.m = SIZE + 1; render(); });
   on('[data-on]', () => { stop(); render(); });
   on('[data-scrap]', async () => { if (await act('draft_scrap')) render(); });
   on('[data-refresh]', async () => {
