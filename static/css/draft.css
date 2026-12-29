@@ -19,6 +19,12 @@
 .dr-past li.won { border-color: #c99a2e; }
 .dr-past span { font-size: .78rem; color: var(--soft); }
 
+/* A better set of five than usual. */
+.dr-tier { margin: 0 0 12px; padding: 8px 12px; border: 1px solid #c99a2e; border-radius: 8px; background: rgba(240, 199, 94, .08); color: var(--soft); animation: dr-show .4s ease-out; }
+.dr-tier b { margin-right: 6px; color: #f0c75e; }
+.dr-tier.elite { border-color: #7fd8e8; background: rgba(127, 216, 232, .1); }
+.dr-tier.elite b { color: #9be7f4; }
+
 /* The five cards to choose from. */
 .dr-offer { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px 12px; }
 .dr .dr-choice, .dr .dr-choice:hover, .dr .dr-choice:focus, .dr .dr-choice:active, .dr .dr-choice:disabled { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; height: 100%; padding: 10px 4px; border-radius: 12px; text-align: center; cursor: pointer; transition: opacity .3s, transform .3s; }
@@ -78,15 +84,18 @@
 .dr-rounds .won b { color: var(--win); }
 .dr-rounds .lost b { color: var(--lose); }
 
-/* A game: the score, the match being played, and the sheet of all six. */
+/* A game: the score, the match being played, and the sheet of all ten. */
 .dr-board { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 18px; padding: 12px 8px; border: 1px solid var(--line); border-radius: 12px 12px 0 0; background: #15140f; }
 .dr-board div { display: flex; flex-direction: column; min-width: 0; font-weight: 600; }
 .dr-board div:first-child { text-align: right; }
 .dr-board small { font-weight: 400; color: var(--soft); }
 .dr-board > b { font-family: "Barlow Condensed", sans-serif; font-size: 2.8rem; line-height: 1; font-variant-numeric: tabular-nums; }
 .dr-stage { display: grid; grid-template-columns: 1fr minmax(96px, 190px) 1fr; align-items: center; min-height: 262px; padding: 16px 8px; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 12px 12px; }
-.dr-side { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; text-align: center; transition: opacity .4s; }
-.dr-side .dr-card { height: 146px; transition: transform .35s cubic-bezier(.2, .8, .2, 1); }
+.dr-side { align-self: start; display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; text-align: center; transition: opacity .4s; }
+.dr-side .dr-card { transition: transform .35s cubic-bezier(.2, .8, .2, 1); }
+/* A pair or a three is fanned out, each card over the edge of the last. */
+.dr-hand { display: flex; align-items: center; justify-content: center; height: 146px; }
+.dr-hand .dr-card + .dr-card { margin-left: -24px; }
 .dr-side b { font-weight: 600; line-height: 1.15; }
 .dr-side.took .dr-card { transform: translateY(-5px); }
 .dr-side.loser { opacity: .4; }
@@ -103,6 +112,7 @@
 .dr-verdict .tc-btn { margin-top: 8px; }
 .dr-sheet { list-style: none; margin: 14px 0 0; padding: 0; }
 .dr-sheet li { display: grid; grid-template-columns: 1fr 54px 1fr; align-items: center; gap: 8px; padding: 8px 6px; border-bottom: 1px solid var(--line); color: #8b8577; }
+.dr-sheet .head { display: block; padding-top: 14px; font-size: .82rem; color: var(--soft); }
 .dr-sheet span:first-child { text-align: right; }
 .dr-sheet b { text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 .dr-sheet small { margin: 0 6px; color: #8b8577; }
