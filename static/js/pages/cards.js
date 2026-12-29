@@ -35,7 +35,7 @@ async function loadInner() {
 }
 
 // Which page this is, from its address.
-const PAGES = { '/cards/': 'home', '/cards/packs/': 'packs', '/cards/market/': 'market', '/cards/trades/': 'trades', '/cards/sbc/': 'sbc', '/cards/drop-rates/': 'odds', '/cards/flash-sales/': 'flash', '/cards/christmas-tree/': 'tree', '/cards/card-lab/': 'lab', '/cards/give/': 'give' };
+const PAGES = { '/cards/': 'home', '/cards/packs/': 'packs', '/cards/market/': 'market', '/cards/trades/': 'trades', '/cards/sbc/': 'sbc', '/cards/drop-rates/': 'odds', '/cards/flash-sales/': 'flash', '/cards/christmas-tree/': 'tree', '/cards/card-lab/': 'lab', '/cards/give/': 'give', '/cards/draft/': 'draft' };
 const PATHS = Object.fromEntries(Object.entries(PAGES).map(([p, k]) => [k, p]));
 // Old links used /cards/?tab=market and so on.
 const oldTab = new URLSearchParams(location.search).get('tab');
@@ -44,8 +44,8 @@ const tab = PAGES[location.pathname] || 'home';
 let isSuper = false;
 
 async function drawShop() {
-  const page = (tab === 'odds' || tab === 'flash' || tab === 'lab' || tab === 'give') && !isSuper ? 'home' : tab;
-  const titles = { home: 'Trading Cards', packs: 'Open Packs', market: 'Market', trades: 'Trades', sbc: 'Squad Building Challenges', odds: 'Drop Rates', flash: 'Flash Sales', tree: 'Christmas Tree', lab: 'Card Lab', give: 'Give' };
+  const page = (tab === 'odds' || tab === 'flash' || tab === 'lab' || tab === 'give' || tab === 'draft') && !isSuper ? 'home' : tab;
+  const titles = { home: 'Trading Cards', packs: 'Open Packs', market: 'Market', trades: 'Trades', sbc: 'Squad Building Challenges', odds: 'Drop Rates', flash: 'Flash Sales', tree: 'Christmas Tree', lab: 'Card Lab', give: 'Give', draft: 'Draft' };
   app.innerHTML = `${FILTER_DEFS}<div class="tc-page tc-scope">
     ${navHTML(page, { isSuper })}
     <h1 class="cn-title">${titles[page]}</h1>
@@ -62,6 +62,15 @@ async function drawShop() {
   if (page === 'tree') { drawTree(panel, ctx, isSuper); return; }
   if (page === 'lab') { drawLab(panel, ctx); return; }
   if (page === 'give') { drawGive(panel); return; }
+  // Draft brings its own script and styles, fetched only on its own page.
+  if (page === 'draft') {
+    const css = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/css/draft.css' });
+    const styled = new Promise(done => { css.onload = done; css.onerror = done; });
+    document.head.append(css);
+    const [{ drawDraft }] = await Promise.all([import('./cards-draft.js'), styled]);
+    drawDraft(panel, ctx);
+    return;
+  }
   panel.innerHTML = '<p class="muted">Loading the packs…</p>';
   const { data: shop, error } = await sb.rpc('card_shop');
   if (error) { panel.innerHTML = `<p class="error">${esc(error.message)}</p>`; return; }
@@ -182,6 +191,7 @@ async function drawHome(panel) {
       ${tile('/cards/flash-sales/', 'Flash Sales', 'Run a sale, show or hide packs')}
       ${tile('/cards/card-lab/', 'Card Lab', 'Try new card designs before they go in packs')}
       ${tile('/cards/give/', 'Give', 'Custom packs, cards, free packs or tokens for a player')}
+      ${tile('/cards/draft/', 'Draft', 'Test it before it opens to everyone')}
     </div>` : ''}`;
 }
 // 1:02:05 or 4:09, from milliseconds.
