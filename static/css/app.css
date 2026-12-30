@@ -1470,6 +1470,29 @@ tr.fut-sugg-row td { border-top: 0; padding-top: 0; padding-bottom: .7rem; }
 .mk-pick .odds-name { font-size: .8rem; }
 .mk-pick b { color: var(--accent-soft); white-space: nowrap; }
 .mk .slip { margin: 0 .75rem .75rem; }
+/* The Bet Lab. */
+.lab-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 6rem auto; gap: .6rem; align-items: end; }
+.lab-form p { grid-column: 1 / -1; margin: 0; }
+.lab-form label { display: grid; gap: .25rem; margin: 0; min-width: 0; }
+.lab-form input, .lab-form select { width: 100%; min-width: 0; margin: 0; }
+.lab-body { padding: 0 1rem 1rem; }
+.lab-result { display: grid; gap: .2rem; padding: .6rem .75rem; margin-bottom: .7rem; border-left: 3px solid var(--accent); background: var(--surface-2); }
+.odds-pick.lab-hit { box-shadow: inset 3px 0 0 var(--accent); }
+.mk-pick .odds-name small { display: block; color: var(--text-2); }
+.lab-tools { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; margin: 1rem 0; }
+.lab-legs, .lab-legs ul { list-style: none; margin: 0; padding: 0; }
+.lab-leg { padding: .6rem 0; border-bottom: 1px solid var(--line); }
+.lab-leg p { margin: .3rem 0 0; }
+.lab-leg-top { display: flex; justify-content: space-between; gap: .6rem; }
+.lab-leg ul li { display: grid; grid-template-columns: 1fr auto auto; gap: .6rem; align-items: center; padding: .15rem 0; }
+.lab-sums { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: .6rem; margin: .8rem 0; }
+.lab-sums dt { font-size: .78rem; color: var(--text-2); }
+.lab-sums dd { margin: 0; font-family: var(--mono); font-weight: 700; color: var(--accent-soft); }
+.lab-stake, .lab-tools label { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: .5rem; margin: 0; }
+.lab-stake input { width: 7rem; }
+.lab-yes { color: #6fcf7f; }
+.lab-no { color: #ef7d72; }
+@media (max-width: 640px) { .lab-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 .mk-lines > summary { cursor: pointer; padding: .1rem .75rem .55rem; font-size: .8rem; color: var(--text-2); }
 .ob-mk .mk-lines > summary { padding: .45rem 0 .35rem; }
 .markets .mk-head + .mk { margin-top: 0; }
