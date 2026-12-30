@@ -17,6 +17,7 @@
 
 import { MK, LONG_LADDER, marketChances, marketPrices, nightAvg } from './markets.js';
 import { ladderValue, decimalOf } from './prices.js';
+import { matchChance } from './winprob.js';
 
 export const BB = {
   games: 6000,         // how many times a match is played out
@@ -32,6 +33,9 @@ export const BB = {
   book3: 0.19,         // margin on markets with three outcomes, less of it on a favourite
   share: 0.25,        // how much of the other picks' margins is added to the biggest one
   maxEdge: 1.4,        // the most the margins of all the picks can add up to
+  minEdge: 0.04,       // the least margin a builder is sold at
+  form: 0.2,           // how alike a player's scoring is from one match to the next (0 to 1)
+  sure: 0.985,         // a market where one outcome is likelier than this isn't offered
   least: 0.002,        // a set of picks less likely than this isn't priced
   maxPicks: 8,
 };
@@ -72,7 +76,8 @@ function thrower(avg) {
     setUp: 0.45 + 0.45 * Math.min(0.95, treble + single) };
 }
 
-// The double a treble leaves from 61 to 100, best first.
+// The double a treble leaves from 61 to 100, best first. From a few (99 is
+// one) no treble does, so those go for the 20.
 const LEAVES = [];
 for (let l = 61; l <= 100; l++) LEAVES[l] = [40, 32, 36, 24, 16, 20, 38, 34, 30, 28, 26, 22, 18, 12, 10, 8, 6, 4, 2, 14]
   .find(e => (l - e) % 3 === 0 && (l - e) / 3 <= 20);
@@ -90,7 +95,7 @@ export function playOut(avgs, L, n = BB.games) {
       const x = rand();
       let s;
       if (left > 60) {
-        if (x < t.treble * (trebles === 2 ? BB.hot : 1)) { trebles++; s = left <= 100 ? left - LEAVES[left] : 60; }
+        if (x < t.treble * (trebles === 2 ? BB.hot : 1)) { trebles++; s = LEAVES[left] ? left - LEAVES[left] : 60; }
         else if (x < t.hit) s = 20;
         else { const y = rand(); s = y < 0.38 ? 5 : y < 0.76 ? 1 : y < 0.80 ? 15 : y < 0.84 ? 3 : y < 0.92 ? 12 : 0; }
       } else if (left === 50 || (left <= 40 && left % 2 === 0)) {
@@ -203,10 +208,10 @@ export function matchBook(pv, m, figs, names, winPrices) {
   const base = marketChances(pv, m, figs, names);
   const [n1, n2] = names, L = Math.max(1, Number(m.legs_to_win) || 1);
   const can = base.some(mk => mk.key === 'avg1');   // builders need the scoring markets
-  if (!can) return { markets: base.map(finish), price: () => ({ error: 'No bet builder on this match' }) };
+  if (!can) return { markets: base.filter(offered).map(finish), form: () => null, price: () => ({ error: 'No bet builder on this match' }) };
 
   const games = playOut([nightAvg(pv, 1, L), nightAvg(pv, 2, L)], L);
-  if (L === 1) base.unshift({ key: 'cs', hidden: true, outcomes: winOnly(pv, m, winPrices) });
+  if (L === 1) base.unshift({ key: 'cs', hidden: true, outcomes: winOnly(matchChance(pv, m)) });
   const { w, worth } = weigh(games, base);
   const all = base.filter(mk => !mk.hidden);
   const chance = f => { let t = 0; for (let i = 0; i < games.length; i++) if (f(games[i])) t += w[i]; return t; };
@@ -229,7 +234,7 @@ export function matchBook(pv, m, figs, names, winPrices) {
   const p140 = chance(g => g.x140 > 0);
   all.push({ key: 'x140', title: '140+ in the match', outcomes: [{ pick: 'a', label: 'Yes', p: p140 }, { pick: 'b', label: 'No', p: 1 - p140 }] });
 
-  const markets = all.map(finish);
+  const markets = all.filter(offered).map(finish);
   // A pick's market at its own line, with its price there.
   const find = s => outcomeOf(markets, s, names, winPrices);
 
@@ -262,21 +267,65 @@ export function matchBook(pv, m, figs, names, winPrices) {
     // Always longer than any of its picks alone, by at least part of what the
     // others add, so putting a pick in is never for nothing.
     const cap = Math.min(...found.map(x => implied(x.price) * Math.min(1, p / x.p) ** 0.5));
-    return { ...priced(priceFor(Math.min(cap, p * Math.min(BB.maxEdge, edge)), LADDER_BB)), chance: fair };
+    const sell = Math.max(Math.min(cap, p * Math.min(BB.maxEdge, edge)), p * (1 + BB.minEdge));
+    return { ...priced(priceFor(sell, LADDER_BB)), chance: fair };
   }
-  return { markets, price };
+
+  // How much likelier each player being on form (or off it) makes the picks,
+  // at the points of FORM: [player 1's, player 2's]. For accas (linkOf). null
+  // when they're only about the result, which doesn't carry over.
+  function form(picks) {
+    if (picks.every(s => ['win', 'cs', 'hcap', 'legs', 'first'].includes(s.market))) return null;
+    const found = picks.map(find);
+    if (found.some(x => !x)) return null;
+    const hit = games.map(g => found.every(x => cameIn(x, g)));
+    return [0, 1].map(k => {
+      let mean = 0, sq = 0;
+      games.forEach((g, i) => { mean += w[i] * g.avg[k]; sq += w[i] * g.avg[k] ** 2; });
+      const sd = Math.sqrt(sq - mean * mean), r = Math.sqrt(BB.form);
+      const chanceAt = z => {
+        let on = 0, all = 0;
+        games.forEach((g, i) => {
+          const a = (g.avg[k] - mean) / sd;
+          const t = w[i] * Math.exp(a * a / 2 - (a - r * z) ** 2 / (2 * (1 - BB.form)));
+          all += t; if (hit[i]) on += t;
+        });
+        return on / all;
+      };
+      const at = FORM.map(([z]) => chanceAt(z)), usual = FORM.reduce((t, [, q], i) => t + q * at[i], 0);
+      return at.map(x => (usual > 0 ? x / usual : 1));
+    });
+  }
+  return { markets, price, form };
+}
+
+// Someone throwing well throws well all night, so picks on the same player's
+// scoring in different matches are linked too (845 pairs of matches: a bit
+// under 0.1 on averages and 100+ visits, nothing on results). This is how much
+// likelier an acca is than its matches multiplied, never less than 1.
+// groups: one per match, { players: [id, id], form: what form() gave }.
+const FORM = [[-2.857, 0.011257], [-1.3556, 0.222076], [0, 0.533334], [1.3556, 0.222076], [2.857, 0.011257]];   // points on a normal curve and their weights
+export function linkOf(groups) {
+  const by = new Map();
+  for (const g of groups) if (g.form) g.players.forEach((id, k) => { if (id) by.set(id, [...(by.get(id) ?? []), g.form[k]]); });
+  let link = 1;
+  for (const forms of by.values()) {
+    if (forms.length > 1) link *= Math.max(1, FORM.reduce((t, [, q], i) => t + q * forms.reduce((x, f) => x * f[i], 1), 0));
+  }
+  return Math.round(link * 1000) / 1000;
 }
 
 // A single leg has no correct score market, so its winner is pinned instead.
-function winOnly(pv, m, prices) {
-  const a = implied(prices[0]), b = implied(prices[1]), p = a / (a + b);
+function winOnly(p) {
   return [{ pick: '1-0', p }, { pick: '0-1', p: 1 - p }];
 }
+
+const offered = mk => mk.outcomes.every(o => o.p < BB.sure);
 
 // Prices on a market's outcomes, and on each of its other lines.
 function finish(mk) {
   const book = x => (mk.three
-    ? x.outcomes.map(o => priceFor(Math.min(0.97, Math.max(0.0099, o.p * (1 + BB.book3 * (1 - o.p))))))
+    ? x.outcomes.map(o => priceFor(Math.min(0.99, Math.max(0.0099, o.p * (1 + BB.book3 * (1 - o.p))))))
     : marketPrices(x));
   const put = (outcomes, x) => { const ps = book({ ...x, outcomes }); return outcomes.map((o, i) => ({ ...o, ...priced(ps[i]) })); };
   const out = { ...mk, outcomes: put(mk.outcomes, mk) };

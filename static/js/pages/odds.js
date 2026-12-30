@@ -7,7 +7,7 @@ import { sb, esc, matchLabel } from '../db.js';
 import { oomScores, isThin } from '../winprob.js';
 import { matchPrices, fewDarts } from '../prices.js';
 import { pickLabel, legTitle } from '../markets.js';
-import { matchBook, marketGroups } from '../builder.js';
+import { matchBook, marketGroups, linkOf } from '../builder.js';
 import { loadAccount, account, slipEvent, betBarHtml, accaHas, accaToggle, accaPicks, setBuilderPricer } from '../betting.js';
 
 const app = document.getElementById('app');
@@ -75,11 +75,16 @@ function bookFor(m) {
   if (!S.markets.has(m.id)) S.markets.set(m.id, matchBook(m.pv, m, m.figs ?? {}, [m.name1, m.name2], m.prices));
   return S.markets.get(m.id);
 }
-setBuilderPricer((id, picks) => { const m = S.matches.find(x => x.id === id); return m ? bookFor(m).price(picks) : null; });
+const byId = id => S.matches.find(x => x.id === id);
+setBuilderPricer({
+  price: (id, picks) => (byId(id) ? bookFor(byId(id)).price(picks) : null),
+  link: groups => (groups.every(g => byId(g[0].match_id))
+    ? linkOf(groups.map(g => ({ players: g[0].players, form: bookFor(byId(g[0].match_id)).form(g) }))) : null),
+});
 
 // One market: its main prices, with any other lines folded away under them.
 function marketHtml(m, mk) {
-  const row = at => at.outcomes.map(o => pickBtn({ match_id: m.id, market: mk.key, pick: o.pick, line: at.line ?? null, label: pickLabel(mk, o), title: legTitle(title(m), mk), price: o.price },
+  const row = at => at.outcomes.map(o => pickBtn({ match_id: m.id, market: mk.key, pick: o.pick, line: at.line ?? null, players: [m.player1_id, m.player2_id], label: pickLabel(mk, o), title: legTitle(title(m), mk), price: o.price },
     o.label, o.price, ' small-pick mk-pick')).join('');
   const rest = (mk.lines ?? []).filter(l => l.line !== mk.line);
   return `<div class="ob-mk">
@@ -105,7 +110,7 @@ function matchCard(m) {
   const mine = myMatch(m);
   const win = n => mine
     ? `<div><span class="odds-name">${esc(n === 1 ? m.name1 : m.name2)}</span><b>${esc(m.prices[n - 1])}</b></div>`
-    : pickBtn({ match_id: m.id, market: 'win', pick: String(n), label: n === 1 ? m.name1 : m.name2, title: title(m), price: m.prices[n - 1] },
+    : pickBtn({ match_id: m.id, market: 'win', pick: String(n), players: [m.player1_id, m.player2_id], label: n === 1 ? m.name1 : m.name2, title: title(m), price: m.prices[n - 1] },
     n === 1 ? m.name1 : m.name2, m.prices[n - 1]);
   const open = S.more.has(m.id);
   const more = open ? bookFor(m).markets : null;

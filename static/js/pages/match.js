@@ -845,7 +845,7 @@ const betCtx = { slip: () => S.slip, set: v => { S.slip = v; }, render: () => re
 function openSlip(side) {
   if (!S.prices) return;
   const price = S.prices[side - 1];
-  accaToggle({ match_id: id, market: 'win', pick: String(side), label: nameOf(side), title: `${nameOf(1)} v ${nameOf(2)}`, price });
+  accaToggle({ match_id: id, market: 'win', pick: String(side), players: [S.match.player1_id, S.match.player2_id], label: nameOf(side), title: `${nameOf(1)} v ${nameOf(2)}`, price });
   loadAccount().then(render, render);
   render();
 }
@@ -860,7 +860,7 @@ function book() {
   return S.markets;
 }
 const marketList = () => book()?.markets ?? [];
-setBuilderPricer((match, picks) => (match === id && canBet() ? book()?.price(picks) ?? null : null));
+setBuilderPricer({ price: (match, picks) => (match === id && canBet() ? book()?.price(picks) ?? null : null), link: () => null });
 
 function marketsHtml() {
   const list = marketList();
@@ -893,7 +893,7 @@ function marketsHtml() {
 function openMarketSlip(key, pick, line) {
   const o = outcomeOf(marketList(), { market: key, pick, line: line === '' ? null : Number(line) }, [nameOf(1), nameOf(2)], S.prices);
   if (!o) return;
-  accaToggle({ match_id: id, market: key, pick, line: o.line, label: pickLabel(o.mk, o), title: legTitle(`${nameOf(1)} v ${nameOf(2)}`, o.mk), price: o.price });
+  accaToggle({ match_id: id, market: key, pick, line: o.line, players: [S.match.player1_id, S.match.player2_id], label: pickLabel(o.mk, o), title: legTitle(`${nameOf(1)} v ${nameOf(2)}`, o.mk), price: o.price });
   loadAccount().then(render, render);
   render();
 }

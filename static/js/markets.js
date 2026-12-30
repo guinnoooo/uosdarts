@@ -10,7 +10,7 @@
 // numbers in MK were checked against every finished match with a snapshot
 // (tools/markets-eval.mjs).
 
-import { legChance, legFor, careerOf, ability } from './winprob.js';
+import { legChance, legFor, matchChance, careerOf, ability } from './winprob.js';
 import { LADDER, ladderValue, fewDarts } from './prices.js';
 
 export const MK = {
@@ -82,6 +82,12 @@ export function scoreDist(pv, L) {
   return [...out].map(([k, p]) => { const [a, b] = k.split(',').map(Number); return { a, b, p }; });
 }
 
+// The scores scaled so each player wins as often as the winner odds say.
+function agreeing(dist, p1) {
+  const q = dist.filter(d => d.a > d.b).reduce((t, d) => t + d.p, 0);
+  return dist.map(d => ({ ...d, p: d.p * (d.a > d.b ? p1 / q : (1 - p1) / (1 - q)) }));
+}
+
 function scoresFrom(p0, L, wt, out) {
   for (const first of [1, 2]) {
     let cur = new Map([['0,0', 0.5 * wt]]);
@@ -150,7 +156,7 @@ export function marketChances(pv, m, figs, names, { allowFew = false } = {}) {
   const ok = marketsAllowed(m);
   if (!pv || (!ok.legs && !ok.stats) || (!allowFew && fewDarts(pv))) return [];
   const L = Math.max(1, Number(m.legs_to_win) || 1);
-  const dist = scoreDist(pv, L);
+  const dist = agreeing(scoreDist(pv, L), matchChance(pv, m));
   const [n1, n2] = names;
   const out = [];
   const two = (key, title, a, b, pa, line = null) =>
@@ -230,14 +236,14 @@ export function marketChances(pv, m, figs, names, { allowFew = false } = {}) {
 export function marketPrices(mk) {
   if (mk.multi) {
     const total = mk.outcomes.reduce((t, o) => t + o.p, 0);
-    return mk.outcomes.map(o => priceFor(Math.min(0.97, (o.p / total) * (1 + MK.bookMulti)), LONG_LADDER));
+    return mk.outcomes.map(o => priceFor(Math.min(0.99, (o.p / total) * (1 + MK.bookMulti)), LONG_LADDER));
   }
   const [pa, pb] = mk.outcomes.map(o => o.p);
   const book = /^avg/.test(mk.key) ? MK.bookAvg : MK.book2;
   const withMargin = q => q + (book - 1) * 2 * q * (1 - q);
   const fa = pa >= pb;
   const pf = Math.max(pa, pb);
-  const favPrice = priceFor(Math.min(0.97, withMargin(pf)), LONG_LADDER);
+  const favPrice = priceFor(Math.min(0.99, withMargin(pf)), LONG_LADDER);
   const dogPrice = priceFor(Math.max(withMargin(1 - pf), 1.06 - implied(favPrice)), LONG_LADDER);
   return fa ? [favPrice, dogPrice] : [dogPrice, favPrice];
 }

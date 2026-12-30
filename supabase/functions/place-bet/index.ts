@@ -16,7 +16,7 @@ import { MODEL, oomScore, matchChance } from './winprob.js';
 import { previewFor, matchPrices, decimalOf } from './prices.js';
 import { outrightOdds, outrightPrice } from './outright.js';
 import { MK, pickLabel, legTitle } from './markets.js';
-import { matchBook, outcomeOf } from './builder.js';
+import { matchBook, outcomeOf, linkOf } from './builder.js';
 
 const MATCH_SELECT =
   '*, p1:players!matches_player1_id_fkey(id,name), p2:players!matches_player2_id_fkey(id,name)';
@@ -153,7 +153,8 @@ async function fillPrematch(db: any) {
 // body: { kind: 'sels', sels: [{ match_id, market, pick, line? }], prices:
 // [what the page showed, in the same order], builders: { match_id: price
 // shown }, stake, quote? }. Picks from one match are a bet builder and get one
-// price between them (builder.js); different matches multiply, as an acca.
+// price between them (builder.js); different matches multiply, as an acca,
+// less `link` when the same player's scoring is backed in more than one.
 // Every price is worked out again here; if any has moved, nothing is placed.
 
 type Sel = { match_id: string; market: string; pick: string; line: number | null };
@@ -174,20 +175,21 @@ async function placeSelections(db: any, req: Request, body: Record<string, unkno
   const priced = raw.map(s => books.get(s.match_id)!.sels.get(s));
   const prices = priced.map(p => p.price);
   const builders = Object.fromEntries([...books].filter(([, b]) => b.builder).map(([id, b]) => [id, b.builder]));
-  if (body.quote) return { prices, builders, version: MODEL.version, markets_version: MK.version };
+  const link = books.size > 1 ? linkOf([...books.values()]) : 1;
+  if (body.quote) return { prices, builders, link, version: MODEL.version, markets_version: MK.version };
   if (!user || user.is_anonymous) throw new Error('Log in to bet');
   const shown = Array.isArray(body.prices) ? body.prices.map(String) : [];
   const shownB = (body.builders ?? {}) as Record<string, string>;
   // Inside a builder only its own price counts.
-  if (raw.some((s, i) => (builders[s.match_id] ? builders[s.match_id].price !== shownB[s.match_id] : prices[i] !== shown[i]))) {
-    return { changed: true, prices, builders };
+  if (link !== Number(body.link ?? 1) || raw.some((s, i) => (builders[s.match_id] ? builders[s.match_id].price !== shownB[s.match_id] : prices[i] !== shown[i]))) {
+    return { changed: true, prices, builders, link };
   }
 
   const { data, error } = await db.rpc('place_selections_internal', {
-    p_user: user.id, p_stake: stake, p_sels: priced, p_version: MODEL.version * 100 + MK.version,
+    p_user: user.id, p_stake: stake, p_sels: priced, p_version: MODEL.version * 100 + MK.version, ...(link > 1 ? { p_link: link } : {}),
   });
   if (error) throw new Error(error.message);
-  return { placed: true, prices, builders, ...data };
+  return { placed: true, prices, builders, link, ...data };
 }
 
 // Every pick from one match, with the builder's price when there's more than
@@ -234,5 +236,5 @@ async function priceFromMatch(db: any, oomRows: unknown[], matchId: string, sels
     out.set(s, { match_id: matchId, market: s.market, pick: s.pick, line: o.line, fav: o.fav,
       title: legTitle(title, o.mk), label: pickLabel(o.mk, o), price: o.price, decimal: o.decimal, ...extra });
   }
-  return { sels: out, builder };
+  return { sels: out, builder, players: [m.player1_id, m.player2_id], form: book?.form(sels) ?? null };
 }

@@ -1,6 +1,6 @@
 // Are the player average lines still in the right place? For every past
-// player-match it compares what was thrown with the expected average (before
-// MK.avgLine), by match length, and prints the middle result next to the
+// player-match it compares what was thrown with the expected average (after
+// MK.avgKeep pulls it to the middle, before MK.avgLine), by match length, and prints the middle result next to the
 // current setting. Lines should sit at the middle result, so the overs and
 // unders split about evenly.
 //
@@ -9,7 +9,7 @@
 // The two files are the same ones tools/markets-eval.mjs reads.
 
 import fs from 'fs';
-import { MK, expectedAvg } from '../static/js/markets.js';
+import { MK, nightAvg } from '../static/js/markets.js';
 
 const [file, statsFile] = process.argv.slice(2);
 if (!file || !statsFile) { console.error('Usage: node tools/avg-line-check.mjs model-data.json market-stats.txt'); process.exit(1); }
@@ -27,7 +27,7 @@ for (let i = 0; i < data.length; i++) {
   for (const n of [1, 2]) {
     const a = stats[i].act[n - 1];
     if (!a || !(a.darts >= 9)) continue;
-    by[Math.min(3, stats[i].L)].push(a.avg - expectedAvg(data[i].features, n));
+    by[Math.min(3, stats[i].L)].push(a.avg - (nightAvg(data[i].features, n, stats[i].L) - MK.avgLine[Math.min(3, stats[i].L)]));
   }
 }
 const median = a => { const s = [...a].sort((x, y) => x - y); return s.length ? s[s.length >> 1] : NaN; };
