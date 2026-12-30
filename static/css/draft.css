@@ -58,15 +58,42 @@
 .dr-blank { width: 50px; height: 70px; border: 1px dashed #4a4538; border-radius: 5px; }
 .dr-sname { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .78rem; }
 
+/* The team as one panel to screenshot. */
+.dr-poster, .dr-versus { position: relative; margin: 0 auto 16px; padding: 14px 10px 10px; border: 1px solid #c99a2e; border-radius: 14px; background: radial-gradient(120% 70% at 50% 0, #2a2413, #100f0b 70%); }
+.dr-poster { max-width: 470px; }
+.dr-poster.champions { box-shadow: 0 0 34px rgba(240, 199, 94, .28); }
+.dr-poster header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 6px; }
+.dr-poster header p { margin: 0; font-weight: 600; }
+.dr-poster h2 { margin: 0; font-size: 1.9rem; font-weight: 700; line-height: 1.05; }
+.dr-poster.champions h2 { font-size: 2.4rem; color: #f0c75e; }
+.dr-poster footer, .dr-versus footer { grid-column: 1 / -1; margin-top: 8px; text-align: center; font-size: .82rem; color: var(--soft); }
+.dr-six { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 4px; margin: 12px 0 0; padding: 0; }
+.dr-six li { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; line-height: 1.2; }
+.dr-six .dr-card, .dr-lineup .dr-card { height: calc(var(--w) * 1.4); }
+.dr-six b { margin-top: 6px; font-size: .92rem; font-weight: 600; }
+.dr-six .dr-type { font-size: .78rem; }
+.dr-poster .dr-rounds { margin: 12px 0 0; }
+.dr-replays { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; color: var(--soft); }
+
+/* Six against six, before a game. */
+.dr-versus { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 0 6px; }
+.dr-versus > i { font: 700 1.6rem "Barlow Condensed", sans-serif; color: #f0c75e; }
+.dr-lineup { min-width: 0; text-align: center; }
+.dr-lineup > b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: "Barlow Condensed", sans-serif; font-size: 1.35rem; line-height: 1.2; }
+.dr-lineup ol { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 4px; margin: 10px 0 0; padding: 0; }
+.dr-lineup li { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
+@keyframes dr-from-left { from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
+@keyframes dr-from-right { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: none; } }
+.dr-lineup.us { animation: dr-from-left .5s ease-out; }
+.dr-lineup.them { animation: dr-from-right .5s ease-out .15s backwards; }
+.dr .dr-go { display: block; width: fit-content; margin: 0 auto 16px; }
+
 /* Team rating. */
-.dr-ready { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 24px; margin-bottom: 18px; }
-.dr-ready > div:last-child { flex: 1 1 300px; }
-.dr-ready .dr-squad { margin: 0; }
-.dr-ring { flex: none; position: relative; width: 116px; height: 116px; display: grid; place-content: center; text-align: center; border-radius: 50%; background: conic-gradient(#f0c75e calc(var(--n) * 1%), #2b2822 0); }
+.dr-ring { flex: none; position: relative; width: 92px; height: 92px; display: grid; place-content: center; text-align: center; border-radius: 50%; background: conic-gradient(#f0c75e calc(var(--n) * 1%), #2b2822 0); }
 .dr-ring::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: #0d0d0d; }
 .dr-ring b, .dr-ring span { position: relative; }
-.dr-ring b { font-family: "Barlow Condensed", sans-serif; font-size: 2.7rem; line-height: 1; font-variant-numeric: tabular-nums; }
-.dr-ring span { font-size: .74rem; color: var(--soft); }
+.dr-ring b { font-family: "Barlow Condensed", sans-serif; font-size: 2.2rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.dr-ring span { font-size: .68rem; color: var(--soft); }
 
 /* The four rounds. */
 .dr-rounds { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 20px 0 8px; padding: 0; }
@@ -116,11 +143,11 @@
 .dr-sheet .lost b { color: var(--lose); }
 
 .dr-end { margin-bottom: 18px; }
-.dr-end h2 { margin: 0; font-size: 1.9rem; }
-.dr-end.champions h2 { font-size: 2.6rem; color: #f0c75e; }
 .dr-prize { font-size: 1.05rem; }
 
 @media (max-width: 760px) {
+  .dr-lineup ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dr-lineup > b { font-size: 1.15rem; }
   .dr-offer { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px 0; }
   .dr-choice { grid-column: span 2; }
   .dr-choice:nth-child(4) { grid-column: 2 / span 2; }

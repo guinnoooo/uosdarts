@@ -16,7 +16,7 @@ let S = null;       // the state from the database
 let ctx = null;
 let panel = null;
 let busy = false;
-let show = null;    // a game being played back: { game, squad, rating, at, timer }
+let show = null;    // a game being played back: { game, squad, rating, m, n, timer }
 let dealt = '';     // the offer already dealt out, so a redraw doesn't deal it again
 let rated = 0;      // the draft whose team rating has been counted up
 
@@ -147,28 +147,37 @@ function countUp(d) {
 
 // The four rounds, with how each went so far.
 const bracket = d => `<ol class="dr-rounds">${ROUNDS.map((r, i) => {
-  const g = d.games[i];
-  return `<li class="${g ? (g.won ? 'won' : 'lost') : i === d.wins && d.status === 'playing' ? 'next' : ''}">
-    <span>${r}</span><b>${g ? score(g) : i === d.wins && d.status === 'playing' ? 'Next' : '–'}</b>
-    ${g ? `<button class="tc-linkbtn" data-watch="${i}">Watch</button>` : ''}</li>`;
+  const g = d.games[i], next = i === d.wins && d.status === 'playing';
+  return `<li class="${g ? (g.won ? 'won' : 'lost') : next ? 'next' : ''}"><span>${r}</span><b>${g ? `${g.for}–${g.against}` : next ? 'Next' : '–'}</b></li>`;
 }).join('')}</ol>`;
-const score = g => `${g.for}–${g.against}`;
+const replays = d => (d.games.length ? `<p class="dr-replays">Watch again: ${d.games.map((g, i) => `<button class="tc-linkbtn" data-watch="${i}">${ROUNDS[i]}</button>`).join(' ')}</p>` : '');
+
+// The team as one panel, made to be screenshotted: whose it is, its rating, all
+// six cards and how it's done. It fits on a phone's screen.
+function poster(d, title) {
+  const w = Math.min(124, Math.floor((panel.clientWidth - 40) / 3));
+  return `<section class="dr-poster${d.wins === 4 ? ' champions' : ''}" style="--w: ${w}px">
+    <header><div><p>${esc(ctx.owner)}</p><h2>${title}</h2></div>${ring(d.rating)}</header>
+    <ol class="dr-six">${d.squad.map((c, i) => `<li><span class="dr-card tc-still">${fit(c, w)}</span><b>${esc(c.name)}</b><span class="dr-type">${i ? '' : 'Captain · '}${esc(typeName(c))}</span></li>`).join('')}</ol>
+    ${d.games.length ? bracket(d) : ''}
+    <footer>uosdarts.com</footer>
+  </section>`;
+}
 
 function readyView(d) {
-  return `<div class="dr-head"><h2>${ROUNDS[d.wins]}</h2>${scrapBtn()}</div>
-    <div class="dr-ready">${ring(d.rating)}<div>${squadStrip(d)}</div></div>
-    <button class="tc-btn gold" data-play>Play the ${ROUNDS[d.wins]}</button>
-    ${bracket(d)}
-    <h3 class="cn-sub">Prizes</h3>${ladder(d.wins)}`;
+  return `<button class="tc-btn gold dr-go" data-play>Play the ${ROUNDS[d.wins]}</button>
+    ${poster(d, 'Draft team')}
+    ${replays(d)}
+    <h3 class="cn-sub">Prizes</h3>${ladder(d.wins)}
+    <p>${scrapBtn()}</p>`;
 }
 
 function endView(d) {
-  return `<section class="dr-end${d.wins === 4 ? ' champions' : ''}">
-    <h2>${REACHED[d.wins]}</h2>
+  return `<section class="dr-end">
+    ${poster(d, REACHED[d.wins])}
     <p class="dr-prize">${d.test ? 'You would have won' : 'You won'}: <b>${esc(prize(d.reward))}</b></p>
     ${!d.test ? '<p><a href="/cards/packs/">Open your packs</a></p>' : ''}
-    ${bracket(d)}
-    <div class="dr-ready">${ring(d.rating)}<div>${squadStrip(d)}</div></div>
+    ${replays(d)}
   </section>`;
 }
 
@@ -177,14 +186,28 @@ function endView(d) {
 // A computer team is named after its first player.
 const oppName = g => `Team ${last(g.opp[0].name)}`;
 
-// Where the playback has got to: match m (one past the last is the result) with n legs of it shown.
+// Where the playback has got to: match m (-1 is the line-ups before it starts, one past the last is the result) with n legs of it shown.
 function watch(i) {
   clearTimeout(show?.timer);
   const d = S.draft;
-  show = { game: d.games[i], squad: d.squad, rating: d.rating, m: 0, n: 0, timer: 0 };
+  show = { game: d.games[i], squad: d.squad, rating: d.rating, m: -1, n: 0, timer: 0 };
   render();
   panel.scrollIntoView({ block: 'start' });
-  show.timer = setTimeout(step, LEG);
+}
+
+// Both teams, six against six, before the first match. It waits for the button,
+// so there's time to look (or take a screenshot).
+function lineups() {
+  const g = show.game, big = panel.clientWidth > 640;
+  const w = big ? Math.min(118, Math.floor((panel.clientWidth - 130) / 6)) : Math.floor((panel.clientWidth - 72) / 4);
+  const side = (cs, name, rating, cls) => `<div class="dr-lineup ${cls}"><b>${esc(name)}</b><span class="dr-type">Rated ${rating}</span>
+      <ol>${cs.map(c => `<li><span class="dr-card tc-still">${fit(c, w)}</span><span class="dr-sname">${esc(last(c.name))}</span></li>`).join('')}</ol></div>`;
+  return `<div class="dr-head"><h2>${ROUNDS[g.no - 1]}</h2><button class="tc-linkbtn" data-skip>Skip to the result</button></div>
+    <section class="dr-versus" style="--w: ${w}px">
+      ${side(show.squad, ctx.owner, show.rating, 'us')}<i>v</i>${side(g.opp, oppName(g), g.opp_rating, 'them')}
+      <footer>Draft ${ROUNDS[g.no - 1]} · uosdarts.com</footer>
+    </section>
+    <button class="tc-btn gold dr-go" data-go>Start the game</button>`;
 }
 
 const pips = (legs, n, side) => `<span class="dr-pips">${[0, 1].map(i => {
@@ -193,6 +216,7 @@ const pips = (legs, n, side) => `<span class="dr-pips">${[0, 1].map(i => {
 }).join('')}</span>`;
 
 function gameView() {
+  if (show.m < 0) return lineups();
   const g = show.game, { m, n } = show, total = g.matches.length, over = m >= total, done = g.matches.slice(0, m);
   const us = done.filter(x => x.for === 2).length, them = done.length - us;
   return `<div class="dr-head"><h2>${ROUNDS[g.no - 1]}</h2>${over ? '' : '<button class="tc-linkbtn" data-skip>Skip to the result</button>'}</div>
@@ -292,8 +316,9 @@ function wire() {
   });
   on('[data-play]', async () => { if (await act('draft_play')) watch(S.draft.games.length - 1); });
   on('[data-watch]', b => watch(Number(b.dataset.watch)));
+  on('[data-go]', () => { show.m = 0; render(); panel.scrollIntoView({ block: 'start' }); show.timer = setTimeout(step, LEG); });
   on('[data-skip]', () => { clearTimeout(show.timer); show.m = show.game.matches.length; render(); });
-  on('[data-on]', () => { stop(); render(); });
+  on('[data-on]', () => { stop(); render(); panel.querySelector('.dr').scrollIntoView({ block: 'start' }); });
   on('[data-scrap]', async () => { if (await act('draft_scrap')) render(); });
   on('[data-refresh]', async () => {
     const { data, error } = await sb.rpc('draft_refresh');
