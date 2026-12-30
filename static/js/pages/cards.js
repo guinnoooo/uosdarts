@@ -116,7 +116,7 @@ async function drawShop() {
       </div>`;
   };
   panel.innerHTML = `${open ? '' : '<div class="tc-banner"><span><b>Coming soon</b> · Packs go on sale shortly. Prices are below so you can save up.</span></div>'}
-    ${(shop?.gifts || []).map(g => `<div class="tc-banner tc-pickwait tc-giftwait"><span><b>${esc(g.name)}</b> · a ${g.count}-card pack made just for you${g.note ? `: ${esc(g.note)}` : ''}</span><button class="tc-btn gold small" data-gift="${g.id}">Open</button></div>`).join('')}
+    ${giftsOf(shop).map(g => `<div class="tc-banner tc-pickwait tc-giftwait"><span><b>${esc(g.name)}</b> · a ${g.count}-card pack made just for you${g.note ? `: ${esc(g.note)}` : ''}</span><button class="tc-btn gold small" data-gift="${g.id}">Open</button></div>`).join('')}
     ${Object.keys(shop?.vouchers || {}).length ? `<div class="tc-banner tc-pickwait"><span><b>Free packs</b> from the daily wheel, ready to open.</span><span class="tc-freepacks">${Object.entries(shop.vouchers).filter(([k]) => PACKS[k]).map(([k, n]) => `<button class="tc-btn gold small" data-free="${k}">Open ${esc(packName(k))}${n > 1 ? ` (${n})` : ''}</button>`).join('')}</span></div>` : ''}
     ${shop?.pick ? '<div class="tc-banner tc-pickwait"><span><b>Your Player Pick is waiting.</b> Choose which card to keep.</span><button class="tc-btn gold small" data-resume>Choose</button></div>' : ''}
     ${onSale.length ? `<div class="tc-shop tc-shop-sales">${onSale.map(item).join('')}</div>` : ''}
@@ -127,7 +127,10 @@ async function drawShop() {
   }));
   panel.querySelectorAll('[data-test]').forEach(b => b.addEventListener('click', () => openPack(b.dataset.test, null, null, false, true)));
   panel.querySelectorAll('[data-free]').forEach(b => b.addEventListener('click', () => openPack(b.dataset.free, null, null, true)));
-  panel.querySelectorAll('[data-gift]').forEach(b => b.addEventListener('click', () => openPack('gift', null, null, false, false, (shop.gifts || []).find(g => String(g.id) === b.dataset.gift))));
+  panel.querySelectorAll('[data-gift]').forEach(b => b.addEventListener('click', () => {
+    const g = giftsOf(shop).find(x => String(x.id) === b.dataset.gift);
+    if (g.players) chooseStar(g); else openPack('gift', null, null, false, false, g);
+  }));
   panel.querySelector('[data-resume]')?.addEventListener('click', () => openPack('pick', null, shop.pick.cards));
   // Count each sale down, and reload the shop when one runs out.
   clearInterval(flashTick);
@@ -169,7 +172,7 @@ async function drawHome(panel) {
   const from = prices.length ? Math.min(...prices) : 0;
   const banners = [
     shop.pick && '<a class="cn-banner" href="/cards/packs/"><b>Your Player Pick is waiting.</b> Choose which card to keep.</a>',
-    ...(shop.gifts || []).map(g => `<a class="cn-banner gold" href="/cards/packs/"><b>A pack just for you:</b> ${esc(g.name)}, ${g.count} cards${g.note ? `. ${esc(g.note)}` : ''}</a>`),
+    ...giftsOf(shop).map(g => `<a class="cn-banner gold" href="/cards/packs/"><b>A pack just for you:</b> ${esc(g.name)}, ${g.count} card${g.count === 1 ? '' : 's'}${g.note ? `. ${esc(g.note)}` : ''}</a>`),
     free.length && `<a class="cn-banner" href="/cards/packs/"><b>Free packs to open:</b> ${free.map(([k, n]) => `${n > 1 ? `${n} × ` : ''}${esc(packName(k))}`).join(', ')}</a>`,
     ...sbcs.map(x => `<a class="cn-banner" href="/cards/sbc/"><b>${esc(x.title)} is live.</b> ${x.tiers.filter(t => t.done).length} of ${x.tiers.length} tiers done. Ends ${esc(ends(x.ends_at))}</a>`),
     shop.christmas && '<a class="cn-banner xmas" href="/cards/christmas-tree/"><b>Christmas is here:</b> a Christmas pack in the shop, and the tree to decorate</a>',
@@ -596,10 +599,60 @@ function clips() {
 
 let O = null; // the opening in progress
 
+// Gift packs waiting to be opened. One with a Christmas Star in it comes with
+// the players to choose from.
+const giftsOf = shop => [...(shop?.gifts || []), ...(shop?.star_gifts || [])];
+
+// The star in a gift pack can be any player: they pick, then the pack opens.
+function chooseStar(g) {
+  const m = document.createElement('div');
+  m.className = 'tt-modal tc-scope';
+  m.setAttribute('role', 'dialog');
+  m.setAttribute('aria-label', 'Pick a player for your Christmas Star');
+  m.innerHTML = `<div class="tt-modal-in"><p class="tt-modal-title">Pick a player for your Christmas Star</p>
+    <div class="tt-starpick">
+      <div class="tt-starlist">
+        <input type="search" class="tt-search" placeholder="Search players" aria-label="Search players" data-search>
+        <div class="tt-players" data-players role="listbox" aria-label="Players"></div>
+      </div>
+      <div class="tt-preview" data-preview></div>
+    </div>
+    <div class="tt-actions"><button class="tc-btn" data-close>Not yet</button><button class="tc-btn gold" data-claim disabled>Pick a player</button></div></div>`;
+  document.body.appendChild(m);
+  const norm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const list = m.querySelector('[data-players]'), claim = m.querySelector('[data-claim]');
+  let chosen = null;
+  const fill = q => {
+    const shown = g.players.filter(p => norm(p.name).includes(norm(q)));
+    list.innerHTML = shown.length
+      ? shown.map(p => `<button class="tc-reset tt-player" role="option" data-slug="${esc(p.slug)}" aria-selected="${p === chosen}">${esc(p.name)}</button>`).join('')
+      : '<p class="muted small">No players match.</p>';
+  };
+  fill('');
+  m.querySelector('[data-search]').addEventListener('input', e => fill(e.target.value.trim()));
+  m.addEventListener('keydown', e => { if (e.key === 'Escape') m.remove(); });
+  m.addEventListener('click', e => {
+    if (e.target === m || e.target.closest('[data-close]')) { m.remove(); return; }
+    const b = e.target.closest('[data-slug]');
+    if (!b) return;
+    chosen = g.players.find(p => p.slug === b.dataset.slug);
+    list.querySelectorAll('[data-slug]').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+    m.querySelector('[data-preview]').innerHTML = cardHTML({ id: `star:${chosen.slug}`, kind: 'star', player_slug: chosen.slug, name: chosen.name, info: {} }, ctx, window.innerWidth < 640 ? 0.6 : 0.8);
+    claim.textContent = `Choose ${chosen.name}`;
+    claim.disabled = false;
+  });
+  claim.addEventListener('click', () => {
+    if (!chosen || !confirm(`Make your Christmas Star ${chosen.name}? You only get one.`)) return;
+    m.remove();
+    openPack('gift', null, null, false, false, { ...g, star: chosen.slug });
+  });
+}
+
 // preset: a Player Pick already opened but not chosen from, shown straight
 // at the choosing step. test: a super admin trying a pack out; it opens as
 // normal but nothing is paid for or kept (card_test_open). gift: a one-off
-// pack a super admin made for this player ({ id, name, count }).
+// pack a super admin made for this player ({ id, name, count }, and the star
+// they chose if it has one).
 function openPack(kind, sale = null, preset = null, free = false, test = false, gift = null) {
   closeOpening();
   if (gift) Object.assign(PACKS.gift, { name: gift.name, count: gift.count });
@@ -689,6 +742,7 @@ function openPack(kind, sale = null, preset = null, free = false, test = false, 
 
   const got = preset ? Promise.resolve({ data: preset })
     : test ? sb.rpc('card_test_open', { p_pack: kind })
+    : gift?.star ? sb.rpc('card_open_star_gift', { p_id: gift.id, p_player: gift.star })
     : gift ? sb.rpc('card_open_gift', { p_id: gift.id })
     : sb.rpc('card_open_pack', free ? { p_pack: kind, p_free: true } : sale ? { p_pack: kind, p_sale: sale } : { p_pack: kind });
   got.then(({ data, error }) => {
