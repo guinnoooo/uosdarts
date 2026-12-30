@@ -15,7 +15,8 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { MODEL, oomScore, matchChance } from './winprob.js';
 import { previewFor, matchPrices, decimalOf } from './prices.js';
 import { outrightOdds, outrightPrice } from './outright.js';
-import { MK, matchMarkets, pickLabel, legTitle } from './markets.js';
+import { MK, pickLabel, legTitle } from './markets.js';
+import { matchBook, outcomeOf, linkOf } from './builder.js';
 
 const MATCH_SELECT =
   '*, p1:players!matches_player1_id_fkey(id,name), p2:players!matches_player2_id_fkey(id,name)';
@@ -149,43 +150,59 @@ async function fillPrematch(db: any) {
 
 // ---------------------------------------------------------------- match markets and accas
 //
-// body: { kind: 'sels', sels: [{ match_id, market, pick }], prices: [what the
-// page showed, in the same order], stake, quote? }. One selection is a bet on
-// a match market; two or more are an acca (one pick per match, no futures).
+// body: { kind: 'sels', sels: [{ match_id, market, pick, line? }], prices:
+// [what the page showed, in the same order], builders: { match_id: price
+// shown }, stake, quote? }. Picks from one match are a bet builder and get one
+// price between them (builder.js); different matches multiply, as an acca,
+// less `link` when the same player's scoring is backed in more than one.
 // Every price is worked out again here; if any has moved, nothing is placed.
 
+type Sel = { match_id: string; market: string; pick: string; line: number | null };
+
 async function placeSelections(db: any, req: Request, body: Record<string, unknown>, stake: number) {
-  const raw = Array.isArray(body.sels) ? body.sels as Record<string, unknown>[] : [];
+  const raw = (Array.isArray(body.sels) ? body.sels as Record<string, unknown>[] : []).map((s): Sel => ({
+    match_id: String(s.match_id), market: String(s.market), pick: String(s.pick), line: s.line == null ? null : Number(s.line) }));
   if (!raw.length) throw new Error('Nothing to bet on');
   if (raw.length > 50) throw new Error('Too many picks');
-  const ids = raw.map(s => String(s.match_id));
-  if (new Set(ids).size !== ids.length) throw new Error('An acca can only have one pick from each match');
 
   const auth = req.headers.get('Authorization') ?? '';
   const who = body.quote ? Promise.resolve(null)
     : createClient(URL_, ANON, { global: { headers: { Authorization: auth } } }).auth.getUser().then(r => r.data.user, () => null);
   const [user, oom] = await Promise.all([who, db.rpc('oom_table')]);
-  const priced = await Promise.all(raw.map(s => priceSelection(db, oom.data ?? [], String(s.match_id), String(s.market), String(s.pick))));
+  const ids = [...new Set(raw.map(s => s.match_id))];
+  const books = new Map(await Promise.all(ids.map(async id =>
+    [id, await priceFromMatch(db, oom.data ?? [], id, raw.filter(s => s.match_id === id), !!body.quote)] as const)));
+  const priced = raw.map(s => books.get(s.match_id)!.sels.get(s));
   const prices = priced.map(p => p.price);
-  if (body.quote) return { prices, version: MODEL.version, markets_version: MK.version };
+  const builders = Object.fromEntries([...books].filter(([, b]) => b.builder).map(([id, b]) => [id, b.builder]));
+  const link = books.size > 1 ? linkOf([...books.values()]) : 1;
+  if (body.quote) return { prices, builders, link, version: MODEL.version, markets_version: MK.version };
   if (!user || user.is_anonymous) throw new Error('Log in to bet');
   const shown = Array.isArray(body.prices) ? body.prices.map(String) : [];
-  if (prices.some((p, i) => p !== shown[i])) return { changed: true, prices };
+  const shownB = (body.builders ?? {}) as Record<string, string>;
+  // Inside a builder only its own price counts.
+  if (link !== Number(body.link ?? 1) || raw.some((s, i) => (builders[s.match_id] ? builders[s.match_id].price !== shownB[s.match_id] : prices[i] !== shown[i]))) {
+    return { changed: true, prices, builders, link };
+  }
 
   const { data, error } = await db.rpc('place_selections_internal', {
-    p_user: user.id, p_stake: stake, p_sels: priced, p_version: MODEL.version * 100 + MK.version,
+    p_user: user.id, p_stake: stake, p_sels: priced, p_version: MODEL.version * 100 + MK.version, ...(link > 1 ? { p_link: link } : {}),
   });
   if (error) throw new Error(error.message);
-  return { placed: true, prices, ...data };
+  return { placed: true, prices, builders, link, ...data };
 }
 
-async function priceSelection(db: any, oomRows: unknown[], matchId: string, market: string, pick: string) {
+// Every pick from one match, with the builder's price when there's more than
+// one. For a quote, picks that can't go together come back as an error on the
+// builder rather than failing the lot.
+async function priceFromMatch(db: any, oomRows: unknown[], matchId: string, sels: Sel[], quote: boolean) {
+  const more = sels.length > 1 || sels[0].market !== 'win';
   const [mr, block, pr, nr, fr] = await Promise.all([
     db.from('matches').select(MATCH_SELECT).eq('id', matchId).single(),
     db.rpc('match_bet_block', { p_match: matchId }),
     db.rpc('match_preview', { p_match: matchId }),
-    market === 'win' ? db.rpc('names_preview', { p_match: matchId }) : Promise.resolve({ data: null }),
-    market === 'win' ? Promise.resolve({ data: null }) : db.rpc('market_figures', { p_match: matchId }),
+    db.rpc('names_preview', { p_match: matchId }),
+    more ? db.rpc('market_figures', { p_match: matchId }) : Promise.resolve({ data: null }),
   ]);
   const m = mr.data;
   if (mr.error || !m) throw new Error('Match not found');
@@ -197,17 +214,27 @@ async function priceSelection(db: any, oomRows: unknown[], matchId: string, mark
   const pv = previewFor(m, { preview, names, oomRows, name1, name2 });
   if (!pv) throw new Error(`No odds for ${name1} v ${name2}`);
   const title = `${name1} v ${name2}`;
-  if (market === 'win') {
-    if (pick !== '1' && pick !== '2') throw new Error('Pick a side');
-    const price = matchPrices(pv, m)[Number(pick) - 1];
-    return { match_id: matchId, market, pick, line: null, fav: null, title, label: pick === '1' ? name1 : name2, price, decimal: decimalOf(price) };
+  const win = matchPrices(pv, m);
+  const book = more ? matchBook(pv, m, fr.data ?? {}, [name1, name2], win) : null;
+  let builder: any = null;
+  if (sels.length > 1) {
+    builder = book!.price(sels);
+    if (builder.error && !quote) throw new Error(`${title}: ${builder.error}`);
+    if (!builder.error) builder = { price: builder.price, decimal: builder.decimal };
   }
-  const mk = matchMarkets(pv, m, fr.data ?? {}, [name1, name2]).find((x: any) => x.key === market);
-  const o = mk?.outcomes.find((x: any) => x.pick === pick);
-  if (!mk || !o) throw new Error(`That market isn't available for ${title}`);
-  return {
-    match_id: matchId, market, pick, line: mk.line ?? null, fav: mk.fav ?? null,
-    title: legTitle(title, mk), label: pickLabel(mk, o),
-    price: o.price, decimal: o.decimal,
-  };
+  const out = new Map<Sel, any>();
+  for (const s of sels) {
+    const extra = builder?.price ? { builder: builder.decimal, builder_price: builder.price } : {};
+    if (s.market === 'win') {
+      if (s.pick !== '1' && s.pick !== '2') throw new Error('Pick a side');
+      const price = win[Number(s.pick) - 1];
+      out.set(s, { ...s, line: null, fav: null, title, label: `${s.pick === '1' ? name1 : name2}${builder?.price ? ' to win' : ''}`, price, decimal: decimalOf(price), ...extra });
+      continue;
+    }
+    const o = outcomeOf(book!.markets, s, [name1, name2], win);
+    if (!o) throw new Error(`That market isn't available for ${title}`);
+    out.set(s, { match_id: matchId, market: s.market, pick: s.pick, line: o.line, fav: o.fav,
+      title: legTitle(title, o.mk), label: pickLabel(o.mk, o), price: o.price, decimal: o.decimal, ...extra });
+  }
+  return { sels: out, builder, players: [m.player1_id, m.player2_id], form: book?.form(sels) ?? null };
 }

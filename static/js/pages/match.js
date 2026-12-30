@@ -5,8 +5,9 @@ import { mountChat } from '../chat.js';
 import { loadSeeds, seedTag } from '../ui.js';
 import { oomScores, liveChance, pctPair, isThin, teamPreview } from '../winprob.js';
 import { matchPrices, fewDarts } from '../prices.js';
-import { loadAccount, account, slipEvent, myBetsOn, myBetsHtml, betBarHtml, accaHas, accaToggle } from '../betting.js';
-import { matchMarkets, marketsAllowed, pickLabel, legTitle } from '../markets.js';
+import { loadAccount, account, slipEvent, myBetsOn, myBetsHtml, betBarHtml, accaHas, accaToggle, accaPicks, setBuilderPricer } from '../betting.js';
+import { marketsAllowed, pickLabel, legTitle } from '../markets.js';
+import { matchBook, marketGroups, outcomeOf } from '../builder.js';
 import { checkout, minDarts, isValidVisit, playerStats, QUICK_SCORES, maxDoubles } from '../darts.js';
 import { makeBot, botLevel, throwVisit } from '../dartbot.js';
 
@@ -839,25 +840,27 @@ function oddsBlock(pv) {
 const refreshBets = async () => { S.myBets = await myBetsOn({ matchId: id }); };
 const betCtx = { slip: () => S.slip, set: v => { S.slip = v; }, render: () => render(), changed: refreshBets };
 
-// Tapping a price puts it in the betslip (or takes it out); one pick per match.
+// Tapping a price puts it in the betslip (or takes it out). Several from this
+// match make a bet builder.
 function openSlip(side) {
   if (!S.prices) return;
   const price = S.prices[side - 1];
-  accaToggle({ match_id: id, market: 'win', pick: String(side), label: nameOf(side), title: `${nameOf(1)} v ${nameOf(2)}`, price });
+  accaToggle({ match_id: id, market: 'win', pick: String(side), players: [S.match.player1_id, S.match.player2_id], label: nameOf(side), title: `${nameOf(1)} v ${nameOf(2)}`, price });
   loadAccount().then(render, render);
   render();
 }
 
-// The other markets (markets.js): correct score, handicap, legs, first leg,
-// 100+ visits, averages and a 180. Worked out once per preview, never while
-// the match is being scored.
-function marketList() {
+// The other markets (markets.js and builder.js). Worked out once per preview,
+// never while the match is being scored.
+function book() {
   if (S.markets === undefined) {
     S.markets = S.preview && !S.preview.unavailable && S.match.status === 'pending'
-      ? matchMarkets(S.preview, S.match, S.figs ?? {}, [nameOf(1), nameOf(2)]) : [];
+      ? matchBook(S.preview, S.match, S.figs ?? {}, [nameOf(1), nameOf(2)], matchPrices(S.preview, S.match)) : null;
   }
   return S.markets;
 }
+const marketList = () => book()?.markets ?? [];
+setBuilderPricer({ price: (match, picks) => (match === id && canBet() ? book()?.price(picks) ?? null : null), link: () => null });
 
 function marketsHtml() {
   const list = marketList();
@@ -867,24 +870,30 @@ function marketsHtml() {
       ? '<p class="muted small odds-note">Not enough data for extra markets yet.</p>' : '';
   }
   const open = S.slip?.kind === 'sels' ? S.slip.sels[0].market : null;
-  const one = mk => `<details class="mk"${open === mk.key || S.mkOpen?.has(mk.key) ? ' open' : ''} data-mkd="${mk.key}">
+  const row = (mk, at) => at.outcomes.map(o => {
+    const line = at.line ?? null;
+    const on = open === mk.key && S.slip.sels[0].pick === o.pick;
+    const inAcca = accaHas({ match_id: id, market: mk.key, pick: o.pick, line });
+    return `<button class="odds-pick small-pick mk-pick${on ? ' on' : ''}${inAcca ? ' in-acca' : ''}" data-mk="${mk.key}" data-mkpick="${esc(o.pick)}" data-mkline="${line ?? ''}">
+      <span class="odds-name">${esc(o.label)}</span><b>${esc(o.price)}</b></button>`;
+  }).join('');
+  const one = mk => {
+    const rest = (mk.lines ?? []).filter(l => l.line !== mk.line), key = `${mk.key}:lines`;
+    const picked = accaPicks().some(x => x.match_id === id && x.market === mk.key && x.line !== mk.line);
+    return `<details class="mk"${open === mk.key || S.mkOpen?.has(mk.key) ? ' open' : ''} data-mkd="${mk.key}">
     <summary>${esc(mk.title)}</summary>
-    <div class="mk-picks${mk.multi ? ' mk-multi' : ''}">${mk.outcomes.map(o => {
-      const on = open === mk.key && S.slip.sels[0].pick === o.pick;
-      const inAcca = accaHas({ match_id: id, market: mk.key, pick: o.pick });
-      return `<button class="odds-pick small-pick mk-pick${on ? ' on' : ''}${inAcca ? ' in-acca' : ''}" data-mk="${mk.key}" data-mkpick="${esc(o.pick)}">
-        <span class="odds-name">${esc(o.label)}</span><b>${esc(o.price)}</b></button>`;
-    }).join('')}</div>
+    <div class="mk-picks${mk.multi ? ' mk-multi' : ''}">${row(mk, mk)}</div>
+    ${rest.length ? `<details class="mk-lines"${picked || S.mkOpen?.has(key) ? ' open' : ''} data-mkd="${key}"><summary>Other lines</summary><div class="mk-picks">${rest.map(l => row(mk, l)).join('')}</div></details>` : ''}
   </details>`;
-  return `<div class="markets"><h4 class="mk-head">More markets</h4>${list.map(one).join('')}</div>`;
+  };
+  return `<div class="markets"><p class="muted small odds-note">Pick more than one for a bet builder.</p>
+    ${marketGroups(list).map(([name, mks]) => `<h4 class="mk-head">${name}</h4>${mks.map(one).join('')}`).join('')}</div>`;
 }
 
-function openMarketSlip(key, pick) {
-  const mk = marketList().find(x => x.key === key);
-  const o = mk?.outcomes.find(x => x.pick === pick);
+function openMarketSlip(key, pick, line) {
+  const o = outcomeOf(marketList(), { market: key, pick, line: line === '' ? null : Number(line) }, [nameOf(1), nameOf(2)], S.prices);
   if (!o) return;
-  const label = pickLabel(mk, o);
-  accaToggle({ match_id: id, market: key, pick, label, title: legTitle(`${nameOf(1)} v ${nameOf(2)}`, mk), price: o.price });
+  accaToggle({ match_id: id, market: key, pick, line: o.line, players: [S.match.player1_id, S.match.player2_id], label: pickLabel(o.mk, o), title: legTitle(`${nameOf(1)} v ${nameOf(2)}`, o.mk), price: o.price });
   loadAccount().then(render, render);
   render();
 }
@@ -1418,7 +1427,7 @@ app.addEventListener('click', async e => {
   const pick = e.target.closest('[data-bet]');
   if (pick) { openSlip(Number(pick.dataset.bet)); return; }
   const mkPick = e.target.closest('[data-mk]');
-  if (mkPick) { openMarketSlip(mkPick.dataset.mk, mkPick.dataset.mkpick); return; }
+  if (mkPick) { openMarketSlip(mkPick.dataset.mk, mkPick.dataset.mkpick, mkPick.dataset.mkline); return; }
   if (await slipEvent(e, betCtx)) return;
   const el = e.target.closest('button');
   if (!el) return;

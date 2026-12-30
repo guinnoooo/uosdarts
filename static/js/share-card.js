@@ -105,7 +105,7 @@ export async function betWinCard(b) {
   if (legs.length) {
     // An acca: the fold and its odds, then every pick with its price.
     box(g, 80, 310, W - 160, 130, 22, '#1f1b12', C.gold);
-    text(g, `${legs.length}-fold acca`, 130, 395, { size: 58, weight: 800, max: W - 460 });
+    text(g, b.selection || `${legs.length}-fold acca`, 130, 395, { size: 58, weight: 800, max: W - 460 });
     box(g, W - 330, 330, 200, 90, 14, C.gold, null);
     text(g, b.price, W - 230, 375, { size: 52, weight: 800, color: '#111', align: 'center', max: 180, mid: true });
     const shown = legs.slice(0, 6);
