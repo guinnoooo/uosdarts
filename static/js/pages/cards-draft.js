@@ -1,7 +1,8 @@
 // Draft: pick a captain from five cards, then fill a squad of six from offers
 // of five, and play a knockout from the Round of 16 to the Final against
-// computer teams. A game is six singles, best of five, like a UDUK league
-// match, with a team decider if it finishes level. The database does all of
+// computer teams. A game is ten matches like a UDUK one: two trebles and two
+// doubles of 701, then six singles of 501, all best of three, with a team
+// decider if it finishes 5–5. The database does all of
 // it (draft_start, draft_pick, draft_play): it makes the offers, rates the
 // cards and plays the legs, and never sends a card's rating here, only the
 // team's. This page shows the choices and plays back who won each leg.
@@ -26,7 +27,7 @@ const ROUNDS = ['Round of 16', 'Quarter-final', 'Semi-final', 'Final'];
 const REACHED = ['Out in the Round of 16', 'Out in the Quarter-final', 'Out in the Semi-final', 'Runner-up', 'Champions'];
 const SHORT = ['R16', 'QF', 'SF', 'F', 'W'];
 // How long each beat of a game lasts, in milliseconds.
-const LEG = 1500, MATCH = 2100, DECIDER = 3000;
+const LEG = 1200, MATCH = 1700, DECIDER = 3000;
 // How wide the five cards are: small enough on a phone to see all of them.
 const wide = () => (innerWidth > 760 ? 150 : 98);
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -36,6 +37,8 @@ const typeName = c => (c.kind === 'refractor' ? REFRACTOR_TIERS[(c.info || {}).t
   : c.kind === 'gem' && GEM_TIERS[(c.info || {}).tier] ? `${GEM_TIERS[c.info.tier].label} Gem` : '') || KIND_LABEL[c.kind] || c.kind;
 const prize = r => [...Object.entries(r.packs || {}).map(([k, n]) => `${n > 1 ? `${n} × ` : ''}${packName(k)}`), r.tokens ? `${fmt(r.tokens)} tokens` : ''].filter(Boolean).join(' + ');
 const last = n => n.split(' ').slice(-1)[0];
+// Who's in a match: one full name, or surnames for a pair or a three.
+const names = cs => (cs.length === 1 ? cs[0].name : `${cs.slice(0, -1).map(c => last(c.name)).join(', ')} & ${last(cs[cs.length - 1].name)}`);
 // A card fitted to a width: Moments lie on their side.
 const fit = (c, w) => cardHTML(c, ctx, cardFace(c, ctx).land ? w / 420 : w / 300);
 // Base, Foil, Holo and Christmas are the everyday cards; the rest get a glow.
@@ -81,7 +84,8 @@ function introView(again) {
     ${again ? '' : `<ul class="dr-rules">
       <li>Pick a captain, then five more players, each from five cards.</li>
       <li>Rarer cards play better than the same player's Base card.</li>
-      <li>Each game is six singles, best of five. Level at 3–3, it's a team decider: one leg of 1001.</li>
+      <li>Each game is two trebles and two doubles of 701, then six singles of 501, all best of three. At 5–5 it's a team decider: one leg of 1001.</li>
+      <li>Everyone plays a treble and a single. Your first four picks play the doubles too.</li>
       <li>Win four games to win the Draft. Lose one and you're out.</li>
       <li>The cards aren't yours to keep.</li>
     </ul>`}
@@ -176,8 +180,8 @@ function endView(d) {
 // A computer team is named after its first player.
 const oppName = g => `Team ${last(g.opp[0].name)}`;
 
-// Where the playback has got to: match m (6 is the decider, 7 is the result)
-// with n legs of it shown.
+// Where the playback has got to: match m (one past the last is the decider, two
+// past is the result) with n legs of it shown.
 function watch(i) {
   clearTimeout(show?.timer);
   const d = S.draft;
@@ -187,14 +191,14 @@ function watch(i) {
   show.timer = setTimeout(step, LEG);
 }
 
-const pips = (legs, n, side) => `<span class="dr-pips">${[0, 1, 2].map(i => {
+const pips = (legs, n, side) => `<span class="dr-pips">${[0, 1].map(i => {
   const won = legs.slice(0, n).filter(l => l.w === side).length;
   return `<i class="${i < won ? 'on' : ''}${i === won - 1 && legs[n - 1]?.w === side ? ' new' : ''}"></i>`;
 }).join('')}</span>`;
 
 function gameView() {
-  const g = show.game, { m, n } = show, over = m > SIZE, done = g.matches.slice(0, m);
-  const us = done.filter(x => x.for === 3).length, them = done.length - us;
+  const g = show.game, { m, n } = show, total = g.matches.length, over = m > total, done = g.matches.slice(0, m);
+  const us = done.filter(x => x.for === 2).length, them = done.length - us;
   return `<div class="dr-head"><h2>${ROUNDS[g.no - 1]}</h2>${over ? '' : '<button class="tc-linkbtn" data-skip>Skip to the result</button>'}</div>
     <div class="dr-board">
       <div><span>Your team</span><small>Rated ${show.rating}</small></div>
@@ -202,39 +206,42 @@ function gameView() {
       <div><span>${esc(oppName(g))}</span><small>Rated ${g.opp_rating}</small></div>
     </div>
     <div class="dr-stage" data-stage>${stage()}</div>
-    <ol class="dr-sheet">${g.matches.map((x, i) => sheetRow(x, i)).join('')}
-      ${g.decider && m >= SIZE ? `<li class="${over ? (g.won ? 'won' : 'lost') : 'now'}"><span>Your team</span><b>${over ? (g.won ? '1–0' : '0–1') : '1001'}</b><span>${esc(oppName(g))}</span></li>` : ''}
+    <ol class="dr-sheet">${g.matches.map((x, i) => (x.kind !== g.matches[i - 1]?.kind ? `<li class="head">${x.kind}</li>` : '') + sheetRow(x, i)).join('')}
+      ${g.decider && m >= total ? `<li class="${over ? (g.won ? 'won' : 'lost') : 'now'}"><span>Your team</span><b>${over ? (g.won ? '1–0' : '0–1') : '1001'}</b><span>${esc(oppName(g))}</span></li>` : ''}
     </ol>
-    <p class="muted small">Six singles, best of five. The small numbers are three-dart averages.</p>`;
+    <p class="muted small">Trebles and doubles are 701, singles 501, all best of three. The small numbers are three-dart averages.</p>`;
 }
 
 function sheetRow(x, i) {
   const { game: g, squad, m } = show, played = i < m;
-  return `<li class="${played ? (x.for === 3 ? 'won' : 'lost') : i === m ? 'now' : ''}">
-    <span>${esc(squad[i].name)}${played ? `<small>${x.avg[0]}</small>` : ''}</span>
+  return `<li class="${played ? (x.for === 2 ? 'won' : 'lost') : i === m ? 'now' : ''}">
+    <span>${esc(names(squad.slice(x.from, x.to)))}${played ? `<small>${x.avg[0]}</small>` : ''}</span>
     <b>${played ? `${x.for}–${x.against}` : 'v'}</b>
-    <span>${esc(g.opp[i].name)}${played ? `<small>${x.avg[1]}</small>` : ''}</span></li>`;
+    <span>${esc(names(g.opp.slice(x.from, x.to)))}${played ? `<small>${x.avg[1]}</small>` : ''}</span></li>`;
 }
 
-// The match being played: both cards, the legs won so far, and what just
+// The match being played: both sides' cards, the legs won so far, and what just
 // happened.
 function stage() {
-  const g = show.game, { m, n } = show;
-  if (m > SIZE) {
+  const g = show.game, { m, n } = show, total = g.matches.length;
+  if (m > total) {
     const title = g.won ? (g.no === 4 ? 'Champions' : `Through to the ${ROUNDS[g.no]}`) : g.no === 4 ? 'Runner-up' : 'Knocked out';
     return `<div class="dr-verdict ${g.won ? 'good' : 'bad'}"><b>${title}</b>
-      <span>${g.decider ? `3–3, then ${g.won ? 'your team' : esc(oppName(g))} won the decider in ${g.decider.d} darts` : `${g.for}–${g.against}`}</span>
+      <span>${g.decider ? `5–5, then ${g.won ? 'your team' : esc(oppName(g))} won the decider in ${g.decider.d} darts` : `${g.for}–${g.against}`}</span>
       <button class="tc-btn gold" data-on>${g.won && g.no < 4 ? 'Carry on' : 'See your prize'}</button></div>`;
   }
-  if (m === SIZE) {
-    return `<div class="dr-verdict"><b>3–3. Team decider</b><span>One leg of 1001, everyone throwing</span></div>`;
+  if (m === total) {
+    return `<div class="dr-verdict"><b>5–5. Team decider</b><span>One leg of 1001, everyone throwing</span></div>`;
   }
-  const x = g.matches[m], a = show.squad[m], b = g.opp[m], leg = x.legs[n - 1], fin = n === x.legs.length;
-  const side = (c, s) => `<div class="dr-side${leg ? (leg.w === s ? ' took' : ' dropped') : ''}${fin ? (((s === 1) === (x.for === 3)) ? ' winner' : ' loser') : ''}">
-      <span class="dr-card tc-still">${fit(c, 104)}</span><b>${esc(c.name)}</b>${pips(x.legs, n, s)}</div>`;
-  const say = !leg ? `Match ${m + 1} of ${SIZE}`
-    : fin ? `${(x.for === 3 ? a : b).name} wins ${Math.max(x.for, x.against)}–${Math.min(x.for, x.against)}`
-      : `${(leg.w === 1 ? a : b).name} wins leg ${n} in ${leg.d} darts`;
+  const x = g.matches[m], a = show.squad.slice(x.from, x.to), b = g.opp.slice(x.from, x.to), leg = x.legs[n - 1], fin = n === x.legs.length;
+  const w = [104, 78, 66][a.length - 1] * (innerWidth > 760 || a.length === 1 ? 1 : .84);
+  const side = (cs, s) => `<div class="dr-side${leg ? (leg.w === s ? ' took' : ' dropped') : ''}${fin ? (((s === 1) === (x.for === 2)) ? ' winner' : ' loser') : ''}">
+      <span class="dr-hand">${cs.map(c => `<span class="dr-card tc-still">${fit(c, w)}</span>`).join('')}</span><b>${esc(names(cs))}</b>${pips(x.legs, n, s)}</div>`;
+  // Three names are too long for the middle, so a pair or a three goes by its team.
+  const who = one => (a.length === 1 ? `${(one ? a : b)[0].name} wins` : `${one ? 'Your team' : oppName(g)} wins`), nth = i => g.matches.slice(0, i + 1).filter(y => y.kind === x.kind).length;
+  const say = !leg ? `${x.kind} ${nth(m)} of ${nth(total)}`
+    : fin ? `${who(x.for === 2)} ${Math.max(x.for, x.against)}–${Math.min(x.for, x.against)}`
+      : `${who(leg.w === 1)} leg ${n} in ${leg.d} darts`;
   return `${side(a, 1)}<p class="dr-say" aria-live="polite">${esc(say)}</p>${side(b, 2)}`;
 }
 
@@ -257,10 +264,10 @@ function step() {
     return;
   }
   // The match is over: on to the next, the decider, or the result.
-  show.m += show.m === SIZE - 1 && !g.decider ? 2 : 1;
+  show.m += show.m === g.matches.length - 1 && !g.decider ? 2 : 1;
   show.n = 0;
   render();
-  if (show.m <= SIZE) show.timer = setTimeout(step, show.m === SIZE ? DECIDER : LEG);
+  if (show.m <= g.matches.length) show.timer = setTimeout(step, show.m === g.matches.length ? DECIDER : LEG);
 }
 
 function stop() {
@@ -293,7 +300,7 @@ function wire() {
   });
   on('[data-play]', async () => { if (await act('draft_play')) watch(S.draft.games.length - 1); });
   on('[data-watch]', b => watch(Number(b.dataset.watch)));
-  on('[data-skip]', () => { clearTimeout(show.timer); show.m = SIZE + 1; render(); });
+  on('[data-skip]', () => { clearTimeout(show.timer); show.m = show.game.matches.length + 1; render(); });
   on('[data-on]', () => { stop(); render(); });
   on('[data-scrap]', async () => { if (await act('draft_scrap')) render(); });
   on('[data-refresh]', async () => {
