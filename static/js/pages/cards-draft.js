@@ -1,8 +1,7 @@
 // Draft: pick a captain from five cards, then fill a squad of six from offers
 // of five, and play a knockout from the Round of 16 to the Final against
-// computer teams. A game is ten matches like a UDUK one: two trebles and two
-// doubles of 701, then six singles of 501, all best of three, with a team
-// decider if it finishes 5–5. The database does all of
+// computer teams. A game is eleven matches like a UDUK one: two trebles and
+// three doubles of 701, then six singles of 501, all best of three. The database does all of
 // it (draft_start, draft_pick, draft_play): it makes the offers, rates the
 // cards and plays the legs, and never sends a card's rating here, only the
 // team's. This page shows the choices and plays back who won each leg.
@@ -11,7 +10,7 @@
 // carries it.
 
 import { sb, esc, toast } from '../db.js';
-import { KIND_LABEL, REFRACTOR_TIERS, GEM_TIERS, cardHTML, cardFace, cardBack, packName, rarity } from '../cards.js';
+import { KIND_LABEL, REFRACTOR_TIERS, GEM_TIERS, cardHTML, cardFace, cardBack, packName } from '../cards.js';
 
 let S = null;       // the state from the database
 let ctx = null;
@@ -27,7 +26,7 @@ const ROUNDS = ['Round of 16', 'Quarter-final', 'Semi-final', 'Final'];
 const REACHED = ['Out in the Round of 16', 'Out in the Quarter-final', 'Out in the Semi-final', 'Runner-up', 'Champions'];
 const SHORT = ['R16', 'QF', 'SF', 'F', 'W'];
 // How long each beat of a game lasts, in milliseconds.
-const LEG = 1200, MATCH = 1700, DECIDER = 3000;
+const LEG = 1200, MATCH = 1700;
 // How wide the five cards are: small enough on a phone to see all of them.
 const wide = () => (innerWidth > 760 ? 150 : 98);
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -84,8 +83,8 @@ function introView(again) {
     ${again ? '' : `<ul class="dr-rules">
       <li>Pick a captain, then five more players, each from five cards.</li>
       <li>Rarer cards play better than the same player's Base card.</li>
-      <li>Each game is two trebles and two doubles of 701, then six singles of 501, all best of three. At 5–5 it's a team decider: one leg of 1001.</li>
-      <li>Everyone plays a treble and a single. Your first four picks play the doubles too.</li>
+      <li>Each game is two trebles and three doubles of 701, then six singles of 501, all best of three.</li>
+      <li>Everyone plays a treble, a double and a single. Your picks pair up in order: 1 and 2, 3 and 4, 5 and 6.</li>
       <li>Win four games to win the Draft. Lose one and you're out.</li>
       <li>The cards aren't yours to keep.</li>
     </ul>`}
@@ -98,16 +97,15 @@ function introView(again) {
 
 // ------------------------------------------------------------ picking
 
-// The five cards are dealt face down, then turned over one at a time with the
-// rarest last. They can't be picked until they've all been turned.
+// The five cards are dealt face down, then turned over one at a time from
+// left to right. They can't be picked until they've all been turned.
 function pickView(d) {
   const n = d.squad.length, key = d.offer.map(c => c.id).join();
   const deal = key !== dealt && !calm();
   const w = wide();
-  const order = d.offer.map((c, i) => i).sort((a, b) => rarity(d.offer[b]) - rarity(d.offer[a]));
   return `<div class="dr-head"><h2>${n ? `Pick ${n + 1} of ${SIZE}` : 'Pick your captain'}</h2>${scrapBtn()}</div>
     ${squadStrip(d)}
-    <div class="dr-offer${deal ? ' dealing' : ''}" style="--w: ${w}px">${d.offer.map((c, i) => `<button class="tc-reset dr-choice${SPECIAL(c) ? ' special' : ''}" data-pick="${esc(c.id)}" style="--i: ${i}; --f: ${order.indexOf(i)}" aria-label="Pick ${esc(c.name)}, ${esc(typeName(c))}">
+    <div class="dr-offer${deal ? ' dealing' : ''}" style="--w: ${w}px">${d.offer.map((c, i) => `<button class="tc-reset dr-choice${SPECIAL(c) ? ' special' : ''}" data-pick="${esc(c.id)}" style="--i: ${i}" aria-label="Pick ${esc(c.name)}, ${esc(typeName(c))}">
       <span class="dr-card">
         ${deal ? `<span class="dr-back" aria-hidden="true"><span class="tc-card" style="--s: ${w / 300}"><span class="tc-design">${cardBack()}</span></span></span>` : ''}
         <span class="dr-front tc-still">${fit(c, w)}</span>
@@ -154,14 +152,13 @@ const bracket = d => `<ol class="dr-rounds">${ROUNDS.map((r, i) => {
     <span>${r}</span><b>${g ? score(g) : i === d.wins && d.status === 'playing' ? 'Next' : '–'}</b>
     ${g ? `<button class="tc-linkbtn" data-watch="${i}">Watch</button>` : ''}</li>`;
 }).join('')}</ol>`;
-const score = g => `${g.for}–${g.against}${g.decider ? '*' : ''}`;
-const deciderNote = d => (d.games.some(g => g.decider) ? '<p class="muted small">* settled by the team decider</p>' : '');
+const score = g => `${g.for}–${g.against}`;
 
 function readyView(d) {
   return `<div class="dr-head"><h2>${ROUNDS[d.wins]}</h2>${scrapBtn()}</div>
     <div class="dr-ready">${ring(d.rating)}<div>${squadStrip(d)}</div></div>
     <button class="tc-btn gold" data-play>Play the ${ROUNDS[d.wins]}</button>
-    ${bracket(d)}${deciderNote(d)}
+    ${bracket(d)}
     <h3 class="cn-sub">Prizes</h3>${ladder(d.wins)}`;
 }
 
@@ -170,7 +167,7 @@ function endView(d) {
     <h2>${REACHED[d.wins]}</h2>
     <p class="dr-prize">${d.test ? 'You would have won' : 'You won'}: <b>${esc(prize(d.reward))}</b></p>
     ${!d.test ? '<p><a href="/cards/packs/">Open your packs</a></p>' : ''}
-    ${bracket(d)}${deciderNote(d)}
+    ${bracket(d)}
     <div class="dr-ready">${ring(d.rating)}<div>${squadStrip(d)}</div></div>
   </section>`;
 }
@@ -180,8 +177,7 @@ function endView(d) {
 // A computer team is named after its first player.
 const oppName = g => `Team ${last(g.opp[0].name)}`;
 
-// Where the playback has got to: match m (one past the last is the decider, two
-// past is the result) with n legs of it shown.
+// Where the playback has got to: match m (one past the last is the result) with n legs of it shown.
 function watch(i) {
   clearTimeout(show?.timer);
   const d = S.draft;
@@ -197,7 +193,7 @@ const pips = (legs, n, side) => `<span class="dr-pips">${[0, 1].map(i => {
 }).join('')}</span>`;
 
 function gameView() {
-  const g = show.game, { m, n } = show, total = g.matches.length, over = m > total, done = g.matches.slice(0, m);
+  const g = show.game, { m, n } = show, total = g.matches.length, over = m >= total, done = g.matches.slice(0, m);
   const us = done.filter(x => x.for === 2).length, them = done.length - us;
   return `<div class="dr-head"><h2>${ROUNDS[g.no - 1]}</h2>${over ? '' : '<button class="tc-linkbtn" data-skip>Skip to the result</button>'}</div>
     <div class="dr-board">
@@ -207,7 +203,6 @@ function gameView() {
     </div>
     <div class="dr-stage" data-stage>${stage()}</div>
     <ol class="dr-sheet">${g.matches.map((x, i) => (x.kind !== g.matches[i - 1]?.kind ? `<li class="head">${x.kind}</li>` : '') + sheetRow(x, i)).join('')}
-      ${g.decider && m >= total ? `<li class="${over ? (g.won ? 'won' : 'lost') : 'now'}"><span>Your team</span><b>${over ? (g.won ? '1–0' : '0–1') : '1001'}</b><span>${esc(oppName(g))}</span></li>` : ''}
     </ol>
     <p class="muted small">Trebles and doubles are 701, singles 501, all best of three. The small numbers are three-dart averages.</p>`;
 }
@@ -224,14 +219,11 @@ function sheetRow(x, i) {
 // happened.
 function stage() {
   const g = show.game, { m, n } = show, total = g.matches.length;
-  if (m > total) {
+  if (m === total) {
     const title = g.won ? (g.no === 4 ? 'Champions' : `Through to the ${ROUNDS[g.no]}`) : g.no === 4 ? 'Runner-up' : 'Knocked out';
     return `<div class="dr-verdict ${g.won ? 'good' : 'bad'}"><b>${title}</b>
-      <span>${g.decider ? `5–5, then ${g.won ? 'your team' : esc(oppName(g))} won the decider in ${g.decider.d} darts` : `${g.for}–${g.against}`}</span>
+      <span>${g.for}–${g.against}</span>
       <button class="tc-btn gold" data-on>${g.won && g.no < 4 ? 'Carry on' : 'See your prize'}</button></div>`;
-  }
-  if (m === total) {
-    return `<div class="dr-verdict"><b>5–5. Team decider</b><span>One leg of 1001, everyone throwing</span></div>`;
   }
   const x = g.matches[m], a = show.squad.slice(x.from, x.to), b = g.opp.slice(x.from, x.to), leg = x.legs[n - 1], fin = n === x.legs.length;
   const w = [104, 78, 66][a.length - 1] * (innerWidth > 760 || a.length === 1 ? 1 : .84);
@@ -263,11 +255,11 @@ function step() {
     show.timer = setTimeout(step, show.n === x.legs.length ? MATCH : LEG);
     return;
   }
-  // The match is over: on to the next, the decider, or the result.
-  show.m += show.m === g.matches.length - 1 && !g.decider ? 2 : 1;
+  // The match is over: on to the next, or the result.
+  show.m++;
   show.n = 0;
   render();
-  if (show.m <= g.matches.length) show.timer = setTimeout(step, show.m === g.matches.length ? DECIDER : LEG);
+  if (show.m < g.matches.length) show.timer = setTimeout(step, LEG);
 }
 
 function stop() {
@@ -300,7 +292,7 @@ function wire() {
   });
   on('[data-play]', async () => { if (await act('draft_play')) watch(S.draft.games.length - 1); });
   on('[data-watch]', b => watch(Number(b.dataset.watch)));
-  on('[data-skip]', () => { clearTimeout(show.timer); show.m = show.game.matches.length + 1; render(); });
+  on('[data-skip]', () => { clearTimeout(show.timer); show.m = show.game.matches.length; render(); });
   on('[data-on]', () => { stop(); render(); });
   on('[data-scrap]', async () => { if (await act('draft_scrap')) render(); });
   on('[data-refresh]', async () => {
