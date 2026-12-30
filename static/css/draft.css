@@ -32,8 +32,8 @@
 .dr-choice.special .dr-type { color: #f0c75e; }
 @media (hover: hover) { .dr-choice:hover .dr-card { transform: translateY(-6px); } }
 
-/* Dealt face down from the left, then turned one at a time, rarest last
-   (--f is a card's turn). A special card flares as it turns. */
+/* Dealt face down from the left, then turned one at a time in the same
+   order (--i is a card's place). A special card flares as it turns. */
 @keyframes dr-deal { from { opacity: 0; transform: translate(-60px, -40px) rotate(-10deg); } to { opacity: 1; transform: none; } }
 @keyframes dr-hide { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @keyframes dr-turn { from { transform: scaleX(0); } to { transform: scaleX(1); } }
@@ -41,10 +41,10 @@
 @keyframes dr-flare { 0% { opacity: 0; transform: scale(.7); } 35% { opacity: 1; } 100% { opacity: 0; transform: scale(1.35); } }
 .dealing { pointer-events: none; }
 .dealing .dr-card { animation: dr-deal .4s cubic-bezier(.2, .8, .2, 1) calc(var(--i) * 80ms) backwards; }
-.dealing .dr-back { --at: calc(760ms + var(--f) * 230ms); animation: dr-hide .16s ease-in var(--at) forwards; }
-.dealing .dr-front { --at: calc(920ms + var(--f) * 230ms); animation: dr-turn .22s ease-out var(--at) backwards; }
-.dealing .dr-label { animation: dr-show .3s ease-out calc(1040ms + var(--f) * 230ms) backwards; }
-.dealing .special .dr-card::after { content: ""; position: absolute; inset: -34px; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, rgba(240, 199, 94, .75), rgba(240, 199, 94, 0)); animation: dr-flare .75s ease-out calc(880ms + var(--f) * 230ms) both; }
+.dealing .dr-back { --at: calc(760ms + var(--i) * 230ms); animation: dr-hide .16s ease-in var(--at) forwards; }
+.dealing .dr-front { --at: calc(920ms + var(--i) * 230ms); animation: dr-turn .22s ease-out var(--at) backwards; }
+.dealing .dr-label { animation: dr-show .3s ease-out calc(1040ms + var(--i) * 230ms) backwards; }
+.dealing .special .dr-card::after { content: ""; position: absolute; inset: -34px; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, rgba(240, 199, 94, .75), rgba(240, 199, 94, 0)); animation: dr-flare .75s ease-out calc(880ms + var(--i) * 230ms) both; }
 
 /* The one picked lifts, the others step back. */
 .dr .chosen .dr-choice, .dr .chosen .dr-choice:disabled { opacity: .15; transform: scale(.94); }
@@ -78,7 +78,7 @@
 .dr-rounds .won b { color: var(--win); }
 .dr-rounds .lost b { color: var(--lose); }
 
-/* A game: the score, the match being played, and the sheet of all ten. */
+/* A game: the score, the match being played, and the sheet of them all. */
 .dr-board { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 18px; padding: 12px 8px; border: 1px solid var(--line); border-radius: 12px 12px 0 0; background: #15140f; }
 .dr-board div { display: flex; flex-direction: column; min-width: 0; font-weight: 600; }
 .dr-board div:first-child { text-align: right; }
