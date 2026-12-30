@@ -43,6 +43,16 @@ export function niceFraction(dec) {
   return { num, den, text: num === den ? 'Evens' : `${num}/${den}`, decimal: Math.round((1 + num / den) * 10000) / 10000 };
 }
 const accaOdds = sels => (sels.length > 1 ? niceFraction(accaDecimal(sels)) : { text: sels[0]?.price ?? '', decimal: accaDecimal(sels) });
+// The betslip's odds: a match's picks at their own price, or the bet
+// builder's when there's more than one, all multiplied. { wait } while a
+// builder is being priced, { error } when one can't be.
+function listOdds() {
+  const parts = slipGroups().map(g => (g.length > 1 ? builderFor(g) : { price: g[0].price }));
+  const bad = parts.find(p => p.error);
+  if (bad) return { error: bad.error, text: '', decimal: 0 };
+  if (parts.some(p => !p.price)) return { wait: true, text: '…', decimal: 0 };
+  return accaOdds(parts);
+}
 const slipReturns = s => (s.kind === 'sels' ? Math.floor((Number(s.stake) || 0) * accaOdds(s.sels).decimal) : returnsFor(s.stake, s.price));
 
 const loginLink = () => `/account/?next=${encodeURIComponent(location.pathname + location.search)}`;
@@ -110,7 +120,7 @@ export function betBarHtml(slip = null) {
   let inner = confirmedHtml();
   if (n && !SLIP_OPEN) {
     // Odds only when they mean one bet: the list's combined odds, or the single's price.
-    const odds = slip && ACCA.length ? '' : slip ? slip.price : accaOdds(ACCA).text;
+    const odds = slip && ACCA.length ? '' : slip ? slip.price : listOdds().text;
     inner += `<button class="acca-open" data-betslip="open">
       <span>Betslip · ${n} selection${n === 1 ? '' : 's'}</span>${odds ? `<b>${esc(odds)}</b>` : ''}</button>`;
   } else if (n) {
@@ -170,12 +180,13 @@ export function betCard(b, { context = null } = {}) {
     : ['To return', b.returns];
   const wom = b.kind === 'boost' && String(b.market ?? '').startsWith('#WhatOddsMikey');
   const boostWas = b.kind === 'boost' && !wom ? String(b.market ?? '').match(/\(was (.+)\)/)?.[1] ?? null : null;
-  const ctx = b.kind === 'acca' ? 'GuinnessBet acca' : wom ? 'GuinnessBet #WhatOddsMikey' : b.kind === 'boost' ? 'GuinnessBet superboost' : context ?? ([b.market, b.tournament && !String(b.market ?? '').includes(b.tournament) ? b.tournament : null].filter(Boolean).join(' · ')
+  const builder = b.kind === 'acca' && b.market === 'Bet builder';
+  const ctx = builder ? `Bet builder · ${matchTitle(b.legs?.length ? b.legs : [{ title: '' }])}` : b.kind === 'acca' ? 'GuinnessBet acca' : wom ? 'GuinnessBet #WhatOddsMikey' : b.kind === 'boost' ? 'GuinnessBet superboost' : context ?? ([b.market, b.tournament && !String(b.market ?? '').includes(b.tournament) ? b.tournament : null].filter(Boolean).join(' · ')
     || document.title.split(' · ')[0].trim());
   const shareable = b.status === 'won' || b.status === 'cashed_out';
-  const shareData = shareable ? esc(JSON.stringify({ selection: b.kind === 'acca' ? `${b.legs?.length ?? ''}-fold acca` : b.selection,
+  const shareData = shareable ? esc(JSON.stringify({ selection: b.kind === 'acca' ? b.market : b.selection,
     market: b.kind === 'acca' ? null : wom ? '#WhatOddsMikey' : b.kind === 'boost' ? 'Superboost' : ctx, price: b.price, stake: b.stake, paid: b.payout,
-    boost: b.kind === 'boost' && !wom, was: boostWas, cashedOut: b.status === 'cashed_out', legs: b.kind === 'acca' ? (b.legs ?? []).map(l => ({ label: l.label, title: l.title, price: l.price })) : null })) : '';
+    boost: b.kind === 'boost' && !wom, was: boostWas, cashedOut: b.status === 'cashed_out', legs: b.kind === 'acca' ? (b.legs ?? []).map(l => ({ label: l.label, title: l.title, price: l.builder ? '' : l.price })) : null })) : '';
   const actions = [cancelButton(b), shareable ? `<button class="link" data-sharebet="${shareData}">Share</button>` : ''].filter(Boolean).join(' ');
   return `<article class="betcard betcard-${esc(st)}">
     <header class="betcard-top">
@@ -183,9 +194,9 @@ export function betCard(b, { context = null } = {}) {
       <span class="betcard-badge">${esc(badge)}</span>
     </header>
     ${b.kind === 'acca' && b.legs?.length
-      ? `<div class="betcard-sel"><span>${b.legs.length}-fold acca</span><span class="betcard-odds">${esc(b.price)}</span></div>
-         <ul class="betcard-legs">${b.legs.map(l => `<li class="leg-${esc(l.status)}"><span class="leg-mark" aria-hidden="true">${LEG_MARK[l.status] ?? ''}</span>
-           <span><b>${esc(l.label)}</b><small>${esc(l.title)}</small></span><span class="leg-price">${esc(l.price)}</span></li>`).join('')}</ul>`
+      ? `<div class="betcard-sel"><span>${esc(b.market ?? `${b.legs.length}-fold acca`)}</span><span class="betcard-odds">${esc(b.price)}</span></div>
+         <ul class="betcard-legs">${b.legs.map((l, i) => `<li class="leg-${esc(l.status)}"><span class="leg-mark" aria-hidden="true">${LEG_MARK[l.status] ?? ''}</span>
+           <span><b>${esc(l.label)}</b>${builder ? '' : `<small>${esc(l.title)}</small>`}</span><span class="leg-price">${esc(l.builder ? (builder || b.legs[i - 1]?.grp === l.grp ? '' : `Builder ${l.builder}`) : l.price)}</span></li>`).join('')}</ul>`
       : `<div class="betcard-sel"><span>${esc(b.selection)}</span><span class="betcard-odds">${boostWas ? `<s class="betcard-was">${esc(boostWas)}</s>` : ''}${esc(b.price)}</span></div>`}
     <div class="betcard-nums">
       <div><span>Stake</span><b>${fmtTokens(b.stake)}</b></div>
@@ -247,14 +258,22 @@ async function invoke(body) {
 }
 
 const selsBody = (sels, extra) => ({
-  kind: 'sels', sels: sels.map(x => ({ match_id: x.match_id, market: x.market, pick: x.pick })),
-  prices: sels.map(x => x.price), ...extra,
+  kind: 'sels', sels: sels.map(x => ({ match_id: x.match_id, market: x.market, pick: x.pick, line: x.line ?? null })),
+  prices: sels.map(x => x.price),
+  builders: Object.fromEntries(slipGroups(sels).filter(g => g.length > 1).map(g => [g[0].match_id, builderFor(g).price])), ...extra,
 });
 
 // New prices from the server, onto the picks they belong to. Returns a note
 // if any moved.
-function applyPrices(sels, prices) {
-  const moved = sels.filter((x, i) => prices?.[i] && prices[i] !== x.price);
+function applyPrices(sels, prices, builders) {
+  const moved = sels.filter((x, i) => prices?.[i] && prices[i] !== x.price && !builders?.[x.match_id]);
+  for (const g of slipGroups(sels)) {
+    const b = builders?.[g[0].match_id];
+    if (!b || g.length < 2) continue;
+    const had = builderFor(g).price;
+    if (b.price && had && b.price !== had) moved.push({ label: 'Bet builder', price: b.price });
+    BUILT.set(g[0].match_id, { sig: sigOf(g), ...b });
+  }
   sels.forEach((x, i) => { if (prices?.[i]) x.price = prices[i]; });
   return moved.length ? `Price${moved.length > 1 ? 's' : ''} moved: ${moved.map(x => `${x.label} now ${x.price}`).join(', ')}.` : null;
 }
@@ -376,10 +395,12 @@ export async function slipEvent(e, ctx) {
 
 // ---------------------------------------------------------------- accas
 //
-// Picks from different matches (match markets only, no futures), kept in
-// this browser until placed, so they can be collected across match pages.
-// One pick per match: adding another from the same match replaces it.
-// Each pick: { match_id, market, pick, label, title, price }.
+// Picks from match markets (no futures), kept in this browser until placed,
+// so they can be collected across match pages. Different matches make an
+// acca. Several from one match make a bet builder, which has a price of its
+// own (builder.js) instead of the picks' multiplied. One pick per market:
+// another from the same market replaces it.
+// Each pick: { match_id, market, pick, line, label, title, price }.
 
 const ACCA_KEY = 'uosdarts:acca';
 let ACCA = (() => {
@@ -389,16 +410,54 @@ let ACCA_UI = { open: false, stake: 100, note: null, busy: false };
 const saveAcca = () => { try { localStorage.setItem(ACCA_KEY, JSON.stringify(ACCA)); } catch { /* private mode */ } };
 
 export const accaPicks = () => ACCA;
-export const accaHas = sel => !!sel && ACCA.some(x => x.match_id === sel.match_id && x.market === sel.market && x.pick === sel.pick);
+const samePick = (x, y) => x.match_id === y.match_id && x.market === y.market && x.pick === y.pick && (x.line ?? null) === (y.line ?? null);
+export const accaHas = sel => !!sel && ACCA.some(x => samePick(x, sel));
+
+// The picks match by match, in the order the matches were first added.
+function slipGroups(sels = ACCA) {
+  const out = new Map();
+  for (const x of sels) out.set(x.match_id, [...(out.get(x.match_id) ?? []), x]);
+  return [...out.values()];
+}
+const matchTitle = g => g[0].title.split(': ')[0];
+
+// Builder prices, by match, for the picks they were worked out for. A page
+// that has the match's figures prices it on the spot (setBuilderPricer);
+// anywhere else the betting server is asked.
+const BUILT = new Map();
+let PRICER = null;
+export const setBuilderPricer = fn => { PRICER = fn; };
+const sigOf = g => g.map(x => `${x.market}/${x.pick}/${x.line ?? ''}`).join('|');
+function builderFor(g) {
+  const id = g[0].match_id, sig = sigOf(g);
+  const had = BUILT.get(id);
+  if (had?.sig === sig) return had;
+  let b = null;
+  try { b = PRICER?.(id, g) ?? null; } catch { /* ask the server */ }
+  const now = { sig, ...(b ?? { wait: true }) };
+  BUILT.set(id, now);
+  if (!b) askBuilder(g, sig);
+  return now;
+}
+async function askBuilder(g, sig) {
+  const id = g[0].match_id;
+  let b;
+  try { b = (await invoke({ kind: 'sels', quote: true, sels: g.map(x => ({ match_id: id, market: x.market, pick: x.pick, line: x.line ?? null })) }))?.builders?.[id]; } catch (err) { b = { error: err.message }; }
+  if (BUILT.get(id)?.sig !== sig) return;   // the picks have changed since
+  BUILT.set(id, { sig, ...(b ?? { error: 'No price for those picks' }) });
+  const bar = document.querySelector('.acca-bar');
+  if (bar) bar.outerHTML = betBarHtml(SLIP_UI.slip);
+}
+
 export function accaAdd(sel) {
-  ACCA = [...ACCA.filter(x => x.match_id !== sel.match_id), { ...sel }];
+  ACCA = [...ACCA.filter(x => x.match_id !== sel.match_id || x.market !== sel.market), { ...sel }];
   ACCA_UI.note = null;
   saveAcca();
 }
 // Tapping a price on the Odds page: in the acca if it wasn't, out if it was.
 export function accaToggle(sel) {
-  if (accaHas(sel)) ACCA = ACCA.filter(x => !(x.match_id === sel.match_id && x.market === sel.market && x.pick === sel.pick));
-  else ACCA = [...ACCA.filter(x => x.match_id !== sel.match_id), { ...sel }];
+  if (accaHas(sel)) ACCA = ACCA.filter(x => !samePick(x, sel));
+  else ACCA = [...ACCA.filter(x => x.match_id !== sel.match_id || x.market !== sel.market), { ...sel }];
   ACCA_UI.note = null;
   saveAcca();
 }
@@ -408,17 +467,23 @@ function accaRemove(i) { ACCA = ACCA.filter((_, j) => j !== i); saveAcca(); }
 export const accaBarHtml = () => betBarHtml(null);
 function accaInnerHtml() {
   if (!ACCA.length) return '';
-  const odds = accaOdds(ACCA);
+  const odds = listOdds();
   const dec = odds.decimal;
+  const groups = slipGroups();
   const a = ACCOUNT;
   const can = a && !a.banned && a.can_bet !== false;
   return `<div class="acca-panel">
       <div class="acca-head"><h3>Betslip</h3><button class="link" data-betslip="close">Hide</button></div>
-      <ul class="acca-list">${ACCA.map((x, i) => `<li>
-        <div><b>${esc(x.label)}</b><span class="muted small">${esc(x.title)}</span></div>
-        <span class="acca-price">${esc(x.price)}</span>
-        <button class="link" data-acca="remove" data-i="${i}" aria-label="Remove">✕</button></li>`).join('')}</ul>
-      ${ACCA.length > 1 ? `<p class="acca-total">Odds <b>${esc(odds.text)}</b> <span class="muted small">(every pick has to win)</span></p>` : ''}
+      <ul class="acca-list">${groups.map(g => {
+        const row = (x, sub) => `<div><b>${esc(x.label)}${x.market === 'win' && !sub ? ' to win' : ''}</b>${sub ? `<span class="muted small">${esc(sub)}</span>` : ''}</div>`;
+        const out = x => `<button class="link" data-acca="remove" data-i="${ACCA.indexOf(x)}" aria-label="Remove ${esc(x.label)}">✕</button>`;
+        if (g.length === 1) return `<li>${row(g[0], g[0].title)}<span class="acca-price">${esc(g[0].price)}</span>${out(g[0])}</li>`;
+        const b = builderFor(g);
+        return `<li class="bb-head"><div><b>Bet builder</b><span class="muted small">${esc(matchTitle(g))}</span></div><span class="acca-price">${esc(b.price ?? (b.error ? '–' : '…'))}</span></li>
+          ${g.map(x => `<li class="bb-pick">${row(x, '')}${out(x)}</li>`).join('')}
+          ${b.error ? `<li class="bb-error">${esc(b.error)}</li>` : ''}`;
+      }).join('')}</ul>
+      ${ACCA.length > 1 ? `<p class="acca-total">Odds <b>${esc(odds.text || '–')}</b> <span class="muted small">(every pick has to win)</span></p>` : ''}
       ${ACCA_UI.note ? `<p class="small slip-note">${esc(ACCA_UI.note)}</p>` : ''}
       ${!a ? `<p class="small"><a href="${loginLink()}">Log in</a> to bet.</p>`
         : !can ? '<p class="small">This account can\'t bet.</p>'
@@ -427,7 +492,7 @@ function accaInnerHtml() {
             <span class="slip-returns">Returns <b data-acca-ret>${fmtTokens(Math.floor((Number(ACCA_UI.stake) || 0) * dec))}</b></span>
           </div>
           <div class="row">
-            <button class="primary" data-acca="place" ${ACCA_UI.busy ? 'disabled' : ''}>${ACCA_UI.note ? 'Place at the new prices' : 'Place bet'}</button>
+            <button class="primary" data-acca="place" ${ACCA_UI.busy || odds.error || odds.wait ? 'disabled' : ''}>${ACCA_UI.note ? 'Place at the new prices' : 'Place bet'}</button>
             <button data-acca="clear">Clear</button>
             <span class="muted small">You have ${fmtTokens(a.tokens)} tokens</span>
           </div>`}
@@ -458,7 +523,7 @@ function refreshList(ctx) {
     if (gone) { ACCA_UI.note = gone; if (!ACCA.length) toast(gone); ctx.render(); }
     if (!ACCA.length) return;
     const d = await invoke(selsBody(ACCA, { quote: true }));
-    const note = applyPrices(ACCA, d?.prices);
+    const note = applyPrices(ACCA, d?.prices, d?.builders);
     if (note) { ACCA_UI.note = [gone, note].filter(Boolean).join(' '); saveAcca(); ctx.render(); }
   }).catch(err => { ACCA_UI.note = err.message; ctx.render(); });
 }
@@ -468,7 +533,7 @@ async function accaEvent(e, ctx) {
   if (box && e.type === 'input') {
     ACCA_UI.stake = box.value;
     const ret = document.querySelector('[data-acca-ret]');
-    if (ret) ret.textContent = fmtTokens(Math.floor((Number(box.value) || 0) * accaOdds(ACCA).decimal));
+    if (ret) ret.textContent = fmtTokens(Math.floor((Number(box.value) || 0) * listOdds().decimal));
     return true;
   }
   const btn = e.target.closest?.('[data-acca]');
@@ -494,11 +559,11 @@ async function accaEvent(e, ctx) {
       }
       const r = await invoke(selsBody(ACCA, { stake }));
       if (r?.changed) {
-        ACCA_UI.note = applyPrices(ACCA, r.prices) ?? 'Prices moved.';
+        ACCA_UI.note = applyPrices(ACCA, r.prices, r.builders) ?? 'Prices moved.';
         saveAcca();
       } else {
-        const o = accaOdds(ACCA);
-        CONFIRMED = { picks: ACCA.map(x => ({ label: x.label, sub: x.title, price: x.price })),
+        const o = listOdds();
+        CONFIRMED = { picks: slipGroups().flatMap(g => g.map(x => ({ label: g.length > 1 && x.market === 'win' ? `${x.label} to win` : x.label, sub: x.title, price: g.length > 1 ? '' : x.price }))),
           price: r.price ?? o.text, stake, returns: Math.floor(stake * Number(r.decimal ?? o.decimal)) };
         if (ACCOUNT && r?.tokens != null) ACCOUNT.tokens = r.tokens;
         ACCA = []; saveAcca();

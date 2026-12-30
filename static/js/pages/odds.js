@@ -1,13 +1,14 @@
 // Odds: every upcoming match that can be bet on, grouped by event, for
-// building an acca. Tap a price to put it in the acca (tap again to take it
-// out). The winner prices show straight away; the other markets for a match
+// building an acca or a bet builder. Tap a price to put it in the betslip
+// (tap again to take it out). The winner prices show straight away; the other markets for a match
 // are only worked out when its "More markets" is opened.
 
 import { sb, esc, matchLabel } from '../db.js';
 import { oomScores, isThin } from '../winprob.js';
 import { matchPrices, fewDarts } from '../prices.js';
-import { matchMarkets, pickLabel, legTitle } from '../markets.js';
-import { loadAccount, account, slipEvent, betBarHtml, accaHas, accaToggle, accaPicks } from '../betting.js';
+import { pickLabel, legTitle } from '../markets.js';
+import { matchBook, marketGroups } from '../builder.js';
+import { loadAccount, account, slipEvent, betBarHtml, accaHas, accaToggle, accaPicks, setBuilderPricer } from '../betting.js';
 
 const app = document.getElementById('app');
 const S = { matches: [], oom: [], boosts: [], slip: null, open: new Set(), more: new Set(), markets: new Map(), loaded: false, error: null };
@@ -70,9 +71,22 @@ function boostsHtml(g) {
 
 const title = m => `${m.name1} v ${m.name2}`;
 
-function marketsFor(m) {
-  if (!S.markets.has(m.id)) S.markets.set(m.id, matchMarkets(m.pv, m, m.figs ?? {}, [m.name1, m.name2]));
+function bookFor(m) {
+  if (!S.markets.has(m.id)) S.markets.set(m.id, matchBook(m.pv, m, m.figs ?? {}, [m.name1, m.name2], m.prices));
   return S.markets.get(m.id);
+}
+setBuilderPricer((id, picks) => { const m = S.matches.find(x => x.id === id); return m ? bookFor(m).price(picks) : null; });
+
+// One market: its main prices, with any other lines folded away under them.
+function marketHtml(m, mk) {
+  const row = at => at.outcomes.map(o => pickBtn({ match_id: m.id, market: mk.key, pick: o.pick, line: at.line ?? null, label: pickLabel(mk, o), title: legTitle(title(m), mk), price: o.price },
+    o.label, o.price, ' small-pick mk-pick')).join('');
+  const rest = (mk.lines ?? []).filter(l => l.line !== mk.line);
+  return `<div class="ob-mk">
+    <span class="ob-mk-title">${esc(mk.title)}</span>
+    <div class="mk-picks${mk.multi ? ' mk-multi' : ''}">${row(mk)}</div>
+    ${rest.length ? `<details class="mk-lines"${accaPicks().some(x => x.match_id === m.id && x.market === mk.key && x.line !== mk.line) ? ' open' : ''}><summary>Other lines</summary><div class="mk-picks">${rest.map(row).join('')}</div></details>` : ''}
+  </div>`;
 }
 
 function pickBtn(sel, name, price, extra = '') {
@@ -94,7 +108,7 @@ function matchCard(m) {
     : pickBtn({ match_id: m.id, market: 'win', pick: String(n), label: n === 1 ? m.name1 : m.name2, title: title(m), price: m.prices[n - 1] },
     n === 1 ? m.name1 : m.name2, m.prices[n - 1]);
   const open = S.more.has(m.id);
-  const more = open ? marketsFor(m) : null;
+  const more = open ? bookFor(m).markets : null;
   const picked = accaPicks().find(x => x.match_id === m.id);
   return `<div class="ob-match${picked ? ' ob-picked' : ''}" data-card="${m.id}">
     <div class="ob-top">
@@ -104,12 +118,7 @@ function matchCard(m) {
     <div class="odds-row">${win(1)}${win(2)}</div>
     ${mine ? '<p class="muted small">You can\'t bet on your own match.</p>' : `<details class="ob-more" data-more="${m.id}"${open ? ' open' : ''}>
       <summary>More markets</summary>
-      ${more ? (more.length ? more.map(mk => `<div class="ob-mk">
-          <span class="ob-mk-title">${esc(mk.title)}</span>
-          <div class="mk-picks${mk.multi ? ' mk-multi' : ''}">${mk.outcomes.map(o =>
-            pickBtn({ match_id: m.id, market: mk.key, pick: o.pick, label: pickLabel(mk, o), title: legTitle(title(m), mk), price: o.price },
-              o.label, o.price, ' small-pick mk-pick')).join('')}</div>
-        </div>`).join('') : `<p class="muted small">${fewDarts(m.pv) ? 'Not enough data for extra markets yet.' : 'No other markets for this match.'}</p>`) : ''}
+      ${more ? (more.length ? marketGroups(more).map(([name, list]) => `<h4 class="mk-head">${name}</h4>${list.map(mk => marketHtml(m, mk)).join('')}`).join('') : `<p class="muted small">${fewDarts(m.pv) ? 'Not enough data for extra markets yet.' : 'No other markets for this match.'}</p>`) : ''}
     </details>`}
   </div>`;
 }
@@ -149,7 +158,7 @@ function render() {
   app.innerHTML = `
     <div class="ob-head">
       <h1>Odds</h1>
-      <p class="muted">One pick per match.</p>
+      <p class="muted">Pick from different matches for an acca, or a few from one match for a bet builder.</p>
     </div>
     ${gs.length ? gs.map(g => {
       return `<details class="ob-group" data-group="${g.id}"${S.open.has(g.id) ? ' open' : ''}>

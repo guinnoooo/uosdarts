@@ -1470,6 +1470,10 @@ tr.fut-sugg-row td { border-top: 0; padding-top: 0; padding-bottom: .7rem; }
 .mk-pick .odds-name { font-size: .8rem; }
 .mk-pick b { color: var(--accent-soft); white-space: nowrap; }
 .mk .slip { margin: 0 .75rem .75rem; }
+.mk-lines > summary { cursor: pointer; padding: .1rem .75rem .55rem; font-size: .8rem; color: var(--text-2); }
+.ob-mk .mk-lines > summary { padding: .45rem 0 .35rem; }
+.markets .mk-head + .mk { margin-top: 0; }
+.mk + .mk-head, .ob-mk + .mk-head { margin-top: .9rem; }
 .odds-pick.in-acca { border-color: var(--accent-mid); }
 .odds-pick.in-acca::after { content: 'ACCA'; font-size: .55rem; letter-spacing: .06em; color: var(--accent-mid); margin-left: .25rem; }
 
@@ -1489,6 +1493,11 @@ tr.fut-sugg-row td { border-top: 0; padding-top: 0; padding-bottom: .7rem; }
 .acca-list li { display: grid; grid-template-columns: 1fr auto auto; gap: .6rem; align-items: center; padding: .45rem 0; border-bottom: 1px solid var(--line); }
 .acca-list li div { min-width: 0; }
 .acca-list li b, .acca-list li span.small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A bet builder: its price on top, the picks it's made of under it. */
+.acca-list li.bb-head { border-bottom: 0; padding-bottom: .15rem; }
+.acca-list li.bb-pick { grid-template-columns: 1fr auto; padding: .25rem 0 .25rem .8rem; border-bottom: 0; border-left: 2px solid var(--accent-mid); }
+.acca-list li.bb-pick div b { font-weight: 500; white-space: normal; }
+.acca-list li.bb-error { display: block; padding: .4rem 0 .5rem; color: var(--accent-soft); font-size: .85rem; }
 .acca-price { font-family: var(--mono); font-weight: 700; color: var(--accent-soft); }
 .acca-total b { font-family: var(--mono); color: var(--accent-soft); font-size: 1.1rem; }
 body:has(.acca-bar) main { padding-bottom: 4.5rem; }

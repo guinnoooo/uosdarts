@@ -1,7 +1,8 @@
 // GuinnessBet match markets beyond the winner: correct score, leg handicap,
 // total legs, first leg, 100+ visits, player averages and a 180. Shared by
-// the match page and the place-bet edge function, so a bet is struck at the
-// price people see. No browser or database code in here.
+// the site and the place-bet edge function (through builder.js, which adds
+// more markets and prices bet builders), so a bet is struck at the price
+// people see. No browser or database code in here.
 //
 // Everything is worked out before the match starts, from the same inputs as
 // the winner odds (match_preview) plus each player's visit record
@@ -10,10 +11,10 @@
 // (tools/markets-eval.mjs).
 
 import { legChance, legFor, careerOf, ability } from './winprob.js';
-import { LADDER, ladderValue, decimalOf, fewDarts } from './prices.js';
+import { LADDER, ladderValue, fewDarts } from './prices.js';
 
 export const MK = {
-  version: 3,
+  version: 4,
   newAvg: 39.5,        // expected average of someone with no record at all
   avgLift: 1.2,        // players with a record have thrown a little above their expected average
   visitsA: 1.1,        // visits each player throws per leg:
@@ -33,6 +34,11 @@ export const MK = {
   // average, so lines set here split the overs and unders about evenly.
   // Short matches come in lowest.
   avgLine: { 1: -1.9, 2: -1.4, 3: -0.6 },
+  // Very high and very low expected averages come back towards the middle on
+  // the night: 55+ fell about 4.5 short and under 38 beat theirs by 2 (526
+  // player-matches to 30 Dec). avgKeep is how much of the gap to avgMid stays.
+  avgMid: 45.5,
+  avgKeep: 0.78,
   book2: 1.09,         // margin on two-way markets (the winner market has 1.045)
   bookAvg: 1.15,       // margin on the player average markets
   bookMulti: 0.2,      // total margin on correct score, spread over the scores
@@ -104,6 +110,11 @@ export function expectedAvg(pv, n) {
   return ability(c, pv[`p${n}_form`]).avg + MK.avgLift;
 }
 
+// What player n is likely to average in this match (the middle result).
+export function nightAvg(pv, n, L) {
+  return MK.avgMid + MK.avgKeep * (expectedAvg(pv, n) - MK.avgMid) + MK.avgLine[Math.min(3, L)];
+}
+
 // A player's chance per visit of 100+ (or 180): the curve for their
 // average, moved towards what they've actually thrown on the site.
 function rate(fig, field, avg, a, b, prior) {
@@ -144,6 +155,11 @@ export function marketChances(pv, m, figs, names, { allowFew = false } = {}) {
   const out = [];
   const two = (key, title, a, b, pa, line = null) =>
     out.push({ key, title, line, outcomes: [{ pick: 'a', label: a, p: pa }, { pick: 'b', label: b, p: 1 - pa }] });
+  // The same market at other lines, from the main one outwards: [[line, chance of over], ...].
+  const lines = (step, over, min = 0.5) => {
+    const mk = out[out.length - 1];
+    mk.lines = [-2, -1, 0, 1, 2].map(k => mk.line + k * step).filter(x => x >= min).map(x => [x, over(x)]);
+  };
 
   if (ok.legs) {
     out.push({ key: 'cs', title: 'Correct score', multi: true,
@@ -161,10 +177,17 @@ export function marketChances(pv, m, figs, names, { allowFew = false } = {}) {
       const [fn, dn] = fav === 1 ? [n1, n2] : [n2, n1];
       two('hcap', 'Leg handicap', `${fn} -${best.h}`, `${dn} +${best.h}`, best.pf, best.h);
       out[out.length - 1].fav = fav;
+      out[out.length - 1].lines = [];
+      for (let h = 1.5 - L; h < L; h += 1) {
+        if (Math.abs(h) < 1) continue;   // -0.5 and +0.5 are just the winner
+        out[out.length - 1].lines.push([h, dist.filter(d => (fav === 1 ? d.a - d.b : d.b - d.a) > h).reduce((t, d) => t + d.p, 0)]);
+      }
     }
     const legsCdf = k => dist.filter(d => d.a + d.b <= k).reduce((t, d) => t + d.p, 0);
     const lineL = halfLine(legsCdf, L, 2 * L - 1);
     two('legs', 'Total legs', `Over ${lineL}`, `Under ${lineL}`, 1 - legsCdf(Math.floor(lineL)), lineL);
+    out[out.length - 1].lines = [];
+    for (let k = L + 0.5; k < 2 * L - 1; k += 1) out[out.length - 1].lines.push([k, 1 - legsCdf(Math.floor(k))]);
     const p0 = legChance(pv);
     two('first', 'First leg', n1, n2, (legFor(p0, 1) + legFor(p0, 2)) / 2);
   }
@@ -180,17 +203,20 @@ export function marketChances(pv, m, figs, names, { allowFew = false } = {}) {
     const totalCdf = tonCdf(tr[0] + tr[1]);
     const lineT = halfLine(totalCdf, 0, 60);
     two('tons', 'Total 100+ visits', `Over ${lineT}`, `Under ${lineT}`, 1 - totalCdf(Math.floor(lineT)), lineT);
+    lines(1, x => 1 - totalCdf(Math.floor(x)));
     for (const n of [1, 2]) {
       const cdf = tonCdf(tr[n - 1]);
       const line = halfLine(cdf, 0, 40);
       two(`tons${n}`, `${names[n - 1]} 100+ visits`, `Over ${line}`, `Under ${line}`, 1 - cdf(Math.floor(line)), line);
+      lines(1, x => 1 - cdf(Math.floor(x)));
     }
     for (const n of [1, 2]) {
       const sdv = num(pv[`p${n}_sd`], MK.visitSd);
-      const c = mu[n - 1] + MK.avgLine[Math.min(3, L)];
+      const c = nightAvg(pv, n, L);
       const line = Math.floor(c) + 0.5;   // the nearest x.5
-      const pOver = mix(k => 1 - normCdf((line - c) / Math.sqrt(MK.avgSpread ** 2 + sdv * sdv / (perLeg * k))));
-      two(`avg${n}`, `${names[n - 1]} match average`, `Over ${line.toFixed(1)}`, `Under ${line.toFixed(1)}`, pOver, line);
+      const over = x => mix(k => 1 - normCdf((x - c) / Math.sqrt(MK.avgSpread ** 2 + sdv * sdv / (perLeg * k))));
+      two(`avg${n}`, `${names[n - 1]} match average`, `Over ${line.toFixed(1)}`, `Under ${line.toFixed(1)}`, over(line), line);
+      lines(4, over);
     }
     const p180 = 1 - mix(k => Math.exp(-(mr[0] + mr[1]) * perLeg * k));
     two('180', '180 in the match', 'Yes', 'No', p180);
@@ -214,14 +240,6 @@ export function marketPrices(mk) {
   const favPrice = priceFor(Math.min(0.97, withMargin(pf)), LONG_LADDER);
   const dogPrice = priceFor(Math.max(withMargin(1 - pf), 1.06 - implied(favPrice)), LONG_LADDER);
   return fa ? [favPrice, dogPrice] : [dogPrice, favPrice];
-}
-
-// Everything for the page: markets with a price on each outcome.
-export function matchMarkets(pv, m, figs, names) {
-  return marketChances(pv, m, figs, names).map(mk => {
-    const prices = marketPrices(mk);
-    return { ...mk, outcomes: mk.outcomes.map((o, i) => ({ ...o, price: prices[i], decimal: decimalOf(prices[i]) })) };
-  });
 }
 
 // How a pick reads on a slip or a bet: "Egan 3-1", "Total legs: Over 6.5".
