@@ -39,7 +39,6 @@ const prize = r => [...Object.entries(r.packs || {}).map(([k, n]) => `${n > 1 ? 
 const last = n => n.split(' ').slice(-1)[0];
 // Who's in a match: one full name, or surnames for a pair or a three.
 const names = cs => (cs.length === 1 ? cs[0].name : `${cs.slice(0, -1).map(c => last(c.name)).join(', ')} & ${last(cs[cs.length - 1].name)}`);
-const TIERS = { gold: ['Gold pick', 'All five are strong cards'], elite: ['Elite pick', 'All five are among the best in Draft'] };
 // A card fitted to a width: Moments lie on their side.
 const fit = (c, w) => cardHTML(c, ctx, cardFace(c, ctx).land ? w / 420 : w / 300);
 // Base, Foil, Holo and Christmas are the everyday cards; the rest get a glow.
@@ -108,7 +107,6 @@ function pickView(d) {
   const order = d.offer.map((c, i) => i).sort((a, b) => rarity(d.offer[b]) - rarity(d.offer[a]));
   return `<div class="dr-head"><h2>${n ? `Pick ${n + 1} of ${SIZE}` : 'Pick your captain'}</h2>${scrapBtn()}</div>
     ${squadStrip(d)}
-    ${TIERS[d.tier] ? `<p class="dr-tier ${d.tier}"><b>${TIERS[d.tier][0]}</b> ${TIERS[d.tier][1]}</p>` : ''}
     <div class="dr-offer${deal ? ' dealing' : ''}" style="--w: ${w}px">${d.offer.map((c, i) => `<button class="tc-reset dr-choice${SPECIAL(c) ? ' special' : ''}" data-pick="${esc(c.id)}" style="--i: ${i}; --f: ${order.indexOf(i)}" aria-label="Pick ${esc(c.name)}, ${esc(typeName(c))}">
       <span class="dr-card">
         ${deal ? `<span class="dr-back" aria-hidden="true"><span class="tc-card" style="--s: ${w / 300}"><span class="tc-design">${cardBack()}</span></span></span>` : ''}
