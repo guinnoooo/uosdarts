@@ -172,7 +172,7 @@ async function drawHome(panel) {
   const from = prices.length ? Math.min(...prices) : 0;
   const banners = [
     shop.pick && '<a class="cn-banner" href="/cards/packs/"><b>Your Player Pick is waiting.</b> Choose which card to keep.</a>',
-    ...giftsOf(shop).map(g => `<a class="cn-banner gold" href="/cards/packs/"><b>A pack just for you:</b> ${esc(g.name)}, ${g.count} cards${g.note ? `. ${esc(g.note)}` : ''}</a>`),
+    ...giftsOf(shop).map(g => `<a class="cn-banner gold" href="/cards/packs/"><b>A pack just for you:</b> ${esc(g.name)}, ${g.count} card${g.count === 1 ? '' : 's'}${g.note ? `. ${esc(g.note)}` : ''}</a>`),
     free.length && `<a class="cn-banner" href="/cards/packs/"><b>Free packs to open:</b> ${free.map(([k, n]) => `${n > 1 ? `${n} × ` : ''}${esc(packName(k))}`).join(', ')}</a>`,
     ...sbcs.map(x => `<a class="cn-banner" href="/cards/sbc/"><b>${esc(x.title)} is live.</b> ${x.tiers.filter(t => t.done).length} of ${x.tiers.length} tiers done. Ends ${esc(ends(x.ends_at))}</a>`),
     shop.christmas && '<a class="cn-banner xmas" href="/cards/christmas-tree/"><b>Christmas is here:</b> a Christmas pack in the shop, and the tree to decorate</a>',
