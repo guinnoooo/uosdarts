@@ -816,7 +816,7 @@ function render() {
   const tab = TABS.find(t => t.key === TAB);
   app.innerHTML = `<div class="admin-head">
       <h1>Super Admin</h1>
-      <a href="/admin/" class="muted small">Tournament admin</a>
+      <span><a href="/bet-lab/" class="muted small">Bet Lab</a> · <a href="/admin/" class="muted small">Tournament admin</a></span>
     </div>
     <nav class="tabs super-tabs">${TABS.map(t => {
       const n = t.todo?.() ?? 0;

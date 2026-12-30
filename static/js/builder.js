@@ -296,7 +296,16 @@ export function matchBook(pv, m, figs, names, winPrices) {
       return at.map(x => (usual > 0 ? x / usual : 1));
     });
   }
-  return { markets, price, form };
+  // One of the games, as often as its weight says, for a number from 0 to 1
+  // (the Bet Lab plays matches out with it).
+  let upTo = null;
+  function play(x) {
+    if (!upTo) { let t = 0; upTo = w.map(v => (t += v)); }
+    let lo = 0, hi = games.length - 1;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (upTo[mid] < x) lo = mid + 1; else hi = mid; }
+    return games[lo];
+  }
+  return { markets, price, form, play };
 }
 
 // Someone throwing well throws well all night, so picks on the same player's
