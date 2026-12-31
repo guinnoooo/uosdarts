@@ -24,8 +24,9 @@ async function load() {
   const through = data.replies.filter(x => x.round === cur.n).length;
   round = cur;
   slot.innerHTML = `<a class="home-live" href="/chopmaster/">
-    <span class="home-live-top"><span class="badge live" data-chop-badge>Live</span><b>Chopmaster</b><span class="home-live-round">Round ${cur.n}</span></span>
-    <span class="home-live-line">${cm ? `Chopmaster: <b>${esc(cm.name)}</b> · ` : ''}${through} of ${cur.places} through</span>
+    <span class="home-live-top"><span class="badge live" data-chop-badge>Live</span><b>Chopmaster</b><span class="home-live-round">${cur.final ? 'The final' : `Round ${cur.n}`}</span></span>
+    <span class="home-live-line">${cur.final ? data.people.filter(p => p.out == null || p.out === cur.n).map(p => `<b>${esc(p.name)}</b>`).join(' v ')
+      : `${cm ? `Chopmaster: <b>${esc(cm.name)}</b> · ` : ''}${through} of ${cur.places} through`}</span>
     <span class="home-live-when" data-chop-when></span>
   </a>`;
   tick();
