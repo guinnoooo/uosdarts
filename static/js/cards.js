@@ -1317,7 +1317,7 @@ export const PACKS = {
     small: 'Contains 5 collectible cards of UoS Darts players.', smallInk: '#9d93c2', seal: '#1e1638', crumple: 0.75, glint: 0.32,
   },
   mythical: {
-    label: 'Gold', count: 3, blurb: 'Three cards. Guaranteed special card in each pack.',
+    label: 'Gold', count: 3, blurb: 'Three cards, all of them special.',
     bg: 'radial-gradient(ellipse at 60% 35%, #2a2214 0%, #0c0a07 60%, #050403 100%)',
     stripe: '', stripeMove: false,
     title: 'tc-gold', sub: '#bfae80', chip: 'border: 1px solid rgba(232,208,140,0.8); color: #e8d08c',
