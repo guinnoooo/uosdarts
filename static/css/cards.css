@@ -831,7 +831,7 @@ body.tc-viewing .tc-page { content-visibility: hidden; }
 /* Give (super admins): a form of rows, and the log underneath. */
 .tc-give { display: flex; flex-direction: column; gap: 12px; max-width: 640px; margin-bottom: 26px; }
 .tc-give .tc-own { margin: 0; flex-wrap: wrap; }
-.tc-give-row { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.tc-give-row { display: flex; flex-direction: row; align-items: center; gap: 10px; font-weight: 600; }
 .tc-give-row select, .tc-give-row input { flex: 1; min-width: 0; }
 .tc-give-add { display: flex; gap: 8px; flex-wrap: wrap; }
 .tc-give-add input[list], .tc-give-add select { flex: 1 1 220px; min-width: 0; }
@@ -841,7 +841,7 @@ body.tc-viewing .tc-page { content-visibility: hidden; }
 .tc-give-who input[type="search"] { flex: 1 1 200px; min-width: 0; }
 .tc-give-who p { margin: 0; }
 .tc-give-people { max-height: 230px; overflow-y: auto; border: 1px solid #2d2a23; border-radius: 8px; background: #15130f; }
-.tc-give-people label { display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 12px; border-bottom: 1px solid #1f1d19; cursor: pointer; text-align: left; text-transform: none; letter-spacing: 0; font-size: .95rem; color: #f2efe8; }
+.tc-give-people label { display: flex; flex-direction: row; align-items: center; gap: 10px; margin: 0; padding: 8px 12px; border-bottom: 1px solid #1f1d19; cursor: pointer; text-align: left; text-transform: none; letter-spacing: 0; font-size: .95rem; color: #f2efe8; }
 .tc-give-people label[hidden] { display: none; }
 .tc-give-people label:has(input:checked) { background: #221d11; }
 .tc-give-people input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--gold); }
