@@ -22,6 +22,9 @@ const cardLabel = c => `${c.name} · ${typeName(c)}${c.left != null ? ` · ${c.l
 const fmt = n => Number(n).toLocaleString('en-GB');
 const when = t => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
 
+// The most cards one gift can hold.
+const MOST = 100;
+
 // Who's getting it, what kind of gift, and what's in it so far.
 const G = { who: '', what: 'pack', slots: [], cards: [] };
 
@@ -49,20 +52,21 @@ export async function drawGive(panel) {
           <label class="tc-give-row">Pack name <input data-name maxlength="40" value="${esc(G.name ?? 'Special Delivery')}"></label>
           <div class="tc-give-add">
             <input list="give-cards" data-card placeholder="A particular card (start typing a name)">
+            <input type="number" data-cn min="1" max="${MOST}" value="1" aria-label="How many of that card">
             <button class="tc-btn small" data-addcard>Add card</button>
           </div>
           <div class="tc-give-add">
             <select data-pool>${pools.map(x => `<option value="${esc(x)}">${esc(poolName(x))}</option>`).join('')}</select>
-            <input type="number" data-n min="1" max="40" value="1" aria-label="How many">
+            <input type="number" data-n min="1" max="${MOST}" value="1" aria-label="How many">
             <button class="tc-btn small" data-addpool>Add random</button>
           </div>
           ${G.slots.length ? `<ul class="tc-give-list">${G.slots.map((s, i) => `<li><span>${s.n > 1 ? `${s.n} × ` : ''}${s.card ? esc(cardLabel(byId.get(s.card))) : `Random ${esc(poolName(s.pool))}`}</span><button class="tc-linkbtn" data-drop="${i}">Remove</button></li>`).join('')}</ul>
-            <p class="small"><b>${count}</b> card${count === 1 ? '' : 's'}${count > 40 ? ' (40 at most)' : ''}</p>` : '<p class="muted small">Nothing in the pack yet.</p>'}`
+            <p class="small"><b>${count}</b> card${count === 1 ? '' : 's'}${count > MOST ? ` (${MOST} at most)` : ''}</p>` : '<p class="muted small">Nothing in the pack yet.</p>'}`
         : G.what === 'cards' ? `
           <p class="muted small">Straight into their collection, numbered from the print run like a pulled card.</p>
           <div class="tc-give-add">
             <input list="give-cards" data-card placeholder="Start typing a name">
-            <input type="number" data-n min="1" max="40" value="1" aria-label="How many">
+            <input type="number" data-cn min="1" max="${MOST}" value="1" aria-label="How many">
             <button class="tc-btn small" data-addcard>Add</button>
           </div>
           ${G.cards.length ? `<ul class="tc-give-list">${G.cards.map((s, i) => `<li><span>${s.n > 1 ? `${s.n} × ` : ''}${esc(cardLabel(byId.get(s.card)))}</span><button class="tc-linkbtn" data-drop="${i}">Remove</button></li>`).join('')}</ul>` : '<p class="muted small">No cards picked yet.</p>'}`
@@ -84,11 +88,14 @@ export async function drawGive(panel) {
     panel.querySelectorAll('[data-what]').forEach(b => b.addEventListener('click', () => { G.what = b.dataset.what; draw(); }));
     $('[data-name]')?.addEventListener('input', e => { G.name = e.target.value; });
     $('[data-note]').addEventListener('input', e => { G.note = e.target.value; });
-    const n = () => Math.max(1, Math.min(50, Number($('[data-n]')?.value) || 1));
+    const n = (box = '[data-n]', most = MOST) => Math.max(1, Math.min(most, Math.floor(Number($(box)?.value)) || 1));
     $('[data-addcard]')?.addEventListener('click', () => {
       const c = byLabel.get($('[data-card]').value.trim()) || byId.get($('[data-card]').value.trim());
       if (!c) { toast('Pick a card from the list'); return; }
-      (G.what === 'pack' ? G.slots : G.cards).push({ card: c.id, n: G.what === 'pack' ? 1 : n() });
+      // Adding the same card again adds to the line it already has.
+      const list = G.what === 'pack' ? G.slots : G.cards, had = list.find(s => s.card === c.id), total = (had?.n || 0) + n('[data-cn]');
+      if (c.left != null && total > c.left) { toast(c.left > 0 ? `Only ${c.left} of that card left` : 'There are none of that card left'); return; }
+      if (had) had.n = total; else list.push({ card: c.id, n: total });
       draw();
     });
     $('[data-addpool]')?.addEventListener('click', () => { G.slots.push({ pool: $('[data-pool]').value, n: n() }); draw(); });
@@ -100,6 +107,7 @@ export async function drawGive(panel) {
       let ask, call;
       if (G.what === 'pack') {
         if (!count) { toast('Add something to the pack first'); return; }
+        if (count > MOST) { toast(`A pack can hold ${MOST} cards at most`); return; }
         ask = `Give ${who.name} a ${count}-card pack called "${(G.name ?? 'Special Delivery').trim() || 'Special Delivery'}"?`;
         call = () => sb.rpc('super_give_pack', { p_user: who.user_id, p_name: G.name ?? 'Special Delivery', p_slots: G.slots, p_note: note });
       } else if (G.what === 'cards') {
@@ -108,7 +116,7 @@ export async function drawGive(panel) {
         ask = `Put ${ids.length} card${ids.length === 1 ? '' : 's'} straight into ${who.name}'s collection?`;
         call = () => sb.rpc('super_give_cards', { p_user: who.user_id, p_cards: ids, p_note: note });
       } else if (G.what === 'packs') {
-        const pack = $('[data-pack]').value, qty = n();
+        const pack = $('[data-pack]').value, qty = n('[data-n]', 50);
         ask = `Give ${who.name} ${qty} free ${packName(pack)}${qty === 1 ? '' : 's'}?`;
         call = () => sb.rpc('super_give_packs', { p_user: who.user_id, p_pack: pack, p_qty: qty, p_note: note });
       } else {

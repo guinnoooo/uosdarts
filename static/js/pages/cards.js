@@ -961,7 +961,7 @@ function showResults() {
   O.els.hint.textContent = O.test ? `Test ${packName(O.kind)}: nothing was kept` : `Your ${packName(O.kind)}`;
   const s = window.innerWidth < 640 ? 0.46 : 0.6;
   O.els.results.innerHTML = O.cards.map((c, i) => `
-    <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; animation-delay: ${i * 90}ms">
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; animation-delay: ${Math.min(i, 20) * 90}ms">
       ${cardHTML(c, ctx, s)}
       <div style="font-size: 13px; color: #a7a39a; text-align: center">${esc(KIND_LABEL[c.kind] || c.kind)}${c.serial && c.print_run > 1 ? ` · ${c.serial} of ${c.print_run}` : ''}</div>
     </div>`).join('');
