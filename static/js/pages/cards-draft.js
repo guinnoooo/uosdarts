@@ -64,6 +64,16 @@ async function act(fn, args) {
   return true;
 }
 
+// Today's free draft goes first (it's gone at midnight), then any saved ones.
+function freeNote() {
+  const saved = S.free - (S.daily === 'ready' ? 1 : 0);
+  const some = `${saved} free draft${saved === 1 ? '' : 's'}`;
+  const note = S.daily === 'ready' ? `<b>Today's free draft</b> is ready. Use it before midnight.${saved ? ` You have ${some} saved too.` : ''}`
+    : saved ? `<b>${some}</b> left. After that it's ${fmt(S.entry)} tokens each.` : '';
+  const next = S.daily === 'used' ? 'You get another free draft tomorrow.' : '';
+  return note || next ? `<p class="dr-free">${[note, next].filter(Boolean).join(' ')}</p>` : '';
+}
+
 function render() {
   const d = S.draft;
   const body = show ? gameView() : !d || d.status === 'done' ? (d ? endView(d) : '') + introView(!!d) : d.status === 'picking' ? pickView(d) : readyView(d);
@@ -90,7 +100,7 @@ function introView(again) {
       <li>The cards aren't yours to keep.</li>
     </ul>`}
     ${!S.live && !S.super ? '<p class="muted">Draft is closed for now.</p>' : `<button class="tc-btn gold" data-start>${S.live ? `${again ? 'Draft again' : 'Start a draft'} · ${S.free ? 'Free' : `${fmt(S.entry)} tokens`}` : again ? 'New test draft' : 'Start a test draft'}</button>`}
-    ${S.live && S.free ? `<p class="dr-free"><b>${S.free} free draft${S.free === 1 ? '' : 's'}</b> left. After that it's ${fmt(S.entry)} tokens each.</p>` : ''}
+    ${S.live ? freeNote() : ''}
     ${again ? '' : `<h2 class="cn-sub">Prizes</h2>${ladder()}`}
     ${S.past.length ? `<h2 class="cn-sub">Your last drafts</h2><ul class="dr-past">${S.past.map(p => `<li class="${p.wins === 4 ? 'won' : ''}"><b>${SHORT[p.wins]}</b><span>Team ${p.rating}</span></li>`).join('')}</ul>` : ''}
     ${S.super ? `<h2 class="cn-sub">Admin</h2>
