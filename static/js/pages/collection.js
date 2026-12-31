@@ -12,7 +12,7 @@ const ctx = { stats: {}, owner: '' };
 // who: whose collection is showing (null is your own). all: show every card
 // face, owned or not, and who owns each one. Both are for super admins.
 // set and kind: which set of cards is showing, then which type within it.
-const S = { cards: [], set: 'all', kind: 'all', owned: null, who: null, whoName: '', all: false, people: [], qs: {}, sort: 'rare', player: '' };
+const S = { cards: [], set: 'all', kind: 'all', owned: null, who: null, whoName: '', all: false, people: [], qs: {}, sort: 'rare', player: '', got: null };
 // The sets the collection is split into, each with the card types in it.
 const SETS = [
   ['all', 'All', null],
@@ -52,9 +52,19 @@ async function refresh() {
   // Copies change whenever the collection does (a sale, a prestige, a pack),
   // so quick sell mode looks them up again.
   Q.copies.clear();
+  S.got = null;
   const { data, error } = S.who ? await sb.rpc('super_card_collection', { p_user: S.who }) : await sb.rpc('card_collection');
   if (error) throw error;
+  if (S.sort === 'new') await loadGot();
   show(data);
+}
+
+// When each card was last got (pulled, traded for or bought), by card id.
+// Only fetched once someone sorts by newest.
+async function loadGot() {
+  if (S.got) return;
+  const { data, error } = await sb.rpc('card_got_dates', S.who ? { p_user: S.who } : {});
+  if (error) toast(error.message); else S.got = data || {};
 }
 
 function show(data) {
@@ -85,6 +95,7 @@ function draw() {
   // rarest-first order.
   if (S.sort === 'copies') shown.sort((a, b) => b.copies - a.copies || byRarity(a, b));
   if (S.sort === 'name') shown.sort((a, b) => a.name.localeCompare(b.name) || byRarity(a, b));
+  if (S.sort === 'new' && S.got) shown.sort((a, b) => (S.got[b.id] || 0) - (S.got[a.id] || 0) || byRarity(a, b));
   // Rarest first comes in bands (1 of 1s, Ultra rare and so on), each with a
   // heading and how many of it you have.
   const bands = S.sort === 'rare'
@@ -117,6 +128,7 @@ function draw() {
       </select>
       <select class="tc-sortsel" data-sort aria-label="Sort">
         <option value="rare"${S.sort === 'rare' ? ' selected' : ''}>Rarest first</option>
+        <option value="new"${S.sort === 'new' ? ' selected' : ''}>Newest first</option>
         <option value="copies"${S.sort === 'copies' ? ' selected' : ''}>Most copies</option>
         <option value="name"${S.sort === 'name' ? ' selected' : ''}>A to Z</option>
       </select>
@@ -141,7 +153,7 @@ function draw() {
 
   app.querySelectorAll('[data-set]').forEach(b => b.addEventListener('click', () => { S.set = b.dataset.set; S.kind = 'all'; draw(); }));
   app.querySelectorAll('[data-kind]').forEach(b => b.addEventListener('click', () => { S.kind = b.dataset.kind; draw(); }));
-  app.querySelector('[data-sort]').addEventListener('change', e => { S.sort = e.target.value; draw(); });
+  app.querySelector('[data-sort]').addEventListener('change', async e => { S.sort = e.target.value; if (S.sort === 'new') await loadGot(); draw(); });
   app.querySelector('[data-player]').addEventListener('change', e => { S.player = e.target.value; draw(); });
   app.querySelectorAll('[data-owned]').forEach(b => b.addEventListener('click', () => { S.owned = b.dataset.owned === '1'; draw(); }));
   app.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => view(S.cards.find(c => c.id === b.dataset.view))));
