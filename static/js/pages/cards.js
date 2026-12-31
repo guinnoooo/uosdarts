@@ -173,6 +173,7 @@ async function drawHome(panel) {
   const banners = [
     shop.pick && '<a class="cn-banner" href="/cards/packs/"><b>Your Player Pick is waiting.</b> Choose which card to keep.</a>',
     ...giftsOf(shop).map(g => `<a class="cn-banner gold" href="/cards/packs/"><b>A pack just for you:</b> ${esc(g.name)}, ${g.count} card${g.count === 1 ? '' : 's'}${g.note ? `. ${esc(g.note)}` : ''}</a>`),
+    shop.draft === 'live' && shop.drafts && `<a class="cn-banner gold" href="/cards/draft/"><b>You have ${shop.drafts} free draft${shop.drafts === 1 ? '' : 's'}.</b> Pick a team of six and play for packs</a>`,
     free.length && `<a class="cn-banner" href="/cards/packs/"><b>Free packs to open:</b> ${free.map(([k, n]) => `${n > 1 ? `${n} × ` : ''}${esc(packName(k))}`).join(', ')}</a>`,
     ...sbcs.map(x => `<a class="cn-banner" href="/cards/sbc/"><b>${esc(x.title)} is live.</b> ${x.tiers.filter(t => t.done).length} of ${x.tiers.length} tiers done. Ends ${esc(ends(x.ends_at))}</a>`),
     shop.christmas && '<a class="cn-banner xmas" href="/cards/christmas-tree/"><b>Christmas is here:</b> a Christmas pack in the shop, and the tree to decorate</a>',
@@ -184,7 +185,7 @@ async function drawHome(panel) {
     <div class="cn-tiles">
       ${tile('/cards/packs/', 'Open Packs', sales.length ? 'Flash sale on now' : from ? `From ${tokens(from)} tokens` : 'Standard, Premium and Gold', free.length ? free.reduce((t, [, n]) => t + n, 0) : '', ' gold')}
       ${daily ? tile('/daily/', 'Daily Games', left ? `${left} to play today` : 'All played. Back tomorrow', left || '') : ''}
-      ${shop.draft ? tile('/cards/draft/', 'Draft', shop.draft === 'live' ? 'Pick a team of six and win packs' : 'Not open yet: only super admins see this') : ''}
+      ${shop.draft ? tile('/cards/draft/', 'Draft', shop.draft === 'live' ? 'Pick a team of six and win packs' : 'Not open yet: only super admins see this', shop.draft === 'live' && shop.drafts || '') : ''}
       ${tile('/collection/', 'My Collection', 'Your cards, prestige and quick sell')}
       ${tile('/cards/market/', 'Market', 'Buy and sell cards with tokens')}
       ${tile('/cards/sbc/', 'SBCs', sbcs.length ? `${sbcs.length} running now` : 'None running right now', sbcs.length || '')}
