@@ -57,7 +57,7 @@ function load() {
       const d = daily.data;
       return {
         tree: shop.data?.tree ? 0 : null,
-        draft: shop.data?.draft ? 0 : null,
+        draft: shop.data?.draft ? Number(shop.data.draft === 'live' && shop.data.drafts || 0) : null,
         christmas: shop.data?.christmas ? 0 : null,
         trades: (trades.data?.trades || []).filter(t => t.open && !t.mine && t.valid).length,
         daily: d ? (d.login.claimed ? 0 : 1) + (d.wheel.spun ? 0 : 1) + (d.hl && d.hl.done ? 0 : 1) : 0,

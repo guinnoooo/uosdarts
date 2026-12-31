@@ -88,6 +88,9 @@
 .dr-lineup.them { animation: dr-from-right .5s ease-out .15s backwards; }
 .dr .dr-go { display: block; width: fit-content; margin: 0 auto 16px; }
 
+.dr-free { margin: 10px 0 0; color: var(--soft); }
+.dr-free b { color: #f0c75e; }
+
 /* Team rating. */
 .dr-ring { flex: none; position: relative; width: 92px; height: 92px; display: grid; place-content: center; text-align: center; border-radius: 50%; background: conic-gradient(#f0c75e calc(var(--n) * 1%), #2b2822 0); }
 .dr-ring::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: #0d0d0d; }
