@@ -44,7 +44,7 @@ const tab = PAGES[location.pathname] || 'home';
 let isSuper = false;
 
 async function drawShop() {
-  const page = (tab === 'odds' || tab === 'flash' || tab === 'lab' || tab === 'give' || tab === 'draft') && !isSuper ? 'home' : tab;
+  const page = (tab === 'odds' || tab === 'flash' || tab === 'lab' || tab === 'give') && !isSuper ? 'home' : tab;
   const titles = { home: 'Trading Cards', packs: 'Open Packs', market: 'Market', trades: 'Trades', sbc: 'Squad Building Challenges', odds: 'Drop Rates', flash: 'Flash Sales', tree: 'Christmas Tree', lab: 'Card Lab', give: 'Give', draft: 'Draft' };
   app.innerHTML = `${FILTER_DEFS}<div class="tc-page tc-scope">
     ${navHTML(page, { isSuper })}
@@ -184,6 +184,7 @@ async function drawHome(panel) {
     <div class="cn-tiles">
       ${tile('/cards/packs/', 'Open Packs', sales.length ? 'Flash sale on now' : from ? `From ${tokens(from)} tokens` : 'Standard, Premium and Gold', free.length ? free.reduce((t, [, n]) => t + n, 0) : '', ' gold')}
       ${daily ? tile('/daily/', 'Daily Games', left ? `${left} to play today` : 'All played. Back tomorrow', left || '') : ''}
+      ${shop.draft ? tile('/cards/draft/', 'Draft', shop.draft === 'live' ? 'Pick a team of six and win packs' : 'Not open yet: only super admins see this') : ''}
       ${tile('/collection/', 'My Collection', 'Your cards, prestige and quick sell')}
       ${tile('/cards/market/', 'Market', 'Buy and sell cards with tokens')}
       ${tile('/cards/sbc/', 'SBCs', sbcs.length ? `${sbcs.length} running now` : 'None running right now', sbcs.length || '')}
@@ -194,7 +195,6 @@ async function drawHome(panel) {
       ${tile('/cards/flash-sales/', 'Flash Sales', 'Run a sale, show or hide packs')}
       ${tile('/cards/card-lab/', 'Card Lab', 'Try new card designs before they go in packs')}
       ${tile('/cards/give/', 'Give', 'Custom packs, cards, free packs or tokens for a player')}
-      ${tile('/cards/draft/', 'Draft', 'Test it before it opens to everyone')}
     </div>` : ''}`;
 }
 // 1:02:05 or 4:09, from milliseconds.

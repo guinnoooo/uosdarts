@@ -117,6 +117,9 @@
 /* A pair or a three is fanned out, each card over the edge of the last. */
 .dr-hand { display: flex; align-items: center; justify-content: center; height: 146px; }
 .dr-hand .dr-card + .dr-card { margin-left: -24px; }
+.dr-say b, .dr-say small { display: block; }
+.dr-say b { color: #f0c75e; font-weight: 700; }
+.dr-say small { margin-top: 4px; font-size: .85rem; color: var(--soft); }
 .dr-side b { font-weight: 600; line-height: 1.15; }
 .dr-side.took .dr-card { transform: translateY(-5px); }
 .dr-side.loser { opacity: .4; }
