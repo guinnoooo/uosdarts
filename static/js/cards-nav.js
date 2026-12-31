@@ -11,6 +11,8 @@ export const SECTIONS = [
   { key: 'market', label: 'Market', href: '/cards/market/' },
   { key: 'trades', label: 'Trades', href: '/cards/trades/' },
   { key: 'sbc', label: 'SBCs', href: '/cards/sbc/' },
+  // Only shown when it's open, or to super admins (card_shop says so).
+  { key: 'draft', label: 'Draft', href: '/cards/draft/', seasonal: true },
   // Only shown while the Christmas tree is up (card_shop says so).
   { key: 'tree', label: 'Christmas Tree', href: '/cards/christmas-tree/', seasonal: true },
 ];
@@ -19,7 +21,6 @@ export const ADMIN = [
   { key: 'flash', label: 'Flash Sales', href: '/cards/flash-sales/' },
   { key: 'lab', label: 'Card Lab', href: '/cards/card-lab/' },
   { key: 'give', label: 'Give', href: '/cards/give/' },
-  { key: 'draft', label: 'Draft', href: '/cards/draft/' },
 ];
 
 const all = () => [...SECTIONS, ...ADMIN];
@@ -56,6 +57,7 @@ function load() {
       const d = daily.data;
       return {
         tree: shop.data?.tree ? 0 : null,
+        draft: shop.data?.draft ? 0 : null,
         christmas: shop.data?.christmas ? 0 : null,
         trades: (trades.data?.trades || []).filter(t => t.open && !t.mine && t.valid).length,
         daily: d ? (d.login.claimed ? 0 : 1) + (d.wheel.spun ? 0 : 1) + (d.hl && d.hl.done ? 0 : 1) : 0,

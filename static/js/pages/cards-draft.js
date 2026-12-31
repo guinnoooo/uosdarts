@@ -26,7 +26,7 @@ const ROUNDS = ['Round of 16', 'Quarter-final', 'Semi-final', 'Final'];
 const REACHED = ['Out in the Round of 16', 'Out in the Quarter-final', 'Out in the Semi-final', 'Runner-up', 'Champions'];
 const SHORT = ['R16', 'QF', 'SF', 'F', 'W'];
 // How long each beat of a game lasts, in milliseconds.
-const LEG = 1200, MATCH = 1700;
+const LEG = 1200, MATCH = 2200;
 // How wide the five cards are: small enough on a phone to see all of them.
 const wide = () => (innerWidth > 760 ? 150 : 98);
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -68,7 +68,7 @@ function render() {
   const d = S.draft;
   const body = show ? gameView() : !d || d.status === 'done' ? (d ? endView(d) : '') + introView(!!d) : d.status === 'picking' ? pickView(d) : readyView(d);
   panel.innerHTML = `<div class="dr">
-    ${!S.live && !show ? '<p class="tc-lab-note">Test mode: only super admins can see this page. Drafts are free and nothing is won.</p>' : ''}
+    ${!S.live && S.super && !show ? '<p class="tc-lab-note">Test mode: only super admins can see this page. Drafts are free and nothing is won.</p>' : ''}
     ${body}
   </div>`;
   wire();
@@ -82,16 +82,20 @@ function introView(again) {
   return `<section class="dr-intro">
     ${again ? '' : `<ul class="dr-rules">
       <li>Pick a captain, then five more players, each from five cards.</li>
+      <li>You can only have each player once, whatever the card.</li>
       <li>Rarer cards play better than the same player's Base card.</li>
       <li>Each game is two trebles and three doubles of 701, then six singles of 501, all best of three.</li>
       <li>Everyone plays a treble, a double and a single. Your picks pair up in order: 1 and 2, 3 and 4, 5 and 6.</li>
       <li>Win four games to win the Draft. Lose one and you're out.</li>
       <li>The cards aren't yours to keep.</li>
     </ul>`}
-    <button class="tc-btn gold" data-start>${S.live ? `${again ? 'Draft again' : 'Start a draft'} · ${fmt(S.entry)} tokens` : again ? 'New test draft' : 'Start a test draft'}</button>
+    ${!S.live && !S.super ? '<p class="muted">Draft is closed for now.</p>' : `<button class="tc-btn gold" data-start>${S.live ? `${again ? 'Draft again' : 'Start a draft'} · ${fmt(S.entry)} tokens` : again ? 'New test draft' : 'Start a test draft'}</button>`}
     ${again ? '' : `<h2 class="cn-sub">Prizes</h2>${ladder()}`}
     ${S.past.length ? `<h2 class="cn-sub">Your last drafts</h2><ul class="dr-past">${S.past.map(p => `<li class="${p.wins === 4 ? 'won' : ''}"><b>${SHORT[p.wins]}</b><span>Team ${p.rating}</span></li>`).join('')}</ul>` : ''}
-    ${S.super ? '<h2 class="cn-sub">Admin</h2><p class="muted small">Works out every player\'s hidden rating again from the latest stats, and adds any new cards to Draft. Ratings don\'t change until you press it.</p><button class="tc-btn small" data-refresh>Update ratings</button>' : ''}
+    ${S.super ? `<h2 class="cn-sub">Admin</h2>
+      <p class="muted small">${S.live ? 'Draft is open to everyone. If you close it, anyone partway through can still finish.' : 'Only super admins can play Draft until you open it.'}</p>
+      <button class="tc-btn small${S.live ? '' : ' gold'}" data-live>${S.live ? 'Close Draft' : 'Open Draft to everyone'}</button>
+      <p class="muted small">Every player's hidden rating is worked out again each Monday from the latest stats, and new cards are added. This does it now.</p><button class="tc-btn small" data-refresh>Update ratings</button>` : ''}
   </section>`;
 }
 
@@ -256,9 +260,10 @@ function stage() {
   // Three names are too long for the middle, so a pair or a three goes by its team.
   const who = one => (a.length === 1 ? `${(one ? a : b)[0].name} wins` : `${one ? 'Your team' : oppName(g)} wins`), nth = i => g.matches.slice(0, i + 1).filter(y => y.kind === x.kind).length;
   const say = !leg ? `${x.kind} ${nth(m)} of ${nth(total)}`
-    : fin ? `${who(x.for === 2)} ${Math.max(x.for, x.against)}–${Math.min(x.for, x.against)}`
-      : `${who(leg.w === 1)} leg ${n} in ${leg.d} darts`;
-  return `${side(a, 1)}<p class="dr-say" aria-live="polite">${esc(say)}</p>${side(b, 2)}`;
+    : fin ? `${who(x.for === 2)} ${Math.max(x.for, x.against)}–${Math.min(x.for, x.against)}` : `${who(leg.w === 1)} leg ${n}`;
+  // How the leg was won, the last one of the match included.
+  const how = leg ? `${fin ? 'Last leg: ' : ''}${leg.d} darts, ${((x.kind === 'Singles' ? 501 : 701) * 3 / leg.d).toFixed(1)} average` : '';
+  return `${side(a, 1)}<p class="dr-say" aria-live="polite">${fin ? `<b>${esc(say)}</b>` : esc(say)}${how ? `<small>${how}</small>` : ''}</p>${side(b, 2)}`;
 }
 
 // One beat: the next leg, or the next match. Only what changed is redrawn, so
@@ -320,6 +325,14 @@ function wire() {
   on('[data-skip]', () => { clearTimeout(show.timer); show.m = show.game.matches.length; render(); });
   on('[data-on]', () => { stop(); render(); panel.querySelector('.dr').scrollIntoView({ block: 'start' }); });
   on('[data-scrap]', async () => { if (await act('draft_scrap')) render(); });
+  on('[data-live]', async () => {
+    if (!confirm(S.live ? 'Close Draft? Nobody will be able to start a new one.' : `Open Draft to everyone? Each one will cost ${fmt(S.entry)} tokens and win real prizes.`)) return;
+    const { data, error } = await sb.rpc('super_draft_live', { p_live: !S.live });
+    if (error) { toast(error.message); return; }
+    S.live = data;
+    toast(data ? 'Draft is open' : 'Draft is closed', false);
+    render();
+  });
   on('[data-refresh]', async () => {
     const { data, error } = await sb.rpc('draft_refresh');
     if (error) toast(error.message); else toast(`Ratings updated for ${data} cards`, false);
