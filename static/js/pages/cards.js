@@ -776,8 +776,12 @@ function fit() {
 }
 window.addEventListener('resize', fit);
 
-function buildCards() {
-  O.els.cardsBox.innerHTML = O.cards.map(c => `
+// A pack bigger than this only keeps the cards near the top of its pile on
+// the page: 100 of them, each its own 3D layer, is more than a phone can hold.
+const BIG_PACK = 20;
+const inPile = i => O.cards.length <= BIG_PACK || (i >= O.k - 6 && i <= O.k + 8);
+
+const pileCard = c => `
     <div data-card class="tc-still" style="position: absolute; left: 0; top: 0; width: 222px; height: 311px; transform-origin: 0 0; --x: ${CARD_X}px; --y: ${CARD_Y}px; transform: translate(var(--x), var(--y)); will-change: transform">
       <div data-scale style="width: 222px; height: 311px; transform-origin: 0 0; transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); perspective: 1000px; filter: drop-shadow(0 10px 14px rgba(0,0,0,0.45))">
         <div data-turn style="width: 222px; height: 311px; transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s; transform-style: preserve-3d">
@@ -787,10 +791,23 @@ function buildCards() {
           </div>
         </div>
       </div>
-    </div>`).join('');
-  O.cardEls = [...O.els.cardsBox.querySelectorAll('[data-card]')].map(el => ({
-    el, scale: el.querySelector('[data-scale]'), turn: el.querySelector('[data-turn]'), flip: el.querySelector('[data-flip]'),
-  }));
+    </div>`;
+
+// Puts the cards that should be in the pile on the page, and takes away the
+// ones it has gone well past. cardEls has a gap for each card not there.
+function buildCards() {
+  O.cardEls = O.cardEls || [];
+  O.cards.forEach((c, i) => {
+    const has = O.cardEls[i];
+    if (!inPile(i)) { if (has) { has.el.remove(); delete O.cardEls[i]; } return; }
+    if (has) return;
+    O.els.cardsBox.insertAdjacentHTML('beforeend', pileCard(c));
+    const el = O.els.cardsBox.lastElementChild;
+    const ce = O.cardEls[i] = { el, scale: el.querySelector('[data-scale]'), turn: el.querySelector('[data-turn]'), flip: el.querySelector('[data-flip]') };
+    // One joining a pile that's already face up goes in that way, rather than
+    // turning over underneath it.
+    if (O.flipped) { ce.flip.style.transition = 'none'; requestAnimationFrame(() => requestAnimationFrame(() => { ce.flip.style.transition = ''; })); }
+  });
 }
 
 function later(fn, ms) { O.timers.push(setTimeout(fn, ms)); }
@@ -893,6 +910,7 @@ function render() {
   if (phase === 'sealed' || gone) drawTear();
 
   // the cards
+  if (n > BIG_PACK && stacked) buildCards();
   const shapedTop = stacked && flipped && O.cards[k] && SHAPED.includes(O.cards[k].kind);
   (O.cardEls || []).forEach((ce, i) => {
     const depth = i >= k ? i - k : (last - k) + 1 + i;
@@ -913,7 +931,7 @@ function render() {
     ce.el.style.setProperty('--x', `${x}px`);
     ce.el.style.setProperty('--y', `${y}px`);
     ce.el.style.transition = tuck ? 'none' : tr;
-    ce.el.style.zIndex = 25 - depth;
+    ce.el.style.zIndex = 25 - Math.min(depth, 19);
     ce.el.classList.toggle('tc-tuck', tuck);
     // Only the card face up on top moves. The rest are hidden under the pack
     // or the pile, and a moving foil there still costs the phone every frame.
@@ -950,6 +968,16 @@ function render() {
               : 'Tap to see the whole pack';
 }
 
+// The cards to show at the end, each with how many. Only a big pack puts
+// copies together, and numbered cards always stay on their own.
+function together(cards) {
+  if (O.big == null) O.big = cards.length > BIG_PACK;
+  if (!O.big) return cards.map(c => [c, 1]);
+  const by = new Map();
+  for (const c of cards) { const k = c.serial ? `${c.id}#${c.serial}` : c.id; if (by.has(k)) by.get(k)[1] += 1; else by.set(k, [c, 1]); }
+  return [...by.values()];
+}
+
 function showResults() {
   if (!O) return;
   if (!O.ready) { closeOpening(); return; }
@@ -960,9 +988,14 @@ function showResults() {
   O.root.querySelector('[data-skip]').style.visibility = 'hidden';
   O.els.hint.textContent = O.test ? `Test ${packName(O.kind)}: nothing was kept` : `Your ${packName(O.kind)}`;
   const s = window.innerWidth < 640 ? 0.46 : 0.6;
-  O.els.results.innerHTML = O.cards.map((c, i) => `
+  // The pile has done its job. In a big pack, copies of the same card are
+  // shown once with how many there are, and the foils hold still.
+  O.els.cardsBox.innerHTML = '';
+  O.cardEls = [];
+  O.els.results.classList.toggle('tc-still', O.cards.length > BIG_PACK);
+  O.els.results.innerHTML = together(O.cards).map(([c, count], i) => `
     <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; animation-delay: ${Math.min(i, 20) * 90}ms">
-      ${cardHTML(c, ctx, s)}
+      <div style="position: relative">${cardHTML(c, ctx, s)}${count > 1 ? `<span class="tc-count">×${count}</span>` : ''}</div>
       <div style="font-size: 13px; color: #a7a39a; text-align: center">${esc(KIND_LABEL[c.kind] || c.kind)}${c.serial && c.print_run > 1 ? ` · ${c.serial} of ${c.print_run}` : ''}</div>
     </div>`).join('');
   O.els.results.classList.add('on');
@@ -989,7 +1022,7 @@ function offerQuickSell() {
     const named = special.map(c => `${c.name} (${KIND_LABEL[c.kind] || c.kind}${c.serial && c.print_run > 1 ? ` #${c.serial}` : ''})`);
     const left = O.cards.length - sell.length;
     if (!confirm(`Sell ${sell.length === O.cards.length ? 'every card in this pack' : `${sell.length} of these cards`} straight back for ${tokens(total)} tokens?`
-      + `${named.length ? `\n\nThat includes ${named.join(', ')}.` : ''}${left ? `\n\n${left} card${left === 1 ? '' : 's'} can't be quick sold and will be kept.` : ''}\n\nThey're gone for good.`)) return;
+      + `${named.length ? `\n\nThat includes ${named.length > 12 ? `${named.slice(0, 12).join(', ')} and ${named.length - 12} more special cards` : named.join(', ')}.` : ''}${left ? `\n\n${left} card${left === 1 ? '' : 's'} can't be quick sold and will be kept.` : ''}\n\nThey're gone for good.`)) return;
     b.disabled = true;
     const { data, error } = await sb.rpc('card_quicksell', { p_pulls: sell.map(c => c.pull_id) });
     if (O !== me) return;
@@ -1001,7 +1034,7 @@ function offerQuickSell() {
     O.cards = O.cards.filter(c => !gone.has(c.pull_id));
     O.els.hint.textContent = `Sold for ${tokens(data.tokens)} tokens`;
     O.els.results.innerHTML = O.cards.length
-      ? O.cards.map(c => `<div style="display: flex; flex-direction: column; align-items: center; gap: 8px">${cardHTML(c, ctx, window.innerWidth < 640 ? 0.46 : 0.6)}<div style="font-size: 13px; color: #a7a39a">Kept</div></div>`).join('')
+      ? together(O.cards).map(([c, count]) => `<div style="display: flex; flex-direction: column; align-items: center; gap: 8px"><div style="position: relative">${cardHTML(c, ctx, window.innerWidth < 640 ? 0.46 : 0.6)}${count > 1 ? `<span class="tc-count">×${count}</span>` : ''}</div><div style="font-size: 13px; color: #a7a39a">Kept</div></div>`).join('')
       : `<p class="muted" style="grid-column: 1 / -1; text-align: center">${data.sold} card${data.sold === 1 ? '' : 's'} sold. You have ${tokens(data.balance)} tokens.</p>`;
   };
 }
