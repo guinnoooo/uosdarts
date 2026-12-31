@@ -261,8 +261,8 @@ function stage() {
   const who = one => (a.length === 1 ? `${(one ? a : b)[0].name} wins` : `${one ? 'Your team' : oppName(g)} wins`), nth = i => g.matches.slice(0, i + 1).filter(y => y.kind === x.kind).length;
   const say = !leg ? `${x.kind} ${nth(m)} of ${nth(total)}`
     : fin ? `${who(x.for === 2)} ${Math.max(x.for, x.against)}–${Math.min(x.for, x.against)}` : `${who(leg.w === 1)} leg ${n}`;
-  // How the leg was won, the last one of the match included.
-  const how = leg ? `${fin ? 'Last leg: ' : ''}${leg.d} darts, ${((x.kind === 'Singles' ? 501 : 701) * 3 / leg.d).toFixed(1)} average` : '';
+  // How many darts the leg took, the last one of the match included.
+  const how = leg ? `${fin ? `Leg ${n} in ` : 'In '}${leg.d} darts` : '';
   return `${side(a, 1)}<p class="dr-say" aria-live="polite">${fin ? `<b>${esc(say)}</b>` : esc(say)}${how ? `<small>${how}</small>` : ''}</p>${side(b, 2)}`;
 }
 
