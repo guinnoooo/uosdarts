@@ -1,7 +1,8 @@
 // Chopmaster: a drinking knockout run by Sam Wilkins. Each round has a
 // 12-hour window; the Chopmaster sends a video of a chop at some point in it
 // and the first so many to reply go through, the first reply becoming the
-// next Chopmaster. Everyone sees who's still in, live. Sam and super admins
+// next Chopmaster. The last two have a final with no Chopmaster: someone
+// outside sends the chop and the first reply wins. Everyone sees who's still in, live. Sam and super admins
 // get the controls to record replies and move the rounds on (all the rules
 // are kept by the database; this page only shows them and asks).
 
@@ -110,7 +111,7 @@ function draw() {
     ${cur ? hero(D) : over(D)}
     ${m && cur ? controls(D) : ''}
     ${cur ? `
-      <h2>Through to ${S.config.schedule[cur.n] ? `round ${cur.n + 1}` : 'the end'} <span class="ch-count">${D.through.length}/${cur.places}</span></h2>
+      <h2>${cur.final ? 'Winner' : `Through to ${cur.places === 2 ? 'the final' : `round ${cur.n + 1}`}`} <span class="ch-count">${D.through.length}/${cur.places}</span></h2>
       ${D.through.length ? `<ol class="ch-list">${D.through.map(x => throughRow(x, cur, m)).join('')}</ol>` : '<p class="muted">Nobody yet.</p>'}
       <h2>Still to reply <span class="ch-count">${unknownCount(D) + D.waiting.length}</span></h2>
       ${D.waiting.length ? `<ul class="ch-list">${D.waiting.map(p => waitRow(p, m)).join('')}</ul>` : ''}
@@ -125,6 +126,7 @@ function draw() {
       <li>A chop is 440ml of beer, cider or wine. No spirits.</li>
       <li>The first replies go through, as many as the round allows. Everyone else is out.</li>
       <li>The first reply is the next Chopmaster. The Chopmaster goes through automatically.</li>
+      <li>The last two play a final with no Chopmaster. Someone outside the competition sends the video, and the first to reply wins.</li>
     </ul>
   </div>`;
   wire(D);
@@ -148,23 +150,30 @@ function hero(D) {
   const t = now(), start = Date.parse(cur.starts_at), end = Date.parse(cur.ends_at);
   const state = t < start ? 'soon' : t < end ? 'open' : 'shut';
   const pct = Math.min(100, Math.round(D.through.length / cur.places * 100));
+  const last2 = S.people.filter(p => p.out == null || p.out === cur.n);
   return `<section class="ch-hero ${state}">
-    <div class="ch-who">
+    ${cur.final ? `<div class="ch-who">
+      <div>
+        <p class="ch-label">The final</p>
+        <p class="ch-name">${last2.map(nameOf).join(' v ')}</p>
+        <p class="ch-round">No Chopmaster this time. Someone outside the competition sends the chop, and the first to reply wins.</p>
+      </div>
+    </div>` : `<div class="ch-who">
       ${photo(cm, 'big')}
       <div>
         <p class="ch-label">${state === 'soon' ? 'Next' : ''} Chopmaster</p>
         <p class="ch-name">${cm ? nameOf(cm) : 'To be decided'}</p>
         <p class="ch-round">Round ${cur.n} · ${cur.places} go through · ${cur.entrants} in</p>
       </div>
-    </div>
+    </div>`}
     <div class="ch-window">
       <span class="badge ${state === 'open' ? 'live' : state === 'soon' ? 'ready' : 'done'}">${state === 'open' ? 'Window open' : state === 'soon' ? 'Coming up' : 'Window closed'}</span>
       <span class="ch-times">${when(cur.starts_at)} to ${when(cur.ends_at)}</span>
       <span class="ch-left" data-left></span>
     </div>
-    <div class="ch-bar" role="img" aria-label="${D.through.length} of ${cur.places} places taken"><span style="width: ${pct}%"></span></div>
-    <p class="ch-places"><b>${D.through.length}</b> of ${cur.places} places taken${cur.places > D.through.length ? `, ${cur.places - D.through.length} left` : ''}</p>
-    ${D.first ? `<p class="ch-next">First reply, so next Chopmaster: <b>${nameOf(D.first)}</b></p>` : ''}
+    ${cur.final ? '' : `<div class="ch-bar" role="img" aria-label="${D.through.length} of ${cur.places} places taken"><span style="width: ${pct}%"></span></div>
+    <p class="ch-places"><b>${D.through.length}</b> of ${cur.places} places taken${cur.places > D.through.length ? `, ${cur.places - D.through.length} left` : ''}</p>`}
+    ${D.first ? `<p class="ch-next">First reply${cur.final ? ', so the winner' : cur.places === 2 ? '' : ', so next Chopmaster'}: <b>${nameOf(D.first)}</b></p>` : ''}
     ${S.market_open ? `<p class="ch-bet"><a href="/futures/?market=${S.config.futures_market}">Bet on who wins Chopmaster</a></p>` : ''}
   </section>`;
 }
@@ -184,7 +193,7 @@ function throughRow(x, cur, m) {
   const isCm = x.person === cur.chopmaster && x.ord == null;
   return `<li class="ch-row${x.ord === 1 ? ' first' : ''}">
     <span class="ch-pos">${x.ord ?? ''}</span>${photo(x.p)}
-    <span class="ch-n">${nameOf(x.p)}${isCm ? '<span class="ch-tag">Chopmaster</span>' : x.ord === 1 ? '<span class="ch-tag gold">Next Chopmaster</span>' : ''}</span>${odds(x.p)}
+    <span class="ch-n">${nameOf(x.p)}${isCm ? '<span class="ch-tag">Chopmaster</span>' : x.ord === 1 ? `<span class="ch-tag gold">${cur.final ? 'Winner' : cur.places === 2 ? 'Replied first' : 'Next Chopmaster'}</span>` : ''}</span>${odds(x.p)}
     ${m ? `<span class="ch-acts">${!isCm ? `${x.ord !== 1 ? `<button class="small" data-first="${x.person}">Make first</button>` : ''}<button class="small" data-unreply="${x.person}" aria-label="Take back ${esc(x.p?.name)}'s reply">Undo</button>` : ''}<button class="small" data-out="${x.person}">Out</button></span>` : ''}
   </li>`;
 }
@@ -200,7 +209,7 @@ function road(D) {
   const sch = S.config.schedule;
   const cur = D.cur ? D.cur.n : sch.length + 1;
   return `<h2>Places each round</h2>
-    <ol class="ch-road">${sch.map((n, i) => `<li class="${i + 1 < cur ? 'past' : i + 1 === cur ? 'now' : ''}"><span>Round ${i + 1}</span><b>${n}</b></li>`).join('')}</ol>`;
+    <ol class="ch-road">${sch.map((n, i) => `<li class="${i + 1 < cur ? 'past' : i + 1 === cur ? 'now' : ''}"><span>${n === 1 ? 'Final' : `Round ${i + 1}`}</span><b>${n}</b></li>`).join('')}</ol>`;
 }
 
 function outList(D, m) {
@@ -221,34 +230,34 @@ function controls(D) {
   const { cur } = D;
   const still = S.people.filter(p => p.out == null);
   const closed = S.rounds.filter(r => r.closed_at);
-  const nextPlaces = S.config.schedule[cur.n];
   const nextCm = D.first;
   return `<section class="panel ch-run">
     <h2>Run it</h2>
-    <p class="muted ch-note">Tap <b>Replied</b> in the order replies come in. The first is the next Chopmaster.</p>
-    <form class="ch-add" data-add>
+    <p class="muted ch-note">Tap <b>Replied</b> ${cur.final ? 'on whoever replies first. They win.' : `in the order replies come in.${cur.places === 2 ? '' : ' The first is the next Chopmaster.'}`}</p>
+    ${cur.final ? '' : `<form class="ch-add" data-add>
       <label>Add someone<input name="name" list="ch-players" placeholder="Name" autocomplete="off" required></label>
       <label class="ch-check"><input type="checkbox" name="replied" checked> They've replied</label>
       <button>Add</button>
       <datalist id="ch-players">${(S.players || []).map(p => `<option value="${esc(p.name)}">`).join('')}</datalist>
-    </form>
+    </form>`}
     <details class="ch-edit">
       <summary>Change this round</summary>
       <form class="grid-form" data-edit>
         <label>Window starts (UK time)<input type="datetime-local" name="starts" value="${toInput(cur.starts_at)}" required></label>
-        <label>Go through<input type="number" name="places" min="1" value="${cur.places}" required></label>
-        <label>Chopmaster<select name="cm"><option value="">To be decided</option>${still.map(p => `<option value="${p.id}"${p.id === cur.chopmaster ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
+        ${cur.final ? '' : `<label>Go through<input type="number" name="places" min="1" value="${cur.places}" required></label>
+        <label>Chopmaster<select name="cm"><option value="">To be decided</option>${still.map(p => `<option value="${p.id}"${p.id === cur.chopmaster ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>`}
         <button>Save</button>
       </form>
       <p class="muted ch-note">The window lasts ${S.config.window_hours} hours.</p>
     </details>
     <div class="ch-runbtns">
-      <button class="primary" data-close>End round ${cur.n}</button>
+      <button class="primary" data-close>End ${cur.final ? 'the final' : `round ${cur.n}`}</button>
       ${closed.length ? `<button data-undo>Undo ending round ${closed[closed.length - 1].n}</button>` : ''}
     </div>
-    <p class="muted ch-note">Ending the round puts out everyone still in who hasn't replied. ${nextPlaces
-      ? `Round ${cur.n + 1} then starts ${S.config.break_hours} hours after this window, ${nextCm ? `with ${esc(nextCm.name)} as Chopmaster` : 'with the first reply as Chopmaster'}, and ${nextPlaces} go through.`
-      : 'This is the last round, so that ends Chopmaster.'}</p>
+    <p class="muted ch-note">${cur.final ? 'Ending the final puts out the one who didn\'t reply first, and that ends Chopmaster.'
+      : `Ending the round puts out everyone still in who hasn't replied. ${cur.places === 2
+        ? `The final then starts ${S.config.break_hours} hours after this window, with no Chopmaster.`
+        : `Round ${cur.n + 1} then starts ${S.config.break_hours} hours after this window, ${nextCm ? `with ${esc(nextCm.name)} as Chopmaster` : 'with the first reply as Chopmaster'}${S.config.schedule[cur.n] ? `, and ${S.config.schedule[cur.n]} go through` : ''}.`}`}</p>
   </section>`;
 }
 
@@ -278,7 +287,7 @@ function wire(D) {
   app.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => act('chop_set_out', { p_person: Number(b.dataset.back), p_out: false })));
   app.querySelector('[data-close]')?.addEventListener('click', () => {
     const n = D.waiting.length;
-    if (confirm(`End round ${D.cur.n}? ${n ? `${n} still to reply ${n === 1 ? 'goes' : 'go'} out.` : 'Everyone still in has replied.'}`)) act('chop_close_round', {});
+    if (confirm(`End ${D.cur.final ? 'the final' : `round ${D.cur.n}`}? ${n ? `${n} still to reply ${n === 1 ? 'goes' : 'go'} out.` : 'Everyone still in has replied.'}`)) act('chop_close_round', {});
   });
   app.querySelector('[data-undo]')?.addEventListener('click', () => {
     if (confirm('Undo ending the last round? Everyone it put out comes back in.')) act('chop_undo_close', {});
@@ -295,7 +304,7 @@ function wire(D) {
   app.querySelector('[data-edit]')?.addEventListener('submit', e => {
     e.preventDefault();
     const f = e.target;
-    act('chop_edit_round', { p_starts: fromInput(f.starts.value), p_places: Number(f.places.value), p_chopmaster: f.cm.value ? Number(f.cm.value) : null }, () => toast('Saved', false));
+    act('chop_edit_round', { p_starts: fromInput(f.starts.value), p_places: f.places ? Number(f.places.value) : 1, p_chopmaster: f.cm?.value ? Number(f.cm.value) : null }, () => toast('Saved', false));
   });
 }
 
@@ -306,7 +315,7 @@ function ticker() {
   const t = now(), start = Date.parse(cur.starts_at), end = Date.parse(cur.ends_at);
   const state = t < start ? 'soon' : t < end ? 'open' : 'shut';
   if (state !== (app.querySelector('.ch-hero')?.classList.contains('open') ? 'open' : app.querySelector('.ch-hero')?.classList.contains('soon') ? 'soon' : 'shut')) { draw(); return; }
-  el.textContent = state === 'soon' ? `Opens in ${left(start - t)}` : state === 'open' ? `${left(end - t)} left` : 'Waiting for Sam to confirm who\'s through';
+  el.textContent = state === 'soon' ? `Opens in ${left(start - t)}` : state === 'open' ? `${left(end - t)} left` : cur.final ? 'Waiting for Sam to confirm who won' : 'Waiting for Sam to confirm who\'s through';
 }
 
 load();
