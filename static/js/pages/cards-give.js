@@ -26,7 +26,7 @@ const when = t => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: '
 const MOST = 100;
 
 // Who's getting it, what kind of gift, and what's in it so far.
-const G = { who: '', what: 'pack', slots: [], cards: [] };
+const G = { who: new Set(), find: '', what: 'pack', slots: [], cards: [] };
 
 export async function drawGive(panel) {
   const { data, error } = await sb.rpc('super_gift_info');
@@ -36,16 +36,22 @@ export async function drawGive(panel) {
   const pools = [...POOL_FIRST.filter(p => data.pools.includes(p)), ...data.pools.filter(p => !POOL_FIRST.includes(p))];
   const person = id => data.people.find(p => p.user_id === id);
   const draw = () => {
-    const p = person(G.who);
     const count = G.slots.reduce((t, s) => t + s.n, 0);
     const tabs = [['pack', 'Custom pack'], ['cards', 'Cards'], ['packs', 'Free shop packs'], ['tokens', 'Tokens']];
     panel.innerHTML = `<p class="tc-lab-note">Only super admins can see this page. Gifts happen straight away and can't be undone here.</p>
       <datalist id="give-cards">${data.cards.map(c => `<option value="${esc(cardLabel(c))}"></option>`).join('')}</datalist>
       <div class="tc-give">
-        <label class="tc-give-row">Give to <select data-who>
-          <option value="">Choose someone</option>
-          ${data.people.map(x => `<option value="${esc(x.user_id)}"${x.user_id === G.who ? ' selected' : ''}>${esc(x.name)} (${fmt(x.tokens)} tokens)</option>`).join('')}
-        </select></label>
+        <div class="tc-give-who">
+          <div class="tc-give-add">
+            <input type="search" data-find placeholder="Give to (search for a name)" aria-label="Search for someone" value="${esc(G.find)}">
+            <button class="tc-btn small" data-everyone>Everyone</button>
+            <button class="tc-btn small" data-nobody>Clear</button>
+          </div>
+          <div class="tc-give-people" role="group" aria-label="Who to give it to">
+            ${data.people.map(x => `<label data-person="${esc(x.name.toLowerCase())}"><input type="checkbox" value="${esc(x.user_id)}"${G.who.has(x.user_id) ? ' checked' : ''}><span>${esc(x.name)}</span><i>${fmt(x.tokens)} tokens</i></label>`).join('')}
+          </div>
+          <p class="small" data-chosen></p>
+        </div>
         <div class="tc-own" role="group" aria-label="What to give">${tabs.map(([k, n]) => `<button class="tc-reset${G.what === k ? ' on' : ''}" data-what="${k}" aria-pressed="${G.what === k}">${n}</button>`).join('')}</div>
         ${G.what === 'pack' ? `
           <p class="muted small">A pack they open in the shop, like any other. Each slot is a particular card, or a random card from a pool drawn when they open it, with the usual drop weights.</p>
@@ -78,13 +84,29 @@ export async function drawGive(panel) {
           <p class="muted small">A positive number gives tokens, a negative one takes them back (never below zero).</p>
           <div class="tc-give-add"><input type="number" data-tokens min="-100000" max="100000" step="1" placeholder="e.g. 500"></div>`}
         <label class="tc-give-row">Note <input data-note maxlength="140" placeholder="Optional: they see it with a custom pack" value="${esc(G.note || '')}"></label>
-        <button class="tc-btn gold" data-give${G.who ? '' : ' disabled'}>Give${p ? ` to ${esc(p.name)}` : ''}</button>
+        <button class="tc-btn gold" data-give>Give</button>
       </div>
       <h2 class="cn-sub">Given lately</h2>
-      ${data.log.length ? `<ul class="tc-give-log">${data.log.map(g => `<li><span>${esc(when(g.given_at))}</span><b>${esc(g.who)}</b><span>${esc(logText(g, byId))}${g.note ? ` · “${esc(g.note)}”` : ''}</span></li>`).join('')}</ul>` : '<p class="muted small">Nothing given yet.</p>'}`;
+      ${data.log.length ? `<ul class="tc-give-log">${logGroups(data.log).map(g => `<li><span>${esc(when(g.given_at))}</span><b>${esc(names(g.whos, 3))}</b><span>${esc(logText(g, byId))}${g.note ? ` · “${esc(g.note)}”` : ''}</span></li>`).join('')}</ul>` : '<p class="muted small">Nothing given yet.</p>'}`;
 
     const $ = s => panel.querySelector(s);
-    $('[data-who]').addEventListener('change', e => { G.who = e.target.value; draw(); });
+    // Ticking people only changes the line under the list and the button, so
+    // the list keeps its place.
+    const chosen = () => {
+      const list = [...G.who].map(id => person(id).name);
+      $('[data-chosen]').innerHTML = list.length ? `<b>${list.length === data.people.length ? 'Everyone' : `${list.length} ${list.length === 1 ? 'person' : 'people'}`}</b>${list.length === data.people.length ? ` (${list.length})` : `: ${esc(names(list, 12))}`}` : '<span class="muted">Nobody chosen yet.</span>';
+      $('[data-give]').disabled = !list.length;
+      $('[data-give]').textContent = list.length ? `Give to ${toWhom()}` : 'Give';
+    };
+    const toWhom = () => (G.who.size === 1 ? person([...G.who][0]).name : G.who.size === data.people.length ? 'everyone' : `${G.who.size} people`);
+    const find = () => panel.querySelectorAll('[data-person]').forEach(l => { l.hidden = !l.dataset.person.includes(G.find.trim().toLowerCase()); });
+    $('[data-find]').addEventListener('input', e => { G.find = e.target.value; find(); });
+    panel.querySelectorAll('[data-person] input').forEach(b => b.addEventListener('change', () => { if (b.checked) G.who.add(b.value); else G.who.delete(b.value); chosen(); }));
+    const all = on => { G.who = new Set(on ? data.people.map(x => x.user_id) : []); panel.querySelectorAll('[data-person] input').forEach(b => { b.checked = on; }); chosen(); };
+    $('[data-everyone]').addEventListener('click', () => all(true));
+    $('[data-nobody]').addEventListener('click', () => all(false));
+    find();
+    chosen();
     panel.querySelectorAll('[data-what]').forEach(b => b.addEventListener('click', () => { G.what = b.dataset.what; draw(); }));
     $('[data-name]')?.addEventListener('input', e => { G.name = e.target.value; });
     $('[data-note]').addEventListener('input', e => { G.note = e.target.value; });
@@ -101,35 +123,39 @@ export async function drawGive(panel) {
     $('[data-addpool]')?.addEventListener('click', () => { G.slots.push({ pool: $('[data-pool]').value, n: n() }); draw(); });
     panel.querySelectorAll('[data-drop]').forEach(b => b.addEventListener('click', () => { (G.what === 'pack' ? G.slots : G.cards).splice(Number(b.dataset.drop), 1); draw(); }));
     $('[data-give]').addEventListener('click', async e => {
-      const who = person(G.who);
-      if (!who) return;
+      const btn = e.currentTarget, many = G.who.size;
+      if (!many) return;
+      const who = toWhom(), each = many > 1 ? ' each' : '';
       const note = (G.note || '').trim() || null;
-      let ask, call;
+      let ask, args;
       if (G.what === 'pack') {
         if (!count) { toast('Add something to the pack first'); return; }
         if (count > MOST) { toast(`A pack can hold ${MOST} cards at most`); return; }
-        ask = `Give ${who.name} a ${count}-card pack called "${(G.name ?? 'Special Delivery').trim() || 'Special Delivery'}"?`;
-        call = () => sb.rpc('super_give_pack', { p_user: who.user_id, p_name: G.name ?? 'Special Delivery', p_slots: G.slots, p_note: note });
+        ask = `Give ${who} a ${count}-card pack called "${(G.name ?? 'Special Delivery').trim() || 'Special Delivery'}"${each}?`;
+        args = { name: G.name ?? 'Special Delivery', slots: G.slots };
       } else if (G.what === 'cards') {
         if (!G.cards.length) { toast('Pick some cards first'); return; }
         const ids = G.cards.flatMap(s => Array(s.n).fill(s.card));
-        ask = `Put ${ids.length} card${ids.length === 1 ? '' : 's'} straight into ${who.name}'s collection?`;
-        call = () => sb.rpc('super_give_cards', { p_user: who.user_id, p_cards: ids, p_note: note });
+        ask = `Put ${ids.length} card${ids.length === 1 ? '' : 's'} straight into ${many === 1 ? `${who}'s collection` : `the collections of ${who}`}${each}?`;
+        args = { cards: ids };
       } else if (G.what === 'packs') {
         const pack = $('[data-pack]').value, qty = n('[data-n]', 50);
-        ask = `Give ${who.name} ${qty} free ${packName(pack)}${qty === 1 ? '' : 's'}?`;
-        call = () => sb.rpc('super_give_packs', { p_user: who.user_id, p_pack: pack, p_qty: qty, p_note: note });
+        ask = `Give ${who} ${qty} free ${packName(pack)}${qty === 1 ? '' : 's'}${each}?`;
+        args = { pack, qty };
       } else {
         const t = Math.trunc(Number($('[data-tokens]').value));
         if (!t) { toast('Enter how many tokens'); return; }
-        ask = t > 0 ? `Give ${who.name} ${fmt(t)} tokens?` : `Take ${fmt(-t)} tokens back from ${who.name}?`;
-        call = () => sb.rpc('super_give_tokens', { p_user: who.user_id, p_tokens: t, p_note: note });
+        ask = t > 0 ? `Give ${who} ${fmt(t)} tokens${each}?` : `Take ${fmt(-t)} tokens${each} back from ${who}?`;
+        args = { tokens: t };
       }
-      if (!confirm(ask)) return;
-      e.currentTarget.disabled = true;
-      const { error: err } = await call();
-      if (err) { toast(err.message); e.currentTarget.disabled = false; return; }
-      toast(`Given to ${who.name}`, false);
+      if (!confirm(many > 1 && many < data.people.length ? `${ask}\n\n${names([...G.who].map(id => person(id).name), 30)}` : ask)) return;
+      btn.disabled = true;
+      const { error: err } = await sb.rpc('super_give_many', { p_users: [...G.who], p_what: G.what, p_args: args, p_note: note });
+      if (err) { toast(err.message); btn.disabled = false; return; }
+      toast(`Given to ${who}`, false);
+      // A group is cleared, so the next gift doesn't go to them all by mistake.
+      if (many > 1) G.who.clear();
+      G.find = '';
       G.slots = []; G.cards = []; G.note = '';
       drawGive(panel);
     });
@@ -137,11 +163,24 @@ export async function drawGive(panel) {
   draw();
 }
 
+// "Mikey, Ruben and 3 others".
+const names = (list, most) => (list.length > most + 1 ? `${list.slice(0, most).join(', ')} and ${list.length - most} others` : list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : list[0] || '');
+
+// Gifts given together (the same moment, the same thing) are one line.
+function logGroups(log) {
+  const by = new Map();
+  for (const g of log) {
+    const k = [g.given_at, g.what, g.name, g.note, (g.slots || []).length, JSON.stringify(g.detail)].join('|');
+    if (by.has(k)) { const x = by.get(k); x.whos.push(g.who); x.opened += g.opened_at ? 1 : 0; } else by.set(k, { ...g, whos: [g.who], opened: g.opened_at ? 1 : 0 });
+  }
+  return [...by.values()];
+}
+
 // One line of the log.
 function logText(g, byId) {
   if (g.what === 'pack') {
     const n = (g.slots || []).length;
-    return `${g.name}, ${n}-card pack${g.opened_at ? `, opened ${when(g.opened_at)}` : ', not opened yet'}`;
+    return `${g.name}, ${n}-card pack${g.whos.length > 1 ? `, ${g.opened} of ${g.whos.length} opened` : g.opened_at ? `, opened ${when(g.opened_at)}` : ', not opened yet'}`;
   }
   if (g.what === 'cards') {
     const list = (g.cards || []).map(c => `${c.name} ${typeName(byId.get(c.id) || c)}${c.serial ? ` #${c.serial}` : ''}`);
