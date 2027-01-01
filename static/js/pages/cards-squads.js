@@ -80,7 +80,7 @@ function render() {
     ${S.slots.some(c => c?.auto) ? '<p class="muted small">You left a place empty or no longer have its card, so your best spare player is filling in.</p>' : ''}
     <h3 class="cn-sub">How it works</h3>
     <ul class="sq-rules">
-      <li>A battle is two trebles, three doubles and six singles, each one leg. First to six wins.</li>
+      <li>A battle is two trebles, three doubles and six singles, each the best of three legs. First to six wins.</li>
       <li>Everyone plays one treble, one double and one single. You choose which, and with who.</li>
       <li>Rarer cards play better, and so do prestiged ones.</li>
       <li>Your venue only helps at home. Prestige it to make it stronger.</li>
@@ -145,7 +145,7 @@ async function arrange(next) {
 
 const num = n => Number(n).toLocaleString('en-GB');
 const reward = t => [t.tokens ? `${num(t.tokens)} tokens` : '', t.pack ? `${t.packs > 1 ? t.packs : 'a'} ${packName(t.pack)}${t.packs > 1 ? 's' : ''}` : ''].filter(Boolean).join(' and ') || 'Nothing';
-const badge = t => `<span class="sq-tier">${tierBadge(t, 30)}${esc(t)}</span>`;
+const badge = (t, first) => `<span class="sq-tier">${tierBadge(first ? 'top' : t, 34)}${first ? 'Rank 1' : esc(t)}</span>`;
 
 async function ranking(body) {
   body.innerHTML = '<p class="muted">Loading the ranking…</p>';
@@ -156,7 +156,7 @@ async function ranking(body) {
   body.innerHTML = `
     <div class="sq-head"><div><h2>${esc(d.name)}</h2><p class="muted small">${d.ends_on ? `Ends ${new Date(`${d.ends_on}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}. ` : ''}You get your tier's reward when the season ends.</p></div>
       ${me?.tier ? `<div class="sq-rating"><b>${num(me.rating)}</b><span>Rating</span></div>` : ''}</div>
-    <p class="sq-me">${tierBadge(me?.tier, 92)}${me?.tier ? `<span><b>${esc(me.tier)}</b><br>${ordinal(me.place)} of ${d.table.length} · won ${me.won} of ${me.played}${up ? ` · ${num(up.from - me.rating)} to ${esc(up.tier)}` : ''}</span>`
+    <p class="sq-me">${tierBadge(me?.place === 1 ? 'top' : me?.tier, 104)}${me?.tier ? `<span><b>${me.place === 1 ? 'Rank 1' : esc(me.tier)}</b><br>${ordinal(me.place)} of ${d.table.length} · won ${me.won} of ${me.played}${up ? ` · ${num(up.from - me.rating)} to ${esc(up.tier)}` : ''}</span>`
       : `<span>Play <b>${left}</b> ${me?.played ? 'more ' : ''}battle${left === 1 ? '' : 's'} to get a tier.</span>`}</p>
     ${d.last ? `<p class="muted small">${esc(d.last.name)}: you finished ${ordinal(d.last.place)} in ${esc(d.last.tier)} and got ${esc(reward(d.last.reward).replace(/^Nothing$/, 'nothing'))}.</p>` : ''}
     <h3 class="cn-sub">Tiers</h3>
@@ -164,11 +164,14 @@ async function ranking(body) {
       <tbody>${d.tiers.map(t => `<tr${t.tier === me?.tier ? ' class="me"' : ''}><td>${badge(t.tier)}</td><td>${t.from ? `${num(t.from)}+` : 'Below'}</td><td>${esc(reward(t))}</td><td class="n">${t.people}</td></tr>`).join('')}</tbody></table>
     <h3 class="cn-sub">Ranking</h3>
     ${d.table.length ? `<table class="sq-table"><thead><tr><th class="n">#</th><th>Name</th><th>Tier</th><th class="n">Won</th><th class="n">Rating</th></tr></thead>
-      <tbody>${d.table.map(x => `<tr${x.me ? ' class="me"' : ''}><td class="n">${x.place}</td><td>${esc(x.name)}</td><td>${badge(x.tier)}</td><td class="n">${x.won}/${x.played}</td><td class="n">${num(x.rating)}</td></tr>`).join('')}</tbody></table>`
+      <tbody>${d.table.map(x => `<tr${x.me ? ' class="me"' : ''}><td class="n">${x.place}</td><td>${esc(x.name)}</td><td>${badge(x.tier, x.place === 1)}</td><td class="n">${x.won}/${x.played}</td><td class="n">${num(x.rating)}</td></tr>`).join('')}</tbody></table>`
       : `<p class="muted">Nobody has played ${d.placing} battles yet.</p>`}
     <h3 class="cn-sub">How it works</h3>
     <ul class="sq-rules">
       <li>Everyone starts on 1,000. Beating someone rated higher is worth more, and losing to them costs less.</li>
+      <li>If your team is much better than theirs, a win is worth less too.</li>
+      <li>You can play anyone within 200 points of you. Friendlies with anyone else don't count.</li>
+      <li>Whoever's top of the ranking has the Rank 1 badge for as long as they stay there.</li>
       <li>Your first ${d.placing} battles move your rating twice as far.</li>
       <li>Your rating also moves when someone attacks your team, by half as much.</li>
       <li>Playing the same person twice in a day counts for half, then for nothing.</li>

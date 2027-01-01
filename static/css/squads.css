@@ -55,6 +55,13 @@
 .sq-table tr.me td { background: #2a2210; }
 
 /* Playing a battle. */
+.sq-kind { margin: 0 0 8px; }
+.sq-find { width: 100%; margin: 0 0 12px; font-size: 16px; }
+.sq-places > .sq-more { justify-self: center; }
+.sq .sq-place > button > span:nth-child(2) { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.sq .sq-place > button > .sq-stakes { display: flex; flex: none; flex-direction: column; gap: 2px; align-items: flex-end; font: 700 1.15rem/1.1 "Barlow Condensed", sans-serif; font-variant-numeric: tabular-nums; }
+.sq-stakes .won { color: #8fd694; }
+.sq-stakes .lost { color: #ff9b8a; }
 .sq-ovr i { margin-left: 4px; font-size: .8rem; font-style: normal; color: #8fd694; }
 .sq-more-info { padding: 2px 12px 14px; }
 .sq-theirs { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 12px 4px; }
