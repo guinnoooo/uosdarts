@@ -2,21 +2,23 @@
 // play at home, and choose who plays where. The database rates the cards and
 // plays the battles (_squad_game). A card's rating is only sent for your own,
 // to pick a team with; anyone else's team only comes with its team rating.
-// Three tabs: the team, the ranking, and for super admins a setup page
-// (cards-squads-setup.js).
+// The tabs are playing (cards-squads-battle.js), the team, the ranking, and
+// for super admins a setup page (cards-squads-setup.js).
 //
 // Only loaded on /cards/squad-battles/, with its own stylesheet.
 
 import { sb, esc, toast } from '../db.js';
 import { KINDS, KIND_LABEL, REFRACTOR_TIERS, GEM_TIERS, cardHTML, cardFace, packName, prestigeName } from '../cards.js';
 import { holdPage } from '../hold-page.js';
+import { tierBadge } from '../squad-badges.js';
 
 let S = null;       // the team, from squad_state
 let ctx = null;
 let panel = null;
 let mine = null;    // the cards that can be picked, from squad_cards
 let busy = false;
-let tab = 'team';
+let tab = 'battle';
+let left = null;    // stops a battle playing out when its tab is left
 let held = null;    // the place tapped in the lineup, waiting for who to swap with: { k, at }
 
 // The matches, in the order they're played: which players of each group.
@@ -39,14 +41,17 @@ export async function drawSquads(el, context) {
 
 // The tabs, and whichever of them is open.
 function show() {
-  const tabs = [['team', 'Team'], ['rank', 'Ranking'], ...(S.super ? [['setup', 'Setup']] : [])];
+  left?.();
+  left = null;
+  const tabs = [['battle', 'Battle'], ['team', 'Team'], ['rank', 'Ranking'], ...(S.super ? [['setup', 'Setup']] : [])];
   panel.innerHTML = `<div class="sq">
     ${!S.live ? '<p class="tc-lab-note">Not open yet: only super admins can see this page.</p>' : ''}
     <div class="tc-tabs" role="tablist">${tabs.map(([k, t]) => `<button role="tab" data-tab="${k}" class="${tab === k ? 'on' : ''}" aria-selected="${tab === k}">${t}</button>`).join('')}</div>
     <div data-body></div></div>`;
   panel.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { if (tab !== b.dataset.tab) { tab = b.dataset.tab; show(); } }));
   const body = panel.querySelector('[data-body]');
-  if (tab === 'rank') ranking(body);
+  if (tab === 'battle') battle(body);
+  else if (tab === 'rank') ranking(body);
   else if (tab === 'setup') setup(body);
   else render();
 }
@@ -62,7 +67,7 @@ function render() {
       ${S.rating ? `<div class="sq-rating"><b>${S.rating}</b><span>Rating</span></div>` : ''}</div>
     <ol class="sq-six">${S.slots.map((c, i) => `<li><button class="tc-reset" data-slot="${i}" aria-label="${c ? `Change ${esc(c.name)}` : `Pick ${i ? `player ${i + 1}` : 'your captain'}`}">
       <span class="sq-card tc-still">${c ? fit(c, w) : '<span class="sq-blank">+</span>'}</span>
-      ${c ? `<strong class="sq-ovr">${c.ovr}</strong>` : ''}<b>${c ? esc(c.name) : i ? `Player ${i + 1}` : 'Captain'}</b>
+      ${c ? `<strong class="sq-ovr">${c.ovr}${S.helped?.includes(i + 1) ? '<i>▲</i>' : ''}</strong>` : ''}<b>${c ? esc(c.name) : i ? `Player ${i + 1}` : 'Captain'}</b>
       <span class="sq-type">${c ? `${i ? '' : 'Captain · '}${esc(typeName(c))}${c.auto ? '<br><em>Filling in</em>' : ''}` : 'Empty'}</span></button></li>`).join('')}</ol>
     ${full ? '<h3 class="cn-sub">Who plays where</h3><div data-lineup></div>' : ''}
     <h3 class="cn-sub">Home venue</h3>
@@ -70,11 +75,12 @@ function render() {
       <span class="sq-card tc-still">${S.venue ? fit(S.venue, 150) : '<span class="sq-blank land">+</span>'}</span>
       <span>${S.venue ? `<b>${esc(S.venue.name)}${S.venue.prestige ? ` · ${prestigeName(S.venue.prestige)}` : ''}</b>${buff(S.venue)}` : '<b>No venue set</b><span class="sq-type">Pick one of your Location cards. Without one, your team gets no help at home.</span>'}</span>
     </button>
+    ${S.helped ? `<p class="muted small">${S.helped.length ? `▲ It helps ${S.helped.length} of your players.` : 'It doesn\'t help anyone in your team at the moment.'}</p>` : ''}
     <div class="sq-btns">${S.own ? '<button class="tc-btn" data-auto>Use my best six</button>' : ''}</div>
     ${S.slots.some(c => c?.auto) ? '<p class="muted small">You left a place empty or no longer have its card, so your best spare player is filling in.</p>' : ''}
     <h3 class="cn-sub">How it works</h3>
     <ul class="sq-rules">
-      <li>A battle is two trebles, three doubles and six singles. First to six wins.</li>
+      <li>A battle is two trebles, three doubles and six singles, each one leg. First to six wins.</li>
       <li>Everyone plays one treble, one double and one single. You choose which, and with who.</li>
       <li>Rarer cards play better, and so do prestiged ones.</li>
       <li>Your venue only helps at home. Prestige it to make it stronger.</li>
@@ -139,7 +145,7 @@ async function arrange(next) {
 
 const num = n => Number(n).toLocaleString('en-GB');
 const reward = t => [t.tokens ? `${num(t.tokens)} tokens` : '', t.pack ? `${t.packs > 1 ? t.packs : 'a'} ${packName(t.pack)}${t.packs > 1 ? 's' : ''}` : ''].filter(Boolean).join(' and ') || 'Nothing';
-const badge = t => `<span class="sq-tier ${esc(t.toLowerCase())}">${esc(t)}</span>`;
+const badge = t => `<span class="sq-tier">${tierBadge(t, 30)}${esc(t)}</span>`;
 
 async function ranking(body) {
   body.innerHTML = '<p class="muted">Loading the ranking…</p>';
@@ -150,7 +156,7 @@ async function ranking(body) {
   body.innerHTML = `
     <div class="sq-head"><div><h2>${esc(d.name)}</h2><p class="muted small">${d.ends_on ? `Ends ${new Date(`${d.ends_on}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}. ` : ''}You get your tier's reward when the season ends.</p></div>
       ${me?.tier ? `<div class="sq-rating"><b>${num(me.rating)}</b><span>Rating</span></div>` : ''}</div>
-    <p class="sq-me">${me?.tier ? `${badge(me.tier)} <span>${ordinal(me.place)} of ${d.table.length} · won ${me.won} of ${me.played}${up ? ` · ${num(up.from - me.rating)} to ${esc(up.tier)}` : ''}</span>`
+    <p class="sq-me">${tierBadge(me?.tier, 92)}${me?.tier ? `<span><b>${esc(me.tier)}</b><br>${ordinal(me.place)} of ${d.table.length} · won ${me.won} of ${me.played}${up ? ` · ${num(up.from - me.rating)} to ${esc(up.tier)}` : ''}</span>`
       : `<span>Play <b>${left}</b> ${me?.played ? 'more ' : ''}battle${left === 1 ? '' : 's'} to get a tier.</span>`}</p>
     ${d.last ? `<p class="muted small">${esc(d.last.name)}: you finished ${ordinal(d.last.place)} in ${esc(d.last.tier)} and got ${esc(reward(d.last.reward).replace(/^Nothing$/, 'nothing'))}.</p>` : ''}
     <h3 class="cn-sub">Tiers</h3>
@@ -170,6 +176,14 @@ async function ranking(body) {
     </ul>`;
 }
 const ordinal = n => `${n}${['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th'}`;
+
+async function battle(body) {
+  body.innerHTML = '<p class="muted">Loading…</p>';
+  const { drawBattle, leave } = await import('./cards-squads-battle.js');
+  if (!body.isConnected || tab !== 'battle') return;
+  left = leave;
+  drawBattle(body, { fit, buff, tierBadge });
+}
 
 // Only super admins load this.
 async function setup(body) {

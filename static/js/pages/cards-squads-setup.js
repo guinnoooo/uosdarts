@@ -4,11 +4,21 @@
 
 import { sb, esc, toast } from '../db.js';
 import { packName, prestigeName } from '../cards.js';
+import { matchRows } from './cards-squads-battle.js';
 
 // What a buff can be: its name here, what its strength is measured in, and
 // the line players see unless it's rewritten.
 const BUFFS = {
   none: ['No buff', '', ''],
+  understudies: ['Understudies play better', 'avg', 'Your Understudies play better'],
+  academicals: ['Academicals play better', 'avg', 'Your Academicals play better'],
+  slingers: ['Slingers play better', 'avg', 'Your Slingers play better'],
+  alumni: ['Alumni play better (not Legend cards)', 'avg', 'Your alumni play better, but not on Legend cards'],
+  drinkers: ['Anyone with a Big Drinker card plays better', 'avg', 'Anyone with a Big Drinker card plays better, whichever card of theirs you use'],
+  legends: ['Legend cards play better', 'avg', 'Your Legend cards play better'],
+  best: ['Best player plays better (two at Prestige I, three at II)', 'avg', 'Your best player plays better. Your best two at Prestige I and your best three at Prestige II'],
+  fed: ['Better in singles, visitors worse', 'avg', 'Your team plays better in singles and the visitors play worse'],
+  kicked: ['Chance a visitor is kicked out', 'pct', 'One of the visitors might get kicked out before their single, and you win it'],
   all: ['Whole team plays better', 'avg', 'Your team plays better'],
   hostile: ['Visitors play worse', 'avg', 'The visitors play worse'],
   singles: ['Better in singles', 'avg', 'Your team plays better in singles'],
@@ -21,14 +31,16 @@ const BUFFS = {
   visitors: ['Visitors miss more doubles', 'pct', 'The visitors miss more doubles'],
   first: ['Team throws first', 'who', 'Your team throws first'],
 };
+// Buffs that only help some of a team, so trying one needs to know how many.
+const SOME = ['understudies', 'academicals', 'slingers', 'alumni', 'drinkers', 'legends'];
+const GROUPS = { understudies: 'The Understudies', academicals: 'The Academicals', slingers: 'The Slingers', alumni: 'Alumni' };
 const START = { avg: ['2', '3', '4'], pct: ['0.02', '0.03', '0.04'], who: ['s', 'sd', 'sdt'], '': ['0', '0', '0'] };
 const FIRST = { s: 'In singles', d: 'In doubles', t: 'In trebles', sd: 'Singles, doubles', sdt: 'In everything' };
+const unit = k => (k === 'kicked' ? '% chance it happens' : UNIT[BUFFS[k][1]]);
 const UNIT = { avg: 'points added to (or taken off) a three-dart average', pct: 'extra % of darts at a double', who: 'which matches' };
 const LEVELS = ['Normal', 'Prestige I', 'Prestige II'];
 const PAYS = ['standard', 'premium', 'jumbo', 'mythical'];
 
-const last = n => n.split(' ').slice(-1)[0];
-const names = cs => (cs.length === 1 ? cs[0].name : `${cs.slice(0, -1).map(c => last(c.name)).join(', ')} & ${last(cs[cs.length - 1].name)}`);
 const T = { people: null, home: '', away: '', res: null };   // the test battle
 let D = null, box = null, kit = null;
 let edit = null;    // the venue being changed, as it stands in the form
@@ -43,10 +55,11 @@ export async function drawSetup(el, tools) {
   box.innerHTML = `<h3 class="cn-sub">Venues</h3>
     <p class="muted small">Tap a venue to change what it does. It only helps the team at home.</p>
     <div class="sq-places" data-venues></div>
+    <h3 class="cn-sub">Who's in each group</h3><div data-groups></div>
     <h3 class="cn-sub">Season</h3><div data-season></div>
     <h3 class="cn-sub">Tiers and rewards</h3><div data-tiers></div>
     <h3 class="cn-sub">Test battle</h3><div data-battle></div>`;
-  venues(); season(); tiers(); battle();
+  venues(); groups(); season(); tiers(); battle();
   if (!T.people) {
     const { data: people } = await sb.rpc('super_squad_people');
     T.people = people || [];
@@ -103,8 +116,8 @@ function venues() {
   });
   f.querySelector('[data-try]').addEventListener('click', async e => {
     const n = read(), out = f.querySelector('[data-out]');
-    out.textContent = 'Playing 720 battles…';
-    const r = await run(e.currentTarget, 'super_squad_buff_test', { p_buff: n.buff, p_amount: n.amount });
+    out.textContent = 'Playing 900 battles…';
+    const r = await run(e.currentTarget, 'super_squad_buff_test', { p_buff: n.buff, p_amount: n.amount, p_who: Number(f.querySelector('[data-many]')?.value ?? 3) });
     if (out.isConnected) out.innerHTML = r ? `With two equal teams, the home side wins about ${r.map((x, i) => `<b>${x}%</b> (${LEVELS[i]})`).join(', ')}. It can be 3% out either way.` : '';
   });
 }
@@ -115,10 +128,37 @@ function form(v) {
     <label>Buff <select data-buff>${Object.entries(BUFFS).map(([k, [name]]) => `<option value="${k}"${k === v.buff ? ' selected' : ''}>${name}</option>`).join('')}</select></label>
     ${u ? `<label>Name <input name="title" maxlength="40" required value="${esc(v.title || '')}"></label>
     <label>What players see <input name="blurb" maxlength="120" required value="${esc(v.blurb || '')}"></label>
-    <fieldset><legend>Strength: ${UNIT[u]}</legend>${LEVELS.map((l, i) => `<label>${l} ${u === 'who' ? `<select data-level="${i}">${Object.entries(FIRST).map(([k, t]) => `<option value="${k}"${k === v.amount[i] ? ' selected' : ''}>${t}</option>`).join('')}</select>`
-      : `<input type="number" inputmode="decimal" required min="0" max="20" step="0.1" data-level="${i}" value="${u === 'pct' ? +(v.amount[i] * 100).toFixed(1) : Number(v.amount[i])}">`}</label>`).join('')}</fieldset>` : '<input type="hidden" name="title"><input type="hidden" name="blurb">'}
-    <div class="sq-btns"><button class="tc-btn gold" type="submit">Save</button><button class="tc-btn" type="button" data-try>Try it</button></div>
+    <fieldset><legend>Strength: ${unit(v.buff)}</legend>${LEVELS.map((l, i) => `<label>${l} ${u === 'who' ? `<select data-level="${i}">${Object.entries(FIRST).map(([k, t]) => `<option value="${k}"${k === v.amount[i] ? ' selected' : ''}>${t}</option>`).join('')}</select>`
+      : `<input type="number" inputmode="decimal" required min="0" max="${v.buff === 'kicked' ? 100 : 20}" step="0.1" data-level="${i}" value="${u === 'pct' ? +(v.amount[i] * 100).toFixed(1) : Number(v.amount[i])}">`}</label>`).join('')}</fieldset>` : '<input type="hidden" name="title"><input type="hidden" name="blurb">'}
+    <div class="sq-btns"><button class="tc-btn gold" type="submit">Save</button><button class="tc-btn" type="button" data-try>Try it</button>${SOME.includes(v.buff) ? `<label class="sq-many">with <select data-many>${[1, 2, 3, 4, 5, 6].map(n => `<option${n === 3 ? ' selected' : ''}>${n}</option>`).join('')}</select> of them in the team</label>` : ''}</div>
     <p class="muted small" data-out aria-live="polite"></p></form>`;
+}
+
+// ---------------------------------------------------------------- groups
+
+// Who the franny team and alumni buffs are for.
+async function groups() {
+  const at = box.querySelector('[data-groups]'), { data: G, error } = await sb.rpc('super_squad_groups');
+  if (!at.isConnected) return;
+  if (error) { at.innerHTML = `<p class="muted">${esc(error.message)}</p>`; return; }
+  const name = new Map(G.people.map(p => [p.slug, p.name]));
+  const draw = opened => {
+    at.innerHTML = Object.entries(GROUPS).map(([k, title]) => { const on = G.groups[k] || []; return `<details class="sq-names" data-grp="${k}"${opened === k ? ' open' : ''}><summary>${title} <span>${on.length}</span></summary>
+      <div>${on.map(x => `<button class="tc-btn small" data-out="${esc(x)}" aria-label="Take out ${esc(name.get(x) || x)}">${esc(name.get(x) || x)} ×</button>`).sort().join('')}</div>
+      <select data-in aria-label="Add someone to ${title}"><option value="">Add someone…</option>${G.people.filter(p => !on.includes(p.slug)).map(p => `<option value="${esc(p.slug)}">${esc(p.name)}</option>`).join('')}</select></details>`; }).join('');
+    at.querySelectorAll('[data-grp]').forEach(d => {
+      const k = d.dataset.grp, change = async (slug, on) => {
+        const { error: e } = await sb.rpc('super_squad_group', { p_grp: k, p_slug: slug, p_in: on });
+        if (e) { toast(e.message); return; }
+        G.groups[k] = on ? [...(G.groups[k] || []), slug] : G.groups[k].filter(x => x !== slug);
+        draw(k);
+        kit.refresh();
+      };
+      d.querySelectorAll('[data-out]').forEach(b => b.addEventListener('click', () => change(b.dataset.out, false)));
+      d.querySelector('[data-in]').addEventListener('change', e => { if (e.target.value) change(e.target.value, true); });
+    });
+  };
+  draw();
 }
 
 // ------------------------------------------------------- season and tiers
@@ -185,8 +225,7 @@ function sheet(r) {
   return `<section class="sq-sheet">
     <header>${side(h, who(r.ids[0]))}<strong>${g.for}–${g.against}</strong>${side(a, who(r.ids[1]))}</header>
     ${h.venue ? `<p class="sq-type">At ${esc(h.venue.name)}${h.venue.prestige ? ` (${prestigeName(h.venue.prestige)})` : ''}: ${kit.buff(h.venue)}</p>` : '<p class="sq-type">No home venue</p>'}
-    <ol>${g.matches.map((x, i) => `${x.kind !== g.matches[i - 1]?.kind ? `<li class="head">${x.kind}</li>` : ''}<li class="${x.for === 2 ? 'won' : 'lost'}">
-      <span>${esc(names(x.h.map(n => h.cards[n])))}<small>${x.avg[0]}</small></span><b>${x.for}–${x.against}</b><span>${esc(names(x.a.map(n => a.cards[n])))}<small>${x.avg[1]}</small></span></li>`).join('')}</ol>
+    ${matchRows(g.matches, h.cards, a.cards)}
     <p class="sq-pct">The home team wins <b>${r.home_pct}%</b> of the time (${r.runs} battles).</p>
   </section>`;
 }
