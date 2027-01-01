@@ -60,7 +60,7 @@ export async function drawThrowLab(el, context) {
       </div>
       <div class="th-side">
         <h3 class="cn-sub">How to throw</h3>
-        <ul class="th-rules"><li>Tap the board to pick what to aim at.</li><li>Hold anywhere to close in. The ring opens and closes, and your hand sways.</li><li>Drag to steady it, and let go when the ring turns green.</li></ul>
+        <ul class="th-rules"><li>Tap the board to pick what to aim at.</li><li>Hold anywhere to close in. The ring opens and closes, and your hand sways.</li><li>Drag to steady it, and let go when the ring turns green.</li><li>Changed your mind? Drag down to the bottom of the board and let go. It won't count.</li></ul>
       </div>
     </div>
     <h3 class="cn-sub">Results by card</h3><div data-tally></div>
