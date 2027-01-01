@@ -11,6 +11,7 @@ export const SECTIONS = [
   { key: 'daily', label: 'Daily Games', href: '/daily/' },
   // Only shown when it's open, or to super admins (card_shop says so).
   { key: 'squads', label: 'Squad Battles', href: '/cards/squad-battles/', seasonal: true },
+  { key: 'career', label: 'Career', href: '/cards/career/', seasonal: true },
   { key: 'draft', label: 'Draft', href: '/cards/draft/', seasonal: true },
   { key: 'sbc', label: 'SBCs', href: '/cards/sbc/' },
   { key: 'market', label: 'Market', href: '/cards/market/' },
@@ -57,6 +58,7 @@ function load() {
         tree: shop.data?.tree ? 0 : null,
         draft: shop.data?.draft ? Number(shop.data.draft === 'live' && shop.data.drafts || 0) : null,
         squads: shop.data?.squads ? 0 : null,
+        career: shop.data?.career ? 0 : null,
         christmas: shop.data?.christmas ? 0 : null,
         trades: (trades.data?.trades || []).filter(t => t.open && !t.mine && t.valid).length,
         daily: d ? (d.login.claimed ? 0 : 1) + (d.wheel.spun ? 0 : 1) + (d.hl && d.hl.done ? 0 : 1) : 0,

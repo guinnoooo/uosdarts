@@ -35,7 +35,7 @@ async function loadInner() {
 }
 
 // Which page this is, from its address.
-const PAGES = { '/cards/': 'home', '/cards/packs/': 'packs', '/cards/market/': 'market', '/cards/trades/': 'trades', '/cards/sbc/': 'sbc', '/cards/drop-rates/': 'odds', '/cards/flash-sales/': 'flash', '/cards/christmas-tree/': 'tree', '/cards/card-lab/': 'lab', '/cards/give/': 'give', '/cards/draft/': 'draft', '/cards/squad-battles/': 'squads', '/cards/throwing-lab/': 'throw' };
+const PAGES = { '/cards/': 'home', '/cards/packs/': 'packs', '/cards/market/': 'market', '/cards/trades/': 'trades', '/cards/sbc/': 'sbc', '/cards/drop-rates/': 'odds', '/cards/flash-sales/': 'flash', '/cards/christmas-tree/': 'tree', '/cards/card-lab/': 'lab', '/cards/give/': 'give', '/cards/draft/': 'draft', '/cards/squad-battles/': 'squads', '/cards/throwing-lab/': 'throw', '/cards/career/': 'career' };
 const PATHS = Object.fromEntries(Object.entries(PAGES).map(([p, k]) => [k, p]));
 // Old links used /cards/?tab=market and so on.
 const oldTab = new URLSearchParams(location.search).get('tab');
@@ -45,7 +45,7 @@ let isSuper = false;
 
 async function drawShop() {
   const page = (tab === 'odds' || tab === 'flash' || tab === 'lab' || tab === 'throw' || tab === 'give') && !isSuper ? 'home' : tab;
-  const titles = { home: 'Trading Cards', packs: 'Open Packs', market: 'Market', trades: 'Trades', sbc: 'Squad Building Challenges', odds: 'Drop Rates', flash: 'Flash Sales', tree: 'Christmas Tree', lab: 'Card Lab', give: 'Give', draft: 'Draft', squads: 'Squad Battles', throw: 'Throwing Lab' };
+  const titles = { home: 'Trading Cards', packs: 'Open Packs', market: 'Market', trades: 'Trades', sbc: 'Squad Building Challenges', odds: 'Drop Rates', flash: 'Flash Sales', tree: 'Christmas Tree', lab: 'Card Lab', give: 'Give', draft: 'Draft', squads: 'Squad Battles', throw: 'Throwing Lab', career: 'Career' };
   app.innerHTML = `${FILTER_DEFS}<div class="tc-page tc-scope">
     ${navHTML(page, { isSuper })}
     <h1 class="cn-title">${titles[page]}</h1>
@@ -62,14 +62,15 @@ async function drawShop() {
   if (page === 'tree') { drawTree(panel, ctx, isSuper); return; }
   if (page === 'lab') { drawLab(panel, ctx); return; }
   if (page === 'give') { drawGive(panel); return; }
-  // Draft, Squad Battles and the Throwing Lab bring their own script and styles, fetched only on
-  // their own pages.
-  if (page === 'draft' || page === 'squads' || page === 'throw') {
+  // Draft, Squad Battles, the Throwing Lab and Career bring their own script and styles, fetched
+  // only on their own pages.
+  if (page === 'draft' || page === 'squads' || page === 'throw' || page === 'career') {
     const css = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `/css/${page}.css` });
     const styled = new Promise(done => { css.onload = done; css.onerror = done; });
     document.head.append(css);
     if (page === 'draft') { const [{ drawDraft }] = await Promise.all([import('./cards-draft.js'), styled]); drawDraft(panel, ctx); return; }
     if (page === 'throw') { const [{ drawThrowLab }] = await Promise.all([import('./cards-throw.js'), styled]); drawThrowLab(panel, ctx); return; }
+    if (page === 'career') { const [{ drawCareer }] = await Promise.all([import('./cards-career.js'), styled]); drawCareer(panel); return; }
     const [{ drawSquads }] = await Promise.all([import('./cards-squads.js'), styled]);
     drawSquads(panel, ctx);
     return;
@@ -196,6 +197,7 @@ async function drawHome(panel) {
     <div class="cn-tiles">
       ${daily ? tile('/daily/', 'Daily Games', left ? `${left} to play today` : 'All played. Back tomorrow', left || '') : ''}
       ${shop.squads ? tile('/cards/squad-battles/', 'Squad Battles', shop.squads === 'live' ? 'Play other people with your own cards' : 'Not open yet: only super admins see this') : ''}
+      ${shop.career ? tile('/cards/career/', 'Career', shop.career === 'live' ? 'Play a whole UoS darts career' : 'Not open yet: only super admins see this') : ''}
       ${shop.draft ? tile('/cards/draft/', 'Draft', shop.draft === 'live' ? 'Pick a team of six and win packs' : 'Not open yet: only super admins see this', shop.draft === 'live' && shop.drafts || '') : ''}
       ${tile('/cards/sbc/', 'SBCs', sbcs.length ? `${sbcs.length} running now` : 'None running right now', sbcs.length || '')}
     </div>
