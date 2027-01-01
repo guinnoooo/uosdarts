@@ -11,7 +11,7 @@ import { drawSbc } from './cards-sbc.js';
 import { drawTree } from './cards-tree.js';
 import { drawLab } from './cards-lab.js';
 import { drawGive } from './cards-give.js';
-import { navHTML, wireNav, setNavTokens, refreshNav } from '../cards-nav.js';
+import { navHTML, wireNav, setNavTokens, refreshNav, updateBalance } from '../cards-nav.js';
 import { PACKS, packName, CHASE, SHAPED, KINDS, KIND_LABEL, prestigeName, FILTER_DEFS, rank, loadStats, packHTML, packArt, cardHTML, cardFace, portraitFace, cardBack, qsPrice, rarity } from '../cards.js';
 
 const app = document.getElementById('app');
@@ -497,7 +497,7 @@ async function drawMarket(panel) {
   };
 
   const sel = list.find(l => l.id === MK.sel);
-  if (data.tokens != null) setNavTokens(app, data.tokens);
+  if (data.tokens != null) setNavTokens(data.tokens);
   panel.innerHTML = `<div class="tc-market-top"><span>You have <b>${tokens(data.tokens ?? 0)}</b> tokens</span>
       <span class="muted small">Listings run for 24 hours or until someone pays the buy now price.</span></div>
     <div class="tc-mk-bar">
@@ -747,6 +747,8 @@ function openPack(kind, sale = null, preset = null, free = false, test = false, 
     : gift ? sb.rpc('card_open_gift', { p_id: gift.id })
     : sb.rpc('card_open_pack', free ? { p_pack: kind, p_free: true } : sale ? { p_pack: kind, p_sale: sale } : { p_pack: kind });
   got.then(({ data, error }) => {
+    // It's paid for now, even if the opening has already been closed.
+    if (!error) updateBalance();
     if (!O || O.root !== root) return;
     if (error) { toast(error.message || 'Could not open the pack'); closeOpening(); return; }
     O.pick = data?.[0]?.pick_id || null;
@@ -1029,7 +1031,7 @@ function offerQuickSell() {
     if (error) { toast(error.message); b.disabled = false; return; }
     toast(`Sold ${data.sold} card${data.sold === 1 ? '' : 's'} for ${tokens(data.tokens)} tokens`, false);
     b.hidden = true;
-    refreshNav();
+    setNavTokens(data.balance);
     const gone = new Set(sell.map(c => c.pull_id));
     O.cards = O.cards.filter(c => !gone.has(c.pull_id));
     O.els.hint.textContent = `Sold for ${tokens(data.tokens)} tokens`;

@@ -4,6 +4,7 @@
 // (card_sbc_submit); this page only helps you pick.
 
 import { sb, esc, toast } from '../db.js';
+import { updateBalance } from '../cards-nav.js';
 import { KINDS, KIND_LABEL, prestigeName, cardHTML, cardFace } from '../cards.js';
 
 const tokens = n => Number(n).toLocaleString('en-GB');
@@ -262,6 +263,7 @@ function confirmHandIn(panel, ctx, btn, total) {
     e.currentTarget.disabled = true;
     const { data: r, error } = await sb.rpc('card_sbc_submit', { p_sbc: S.sbc.id, p_tier: S.tier.tier, p_slots: S.slots, p_choice: S.choice });
     if (error) { toast(error.message); box.replaceWith(btn); return; }
+    updateBalance();
     showReward(panel, ctx, r);
   });
 }

@@ -43,7 +43,7 @@ function clock(ms) {
 
 function setBalance(n) {
   D.tokens = n;
-  setNavTokens(app, n);
+  setNavTokens(n);
 }
 
 function draw() {

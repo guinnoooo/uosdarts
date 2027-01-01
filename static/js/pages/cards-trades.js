@@ -3,6 +3,7 @@
 // database checks it all again when they accept, and voids an offer that can
 // no longer go through.
 
+import { updateBalance } from '../cards-nav.js';
 import { sb, esc, toast } from '../db.js';
 import { KINDS, KIND_LABEL, prestigeName, cardHTML, cardFace } from '../cards.js';
 
@@ -70,6 +71,7 @@ export async function drawTrades(panel, ctx) {
     if (e) { toast(e.message); b.disabled = false; return; }
     if (r && r.ok === false) toast(r.message);
     else toast(done, false);
+    updateBalance();
     drawTrades(panel, ctx);
   };
   panel.querySelectorAll('[data-accept]').forEach(b => b.addEventListener('click', () => {
@@ -204,6 +206,7 @@ async function drawNew(panel, ctx) {
       const { error: er } = await sb.rpc('card_trade_offer', { p_to: T.with, p_give: take('mine'), p_want: take('theirs'), p_tokens: give, p_ask: ask });
       if (er) { toast(er.message); b.disabled = false; return; }
       toast(`Offer sent to ${T.withName}`, false);
+      updateBalance();
       T.view = 'list';
       T.with = null;
       drawTrades(panel, ctx);

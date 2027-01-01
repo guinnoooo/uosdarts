@@ -10,6 +10,7 @@
 // carries it.
 
 import { sb, esc, toast } from '../db.js';
+import { setNavTokens } from '../cards-nav.js';
 import { KIND_LABEL, REFRACTOR_TIERS, GEM_TIERS, cardHTML, cardFace, cardBack, packName } from '../cards.js';
 
 let S = null;       // the state from the database
@@ -18,6 +19,7 @@ let panel = null;
 let busy = false;
 let show = null;    // a game being played back: { game, squad, rating, m, n, timer }
 let dealt = '';     // the offer already dealt out, so a redraw doesn't deal it again
+let best = null;    // the leaderboard, fetched when a page that shows it is drawn
 let rated = 0;      // the draft whose team rating has been counted up
 
 const SIZE = 6;
@@ -81,7 +83,11 @@ function render() {
     ${!S.live && S.super && !show ? '<p class="tc-lab-note">Test mode: only super admins can see this page. Drafts are free and nothing is won.</p>' : ''}
     ${body}
   </div>`;
+  // What's been spent or won, at the top. Not while a game is being watched: a
+  // prize going in would give away the result.
+  if (!show) setNavTokens(S.tokens, S.live ? S.free : null);
   wire();
+  if (panel.querySelector('[data-best]')) loadBest();
 }
 
 // ------------------------------------------------------------ before a draft
@@ -102,12 +108,37 @@ function introView(again) {
     ${!S.live && !S.super ? '<p class="muted">Draft is closed for now.</p>' : `<button class="tc-btn gold" data-start>${S.live ? `${again ? 'Draft again' : 'Start a draft'} · ${S.free ? 'Free' : `${fmt(S.entry)} tokens`}` : again ? 'New test draft' : 'Start a test draft'}</button>`}
     ${S.live ? freeNote() : ''}
     ${again ? '' : `<h2 class="cn-sub">Prizes</h2>${ladder()}`}
+    <div data-best></div>
     ${S.past.length ? `<h2 class="cn-sub">Your last drafts</h2><ul class="dr-past">${S.past.map(p => `<li class="${p.wins === 4 ? 'won' : ''}"><b>${SHORT[p.wins]}</b><span>Team ${p.rating}</span></li>`).join('')}</ul>` : ''}
     ${S.super ? `<h2 class="cn-sub">Admin</h2>
       <p class="muted small">${S.live ? 'Draft is open to everyone. If you close it, anyone partway through can still finish.' : 'Only super admins can play Draft until you open it.'}</p>
       <button class="tc-btn small${S.live ? '' : ' gold'}" data-live>${S.live ? 'Close Draft' : 'Open Draft to everyone'}</button>
       <p class="muted small">Every player's hidden rating is worked out again each Monday from the latest stats, and new cards are added. This does it now.</p><button class="tc-btn small" data-refresh>Update ratings</button>` : ''}
   </section>`;
+}
+
+// The ten best-rated teams anyone has drafted. It's its own request, after the
+// page is up, so Draft doesn't wait for it. Each opens to show its cards.
+async function loadBest() {
+  if (!best) {
+    const { data, error } = await sb.rpc('draft_top');
+    if (error) return;
+    best = data || [];
+  }
+  const box = panel.querySelector('[data-best]');
+  if (!box || !best.length) return;
+  box.innerHTML = `<h2 class="cn-sub">Best drafts ever</h2>
+    <ol class="dr-best">${best.map((b, i) => `<li class="${b.mine ? 'mine' : ''}"><details data-i="${i}"${i ? '' : ' open'}>
+      <summary><i>${i + 1}</i><b class="dr-brating">${b.rating}</b><span><b>${esc(b.name)}</b><small>${REACHED[b.wins]}</small></span></summary>
+      <div data-six></div>
+    </details></li>`).join('')}</ol>`;
+  const cards = el => {
+    const six = el.querySelector('[data-six]');
+    if (!el.open || six.innerHTML) return;
+    const w = Math.min(104, Math.floor((six.clientWidth - 42) / 3));
+    six.innerHTML = `<ol class="dr-six" style="--w: ${w}px">${best[el.dataset.i].squad.map((c, i) => `<li><span class="dr-card tc-still">${fit(c, w)}</span><b>${esc(c.name)}</b><span class="dr-type">${i ? '' : 'Captain · '}${esc(typeName(c))}</span></li>`).join('')}</ol>`;
+  };
+  box.querySelectorAll('details').forEach(el => { cards(el); el.addEventListener('toggle', () => cards(el)); });
 }
 
 // ------------------------------------------------------------ picking
@@ -330,7 +361,7 @@ function wire() {
     const seen = new Promise(r => { setTimeout(r, calm() ? 0 : 450); });
     if (await act('draft_pick', { p_card: b.dataset.pick })) { await seen; render(); panel.scrollIntoView({ block: 'start' }); }
   });
-  on('[data-play]', async () => { if (await act('draft_play')) watch(S.draft.games.length - 1); });
+  on('[data-play]', async () => { if (await act('draft_play')) { best = null; watch(S.draft.games.length - 1); } });
   on('[data-watch]', b => watch(Number(b.dataset.watch)));
   on('[data-go]', () => { show.m = 0; render(); panel.scrollIntoView({ block: 'start' }); show.timer = setTimeout(step, LEG); });
   on('[data-skip]', () => { clearTimeout(show.timer); show.m = show.game.matches.length; render(); });
