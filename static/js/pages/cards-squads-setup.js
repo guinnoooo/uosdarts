@@ -51,13 +51,20 @@ export async function drawSetup(el, tools) {
   if (!box.isConnected) return;
   if (error) { box.innerHTML = `<p class="muted">${esc(error.message)}</p>`; return; }
   D = data;
-  box.innerHTML = `<h3 class="cn-sub">Venues ${kit.helpBtn('venues')}</h3>
+  box.innerHTML = `<div class="sq-btns"><button class="tc-btn${D.live ? '' : ' gold'}" data-live>${D.live ? 'Close Squad Battles' : 'Open to everyone'}</button></div>
+    <h3 class="cn-sub">Venues ${kit.helpBtn('venues')}</h3>
     <div class="sq-places" data-venues></div>
     <h3 class="cn-sub">Groups ${kit.helpBtn('groups')}</h3><div data-groups></div>
     <h3 class="cn-sub">Season ${kit.helpBtn('season')}</h3><div data-season></div>
+    <h3 class="cn-sub">Finishing ${kit.helpBtn('form')}</h3><div data-form></div>
     <h3 class="cn-sub">Tiers and rewards</h3><div data-tiers></div>
     <h3 class="cn-sub">Test battles ${kit.helpBtn('tests')}</h3><div data-battle></div>`;
-  venues(); groups(); season(); tiers();
+  venues(); groups(); season(); tiers(); finishing();
+  box.querySelector('[data-live]').addEventListener('click', async e => {
+    const b = e.currentTarget;
+    if (!confirm(D.live ? 'Close Squad Battles? Nobody will be able to play until you open it again.' : D.opened ? 'Open Squad Battles again?' : 'Open Squad Battles to everyone? This clears the test ranking and starts the season now.')) return;
+    if (await run(b, 'super_squad_live', { p_live: !D.live }, D.live ? 'Squad Battles is closed' : 'Squad Battles is open')) { await kit.refresh(); kit.redraw(); }
+  });
   drawTests(box.querySelector('[data-battle]'), kit, D.venues);
 }
 
@@ -161,13 +168,13 @@ function season() {
   const at = box.querySelector('[data-season]'), s = D.season;
   at.innerHTML = `<form class="sq-form sq-inline"><label>Name <input name="name" maxlength="40" required value="${esc(s.name)}"></label><label>Ends on <input type="date" name="ends" value="${esc(s.ends_on || '')}"></label>
       <button class="tc-btn" type="submit">Save</button></form>
-    <div class="sq-btns"><button class="tc-btn" data-end>End the season</button></div>
+    <div class="sq-btns"><button class="tc-btn" data-end${D.live ? '' : ' disabled'}>End the season</button></div>
     <p class="muted small">${D.ranked ? `${D.ranked} ${D.ranked === 1 ? 'person' : 'people'} in the ranking` : 'The ranking is empty'}</p>
-    <div class="sq-btns"><button class="tc-btn" data-sim>Add 5 made-up battles each</button>${D.ranked ? '<button class="tc-btn" data-clear>Empty it</button>' : ''}</div>`;
+    ${D.opened ? '' : `<div class="sq-btns"><button class="tc-btn" data-sim>Add 5 made-up battles each</button>${D.ranked ? '<button class="tc-btn" data-clear>Empty it</button>' : ''}</div>`}`;
   const f = at.querySelector('form');
   f.addEventListener('submit', e => { e.preventDefault(); run(f.querySelector('button'), 'super_squad_season', { p_name: f.name.value, p_ends: f.ends.value || null }, 'Season saved'); });
   const again = async () => { const { data } = await sb.rpc('super_squad_setup'); if (data && box.isConnected) { D.ranked = data.ranked; D.season = data.season; season(); } };
-  at.querySelector('[data-sim]').addEventListener('click', async e => { if (await run(e.currentTarget, 'super_squad_sim', { p_rounds: 5 }, 'Added to the ranking')) again(); });
+  at.querySelector('[data-sim]')?.addEventListener('click', async e => { if (await run(e.currentTarget, 'super_squad_sim', { p_rounds: 5 }, 'Added to the ranking')) again(); });
   at.querySelector('[data-clear]')?.addEventListener('click', async e => { const b = e.currentTarget; if (confirm('Empty the ranking?') && await run(b, 'super_squad_clear', {}, 'Ranking emptied')) again(); });
   at.querySelector('[data-end]').addEventListener('click', async e => {
     const b = e.currentTarget, next = prompt(`End ${s.name} now and pay everyone's reward? This can't be undone.\n\nName of the next season:`);
@@ -175,6 +182,15 @@ function season() {
     const r = await run(b, 'super_squad_season_end', { p_next: next });
     if (r) { toast(`Season over. ${r.paid} ${r.paid === 1 ? 'person was' : 'people were'} paid.`, false); again(); }
   });
+}
+
+// How well people are finishing, the best for their cards first.
+async function finishing() {
+  const at = box.querySelector('[data-form]'), { data, error } = await sb.rpc('super_squad_form');
+  if (!at.isConnected) return;
+  at.innerHTML = error ? `<p class="muted small">${esc(error.message)}</p>` : data.length ? `<table class="sq-table"><thead><tr><th>Name</th><th class="n">Doubles hit</th><th class="n">Usual</th><th class="n">Darts</th></tr></thead>
+    <tbody>${data.slice(0, 20).map(x => `<tr${x.odd ? ' class="odd"' : ''}><td>${esc(x.name)}</td><td class="n">${x.hit}%</td><td class="n">${x.exp}%</td><td class="n">${x.n}</td></tr>`).join('')}</tbody></table>`
+    : '<p class="muted small">Nobody has thrown 20 darts at a double yet</p>';
 }
 
 function tiers() {

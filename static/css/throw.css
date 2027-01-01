@@ -2,7 +2,7 @@
 
 .th { --soft: #b9b4a8; --line: #2b2822; }
 .th-top { display: grid; grid-template-columns: minmax(min(560px, 70%), 560px) minmax(0, 340px); grid-template-areas: "play who"; gap: 18px 28px; align-items: start; }
-.th-play { grid-area: play; }
+.th-play { grid-area: play; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .th-who { grid-area: who; }
 /* Two quick taps on a phone are two taps, not a zoom. */
 .th button, .th-pick button { touch-action: manipulation; }

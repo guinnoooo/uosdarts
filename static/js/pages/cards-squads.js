@@ -32,13 +32,14 @@ const typeName = c => `${(c.kind === 'refractor' ? REFRACTOR_TIERS[(c.info || {}
 const fit = (c, w) => cardHTML(c, ctx, cardFace(c, ctx).land ? w / 420 : w / 300);
 
 const HELP = {
-  battle: ['Battles', ['You throw your side\'s finishes. The rest is played for you.', 'First to six matches, each the best of three legs.', 'The numbers are the points you\'d win or lose. Beating a better team pays more.', 'Playing someone twice in a day counts for half, then nothing.', 'You have a day to finish a battle.'], { label: 'Watch the tutorial', go: () => openTour({ slots: S.slots, fit, feel: S.feel }) }],
+  battle: ['Battles', ['You throw your side\'s finishes. The rest is played for you.', 'First to six matches, each the best of three legs.', 'The numbers are the points you\'d win or lose. Beating a better team pays more.', 'You can play each person once a day, ranked or friendly.', 'You have a day to finish a battle.'], { label: 'Watch the tutorial', go: () => openTour({ slots: S.slots, fit, feel: S.feel }) }],
   team: ['Your team', ['Rarer and prestiged cards play better.', 'Until you change it, your best six play.', 'If you sell a card, your best spare steps in.']],
   lineup: ['Who plays where', ['Everyone plays one treble, one double and one single.', 'People can\'t see this before they play you.']],
   venue: ['Home venue', ['It helps when someone plays you, not when you play them.', 'Prestige it for a bigger boost.', '▲ marks the players it helps.']],
   rank: ['Ranking', ['Everyone starts on 1,000.', 'Your first ten battles count double.', 'It also moves when someone plays you, by half as much.', 'You can play anyone within 200 points.', 'Next season starts halfway back to 1,000.']],
-  season: ['Seasons', ['The end date is only for show. The season ends when you press the button.', 'That pays everyone and starts the next one. It only works once Squad Battles is open.', 'Made-up battles use everyone\'s real teams, to see how the tiers come out.']],
+  season: ['Seasons', ['The end date is only for show. The season ends when you press the button.', 'That pays everyone and starts the next one.', 'Opening it for the first time clears the test ranking. Closing and opening again doesn\'t.', 'Made-up battles use everyone\'s real teams, to see how the tiers come out.']],
   tests: ['Test battles', ['Nothing here counts.', 'Cards play in order: 1 to 3 and 4 to 6 in trebles, then in pairs.', 'If you play it yourself, you\'re the away team.']],
+  form: ['Finishing', ['How often each person hits a double, and how often someone decent would with their cards.', 'Red means it looks too good to be true. Check before you end the season.']],
   groups: ['Groups', ['Who the franny team and alumni venues help.']],
   venues: ['Venues', ['Tap one to change it. They only help the home team.', 'Try it plays 600 battles between equal teams.']],
 };
@@ -190,7 +191,7 @@ async function battle(body) {
 async function setup(body) {
   body.innerHTML = '<p class="muted">Loading…</p>';
   const { drawSetup } = await import('./cards-squads-setup.js');
-  if (body.isConnected) drawSetup(body, { fit, badge, buff, helpBtn, play: () => { tab = 'battle'; show(); }, refresh: async () => { const { data } = await sb.rpc('squad_state'); if (data) S = data; } });
+  if (body.isConnected) drawSetup(body, { fit, badge, buff, helpBtn, play: () => { tab = 'battle'; show(); }, redraw: show, refresh: async () => { const { data } = await sb.rpc('squad_state'); if (data) S = data; } });
 }
 
 const buff = v => { const b = S.venues[v.id] || {}; return `<span class="sq-type">${b.title ? `<em>${esc(b.title)}</em> ${esc(b.blurb)}` : 'No buff'}</span>`; };
