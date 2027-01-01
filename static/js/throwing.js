@@ -14,7 +14,7 @@ import { R, ORDER, aimPoint, scoreAt, normal } from './dartbot.js';
 // How each thing feels with a 50 card and a 100 card; others are in between.
 //   tight, wide: the ring at its smallest and biggest (radius, mm)
 //   sway: how far the hand wanders (mm); beat: seconds for the ring to close and open
-export const FEEL = { tight: [22, 9.5], wide: [60, 48], sway: [13, 5.5], beat: [1.05, 1.4] };
+export const FEEL = { tight: [28, 9.5], wide: [68, 48], sway: [16, 5.5], beat: [0.9, 1.4] };
 
 export function feelOf(ovr, feel = FEEL) {
   const k = Math.max(0, Math.min(1, (ovr - 50) / 50));
@@ -406,8 +406,13 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
     // Dragged well away from what was tapped: they meant wherever it is now.
     if (Math.hypot(hx - tx, hy - ty) > 25) target = bedAt(hx, hy) || target;
     aim = aimPoint(target);
-    const [lx, ly] = offWires(hx + normal(Math.random) * sd, hy + normal(Math.random) * sd);
-    fly = { to: seat(), x: lx, y: ly, at: now(), landed: false, roll: 0, timing: (ring(s) - f.tight) / Math.max(0.1, f.wide - f.tight) };
+    send(hx + normal(Math.random) * sd, hy + normal(Math.random) * sd, (ring(s) - f.tight) / Math.max(0.1, f.wide - f.tight));
+  }
+  // Puts a dart in the air. Without a timing it's someone else's, which just
+  // lands.
+  function send(x, y, timing = null) {
+    const [lx, ly] = offWires(x, y);
+    fly = { to: seat(), x: lx, y: ly, at: now(), landed: false, roll: 0, timing };
     // Where it and any it lands beside will end up. The others are knocked as
     // its nose reaches their flights, just before it's in.
     const seats = makeRoom([...darts, fly]), hit = now() + FLIGHT * 0.74;
@@ -421,6 +426,7 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
   function land() {
     fly.landed = true;
     darts.push({ x: fly.x, y: fly.y, to: fly.to, from: fly.to, knocked: 0, at: now() });
+    if (fly.timing === null) return;
     navigator.vibrate?.(12);
     onThrow({ ...scoreAt(fly.x, fly.y), x: fly.x, y: fly.y, target, timing: fly.timing });
   }
@@ -488,6 +494,7 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
     setTarget,
     setCard(o, feelNow = feel) { f = feelOf(o, feelNow); },
     clear() { darts = []; wake(); },
+    theirs(x, y) { if (phase === 'ready') send(x, y); },
     // Drops whatever's in hand or in the air, for when the card or the game
     // changes: that dart never counts.
     reset() { letGo = false; if (drag?.timer) clearTimeout(drag.timer); drag = null; fly = null; darts = []; if (phase !== 'ready') { phase = 'ready'; onState(phase); } wake(); },

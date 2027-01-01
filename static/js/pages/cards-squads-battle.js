@@ -1,0 +1,245 @@
+// Playing a Squad Battle. You pick someone, throw for the bull against their
+// best player, and then the database plays the scoring out (squad_dart) and
+// stops each time your side is on a finish for you to throw it. Every dart is
+// sent as it lands, so a reload carries on from where it was.
+//
+// Only loaded when the Battle tab is open.
+
+import { sb, esc, toast } from '../db.js';
+import { throwingGame } from '../throwing.js';
+
+const KIND = ['', 'Treble', 'Double', 'Single'], OF = [0, 2, 3, 6], BEFORE = [0, 0, 2, 5];
+const last = n => n.split(' ').slice(-1)[0];
+export const names = cs => (cs.length === 1 ? cs[0].name : `${cs.slice(0, -1).map(c => last(c.name)).join(', ')} & ${last(cs[cs.length - 1].name)}`);
+// A venue's line is written for whose home it is, so the visitor gets it the
+// other way round.
+const turned = t => t.replace(/the visitors (play|miss)\b/gi, (_, v) => `@ team ${v === 'miss' ? 'misses' : 'plays'}`).replace(/the visitors/gi, '@ team')
+  .replace(/\bYour\b/g, 'Their').replace(/\byour\b/g, 'their').replace(/\byou\b/g, 'they').replace(/(^|>\s*)@/, '$1Your').replace(/@/g, 'your');
+const venue = v => `At ${esc(v.name)}. ${turned(kit.buff(v))}`;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+// The matches played, one team on the left and the other on the right. flip
+// puts the away team on the left.
+export function matchRows(matches, left, right, flip = false) {
+  return `<ol class="sq-rows">${matches.map((x, i) => {
+    const [l, r] = flip ? [x.a, x.h] : [x.h, x.a], won = (x.w === 1) !== flip, avg = x.avg && (flip ? [x.avg[1], x.avg[0]] : x.avg);
+    return `${x.g !== matches[i - 1]?.g ? `<li class="head">${KIND[x.g]}s</li>` : ''}<li class="${won ? 'won' : 'lost'}">
+      <span>${esc(names(l.map(n => left[n])))}<small>${x.kicked ? (flip ? 'Kicked out' : '') : avg[0]}</small></span><b>${won ? '1–0' : '0–1'}</b><span>${esc(names(r.map(n => right[n])))}<small>${x.kicked ? (flip ? '' : 'Kicked out') : avg[1]}</small></span></li>`;
+  }).join('')}</ol>`;
+}
+
+let box = null, kit = null;
+let D = null;        // the list: who you can attack and your last few
+let B = null;        // the battle you're in
+let game = null, open = null, busy = false, run = 0;
+const $ = sel => box.querySelector(sel);
+
+export async function drawBattle(el, tools) {
+  box = el;
+  kit = tools;
+  leave();
+  const { data, error } = await sb.rpc('squad_battle');
+  if (!box.isConnected) return;
+  if (error) { box.innerHTML = `<p class="muted">${esc(error.message)}</p>`; return; }
+  if (data.open) { B = data.open; start(); } else { B = null; D = data; list(); }
+}
+
+// Called when the tab is left: stops the board and anything playing out.
+export function leave() { run++; game?.destroy(); game = null; busy = false; }
+
+// ------------------------------------------------------- picking someone
+
+function list() {
+  const signed = n => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(Math.round(n))}`;
+  box.innerHTML = `<div class="sq-head"><div><h2>Pick a battle</h2><p class="muted small">You play away, against the team they've set. New people every day.</p></div></div>
+    ${D.ready ? '' : '<p class="tc-lab-note">You need six different players before you can play.</p>'}
+    <div class="sq-places">${D.rivals.map(r => `<div class="sq-place${open === r.id ? ' open' : ''}">
+      <button class="tc-reset" data-open="${esc(r.id)}" aria-expanded="${open === r.id}"><span class="sq-rival">${kit.tierBadge(r.tier, 46)}</span>
+        <span><b>${esc(r.name)}</b><span class="sq-type">${r.tier ? `${esc(r.tier)} · ` : ''}Team rated ${r.rating}${r.today ? ` · played ${r.today === 1 ? 'once' : `${r.today} times`} today` : ''}</span><span class="sq-type">${esc([...r.cards].map(c => last(c.name)).sort().join(', '))}</span></span></button>
+      ${open === r.id ? `<div class="sq-more-info"><div class="sq-theirs">${[...r.cards].sort((a, b) => a.name.localeCompare(b.name)).map(c => `<div><span class="sq-card tc-still">${kit.fit(c, 78)}</span><b>${esc(c.name)}</b></div>`).join('')}</div>
+        <p class="sq-type">${r.venue ? venue(r.venue) : 'They have no home venue.'}</p>
+        ${r.today ? `<p class="sq-type">${r.today === 1 ? 'A second battle today moves your rating half as far.' : 'Your rating won\'t move if you play them again today.'}</p>` : ''}
+        <button class="tc-btn gold" data-attack="${esc(r.id)}"${D.ready ? '' : ' disabled'}>Play ${esc(r.name)}</button></div>` : ''}</div>`).join('') || '<p class="muted">Nobody to play yet.</p>'}</div>
+    ${D.recent.length ? `<h3 class="cn-sub">Your last battles</h3><ul class="sq-recent">${D.recent.map(x => `<li><b class="${x.won ? 'won' : 'lost'}">${x.won ? 'Won' : 'Lost'} ${x.score[0]}–${x.score[1]}</b><span>${x.attack ? 'You played' : 'Played by'} ${esc(x.who)}</span><span>${x.change == null ? '' : signed(x.change)}</span></li>`).join('')}</ul>` : ''}
+    <h3 class="cn-sub">How it works</h3>
+    <ul class="sq-rules"><li>Throw for the bull against their best player. Nearest throws first.</li>
+      <li>The scoring is played for you. When your side is on a finish, you throw it. Better cards are easier to throw with.</li>
+      <li>Each match is one leg. First to six wins.</li><li>A battle you leave for a day is lost.</li></ul>`;
+  box.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => { open = open === b.dataset.open ? null : b.dataset.open; list(); }));
+  $('[data-attack]')?.addEventListener('click', async e => {
+    const b = e.currentTarget;
+    b.disabled = true;
+    const { data, error } = await sb.rpc('squad_attack', { p_user: b.dataset.attack });
+    if (error) { toast(error.message); b.disabled = false; return; }
+    if (!box.isConnected) return;
+    B = data;
+    start();
+    box.scrollIntoView({ block: 'start' });
+  });
+}
+
+// ------------------------------------------------------------ the board
+
+function start() {
+  box.innerHTML = `<div class="sq-game">
+    <header class="sq-vs"><div><b>You</b><span class="sq-type">Rated ${B.rating}</span></div><strong data-won></strong><div><b>${esc(B.them)}</b><span class="sq-type">Rated ${B.their_rating}</span></div></header>
+    <p class="sq-type sq-at">${B.venue ? venue(B.venue) : ''}</p>
+    <div class="sq-now" data-now></div>
+    <div data-play><canvas class="sq-board" tabindex="0" role="img" aria-label="Dartboard. Hold to aim and let go to throw. With a keyboard, hold space and steady it with the arrow keys."></canvas>
+      <p class="sq-say" data-say aria-live="polite"></p></div>
+    <div data-rows></div>
+    <p class="sq-quit"><button class="tc-linkbtn" data-quit>Give up</button></p></div>`;
+  $('[data-quit]').addEventListener('click', quit);
+  game = throwingGame($('canvas'), { ovr: 75, onThrow: landed, onState: s => $('canvas')?.classList.toggle('aiming', s === 'aim') });
+  game.lock(true);
+  tallies();
+  if (B.status === 'bull') bullOff(); else if (B.status === 'playing') yours(); else result();
+}
+
+const say = (text, cls = '') => { const p = $('[data-say]'); if (p) { p.textContent = text; p.className = `sq-say ${cls}`; } };
+function tallies(won = B.won, matches = B.matches) {
+  $('[data-won]').textContent = `${won[0]}–${won[1]}`;
+  $('[data-rows]').innerHTML = matches?.length ? matchRows(matches, B.mine, B.theirs, true) : '';
+}
+
+// The match being played: who's in it, what each side has left, and who's
+// throwing ({ who: 1 them, 2 you, slot }).
+function board(m, rem, up, hits) {
+  const g = m <= 2 ? 1 : m <= 5 ? 2 : 3, side = (who, slots, team, left) => `<div class="${up?.who === who ? 'on' : ''}"><strong>${left}</strong>${slots ? `<span>${slots.map(n => `<i class="${up?.who === who && up.slot === n ? 'on' : ''}">${esc(last(team[n].name))}</i>`).join(' ')}</span>` : up?.who === who ? `<span><i class="on">${esc(last(team[up.slot].name))}</i></span>` : ''}</div>`;
+  const here = B.now?.m === m ? B.now : null, done = B.matches[m - 1];
+  $('[data-now]').innerHTML = `<p>${KIND[g]} ${m - BEFORE[g]} of ${OF[g]}</p><div class="sq-rem">${side(2, (here || done)?.a, B.mine, rem[0])}
+    <div class="sq-darts">${[0, 1, 2].map(i => `<b>${esc(hits?.[i] || '')}</b>`).join('')}</div>${side(1, (here || done)?.h, B.theirs, rem[1])}</div>`;
+}
+
+// ----------------------------------------------------------- the bull-off
+
+const PLACE = { 0: 'in the bull', 1: 'in the 25', 2: 'outside' };
+const ringOf = ([x, y]) => { const r = Math.hypot(x, y); return r <= 6.35 ? 0 : r <= 15.9 ? 1 : 2; };
+function bullOff() {
+  const me = B.mine[B.top.slot], them = B.theirs[B.their_top];
+  $('[data-now]').innerHTML = `<p>Bull-off</p><div class="sq-bull"><b>${esc(me.name)}</b><span>v</span><b>${esc(them.name)}</b></div>`;
+  game.clear();
+  game.setCard(B.top.ovr);
+  game.setTarget('Bull');
+  game.lock(false);
+  say(B.bull.length ? 'Too close to call. Throw again.' : 'Nearest the bull throws first. Hold to aim, and let go when the ring is green.');
+}
+
+async function bullThrown(hit) {
+  const mine = run, data = await send('squad_bull', hit);
+  if (!data || mine !== run) return;
+  B = data;
+  const b = B.bull.at(-1);
+  await wait(800);
+  if (mine !== run) return;
+  say(`${last(B.theirs[B.their_top].name)} to throw.`);
+  game.theirs(...b.them);
+  await wait(1500);
+  if (mine !== run) return;
+  if (!b.w) { say(`Both ${PLACE[ringOf(b.me)]}. Throw again.`); await wait(1600); if (mine === run) bullOff(); return; }
+  say(b.w === 2 ? 'You\'re closest, so you throw first.' : 'They\'re closest, so they throw first.', b.w === 2 ? 'good' : 'bad');
+  await wait(1800);
+  if (mine === run) carryOn();
+}
+
+// ------------------------------------------------------------- your finish
+
+function yours() {
+  const t = B.throw;
+  if (!t) { result(); return; }
+  board(B.now.m, [t.left, B.now.rem[1]], { who: 2, slot: t.slot }, t.hits);
+  game.setCard(t.ovr);
+  game.lock(false);
+  const n = 3 - t.hits.length;
+  say(`${B.mine[t.slot].name} needs ${t.left}. ${n === 3 ? 'Three darts' : n === 2 ? 'Two darts' : 'One dart'} left.`);
+}
+
+async function landed(hit) {
+  if (busy || !B) return;
+  busy = true;
+  game.lock(true);
+  try { await (B.status === 'bull' ? bullThrown(hit) : finishThrown(hit)); } finally { busy = false; }
+}
+
+async function finishThrown(hit) {
+  const mine = run, slot = B.throw.slot, m = B.now.m, before = B.now.rem[1], hits = [...B.throw.hits, hit.label];
+  board(m, [B.throw.left, before], { who: 2, slot }, hits);
+  const data = await send('squad_dart', hit);
+  if (!data || mine !== run) return;
+  const over = !data.throw || data.throw.hits.length === 0;
+  if (!over) { B = data; yours(); return; }
+  const h = data.hit;
+  board(m, [h.left, before], { who: 2, slot }, hits);
+  say(h.out ? `${h.label}! ${last(B.mine[slot].name)} wins the match.` : h.bust ? 'Bust.' : `${h.left} left.`, h.out ? 'good' : h.bust ? 'bad' : '');
+  await wait(h.out ? 1700 : 1100);
+  if (mine !== run) return;
+  game.clear();
+  B = data;
+  carryOn([h.left, before], m);
+}
+
+// Sends a dart, trying again if the connection drops. If it can't be sent
+// the battle is loaded again from where the database has it.
+async function send(fn, hit) {
+  const mine = run;
+  for (let go = 0; go < 4; go++) {
+    const { data, error } = await sb.rpc(fn, { p_id: B.id, p_n: B.darts, p_x: hit.x, p_y: hit.y });
+    if (mine !== run) return null;
+    if (!error) return data;
+    if (error.code) { toast(error.message); break; }
+    say('Lost connection. Trying again…', 'bad');
+    await wait(1200 * (go + 1));
+  }
+  if (mine === run) drawBattle(box, kit);
+  return null;
+}
+
+// ---------------------------------------------------------- what happened
+
+// Plays out every visit since your last dart, then it's your throw again. rem
+// is where match m stood.
+async function carryOn(rem = null, m = 0) {
+  const mine = run, log = B.log || [], pace = Math.max(70, Math.min(260, 3000 / (log.length || 1)));
+  let won = null, at = m, left = rem;
+  const sofar = () => { const ms = B.matches.slice(0, at); tallies([ms.filter(x => x.w === 2).length, ms.filter(x => x.w === 1).length], ms); };
+  for (const x of log) {
+    if (mine !== run || !box.isConnected) return;
+    if (Array.isArray(x)) {
+      const [n, who, slot, s, now] = x;
+      if (n !== at || !left) { at = n; const from = n <= 5 ? 701 : 501; left = [from, from]; }
+      left[who === 2 ? 0 : 1] = now;
+      board(n, left, { who, slot });
+      say(`${last((who === 2 ? B.mine : B.theirs)[slot].name)} ${now === 0 ? 'checks out' : s ? `scores ${s}` : 'scores nothing'}.`);
+      await wait(now <= 170 ? Math.max(pace, 320) : pace);
+    } else {
+      at = x.m;
+      left = null;
+      won = x.w === 2;
+      if (x.kicked != null) { $('[data-now]').innerHTML = `<p>Single ${x.m - 5} of 6</p>`; say(`${B.mine[x.kicked].name} has been kicked out! They win that match.`, 'bad'); await wait(2600); }
+      else if (!won) { say(`${B.them} wins the match.`, 'bad'); await wait(1300); }
+      if (mine !== run) return;
+      sofar();
+    }
+  }
+  if (mine !== run) return;
+  tallies();
+  if (B.status === 'done') result(); else yours();
+}
+
+function result() {
+  const r = B.result, c = Math.round(r.change ?? 0);
+  tallies();
+  $('[data-now]').innerHTML = '';
+  $('[data-play]').innerHTML = `<div class="sq-over ${r.won ? 'won' : 'lost'}"><b>${r.won ? 'You won' : r.gave_up ? 'You gave up' : 'You lost'}</b><p>${c ? `Your rating went ${c > 0 ? 'up' : 'down'} by ${Math.abs(c)}.` : 'Your rating didn\'t change.'}</p><button class="tc-btn gold" data-back>Play someone else</button></div>`;
+  $('.sq-quit')?.remove();
+  game?.destroy();
+  game = null;
+  $('[data-back]').addEventListener('click', () => { open = null; drawBattle(box, kit); });
+}
+
+async function quit() {
+  if (!confirm('Give up? It counts as a loss.')) return;
+  const { error } = await sb.rpc('squad_give_up', { p_id: B.id });
+  if (error) toast(error.message);
+  drawBattle(box, kit);
+}
