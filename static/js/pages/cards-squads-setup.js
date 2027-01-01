@@ -188,7 +188,7 @@ function season() {
 // What each ranked battle pays.
 function pay() {
   const at = box.querySelector('[data-pay]'), p = D.pay, row = (k, t) => `<label>${t} <input type="number" name="${k}" min="0" max="5000" step="1" required value="${p[k]}"></label>`;
-  at.innerHTML = `<form class="sq-form sq-inline">${row('first', 'First of the day')}${row('win', 'Win')}${row('lose', 'Loss')}${row('most', 'Battles a day')}<button class="tc-btn" type="submit">Save</button></form>`;
+  at.innerHTML = `<form class="sq-form sq-inline">${row('first', 'First of the day')}${row('win', 'Win')}${row('lose', 'Loss')}${row('most', 'Full pay battles a day')}<button class="tc-btn" type="submit">Save</button></form>`;
   const f = at.querySelector('form');
   f.addEventListener('submit', async e => {
     e.preventDefault();
