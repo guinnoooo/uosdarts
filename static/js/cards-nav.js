@@ -13,6 +13,7 @@ export const SECTIONS = [
   { key: 'sbc', label: 'SBCs', href: '/cards/sbc/' },
   // Only shown when it's open, or to super admins (card_shop says so).
   { key: 'draft', label: 'Draft', href: '/cards/draft/', seasonal: true },
+  { key: 'squads', label: 'Squad Battles', href: '/cards/squad-battles/', seasonal: true },
   // Only shown while the Christmas tree is up (card_shop says so).
   { key: 'tree', label: 'Christmas Tree', href: '/cards/christmas-tree/', seasonal: true },
 ];
@@ -59,6 +60,7 @@ function load() {
       return {
         tree: shop.data?.tree ? 0 : null,
         draft: shop.data?.draft ? Number(shop.data.draft === 'live' && shop.data.drafts || 0) : null,
+        squads: shop.data?.squads ? 0 : null,
         christmas: shop.data?.christmas ? 0 : null,
         trades: (trades.data?.trades || []).filter(t => t.open && !t.mine && t.valid).length,
         daily: d ? (d.login.claimed ? 0 : 1) + (d.wheel.spun ? 0 : 1) + (d.hl && d.hl.done ? 0 : 1) : 0,
