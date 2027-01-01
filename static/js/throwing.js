@@ -26,6 +26,7 @@ const EDGE = 215;          // what the whole-board view fits, from the centre
 const ZOOM = 2.5;          // how far it closes in
 const BACK = 1.5;          // and how far it pulls back to, to watch the dart in
 const FLIGHT = 0.46;       // seconds from hand to board
+const STRIP = 0.13;        // how much of the bottom of the board is for cancelling
 const HOLD = 7;            // seconds before the dart goes by itself
 const COL = { black: '#171611', cream: '#e2d2a6', red: '#b4212b', green: '#14683b' };
 
@@ -104,7 +105,7 @@ function paintBoard(pxPerMm) {
 // x right, y up, z out of the board. Each part runs from one distance along it
 // to another (mm from the point), with its thickness at both ends.
 const PARTS = [
-  [-3, 27, 0.55, 1.1, ['#4d4f54', '#c9ccd2', '#6b6e75']],                 // steel point
+  [0, 27, 0.7, 1.1, ['#4d4f54', '#c9ccd2', '#6b6e75']],                 // steel point
   [27, 33, 2.3, 3.2, ['#3f4146', '#d5d8dd', '#55585f']],                  // nose of the barrel
   [33, 72, 3.3, 3.3, ['#45484e', '#dfe2e7', '#7c8088']],                  // tungsten barrel
   [72, 77, 3.2, 2.5, ['#3f4146', '#d5d8dd', '#55585f']],
@@ -244,12 +245,26 @@ function modelDart(g, d, cam, out = 0) {
   return { shadow, parts };
 }
 
+// A point can't sit on a wire: it slides off to the side it was on. CLEAR is
+// how far from the middle of a wire it ends up. What it scores never changes.
+const CLEAR = 2.3;
+function offWires(x, y) {
+  let r = Math.hypot(x, y), a = Math.atan2(y, x);
+  for (const w of [R.bull, R.outer, R.tripleIn, R.tripleOut, R.doubleIn, R.doubleOut]) if (Math.abs(r - w) < CLEAR) r = w + (r > w ? CLEAR : -CLEAR);
+  if (r > R.outer && r < R.doubleOut + 6) {
+    const step = TAU / 20, wire = (Math.round((a - step / 2) / step) + 0.5) * step, off = a - wire, least = Math.asin(Math.min(1, CLEAR / r));
+    if (Math.abs(off) < least) a = wire + (off > 0 ? least : -least);
+  }
+  const to = [r * Math.cos(a), r * Math.sin(a)];
+  return scoreAt(...to).label === scoreAt(x, y).label ? to : [x, y];
+}
+
 // Options: ovr, feel, onThrow(hit), onState('ready' | 'aim' | 'fly').
 export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}, onState = () => {} } = {}) {
   let g = canvas.getContext('2d'), ghost = null;
   let f = feelOf(ovr, feel), t0 = 0, raf = 0, size = 0, dead = false, locked = false;
   let target = 'Bull', aim = aimPoint(target);
-  let phase = 'ready', held = 0, phaseX = 0, phaseY = 0, drag = null;
+  let phase = 'ready', held = 0, phaseX = 0, phaseY = 0, drag = null, letGo = false;
   let view = { x: 0, y: 0, z: 1 };    // what's in the middle, and how close
   let darts = [], fly = null, picture = null;
 
@@ -280,7 +295,7 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
     if (dead) return;
     const t = now(), dt = Math.min(0.05, t - t0);
     t0 = t;
-    if (phase === 'aim' && t - held > HOLD) release();
+    if (phase === 'aim' && t - held > HOLD) { if (letGo) letDown(); else release(); }
     if (fly && !fly.landed && t - fly.at > FLIGHT) land();
     const close = phase === 'aim' || (fly && t - fly.at < FLIGHT + 0.75);
     const to = close ? { x: phase === 'aim' ? aim[0] : fly.x, y: phase === 'aim' ? aim[1] : fly.landed ? fly.y : fly.y + 14, z: fly && !fly.landed ? BACK : ZOOM } : { x: 0, y: 0, z: 1 };
@@ -334,7 +349,7 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
       const s = t - held, [hx, hy] = hand(s), r = ring(s), open = (r - f.tight) / Math.max(0.1, f.wide - f.tight);
       g.beginPath(); g.arc(hx, -hy, r, 0, TAU);
       g.fillStyle = 'rgba(255, 255, 255, .08)'; g.fill();
-      g.strokeStyle = open < 0.12 ? '#7dff9b' : open < 0.45 ? '#ffd76a' : '#ff8d7a';
+      g.strokeStyle = letGo ? 'rgba(255, 255, 255, .25)' : open < 0.12 ? '#7dff9b' : open < 0.45 ? '#ffd76a' : '#ff8d7a';
       g.lineWidth = 1.8; g.stroke();
       g.beginPath(); g.arc(hx, -hy, 1.6, 0, TAU); g.fillStyle = '#fff'; g.fill();
     } else if (!locked && !fly) {
@@ -342,6 +357,21 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
       g.beginPath(); g.moveTo(a[0] - 7, -a[1]); g.lineTo(a[0] + 7, -a[1]); g.moveTo(a[0], -a[1] - 7); g.lineTo(a[0], -a[1] + 7); g.stroke();
     }
     g.restore();
+    if (phase === 'aim' && drag) strip();
+  }
+
+  // Shown while holding a dart: drag down onto it and let go to cancel.
+  function strip() {
+    const h = size * STRIP, y = size - h;
+    g.fillStyle = letGo ? 'rgba(190, 44, 44, .94)' : 'rgba(12, 11, 9, .74)';
+    g.fillRect(0, y, size, h);
+    g.fillStyle = letGo ? '#ff9b8a' : 'rgba(255, 255, 255, .25)';
+    g.fillRect(0, y, size, 1);
+    g.fillStyle = letGo ? '#fff' : '#d9d5ca';
+    g.font = `600 ${Math.max(14, Math.min(19, h * 0.38))}px "Barlow Condensed", sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(letGo ? 'LET GO TO CANCEL' : 'DRAG DOWN HERE TO CANCEL', size / 2, y + h / 2 + 1);
   }
 
   // ---------------------------------------------------------- throwing
@@ -363,7 +393,8 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
     // Dragged well away from what was tapped: they meant wherever it is now.
     if (Math.hypot(hx - tx, hy - ty) > 25) target = bedAt(hx, hy) || target;
     aim = aimPoint(target);
-    fly = { to: seat(), x: hx + normal(Math.random) * sd, y: hy + normal(Math.random) * sd, at: now(), landed: false, roll: 0, timing: (ring(s) - f.tight) / Math.max(0.1, f.wide - f.tight) };
+    const [lx, ly] = offWires(hx + normal(Math.random) * sd, hy + normal(Math.random) * sd);
+    fly = { to: seat(), x: lx, y: ly, at: now(), landed: false, roll: 0, timing: (ring(s) - f.tight) / Math.max(0.1, f.wide - f.tight) };
     // Where it and any it lands beside will end up. The others are knocked as
     // its nose reaches their flights, just before it's in.
     const seats = makeRoom([...darts, fly]), hit = now() + FLIGHT * 0.74;
@@ -380,7 +411,8 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
     navigator.vibrate?.(12);
     onThrow({ ...scoreAt(fly.x, fly.y), x: fly.x, y: fly.y, target, timing: fly.timing });
   }
-  function letDown() { if (phase === 'aim') { phase = 'ready'; onState(phase); wake(); } }
+  // Puts the dart down without throwing it. It doesn't count.
+  function letDown() { if (phase === 'aim') { phase = 'ready'; letGo = false; aim = aimPoint(target); onState(phase); wake(); } }
 
   const at = e => { const b = canvas.getBoundingClientRect(); return [(e.clientX - b.left - size / 2) / fitted(), -(e.clientY - b.top - size / 2) / fitted()]; };
   // The doubles, trebles and bull are a few pixels wide on a phone, so a tap
@@ -396,20 +428,26 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
     if (e.button || !e.isPrimary || locked || phase !== 'ready') return;
     e.preventDefault();
     canvas.setPointerCapture(e.pointerId);
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, from: at(e), moved: 0, timer: setTimeout(() => { if (drag) { drag.timer = 0; press(); } }, 160) };
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, from: at(e), top: e.clientY, left: e.clientY <= canvas.getBoundingClientRect().top + size * (1 - STRIP), timer: setTimeout(() => { if (drag) { drag.timer = 0; press(); } }, 160) };
   });
   canvas.addEventListener('pointermove', e => {
     if (!drag || e.pointerId !== drag.id) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     drag.x = e.clientX; drag.y = e.clientY;
-    if (phase === 'aim') { const k = 0.8 / (fitted() * ZOOM); aim = [aim[0] + dx * k, aim[1] - dy * k]; }
+    // Over the strip at the bottom, or past it, letting go cancels. A hold
+    // that started down there has to leave it first, and it takes a proper
+    // drag, not a nudge.
+    const low = e.clientY > canvas.getBoundingClientRect().top + size * (1 - STRIP);
+    if (!low) drag.left = true;
+    letGo = phase === 'aim' && low && drag.left && e.clientY - drag.top > 50;
+    if (phase === 'aim' && !letGo) { const k = 0.8 / (fitted() * ZOOM); aim = [aim[0] + dx * k, aim[1] - dy * k]; }
   });
   canvas.addEventListener('pointerup', e => {
     if (!drag || e.pointerId !== drag.id) return;
     const d = drag;
     drag = null;
     if (d.timer) { clearTimeout(d.timer); const bed = tapped(...d.from); if (bed) setTarget(bed); return; }
-    release();
+    if (letGo) letDown(); else release();
   });
   canvas.addEventListener('pointercancel', () => { if (drag?.timer) clearTimeout(drag.timer); drag = null; letDown(); });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -417,6 +455,7 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
   const STEP = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
   canvas.addEventListener('keydown', e => {
     if (e.key === ' ') { e.preventDefault(); if (!e.repeat) press(); return; }
+    if (e.key === 'Escape') { letDown(); return; }
     const s = STEP[e.key];
     if (!s || locked) return;
     e.preventDefault();
@@ -438,7 +477,7 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
     clear() { darts = []; wake(); },
     // Drops whatever's in hand or in the air, for when the card or the game
     // changes: that dart never counts.
-    reset() { if (drag?.timer) clearTimeout(drag.timer); drag = null; fly = null; darts = []; if (phase !== 'ready') { phase = 'ready'; onState(phase); } wake(); },
+    reset() { letGo = false; if (drag?.timer) clearTimeout(drag.timer); drag = null; fly = null; darts = []; if (phase !== 'ready') { phase = 'ready'; onState(phase); } wake(); },
     lock(on) { locked = on; if (on) letDown(); wake(); },
     get target() { return target; },
     destroy() { dead = true; cancelAnimationFrame(raf); watch.disconnect(); },
