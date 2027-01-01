@@ -13,12 +13,12 @@ const BUFFS = {
   understudies: ['Understudies play better', 'avg', 'Your Understudies play better'],
   academicals: ['Academicals play better', 'avg', 'Your Academicals play better'],
   slingers: ['Slingers play better', 'avg', 'Your Slingers play better'],
-  alumni: ['Alumni play better (not Legend cards)', 'avg', 'Your alumni play better, but not on Legend cards'],
-  drinkers: ['Anyone with a Big Drinker card plays better', 'avg', 'Anyone with a Big Drinker card plays better, whichever card of theirs you use'],
+  alumni: ['Alumni play better (not Legends)', 'avg', 'Your alumni play better (not Legends)'],
+  drinkers: ['Big Drinkers play better', 'avg', 'Your Big Drinkers play better'],
   legends: ['Legend cards play better', 'avg', 'Your Legend cards play better'],
-  best: ['Best player plays better (two at Prestige I, three at II)', 'avg', 'Your best player plays better. Your best two at Prestige I and your best three at Prestige II'],
-  fed: ['Better in singles, visitors worse', 'avg', 'Your team plays better in singles and the visitors play worse'],
-  kicked: ['Chance a visitor is kicked out', 'pct', 'One of the visitors might get kicked out before their single, and you win it'],
+  best: ['Best 1, 2 or 3 players, by level', 'avg', 'Your best players play better'],
+  fed: ['Better in singles, visitors worse', 'avg', 'Your team is better in singles, the visitors worse'],
+  kicked: ['Visitor might be kicked out', 'pct', 'One of the visitors might get kicked out'],
   all: ['Whole team plays better', 'avg', 'Your team plays better'],
   hostile: ['Visitors play worse', 'avg', 'The visitors play worse'],
   singles: ['Better in singles', 'avg', 'Your team plays better in singles'],
@@ -37,7 +37,7 @@ const GROUPS = { understudies: 'The Understudies', academicals: 'The Academicals
 const START = { avg: ['2', '3', '4'], pct: ['0.02', '0.03', '0.04'], who: ['s', 'sd', 'sdt'], '': ['0', '0', '0'] };
 const FIRST = { s: 'In singles', d: 'In doubles', t: 'In trebles', sd: 'Singles, doubles', sdt: 'In everything' };
 const unit = k => (k === 'kicked' ? '% chance it happens' : UNIT[BUFFS[k][1]]);
-const UNIT = { avg: 'points added to (or taken off) a three-dart average', pct: 'extra % of darts at a double', who: 'which matches' };
+const UNIT = { avg: 'points on their average', pct: '% more (or fewer) doubles', who: 'which matches' };
 const LEVELS = ['Normal', 'Prestige I', 'Prestige II'];
 const PAYS = ['standard', 'premium', 'jumbo', 'mythical'];
 
@@ -51,13 +51,12 @@ export async function drawSetup(el, tools) {
   if (!box.isConnected) return;
   if (error) { box.innerHTML = `<p class="muted">${esc(error.message)}</p>`; return; }
   D = data;
-  box.innerHTML = `<h3 class="cn-sub">Venues</h3>
-    <p class="muted small">Tap a venue to change what it does. It only helps the team at home.</p>
+  box.innerHTML = `<h3 class="cn-sub">Venues ${kit.helpBtn('venues')}</h3>
     <div class="sq-places" data-venues></div>
-    <h3 class="cn-sub">Who's in each group</h3><div data-groups></div>
-    <h3 class="cn-sub">Season</h3><div data-season></div>
+    <h3 class="cn-sub">Groups ${kit.helpBtn('groups')}</h3><div data-groups></div>
+    <h3 class="cn-sub">Season ${kit.helpBtn('season')}</h3><div data-season></div>
     <h3 class="cn-sub">Tiers and rewards</h3><div data-tiers></div>
-    <h3 class="cn-sub">Test battles</h3><div data-battle></div>`;
+    <h3 class="cn-sub">Test battles ${kit.helpBtn('tests')}</h3><div data-battle></div>`;
   venues(); groups(); season(); tiers();
   drawTests(box.querySelector('[data-battle]'), kit, D.venues);
 }
@@ -111,9 +110,9 @@ function venues() {
   });
   f.querySelector('[data-try]').addEventListener('click', async e => {
     const n = read(), out = f.querySelector('[data-out]');
-    out.textContent = 'Playing 900 battles…';
+    out.textContent = 'Playing…';
     const r = await run(e.currentTarget, 'super_squad_buff_test', { p_buff: n.buff, p_amount: n.amount, p_who: Number(f.querySelector('[data-many]')?.value ?? 3) });
-    if (out.isConnected) out.innerHTML = r ? `With two equal teams, the home side wins about ${r.map((x, i) => `<b>${x}%</b> (${LEVELS[i]})`).join(', ')}. It can be 3% out either way.` : '';
+    if (out.isConnected) out.innerHTML = r ? `Home wins about ${r.map((x, i) => `<b>${x}%</b> (${LEVELS[i]})`).join(', ')}` : '';
   });
 }
 
@@ -162,14 +161,13 @@ function season() {
   const at = box.querySelector('[data-season]'), s = D.season;
   at.innerHTML = `<form class="sq-form sq-inline"><label>Name <input name="name" maxlength="40" required value="${esc(s.name)}"></label><label>Ends on <input type="date" name="ends" value="${esc(s.ends_on || '')}"></label>
       <button class="tc-btn" type="submit">Save</button></form>
-    <p class="muted small">The date is only what people are told. Nothing happens until you end the season, which pays everyone's reward and starts the next one. That only works once Squad Battles is open.</p>
     <div class="sq-btns"><button class="tc-btn" data-end>End the season</button></div>
-    <p class="muted small">To see how the tiers come out, you can fill the ranking with made-up battles between everyone's real teams. ${D.ranked ? `${D.ranked} people are in it now.` : 'It\'s empty now.'}</p>
-    <div class="sq-btns"><button class="tc-btn" data-sim>Everyone plays 5</button>${D.ranked ? '<button class="tc-btn" data-clear>Empty the ranking</button>' : ''}</div>`;
+    <p class="muted small">${D.ranked ? `${D.ranked} ${D.ranked === 1 ? 'person' : 'people'} in the ranking` : 'The ranking is empty'}</p>
+    <div class="sq-btns"><button class="tc-btn" data-sim>Add 5 made-up battles each</button>${D.ranked ? '<button class="tc-btn" data-clear>Empty it</button>' : ''}</div>`;
   const f = at.querySelector('form');
   f.addEventListener('submit', e => { e.preventDefault(); run(f.querySelector('button'), 'super_squad_season', { p_name: f.name.value, p_ends: f.ends.value || null }, 'Season saved'); });
   const again = async () => { const { data } = await sb.rpc('super_squad_setup'); if (data && box.isConnected) { D.ranked = data.ranked; D.season = data.season; season(); } };
-  at.querySelector('[data-sim]').addEventListener('click', async e => { if (await run(e.currentTarget, 'super_squad_sim', { p_rounds: 5 }, 'Played. Have a look at the Ranking tab.')) again(); });
+  at.querySelector('[data-sim]').addEventListener('click', async e => { if (await run(e.currentTarget, 'super_squad_sim', { p_rounds: 5 }, 'Added to the ranking')) again(); });
   at.querySelector('[data-clear]')?.addEventListener('click', async e => { const b = e.currentTarget; if (confirm('Empty the ranking?') && await run(b, 'super_squad_clear', {}, 'Ranking emptied')) again(); });
   at.querySelector('[data-end]').addEventListener('click', async e => {
     const b = e.currentTarget, next = prompt(`End ${s.name} now and pay everyone's reward? This can't be undone.\n\nName of the next season:`);

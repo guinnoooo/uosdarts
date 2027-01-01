@@ -6,8 +6,6 @@
 .dr .bad > b { color: var(--lose); }
 .dr-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 4px 0 12px; }
 .dr-head h2 { margin: 0; font-size: 1.5rem; font-weight: 700; }
-.dr-rules { margin: 0 0 18px; padding-left: 1.1rem; color: var(--soft); }
-.dr-rules li { margin: 5px 0; }
 
 .dr-ladder { list-style: none; margin: 0; padding: 0; max-width: 520px; }
 .dr-ladder li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 10px; border-bottom: 1px solid var(--line); }

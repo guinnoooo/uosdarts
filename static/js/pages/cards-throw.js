@@ -10,6 +10,7 @@ import { throwingGame, feelOf, FEEL } from '../throwing.js';
 import { checkout } from '../darts.js';
 import { makeBot, throwVisit } from '../dartbot.js';
 import { holdPage } from '../hold-page.js';
+import { helpBtn, wireHelp } from '../help.js';
 
 let ctx = null;
 let panel = null;
@@ -47,7 +48,7 @@ export async function drawThrowLab(el, context) {
   me = { c: cards[0], lvl: 0 };
   recent = [{ ...me }];
   panel.innerHTML = `<div class="th">
-    <p class="tc-lab-note">Super admins only. Nothing here is saved.</p>
+    <p class="tc-lab-note">Super admins only ${helpBtn('throw')}</p>
     <div class="th-top">
       <div class="th-who" data-card></div>
       <div class="th-play">
@@ -58,14 +59,11 @@ export async function drawThrowLab(el, context) {
         <p class="th-say" data-say aria-live="polite"></p>
         <button class="tc-btn gold th-again" data-again hidden></button>
       </div>
-      <div class="th-side">
-        <h3 class="cn-sub">How to throw</h3>
-        <ul class="th-rules"><li>Tap the board to pick what to aim at.</li><li>Hold anywhere to close in. The ring opens and closes, and your hand sways.</li><li>Drag to steady it, and let go when the ring turns green.</li><li>Changed your mind? Drag down to the bottom of the board and let go. It won't count.</li></ul>
-      </div>
     </div>
     <h3 class="cn-sub">Results by card</h3><div data-tally></div>
     <details class="th-tune"><summary>Change how it feels</summary><div data-tune></div></details>
   </div>`;
+  wireHelp(panel, { throw: ['How to throw', ['Tap a target, then hold.', 'Drag to steady it. Let go on green.', 'Drag to the bottom to cancel.', 'Nothing here is saved.']] });
   game = throwingGame($('canvas'), { ovr: ovr(), feel, onThrow: landed, onState: s => {
     $('canvas').classList.toggle('aiming', s === 'aim');
     // Practice goes round again: the fourth dart starts a new three.
@@ -184,7 +182,7 @@ function begin(keep) {
   game.reset();
   game.lock(false);
   game.setTarget(was);
-  say(setup.mode === 'practice' ? 'Tap anything to aim at it, then hold to throw.' : setup.mode === 'checkout' ? `${rem} left. Three darts to finish it. Tap the board to aim.` : 'You throw first. Tap the board to aim.');
+  say(setup.mode === 'practice' ? 'Tap a target, then hold' : setup.mode === 'checkout' ? `${rem} left` : 'You throw first');
   score();
 }
 
@@ -252,12 +250,12 @@ function drawTally() {
   const rows = [...tally.values()].filter(t => t.darts).sort((a, b) => b.ovr - a.ovr);
   $('[data-tally]').innerHTML = rows.length ? `<div class="th-scroll"><table><thead><tr><th>Card</th><th>Darts</th><th>Doubles</th><th>Trebles</th><th>Checkouts</th><th>Legs</th></tr></thead>
     <tbody>${rows.map(t => `<tr><th scope="row"><b>${t.ovr}</b> ${esc(t.name)}<small>${esc(t.type)}</small></th><td>${t.darts}</td><td>${pct(t.dbl, t.dblAt)}<small>${t.dbl}/${t.dblAt}</small></td><td>${pct(t.trb, t.trbAt)}<small>${t.trb}/${t.trbAt}</small></td><td>${pct(t.out, t.outAt)}<small>${t.out}/${t.outAt}</small></td><td>${t.leg}/${t.legAt}</td></tr>`).join('')}</tbody></table></div>
-    <button class="tc-btn small" data-wipe>Clear results</button>` : '<p class="muted small">Throw a few darts and each card\'s results show here.</p>';
+    <button class="tc-btn small" data-wipe>Clear results</button>` : '<p class="muted small">No darts yet</p>';
   $('[data-wipe]')?.addEventListener('click', () => { tally = new Map(); drawTally(); });
 }
 
 function drawTune() {
-  $('[data-tune]').innerHTML = `<p class="muted small">Each one is set for a 50 rated card and a 100 rated card, and the rest are in between.</p>
+  $('[data-tune]').innerHTML = `<p class="muted small">Set for a 50 and a 100 card. The rest are in between.</p>
     ${Object.entries(SLIDERS).map(([k, [label, min, max, step]]) => `<fieldset><legend>${label}</legend>${[50, 100].map((o, i) => `<label>${o} card <output>${feel[k][i]}</output><input type="range" data-feel="${k}" data-end="${i}" min="${min}" max="${max}" step="${step}" value="${feel[k][i]}"></label>`).join('')}</fieldset>`).join('')}
     <div class="th-picks"><button class="tc-btn small" data-reset>Back to normal</button><button class="tc-btn small" data-copy>Copy these settings</button></div>`;
   panel.querySelectorAll('[data-feel]').forEach(r => r.addEventListener('input', () => {
