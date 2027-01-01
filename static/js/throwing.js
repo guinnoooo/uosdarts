@@ -23,8 +23,10 @@ export function feelOf(ovr, feel = FEEL) {
 
 const TAU = Math.PI * 2;
 const EDGE = 215;          // what the whole-board view fits, from the centre
-const ZOOM = 2.5;          // how far it closes in
-const BACK = 1.5;          // and how far it pulls back to, to watch the dart in
+const ZOOM = 2;            // how far it closes in
+const BACK = 1.55;         // and how far it eases back to, to watch the dart in
+const LEAN = 0.8;          // how far across it moves towards what's being aimed at
+const PACE = 9;            // how quickly the view moves (higher is quicker)
 const FLIGHT = 0.46;       // seconds from hand to board
 const STRIP = 0.13;        // how much of the bottom of the board is for cancelling
 const HOLD = 7;            // seconds before the dart goes by itself
@@ -266,6 +268,7 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
   let target = 'Bull', aim = aimPoint(target);
   let phase = 'ready', held = 0, waves = [], drag = null, letGo = false;
   let view = { x: 0, y: 0, z: 1 };    // what's in the middle, and how close
+  let drift = { x: 0, y: 0, z: 0 };   // and how fast each of those is changing
   let darts = [], fly = null, picture = null;
 
   const fitted = () => size / (EDGE * 2);
@@ -301,12 +304,19 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
     if (phase === 'aim' && t - held > HOLD) { if (letGo) letDown(); else release(); }
     if (fly && !fly.landed && t - fly.at > FLIGHT) land();
     const close = phase === 'aim' || (fly && t - fly.at < FLIGHT + 0.75);
-    const to = close ? { x: phase === 'aim' ? aim[0] : fly.x, y: phase === 'aim' ? aim[1] : fly.landed ? fly.y : fly.y + 14, z: fly && !fly.landed ? BACK : ZOOM } : { x: 0, y: 0, z: 1 };
-    const k = 1 - Math.exp(-dt * (fly && !fly.landed ? 18 : 11));
-    for (const key of ['x', 'y', 'z']) view[key] += (to[key] - view[key]) * k;
+    // The view eases off and eases to a stop, and only ever goes in once and
+    // out once a dart. It leans towards the doubles rather than centring on
+    // them, so it has less far to swing.
+    const to = close ? { x: aim[0] * LEAN, y: aim[1] * LEAN, z: fly ? BACK : ZOOM } : { x: 0, y: 0, z: 1 };
+    const fade = Math.exp(-PACE * dt);
+    for (const key of ['x', 'y', 'z']) {
+      const off = view[key] - to[key], push = (drift[key] + PACE * off) * dt;
+      drift[key] = (drift[key] - PACE * push) * fade;
+      view[key] = to[key] + (off + push) * fade;
+    }
     if (fly?.landed && t - fly.at > FLIGHT + 0.75) { fly = null; phase = 'ready'; onState(phase); }
-    const settled = phase === 'ready' && !fly && Math.abs(view.z - 1) < 0.003 && Math.hypot(view.x, view.y) < 0.3;
-    if (settled) view = { x: 0, y: 0, z: 1 };
+    const settled = phase === 'ready' && !fly && Math.abs(view.z - 1) < 0.003 && Math.hypot(view.x, view.y) < 0.3 && Math.hypot(drift.x, drift.y) < 2;
+    if (settled) { view = { x: 0, y: 0, z: 1 }; drift = { x: 0, y: 0, z: 0 }; }
     draw(t);
     if (!settled) raf = requestAnimationFrame(frame);
   }
