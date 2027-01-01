@@ -318,7 +318,7 @@ function result() {
   const r = B.result, c = Math.round(r.change ?? 0);
   tallies();
   $('[data-now]').innerHTML = '';
-  $('[data-play]').innerHTML = `<div class="sq-over ${r.won ? 'won' : 'lost'}"><b>${r.won ? 'You won' : r.gave_up ? 'You gave up' : 'You lost'}</b><p>${B.friendly ? 'It was a friendly, so nobody\'s rating changed.' : c ? `Your rating went ${c > 0 ? 'up' : 'down'} by ${Math.abs(c)}.` : 'Your rating didn\'t change.'}</p><button class="tc-btn gold" data-back>Play someone else</button></div>`;
+  $('[data-play]').innerHTML = `<div class="sq-over ${r.won ? 'won' : 'lost'}"><b>${r.won ? 'You won' : r.gave_up ? 'You gave up' : 'You lost'}</b><p>${B.test ? 'It was a test, so nothing changed.' : B.friendly ? 'It was a friendly, so nobody\'s rating changed.' : c ? `Your rating went ${c > 0 ? 'up' : 'down'} by ${Math.abs(c)}.` : 'Your rating didn\'t change.'}</p><button class="tc-btn gold" data-back>Play someone else</button></div>`;
   $('.sq-quit')?.remove();
   game?.destroy();
   game = null;

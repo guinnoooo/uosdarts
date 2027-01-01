@@ -152,16 +152,16 @@ async function ranking(body) {
   const { data: d, error } = await sb.rpc('squad_ranking');
   if (!body.isConnected) return;
   if (error) { body.innerHTML = `<p class="muted">${esc(error.message)}</p>`; return; }
-  const me = d.me, left = d.placing - (me?.played || 0), up = me?.tier && d.tiers[d.tiers.findIndex(t => t.tier === me.tier) - 1];
+  const me = d.me, left = d.placing - (me?.played || 0), up = me?.tier && d.tiers.filter(t => t.from != null)[d.tiers.filter(t => t.from != null).findIndex(t => t.tier === me.tier) - 1];
   body.innerHTML = `
     <div class="sq-head"><div><h2>${esc(d.name)}</h2><p class="muted small">${d.ends_on ? `Ends ${new Date(`${d.ends_on}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}. ` : ''}You get your tier's reward when the season ends.</p></div>
       ${me?.tier ? `<div class="sq-rating"><b>${num(me.rating)}</b><span>Rating</span></div>` : ''}</div>
     <p class="sq-me">${tierBadge(me?.place === 1 ? 'top' : me?.tier, 104)}${me?.tier ? `<span><b>${me.place === 1 ? 'Rank 1' : esc(me.tier)}</b><br>${ordinal(me.place)} of ${d.table.length} · won ${me.won} of ${me.played}${up ? ` · ${num(up.from - me.rating)} to ${esc(up.tier)}` : ''}</span>`
       : `<span>Play <b>${left}</b> ${me?.played ? 'more ' : ''}battle${left === 1 ? '' : 's'} to get a tier.</span>`}</p>
-    ${d.last ? `<p class="muted small">${esc(d.last.name)}: you finished ${ordinal(d.last.place)} in ${esc(d.last.tier)} and got ${esc(reward(d.last.reward).replace(/^Nothing$/, 'nothing'))}.</p>` : ''}
+    ${d.last ? `<p class="muted small">${esc(d.last.name)}: you finished ${ordinal(d.last.place)} in ${esc(d.last.tier)} and got ${esc(reward(d.last.reward).replace(/^Nothing$/, 'nothing'))}${d.last.reward.top ? `, plus ${esc(reward(d.last.reward.top))} for coming top` : ''}.</p>` : ''}
     <h3 class="cn-sub">Tiers</h3>
     <table class="sq-table"><thead><tr><th>Tier</th><th>Rating</th><th>Reward</th><th class="n">People</th></tr></thead>
-      <tbody>${d.tiers.map(t => `<tr${t.tier === me?.tier ? ' class="me"' : ''}><td>${badge(t.tier)}</td><td>${t.from ? `${num(t.from)}+` : 'Below'}</td><td>${esc(reward(t))}</td><td class="n">${t.people}</td></tr>`).join('')}</tbody></table>
+      <tbody>${d.tiers.map(t => `<tr${t.tier === me?.tier || (t.from == null && me?.place === 1) ? ' class="me"' : ''}><td>${badge(t.tier, t.from == null)}</td><td>${t.from ? `${num(t.from)}+` : t.from === 0 ? 'Below' : '1st'}</td><td>${t.from == null ? 'Extra: ' : ''}${esc(reward(t))}</td><td class="n">${t.people}</td></tr>`).join('')}</tbody></table>
     <h3 class="cn-sub">Ranking</h3>
     ${d.table.length ? `<table class="sq-table"><thead><tr><th class="n">#</th><th>Name</th><th>Tier</th><th class="n">Won</th><th class="n">Rating</th></tr></thead>
       <tbody>${d.table.map(x => `<tr${x.me ? ' class="me"' : ''}><td class="n">${x.place}</td><td>${esc(x.name)}</td><td>${badge(x.tier, x.place === 1)}</td><td class="n">${x.won}/${x.played}</td><td class="n">${num(x.rating)}</td></tr>`).join('')}</tbody></table>`
@@ -192,7 +192,7 @@ async function battle(body) {
 async function setup(body) {
   body.innerHTML = '<p class="muted">Loading…</p>';
   const { drawSetup } = await import('./cards-squads-setup.js');
-  if (body.isConnected) drawSetup(body, { fit, badge, buff, refresh: async () => { const { data } = await sb.rpc('squad_state'); if (data) S = data; } });
+  if (body.isConnected) drawSetup(body, { fit, badge, buff, play: () => { tab = 'battle'; show(); }, refresh: async () => { const { data } = await sb.rpc('squad_state'); if (data) S = data; } });
 }
 
 const buff = v => { const b = S.venues[v.id] || {}; return `<span class="sq-type">${b.title ? `<em>${esc(b.title)}</em> ${esc(b.blurb)}` : 'No buff'}</span>`; };

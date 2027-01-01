@@ -3,8 +3,8 @@
 // battle between any two people. Only loaded when its tab is opened.
 
 import { sb, esc, toast } from '../db.js';
-import { packName, prestigeName } from '../cards.js';
-import { matchRows } from './cards-squads-battle.js';
+import { packName } from '../cards.js';
+import { drawTests } from './cards-squads-test.js';
 
 // What a buff can be: its name here, what its strength is measured in, and
 // the line players see unless it's rewritten.
@@ -41,7 +41,6 @@ const UNIT = { avg: 'points added to (or taken off) a three-dart average', pct: 
 const LEVELS = ['Normal', 'Prestige I', 'Prestige II'];
 const PAYS = ['standard', 'premium', 'jumbo', 'mythical'];
 
-const T = { people: null, home: '', away: '', res: null };   // the test battle
 let D = null, box = null, kit = null;
 let edit = null;    // the venue being changed, as it stands in the form
 
@@ -58,13 +57,9 @@ export async function drawSetup(el, tools) {
     <h3 class="cn-sub">Who's in each group</h3><div data-groups></div>
     <h3 class="cn-sub">Season</h3><div data-season></div>
     <h3 class="cn-sub">Tiers and rewards</h3><div data-tiers></div>
-    <h3 class="cn-sub">Test battle</h3><div data-battle></div>`;
-  venues(); groups(); season(); tiers(); battle();
-  if (!T.people) {
-    const { data: people } = await sb.rpc('super_squad_people');
-    T.people = people || [];
-    if (box.isConnected) battle();
-  }
+    <h3 class="cn-sub">Test battles</h3><div data-battle></div>`;
+  venues(); groups(); season(); tiers();
+  drawTests(box.querySelector('[data-battle]'), kit, D.venues);
 }
 
 // Runs one call with its button off, and says so if it fails.
@@ -187,9 +182,9 @@ function season() {
 function tiers() {
   const at = box.querySelector('[data-tiers]');
   at.innerHTML = `<form class="sq-form"><table class="sq-table sq-edit"><thead><tr><th>Tier</th><th>From</th><th>Tokens</th><th>Packs</th></tr></thead><tbody>
-    ${[...D.tiers].reverse().map(t => `<tr data-pos="${t.pos}"><td>${kit.badge(t.tier)}</td><td><input type="number" aria-label="${esc(t.tier)} starts at" name="from" min="0" max="3000" required value="${t.from_rating}"${t.pos === 1 ? ' readonly' : ''}></td>
-      <td><input type="number" aria-label="${esc(t.tier)} tokens" name="tokens" min="0" max="5000" required value="${t.tokens}"></td>
-      <td><input type="number" aria-label="${esc(t.tier)} packs" name="packs" min="0" max="10" required value="${t.packs}"><select aria-label="${esc(t.tier)} pack" name="pack">${PAYS.map(p => `<option value="${p}"${p === t.pack ? ' selected' : ''}>${esc(packName(p).replace(/ pack$/, ''))}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table>
+    ${[...D.tiers].reverse().map(t => `<tr data-pos="${t.pos}"><td>${kit.badge(t.tier, t.pos === 7)}</td><td>${t.pos === 7 ? '<span class="sq-type">Bonus for first</span><input type="hidden" name="from" value="">' : `<input type="number" aria-label="${esc(t.tier)} starts at" name="from" min="0" max="3000" required value="${t.from_rating}"${t.pos === 1 ? ' readonly' : ''}>`}</td>
+      <td><input type="number" aria-label="${esc(t.tier)} tokens" name="tokens" min="0" max="20000" required value="${t.tokens}"></td>
+      <td><input type="number" aria-label="${esc(t.tier)} packs" name="packs" min="0" max="25" required value="${t.packs}"><select aria-label="${esc(t.tier)} pack" name="pack">${PAYS.map(p => `<option value="${p}"${p === t.pack ? ' selected' : ''}>${esc(packName(p).replace(/ pack$/, ''))}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table>
     <div class="sq-btns"><button class="tc-btn" type="submit">Save tiers</button></div></form>`;
   const f = at.querySelector('form');
   f.addEventListener('submit', e => {
@@ -197,35 +192,4 @@ function tiers() {
     const rows = [...f.querySelectorAll('[data-pos]')].map(r => { const v = n => r.querySelector(`[name=${n}]`).value, packs = Number(v('packs')); return { pos: Number(r.dataset.pos), from_rating: Number(v('from')), tokens: Number(v('tokens')), pack: packs ? v('pack') : null, packs }; });
     run(f.querySelector('[type=submit]'), 'super_squad_tiers', { p_tiers: rows }, 'Tiers saved');
   });
-}
-
-// ----------------------------------------------------------- test battle
-
-function battle() {
-  const at = box.querySelector('[data-battle]');
-  if (T.people?.length > 1) { T.home ||= T.people[0].id; T.away ||= T.people[1].id; }
-  const opts = on => (T.people || []).map(p => `<option value="${p.id}"${p.id === on ? ' selected' : ''}>${esc(p.name)} (${p.rating})${p.set ? '' : ' *'}</option>`).join('');
-  at.innerHTML = `<p class="muted small">Plays one battle and then 100 more to see how often the home team wins. * hasn't set their own team, so their best six play. It doesn't count for anything.</p>
-    ${T.people ? `<div class="sq-test"><label>Home <select data-home>${opts(T.home)}</select></label><label>Away <select data-away>${opts(T.away)}</select></label>
-      <button class="tc-btn gold" data-test>Play</button></div>` : '<p class="muted small">Working out everyone\'s team…</p>'}
-    ${T.res ? sheet(T.res) : ''}`;
-  at.querySelector('[data-home]')?.addEventListener('change', e => { T.home = e.target.value; });
-  at.querySelector('[data-away]')?.addEventListener('change', e => { T.away = e.target.value; });
-  at.querySelector('[data-test]')?.addEventListener('click', async e => {
-    const ids = [T.home, T.away];
-    if (ids[0] === ids[1]) { toast('Pick two different people'); return; }
-    const r = await run(e.currentTarget, 'super_squad_test', { p_home: ids[0], p_away: ids[1], p_runs: 100 });
-    if (r) { T.res = { ...r, ids }; if (box.isConnected) battle(); }
-  });
-}
-
-function sheet(r) {
-  const g = r.game, h = r.home, a = r.away, who = id => T.people.find(p => p.id === id)?.name || '?';
-  const side = (t, name) => `<div><b>${esc(name)}</b><span class="sq-type">Rated ${t.rating}</span></div>`;
-  return `<section class="sq-sheet">
-    <header>${side(h, who(r.ids[0]))}<strong>${g.for}–${g.against}</strong>${side(a, who(r.ids[1]))}</header>
-    ${h.venue ? `<p class="sq-type">At ${esc(h.venue.name)}${h.venue.prestige ? ` (${prestigeName(h.venue.prestige)})` : ''}: ${kit.buff(h.venue)}</p>` : '<p class="sq-type">No home venue</p>'}
-    ${matchRows(g.matches, h.cards, a.cards)}
-    <p class="sq-pct">The home team wins <b>${r.home_pct}%</b> of the time (${r.runs} battles).</p>
-  </section>`;
 }
