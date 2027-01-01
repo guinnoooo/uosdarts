@@ -1,12 +1,13 @@
 // Throwing Lab (super admins): tries the throwing game with any card, before
 // it goes anywhere near Squad Battles. Three ways to play it, a tally for each
-// card used, and sliders for how it feels. Nothing here is saved.
+// card used, and sliders for how it feels. Only the feel can be saved, and
+// then battles play the same.
 //
 // Only loaded on /cards/throwing-lab/, with its own stylesheet.
 
-import { sb, esc } from '../db.js';
+import { sb, esc, toast } from '../db.js';
 import { KINDS, KIND_LABEL, REFRACTOR_TIERS, GEM_TIERS, cardHTML, cardFace, prestigeName } from '../cards.js';
-import { throwingGame, feelOf, FEEL } from '../throwing.js';
+import { throwingGame, feelOf, oddsOf, FEEL } from '../throwing.js';
 import { checkout } from '../darts.js';
 import { makeBot, throwVisit } from '../dartbot.js';
 import { holdPage } from '../hold-page.js';
@@ -18,6 +19,7 @@ let cards = [];
 let game = null;
 let me = null;                  // { c, lvl }: the card throwing
 let recent = [];                // the last few used, to go between
+let saved = FEEL;               // the feel battles use
 let feel = structuredClone(FEEL);
 let tally = new Map();          // by card and level
 let M = null;                   // what's being played
@@ -42,9 +44,11 @@ export async function drawThrowLab(el, context) {
   panel = el;
   ctx = context;
   panel.innerHTML = '<p class="muted">Loading the cards…</p>';
-  const { data, error } = await sb.rpc('super_throw_cards');
+  const [{ data, error }, now] = await Promise.all([sb.rpc('super_throw_cards'), sb.rpc('super_throw_feel')]);
   if (error || !data?.length) { panel.innerHTML = `<p class="muted">${esc(error?.message || 'No cards to throw with.')}</p>`; return; }
   cards = data;
+  if (now.data) saved = now.data;
+  feel = structuredClone(saved);
   me = { c: cards[0], lvl: 0 };
   recent = [{ ...me }];
   panel.innerHTML = `<div class="th">
@@ -63,7 +67,7 @@ export async function drawThrowLab(el, context) {
     <h3 class="cn-sub">Results by card</h3><div data-tally></div>
     <details class="th-tune"><summary>Change how it feels</summary><div data-tune></div></details>
   </div>`;
-  wireHelp(panel, { throw: ['How to throw', ['Tap a target, then hold.', 'Drag to steady it. Let go on green.', 'Drag to the bottom to cancel.', 'Nothing here is saved.']] });
+  wireHelp(panel, { throw: ['How to throw', ['Tap a target, then hold.', 'Drag to steady it. Let go on green.', 'Drag to the bottom to cancel.']] });
   game = throwingGame($('canvas'), { ovr: ovr(), feel, onThrow: landed, onState: s => {
     $('canvas').classList.toggle('aiming', s === 'aim');
     // Practice goes round again: the fourth dart starts a new three.
@@ -254,17 +258,32 @@ function drawTally() {
   $('[data-wipe]')?.addEventListener('click', () => { tally = new Map(); drawTally(); });
 }
 
+const unsaved = () => { $('[data-unsaved]').hidden = ['tight', 'wide', 'sway', 'beat', 'mid'].every(k => String(feel[k]) === String(saved[k])); };
+function moved() { game.setCard(ovr(), feel); drawFeel(); unsaved(); }
 function drawTune() {
   $('[data-tune]').innerHTML = `<p class="muted small">Set for a 50 and a 100 card. The rest are in between.</p>
     ${Object.entries(SLIDERS).map(([k, [label, min, max, step]]) => `<fieldset><legend>${label}</legend>${[50, 100].map((o, i) => `<label>${o} card <output>${feel[k][i]}</output><input type="range" data-feel="${k}" data-end="${i}" min="${min}" max="${max}" step="${step}" value="${feel[k][i]}"></label>`).join('')}</fieldset>`).join('')}
-    <div class="th-picks"><button class="tc-btn small" data-reset>Back to normal</button><button class="tc-btn small" data-copy>Copy these settings</button></div>`;
+    <fieldset><legend>An 85 card feels like</legend><label>Rating <output>${feel.mid}</output><input type="range" data-mid min="80" max="95" step="1" value="${feel.mid}"></label></fieldset>
+    <p class="th-unsaved" data-unsaved hidden>Battles still use the last saved settings</p>
+    <div class="th-picks"><button class="tc-btn small gold" data-keep>Use in battles</button><button class="tc-btn small" data-reset>Back to saved</button><button class="tc-btn small" data-copy>Copy these settings</button></div>`;
   panel.querySelectorAll('[data-feel]').forEach(r => r.addEventListener('input', () => {
     feel[r.dataset.feel][Number(r.dataset.end)] = Number(r.value);
     r.previousElementSibling.textContent = r.value;
-    game.setCard(ovr(), feel);
-    drawFeel();
+    moved();
   }));
-  $('[data-reset]').addEventListener('click', () => { feel = structuredClone(FEEL); game.setCard(ovr(), feel); drawTune(); drawFeel(); });
+  $('[data-mid]').addEventListener('input', e => { feel.mid = Number(e.target.value); e.target.previousElementSibling.textContent = feel.mid; moved(); });
+  $('[data-keep]').addEventListener('click', async e => {
+    const b = e.currentTarget;
+    b.disabled = true;
+    const { data, error } = await sb.rpc('super_throw_feel', { p_feel: feel, p_odds: oddsOf(feel) });
+    b.disabled = false;
+    if (error) { toast(error.message); return; }
+    saved = data;
+    unsaved();
+    toast('Saved. Battles now feel like this.');
+  });
+  unsaved();
+  $('[data-reset]').addEventListener('click', () => { feel = structuredClone(saved); game.setCard(ovr(), feel); drawTune(); drawFeel(); });
   $('[data-copy]').addEventListener('click', async e => {
     const b = e.currentTarget, text = JSON.stringify(feel);
     try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { prompt('Copy these settings', text); }

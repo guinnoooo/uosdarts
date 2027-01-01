@@ -11,17 +11,43 @@
 
 import { R, ORDER, aimPoint, scoreAt, normal } from './dartbot.js';
 
+const TAU = Math.PI * 2;
+
 // How each thing feels with a 50 card and a 100 card; others are in between.
+// These are only for before the saved ones have loaded (card_settings
+// 'throwing'), which the lab, battles and the tutorial all play with.
 //   tight, wide: the ring at its smallest and biggest (radius, mm)
 //   sway: how far the hand wanders (mm); beat: seconds for the ring to close and open
-export const FEEL = { tight: [30, 9.5], wide: [80, 48], sway: [16, 5.5], beat: [0.85, 1.4] };
+//   mid: what an 85 card feels like, to help the good cards without touching the best
+export const FEEL = { tight: [30, 8.5], wide: [80, 48], sway: [16, 5], beat: [0.85, 2], mid: 85 };
 
 export function feelOf(ovr, feel = FEEL) {
-  const k = Math.max(0, Math.min(1, (ovr - 50) / 50));
-  return Object.fromEntries(Object.entries(feel).map(([key, [a, b]]) => [key, a + (b - a) * k]));
+  const { mid = 85, ...ends } = feel, o = Math.max(50, Math.min(100, ovr));
+  const k = ((o < 85 ? 50 + (o - 50) * (mid - 50) / 35 : mid + (o - 85) * (100 - mid) / 15) - 50) / 50;
+  return Object.fromEntries(Object.entries(ends).map(([key, [a, b]]) => [key, a + (b - a) * k]));
 }
 
-const TAU = Math.PI * 2;
+// How often a decent thrower hits the double and the treble they're after,
+// with each rating from 50 to 100. The other side finishes this well in a
+// battle, so it's worked out again whenever the feel is changed.
+// LATE is how far off the beat they let go (s, one spread), LOOSE how much of
+// the sway they don't steady, and SHAKE what's left over (mm).
+const LATE = 0.07, LOOSE = 0.15, SHAKE = 3;
+export function oddsOf(feel) {
+  const erf = x => { const t = 1 / (1 + 0.3275911 * x); return 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); };
+  const within = (mm, sd) => erf(mm / sd / Math.SQRT2), d = [], t = [];
+  for (let o = 50; o <= 100; o++) {
+    const f = feelOf(o, feel);
+    let dbl = 0, trb = 0, all = 0;
+    for (let z = -2.5; z <= 2.5; z += 0.25) {
+      const g = Math.exp(-z * z / 2), r = f.tight + (f.wide - f.tight) * (0.5 - 0.5 * Math.cos(TAU * z * LATE / f.beat)), sd = Math.hypot(r / 2, f.sway * LOOSE, SHAKE);
+      dbl += g * within(4, sd) * within(26, sd); trb += g * within(4, sd) * within(16, sd); all += g;
+    }
+    d.push(Number((dbl / all).toFixed(3))); t.push(Number((trb / all).toFixed(3)));
+  }
+  return { d, t };
+}
+
 const EDGE = 215;          // what the whole-board view fits, from the centre
 const ZOOM = 2;            // how far it closes in
 const BACK = 1.55;         // and how far it eases back to, to watch the dart in

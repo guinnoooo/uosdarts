@@ -127,7 +127,7 @@ function start() {
     <div data-rows></div>
     <p class="sq-quit"><button class="tc-linkbtn" data-quit>Give up</button></p></div>`;
   $('[data-quit]').addEventListener('click', quit);
-  game = throwingGame($('canvas'), { ovr: 75, onThrow: landed, onState: s => $('canvas')?.classList.toggle('aiming', s === 'aim') });
+  game = throwingGame($('canvas'), { ovr: 75, feel: B.feel, onThrow: landed, onState: s => $('canvas')?.classList.toggle('aiming', s === 'aim') });
   game.lock(true);
   tallies();
   if (B.status === 'bull') bullOff(); else if (B.status === 'playing') yours(); else result();
@@ -211,7 +211,7 @@ function yours() {
   board(B.now.m, [t.left, B.now.rem[1]], { who: 2, slot: t.slot }, t.hits, B.now.legs);
   game.setCard(t.ovr);
   game.lock(false);
-  say(`${B.mine[t.slot].name} needs ${t.left}`);
+  say(`${B.mine[t.slot].name}${B.test ? ` (${t.ovr})` : ''} needs ${t.left}`);
 }
 
 async function landed(hit) {

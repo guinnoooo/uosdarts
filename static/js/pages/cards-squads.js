@@ -32,7 +32,7 @@ const typeName = c => `${(c.kind === 'refractor' ? REFRACTOR_TIERS[(c.info || {}
 const fit = (c, w) => cardHTML(c, ctx, cardFace(c, ctx).land ? w / 420 : w / 300);
 
 const HELP = {
-  battle: ['Battles', ['You throw your side\'s finishes. The rest is played for you.', 'First to six matches, each the best of three legs.', 'The numbers are the points you\'d win or lose. Beating a better team pays more.', 'Playing someone twice in a day counts for half, then nothing.', 'You have a day to finish a battle.'], { label: 'Watch the tutorial', go: () => openTour({ slots: S.slots, fit }) }],
+  battle: ['Battles', ['You throw your side\'s finishes. The rest is played for you.', 'First to six matches, each the best of three legs.', 'The numbers are the points you\'d win or lose. Beating a better team pays more.', 'Playing someone twice in a day counts for half, then nothing.', 'You have a day to finish a battle.'], { label: 'Watch the tutorial', go: () => openTour({ slots: S.slots, fit, feel: S.feel }) }],
   team: ['Your team', ['Rarer and prestiged cards play better.', 'Until you change it, your best six play.', 'If you sell a card, your best spare steps in.']],
   lineup: ['Who plays where', ['Everyone plays one treble, one double and one single.', 'People can\'t see this before they play you.']],
   venue: ['Home venue', ['It helps when someone plays you, not when you play them.', 'Prestige it for a bigger boost.', '▲ marks the players it helps.']],
@@ -52,7 +52,7 @@ export async function drawSquads(el, context) {
   S = data;
   wireHelp(panel, HELP);
   show();
-  if (!seenTour()) openTour({ slots: S.slots, fit });
+  if (!seenTour()) openTour({ slots: S.slots, fit, feel: S.feel });
 }
 
 // The tabs, and whichever of them is open.

@@ -21,7 +21,7 @@ const bull = `<svg class="sq-tbull" viewBox="-100 -72 200 144" role="img" aria-l
 const WON = [1, 0, 1, 1, 0, 1, 0, 1, 1];
 const matches = `<div class="sq-tmatches">${[['Trebles', 2], ['Doubles', 3], ['Singles', 6]].map(([name, n], g) => { const from = [0, 2, 5][g]; return `<div><span>${name}</span><p>${Array.from({ length: n }, (_, i) => { const k = from + i; return `<i class="${k < WON.length ? (WON[k] ? 'won' : 'lost') : ''}" style="--d: ${k * 0.22}s"></i>`; }).join('')}</p></div>`; }).join('')}<strong style="--d: ${WON.length * 0.22}s">6–3</strong></div>`;
 
-export function openTour({ slots, fit }) {
+export function openTour({ slots, fit, feel }) {
   const STEPS = [
     ['Six of your cards', 'Your best six play until you change them.', `<div class="sq-tsix">${slots.map(c => `<div>${c ? `<span class="tc-still">${fit(c, 74)}</span><b>${c.ovr}</b>` : '<span class="sq-blank">+</span>'}</div>`).join('')}</div>`],
     ['Win the bull', 'Nearest throws first.', bull],
@@ -41,7 +41,7 @@ export function openTour({ slots, fit }) {
 
   function practice() {
     const say = m.querySelector('[data-tsay]'), did = k => m.querySelector(`[data-do="${k}"]`).classList.add('done'), board = m.querySelector('canvas'), first = [];
-    game = throwingGame(board, { ovr: slots[0]?.ovr || 80, onState: s => { if (s !== 'aim') return; if (first.length === 3) { first.length = 0; game.clear(); } did('hold'); },
+    game = throwingGame(board, { ovr: slots[0]?.ovr || 80, feel, onState: s => { if (s !== 'aim') return; if (first.length === 3) { first.length = 0; game.clear(); } did('hold'); },
       onThrow: h => { first.push(h); const green = h.timing < 0.12; if (green) did('go'); say.textContent = `${h.label === 'Miss' ? 'Missed' : h.label}. ${green ? 'Great timing.' : 'Wait for green.'}`; say.className = `sq-say ${green ? 'good' : ''}`; } });
     const was = game.target;
     board.addEventListener('pointerup', () => setTimeout(() => { if (game && game.target !== was) did('tap'); }, 0));

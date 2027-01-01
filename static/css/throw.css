@@ -1,7 +1,7 @@
 /* Throwing Lab (/cards/throwing-lab/ only; cards.js loads it with the page's script). */
 
 .th { --soft: #b9b4a8; --line: #2b2822; }
-.th-top { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 340px); grid-template-areas: "play who"; gap: 18px 28px; align-items: start; }
+.th-top { display: grid; grid-template-columns: minmax(min(560px, 70%), 560px) minmax(0, 340px); grid-template-areas: "play who"; gap: 18px 28px; align-items: start; }
 .th-play { grid-area: play; }
 .th-who { grid-area: who; }
 /* Two quick taps on a phone are two taps, not a zoom. */
@@ -67,3 +67,4 @@
 .th-list b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .th-list .tc-reset > span { font-size: .84rem; color: #b9b4a8; }
 .th-list .th-more { display: block; margin: 14px auto; }
+.th-unsaved { margin: 10px 0; color: #ffd76a; }
