@@ -5,7 +5,8 @@
 
 import { updateBalance } from '../cards-nav.js';
 import { sb, esc, toast } from '../db.js';
-import { KINDS, KIND_LABEL, prestigeName, cardHTML, cardFace } from '../cards.js';
+import { KIND_LABEL, prestigeName, cardHTML, cardFace, rarity } from '../cards.js';
+import { noFilter, filterCards, filterBar, wireFilter, filtering, kindName } from '../card-filter.js';
 
 const tokens = n => Number(n).toLocaleString('en-GB');
 const ago = at => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
@@ -13,7 +14,7 @@ const ago = at => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', mon
 // What the trades tab is showing, kept while you move about.
 // side: which collection the builder is showing. dir: whether the tokens are
 // added to your side ('give') or asked of them ('ask').
-const T = { view: 'list', with: null, withName: '', mine: [], theirs: [], pick: { mine: {}, theirs: {} }, kind: { mine: '', theirs: '' }, tokens: 0, side: 'theirs', dir: 'give' };
+const T = { view: 'list', with: null, withName: '', mine: [], theirs: [], pick: { mine: {}, theirs: {} }, f: { mine: noFilter(), theirs: noFilter() }, more: 0, tokens: 0, side: 'theirs', dir: 'give' };
 
 // A card shrunk to a set width, portrait or landscape.
 function small(c, ctx, w) {
@@ -21,7 +22,7 @@ function small(c, ctx, w) {
   return cardHTML(c, ctx, land ? w / 420 : w / 300);
 }
 
-const what = c => `${esc(KIND_LABEL[c.kind] || c.kind)}${c.prestige ? ` · ${prestigeName(c.prestige)}` : ''}${c.serial && c.print_run > 1 ? ` · #${c.serial}` : ''}`;
+const what = c => `${esc(kindName(c))}${c.prestige ? ` · ${prestigeName(c.prestige)}` : ''}${c.serial && c.print_run > 1 ? ` · #${c.serial}` : ''}`;
 
 export async function drawTrades(panel, ctx) {
   if (T.view === 'new') { drawNew(panel, ctx); return; }
@@ -99,8 +100,11 @@ function group(list) {
     if (!out.has(k)) out.set(k, { ...c, key: k, pulls: [] });
     out.get(k).pulls.push(c.pull);
   }
-  return [...out.values()];
+  // Rarest first, then by name.
+  return [...out.values()].sort((a, b) => rarity(a) - rarity(b) || a.name.localeCompare(b.name) || (b.prestige || 0) - (a.prestige || 0));
 }
+// Cards drawn at a time. A big collection all at once is a lot for a phone.
+const PAGE = 60;
 
 async function drawNew(panel, ctx) {
   if (!T.with) {
@@ -118,7 +122,7 @@ async function drawNew(panel, ctx) {
       const hits = people.filter(p => !q || p.name.toLowerCase().includes(q.toLowerCase()));
       list.innerHTML = hits.length ? hits.map(p => `<button class="tc-reset tc-person" data-who="${esc(p.id)}" data-name="${esc(p.name)}"><b>${esc(p.name)}</b><span>${p.cards ? `${tokens(p.cards)} card${p.cards === 1 ? '' : 's'}` : 'No cards yet'}</span></button>`).join('')
         : '<p class="muted">Nobody by that name.</p>';
-      list.querySelectorAll('[data-who]').forEach(b => b.addEventListener('click', () => { T.with = b.dataset.who; T.withName = b.dataset.name; T.pick = { mine: {}, theirs: {} }; drawNew(panel, ctx); }));
+      list.querySelectorAll('[data-who]').forEach(b => b.addEventListener('click', () => { T.with = b.dataset.who; T.withName = b.dataset.name; T.pick = { mine: {}, theirs: {} }; T.f = { mine: noFilter(), theirs: noFilter() }; T.more = 0; drawNew(panel, ctx); }));
     };
     show('');
     panel.querySelector('[data-find]').addEventListener('input', e => show(e.target.value.trim()));
@@ -137,13 +141,8 @@ async function drawNew(panel, ctx) {
   const w = phone ? 92 : 110;
 
   const grid = (who, list, owner) => {
-    const kinds = KINDS.slice().reverse().filter(k => list.some(c => c.kind === k));
-    const k = kinds.includes(T.kind[who]) ? T.kind[who] : '';
-    const shown = list.filter(c => !k || c.kind === k);
-    return `<div class="tc-filters">
-        <button class="tc-filter${k ? '' : ' on'}" data-kind="${who}|">All<span>${list.length}</span></button>
-        ${kinds.map(x => `<button class="tc-filter${k === x ? ' on' : ''}" data-kind="${who}|${x}">${esc(KIND_LABEL[x])}</button>`).join('')}
-      </div>
+    const all = filterCards(list, T.f[who]), shown = all.slice(0, PAGE * (T.more + 1)), some = filtering(T.f[who]);
+    return `${some ? `<p class="tc-found"><span>${all.length} card${all.length === 1 ? '' : 's'}</span><button class="tc-linkbtn" data-clear>Clear search</button></p>` : ''}
       ${shown.length ? `<div class="tc-tgrid tc-still">${shown.map(c => {
         const n = T.pick[who][c.key] || 0;
         return `<div class="tc-slot">
@@ -152,11 +151,28 @@ async function drawNew(panel, ctx) {
           </button>
           <div class="tc-meta"><b>${esc(c.name)}</b><span>${what(c)}</span></div>
         </div>`;
-      }).join('')}</div>` : `<p class="muted">${who === 'mine' ? 'You have no cards you can trade.' : 'They have no cards they can trade.'}</p>`}`;
+      }).join('')}</div>${all.length > shown.length ? `<button class="tc-btn small tc-tmore" data-more>Show more (${all.length - shown.length} left)</button>` : ''}` : `<p class="muted">${some ? 'No cards match that.' : who === 'mine' ? 'You have no cards you can trade.' : 'They have no cards they can trade.'}</p>`}`;
   };
 
   // Picks are kept per side, so a card you both own isn't picked on both.
   const picked = who => T[who].reduce((t, c) => t + (T.pick[who][c.key] || 0), 0);
+  // What's picked on each side, by name, so it's clear whatever the search is
+  // showing.
+  const names = who => T[who].filter(c => T.pick[who][c.key]).map(c => `${esc(c.name)} (${what(c)}${T.pick[who][c.key] > 1 ? ` ×${T.pick[who][c.key]}` : ''})`).join(', ');
+  // Just the cards, so typing in the search leaves its box alone.
+  const drawCards = () => {
+    const box = panel.querySelector('[data-tcards]');
+    box.innerHTML = T.side === 'theirs' ? grid('theirs', T.theirs, T.withName) : grid('mine', T.mine, ctx.owner);
+    box.querySelector('[data-clear]')?.addEventListener('click', () => { T.f[T.side] = noFilter(); T.more = 0; render(); });
+    box.querySelector('[data-more]')?.addEventListener('click', () => { T.more += 1; drawCards(); });
+    box.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => {
+      const i = b.dataset.pick.indexOf('|'), who = b.dataset.pick.slice(0, i), key = b.dataset.pick.slice(i + 1);
+      const c = T[who].find(x => x.key === key), n = T.pick[who][key] || 0, y = window.scrollY;
+      T.pick[who][key] = n >= c.pulls.length ? 0 : n + 1;
+      render();
+      window.scrollTo(0, y);
+    }));
+  };
   const render = () => {
     const g = picked('mine'), wnt = picked('theirs');
     const give = T.dir === 'give' ? T.tokens : 0, ask = T.dir === 'ask' ? T.tokens : 0;
@@ -165,7 +181,8 @@ async function drawNew(panel, ctx) {
       <div class="tc-tbuild-head"><h3>Trade with ${esc(T.withName)}</h3><button class="tc-btn small" data-back>Pick someone else</button></div>
       <div class="tc-tabs tc-ttabs" role="tablist">${tab('theirs', 'Their cards', wnt)}${tab('mine', 'Your cards', g)}</div>
       <p class="muted small">${T.side === 'theirs' ? 'Tap the cards you want from them.' : 'Tap the cards you\'ll give them.'}</p>
-      ${T.side === 'theirs' ? grid('theirs', T.theirs, T.withName) : grid('mine', T.mine, ctx.owner)}
+      ${filterBar(T[T.side], T.f[T.side])}
+      <div data-tcards></div>
       <div class="tc-tsend">
         <div class="tc-tok">
           <div class="tc-own" role="group" aria-label="Tokens">
@@ -174,26 +191,17 @@ async function drawNew(panel, ctx) {
           </div>
           <input type="number" min="0" step="1" inputmode="numeric" data-tokens value="${T.tokens || ''}" placeholder="0" aria-label="${T.dir === 'give' ? 'Tokens you add' : 'Tokens you ask for'}">
         </div>
+        ${names('theirs') ? `<p class="small tc-tnames"><b>You get</b> ${names('theirs')}</p>` : ''}${names('mine') ? `<p class="small tc-tnames"><b>You give</b> ${names('mine')}</p>` : ''}
         <p class="small">You give <b>${g}</b> card${g === 1 ? '' : 's'}${give ? ` and <b>${tokens(give)}</b> tokens` : ''}. You get <b>${wnt}</b> card${wnt === 1 ? '' : 's'}${ask ? ` and <b>${tokens(ask)}</b> tokens` : ''}.</p>
         <button class="tc-btn gold" data-send${g + wnt ? '' : ' disabled'}>Send offer</button>
       </div>
     </div>`;
+    drawCards();
+    wireFilter(panel, T.f[T.side], { typed: () => { T.more = 0; drawCards(); }, picked: () => { T.more = 0; render(); } });
     const keep = fn => () => { const y = window.scrollY; fn(); render(); window.scrollTo(0, y); };
     panel.querySelector('[data-back]').addEventListener('click', () => { T.with = null; drawNew(panel, ctx); });
-    panel.querySelectorAll('[data-side]').forEach(b => b.addEventListener('click', () => { T.side = b.dataset.side; render(); }));
+    panel.querySelectorAll('[data-side]').forEach(b => b.addEventListener('click', () => { T.side = b.dataset.side; T.more = 0; render(); }));
     panel.querySelectorAll('[data-dir]').forEach(b => b.addEventListener('click', keep(() => { T.dir = b.dataset.dir; })));
-    panel.querySelectorAll('[data-kind]').forEach(b => b.addEventListener('click', () => {
-      const [who, k] = b.dataset.kind.split('|');
-      T.kind[who] = k;
-      render();
-    }));
-    panel.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', keep(() => {
-      const i = b.dataset.pick.indexOf('|');
-      const who = b.dataset.pick.slice(0, i), key = b.dataset.pick.slice(i + 1);
-      const c = T[who].find(x => x.key === key);
-      const n = T.pick[who][key] || 0;
-      T.pick[who][key] = n >= c.pulls.length ? 0 : n + 1;
-    })));
     panel.querySelector('[data-tokens]').addEventListener('change', keep(() => {
       const v = Math.floor(Number(panel.querySelector('[data-tokens]').value));
       T.tokens = Number.isFinite(v) && v > 0 ? Math.min(v, 10000000) : 0;

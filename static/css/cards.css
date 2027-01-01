@@ -480,8 +480,6 @@ html.tc-opening, html.tc-opening body, .tc-open, .tc-open button { touch-action:
 .tc-filter span { color: #8f8f8f; margin-left: 4px; }
 /* The collection: sets, then the types in a set on one line that scrolls
    sideways, then the cards in rarity bands. */
-.tc-kinds { flex-wrap: nowrap; overflow-x: auto; margin-top: -8px; padding-bottom: 4px; scrollbar-width: thin; }
-.tc-kinds .tc-filter { flex: none; font-size: .8rem; padding: 5px 11px; }
 .tc-band { display: flex; align-items: baseline; gap: 10px; margin: 26px 0 12px; padding-bottom: 6px; border-bottom: 1px solid #2d2a23; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 1.15rem; letter-spacing: 2px; text-transform: uppercase; color: #e8d08c; }
 .tc-band:first-of-type { margin-top: 6px; }
 .tc-band span { font-size: .85rem; letter-spacing: 1px; color: #8f8a7f; }
@@ -511,7 +509,6 @@ html.tc-opening, html.tc-opening body, .tc-open, .tc-open button { touch-action:
   .tc-filters { flex-wrap: nowrap; overflow-x: auto; margin-left: -16px; margin-right: -16px; padding: 0 16px 4px; scrollbar-width: none; }
   .tc-filters::-webkit-scrollbar { display: none; }
   /* The five sets fit on two lines, so they wrap rather than scroll. */
-  .tc-sets { flex-wrap: wrap; overflow: visible; margin-left: 0; margin-right: 0; padding: 0; }
   .tc-filter { flex: none; }
 }
 .tc-progress { height: 6px; border-radius: 3px; background: #222; overflow: hidden; margin: 6px 0 18px; }
@@ -700,10 +697,24 @@ body.tc-viewing .tc-page { content-visibility: hidden; }
 .tc-qsbar { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; margin-top: 16px; padding: 12px 14px; background: #17140e; border: 1px solid #4a3f22; border-radius: 12px 12px 0 0; box-shadow: 0 -8px 24px rgba(0, 0, 0, .6); color: #e8e2d4; }
 .tc-qsbar .tc-check { display: flex; flex-direction: row; align-items: center; gap: 6px; margin: 0; font-size: .85rem; text-transform: none; letter-spacing: 0; color: #e8e2d4; }
 .tc-qsbtns { display: flex; gap: 8px; }
-.tc-coltools { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 0 0 12px; }
-.tc-coltools .tc-own { margin: 0; }
-.tc-coltools .tc-own .tc-reset { padding: 6px 12px; min-height: 36px; font-size: 14px; }
-.tc-sortsel { width: auto; flex: none; font: inherit; font-size: 16px; padding: 6px 10px; min-height: 40px; border-radius: 8px; border: 1px solid #3a3a3a; background: #111; color: #eee; }
+.tc-show { display: flex; width: max-content; max-width: 100%; }
+.tc-show .tc-reset { padding: 6px 12px; min-height: 36px; font-size: 14px; }
+/* The search, season and type bar over a set of cards (card-filter.js). */
+.tc-find { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.tc-find input, .tc-find select { font: inherit; font-size: 16px; min-height: 42px; margin: 0; padding: 6px 10px; border-radius: 8px; border: 1px solid #3a3a3a; background: #111; color: #eee; }
+.tc-find input { flex: 1 1 260px; min-width: 0; }
+.tc-find select { flex: 0 1 auto; width: auto; min-width: 0; text-overflow: ellipsis; }
+.tc-found { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0 0 12px; font-size: .9rem; color: #c9c3b6; }
+.tc-tmore { display: block; margin: 16px auto 0; }
+.tc-tnames { margin: 0 0 6px; max-height: 5.6em; overflow-y: auto; }
+@media (max-width: 640px) {
+  .tc-find input { flex-basis: 100%; }
+  .tc-find select { flex: 1 1 0; }
+  .tc-find [data-sort] { flex-basis: 100%; }
+  .tc-tnames { white-space: nowrap; overflow: auto hidden; scrollbar-width: none; }
+  .tc-show { width: auto; }
+  .tc-show .tc-reset { flex: 1; padding: 6px 4px; }
+}
 .tc-supertools { margin: 0 0 14px; padding: 8px 12px; border: 1px solid #4a3d1c; border-radius: 10px; background: rgba(201, 169, 97, .06); font-size: .9rem; }
 .tc-supertools summary { cursor: pointer; color: var(--gold); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; font-size: .78rem; }
 .tc-supertools label { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; text-transform: none; letter-spacing: normal; font-size: .9rem; color: #c9c3b6; }
