@@ -31,8 +31,11 @@ const typeName = c => `${(c.kind === 'refractor' ? REFRACTOR_TIERS[(c.info || {}
 // A card fitted to a width: Moments and Locations lie on their side.
 const fit = (c, w) => cardHTML(c, ctx, cardFace(c, ctx).land ? w / 420 : w / 300);
 
+const fmt = n => Number(n).toLocaleString('en-GB');
+// What ranked battles pay, as set in Setup.
+const payLine = () => { const p = S?.pay; return p?.most ? [`Ranked battles pay ${fmt(p.win)} tokens for a win and ${fmt(p.lose)} for a loss, plus ${fmt(p.first)} for your first each day. Up to ${p.most} a day.`] : []; };
 const HELP = {
-  battle: ['Battles', ['You throw your side\'s finishes. The rest is played for you.', 'First to six matches, each the best of three legs.', 'The numbers are the points you\'d win or lose. Beating a better team pays more.', 'You can play each person once a day. Friendlies are unlimited.', 'You have a day to finish a battle.'], { label: 'Watch the tutorial', go: () => openTour({ slots: S.slots, fit, feel: S.feel }) }],
+  get battle() { return ['Battles', ['You throw your side\'s finishes. The rest is played for you.', 'First to six matches, each the best of three legs.', 'The numbers are the points you\'d win or lose. Beating a better team pays more.', 'You can play each person once a day. Friendlies are unlimited.', 'You have a day to finish a battle.', ...payLine()], { label: 'Watch the tutorial', go: () => openTour({ slots: S.slots, fit, feel: S.feel }) }]; },
   team: ['Your team', ['Rarer and prestiged cards play better.', 'Until you change it, your best six play.', 'If you sell a card, your best spare steps in.']],
   lineup: ['Who plays where', ['Everyone plays one treble, one double and one single.', 'People can\'t see this before they play you.']],
   venue: ['Home venue', ['It helps when someone plays you, not when you play them.', 'Prestige it for a bigger boost.', '▲ marks the players it helps.']],

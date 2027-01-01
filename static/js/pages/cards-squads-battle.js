@@ -7,6 +7,7 @@
 
 import { sb, esc, toast } from '../db.js';
 import { throwingGame } from '../throwing.js';
+import { setNavTokens } from '../cards-nav.js';
 
 const KIND = ['', 'Treble', 'Double', 'Single'], OF = [0, 2, 3, 6], BEFORE = [0, 0, 2, 5];
 const last = n => n.split(' ').slice(-1)[0];
@@ -211,7 +212,7 @@ function yours() {
   board(B.now.m, [t.left, B.now.rem[1]], { who: 2, slot: t.slot }, t.hits, B.now.legs);
   game.setCard(t.ovr);
   game.lock(false);
-  say(`${B.mine[t.slot].name}${B.test ? ` (${t.ovr})` : ''} needs ${t.left}`);
+  say(`${B.mine[t.slot].name} needs ${t.left}`);
 }
 
 async function landed(hit) {
@@ -312,8 +313,9 @@ function result() {
   const r = B.result, c = Math.round(r.change ?? 0);
   tallies();
   $('[data-now]').innerHTML = '';
-  $('[data-play]').innerHTML = `<div class="sq-over ${r.won ? 'won' : 'lost'}"><b>${r.won ? 'You won' : r.gave_up ? 'You gave up' : 'You lost'}</b><p>${B.test ? 'Test' : B.friendly ? 'Friendly' : `Rating ${c ? signed(c) : 'unchanged'}`}</p><button class="tc-btn gold" data-back>Play again</button></div>`;
+  $('[data-play]').innerHTML = `<div class="sq-over ${r.won ? 'won' : 'lost'}"><b>${r.won ? 'You won' : r.gave_up ? 'You gave up' : 'You lost'}</b><p>${B.test ? 'Test' : B.friendly ? 'Friendly' : `Rating ${c ? signed(c) : 'unchanged'}`}</p>${r.paid ? `<p class="sq-paid">+${r.paid.toLocaleString('en-GB')} tokens</p>` : ''}<button class="tc-btn gold" data-back>Play again</button></div>`;
   $('.sq-quit')?.remove();
+  if (r.paid) setNavTokens(r.tokens);
   game?.destroy();
   game = null;
   $('[data-back]').addEventListener('click', () => { open = null; drawBattle(box, kit); });
