@@ -14,7 +14,7 @@ import { R, ORDER, aimPoint, scoreAt, normal } from './dartbot.js';
 // How each thing feels with a 50 card and a 100 card; others are in between.
 //   tight, wide: the ring at its smallest and biggest (radius, mm)
 //   sway: how far the hand wanders (mm); beat: seconds for the ring to close and open
-export const FEEL = { tight: [22, 9.5], wide: [60, 48], sway: [16, 10], beat: [1.05, 1.4] };
+export const FEEL = { tight: [22, 9.5], wide: [60, 48], sway: [13, 5.5], beat: [1.05, 1.4] };
 
 export function feelOf(ovr, feel = FEEL) {
   const k = Math.max(0, Math.min(1, (ovr - 50) / 50));
@@ -287,7 +287,7 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
   // The ring starts wide, so letting go straight away is a poor throw.
   // Each way it sways is a slow wave with a quicker, smaller one on top, at
   // speeds that change every throw, so it can't be learnt.
-  const swing = ([a, b], s) => f.sway * (0.72 * Math.sin(TAU * a.hz * s + a.at) + 0.4 * Math.sin(TAU * b.hz * s + b.at));
+  const swing = ([a, b], s) => f.sway * (0.85 * Math.sin(TAU * a.hz * s + a.at) + 0.22 * Math.sin(TAU * b.hz * s + b.at));
   const hand = s => [aim[0] + swing(waves[0], s), aim[1] + swing(waves[1], s)];
   const ring = s => f.tight + (f.wide - f.tight) * (0.5 + 0.5 * Math.cos(TAU * s / f.beat));
 
@@ -384,7 +384,7 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
     phase = 'aim';
     held = now();
     const wave = (hz, by) => ({ hz: hz + (Math.random() * 2 - 1) * by, at: Math.random() * TAU });
-    waves = [[wave(0.5, 0.1), wave(1.25, 0.25)], [wave(0.66, 0.12), wave(1.45, 0.3)]];
+    waves = [[wave(0.45, 0.1), wave(1, 0.2)], [wave(0.58, 0.12), wave(1.15, 0.2)]];
     onState(phase);
     wake();
     return true;
