@@ -1,10 +1,9 @@
 /* Throwing Lab (/cards/throwing-lab/ only; cards.js loads it with the page's script). */
 
 .th { --soft: #b9b4a8; --line: #2b2822; }
-.th-top { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 340px); grid-template-areas: "play who" "play side"; grid-template-rows: auto 1fr; gap: 18px 28px; align-items: start; }
+.th-top { display: grid; grid-template-columns: minmax(min(560px, 70%), 560px) minmax(0, 340px); grid-template-areas: "play who"; gap: 18px 28px; align-items: start; }
 .th-play { grid-area: play; }
 .th-who { grid-area: who; }
-.th-side { grid-area: side; }
 /* Two quick taps on a phone are two taps, not a zoom. */
 .th button, .th-pick button { touch-action: manipulation; }
 .th-modes, .th-picks, .th-lvls { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -36,8 +35,6 @@
 .th-recent > span, .th-feel { font-size: .82rem; color: var(--soft); }
 .th-recent b { margin-right: 5px; color: #f0c75e; }
 .th-feel { display: block; margin-top: 8px; }
-.th-rules { margin: 0; padding-left: 1.1rem; color: var(--soft); }
-.th-rules li { margin: 5px 0; }
 .th-scroll { overflow-x: auto; margin: 0 0 10px; }
 .th table { width: 100%; max-width: 760px; border-collapse: collapse; }
 .th th, .th td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
@@ -49,7 +46,7 @@
 .th-tune fieldset { margin: 10px 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; }
 .th-tune fieldset label { display: grid; grid-template-columns: 70px 44px 1fr; align-items: center; gap: 8px; margin: 4px 0; }
 .th-tune input { width: 100%; }
-@media (max-width: 820px) { .th-top { grid-template-columns: minmax(0, 1fr); grid-template-areas: "who" "play" "side"; grid-template-rows: none; gap: 14px; }
+@media (max-width: 820px) { .th-top { grid-template-columns: minmax(0, 1fr); grid-template-areas: "who" "play"; grid-template-rows: none; gap: 14px; }
   .th-who .th-picks { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 2px 16px; scrollbar-width: none; }
   .th-who .th-picks > * { flex: none; }
   .th-recent { margin-top: 8px !important; }
@@ -70,3 +67,4 @@
 .th-list b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .th-list .tc-reset > span { font-size: .84rem; color: #b9b4a8; }
 .th-list .th-more { display: block; margin: 14px auto; }
+.th-unsaved { margin: 10px 0; color: #ffd76a; }

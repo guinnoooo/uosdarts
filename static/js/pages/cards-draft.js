@@ -9,6 +9,7 @@
 // Only loaded on /cards/draft/, with its own stylesheet, so no other page
 // carries it.
 
+import { helpBtn, wireHelp } from '../help.js';
 import { sb, esc, toast } from '../db.js';
 import { setNavTokens } from '../cards-nav.js';
 import { KIND_LABEL, REFRACTOR_TIERS, GEM_TIERS, cardHTML, cardFace, cardBack, packName } from '../cards.js';
@@ -45,9 +46,12 @@ const fit = (c, w) => cardHTML(c, ctx, cardFace(c, ctx).land ? w / 420 : w / 300
 // Base, Foil, Holo and Christmas are the everyday cards; the rest get a glow.
 const SPECIAL = c => !['base', 'foil', 'holo', 'xmas'].includes(c.kind);
 
+const HELP = { draft: ['How Draft works', ['Pick a captain, then five more, each from five cards.', 'You can only have each player once.', 'Rarer cards play better.', 'They pair up in the order you pick them.', 'Win four games in a row. Lose one and you\'re out.', 'You don\'t keep the cards.']] };
+
 export async function drawDraft(el, context) {
   panel = el;
   ctx = context;
+  wireHelp(panel, HELP);
   panel.innerHTML = '<p class="muted">Loading…</p>';
   const { data, error } = await sb.rpc('draft_state');
   if (error) { panel.innerHTML = `<p class="muted">${esc(error.message)}</p>`; return; }
@@ -80,7 +84,7 @@ function render() {
   const d = S.draft;
   const body = show ? gameView() : !d || d.status === 'done' ? (d ? endView(d) : '') + introView(!!d) : d.status === 'picking' ? pickView(d) : readyView(d);
   panel.innerHTML = `<div class="dr">
-    ${!S.live && S.super && !show ? '<p class="tc-lab-note">Test mode: only super admins can see this page. Drafts are free and nothing is won.</p>' : ''}
+    ${!S.live && S.super && !show ? '<p class="tc-lab-note">Test mode: super admins only</p>' : ''}
     ${body}
   </div>`;
   // What's been spent or won, at the top. Not while a game is being watched: a
@@ -96,24 +100,16 @@ const ladder = (at = -1) => `<ol class="dr-ladder">${S.rewards.map((r, i) => `<l
 
 function introView(again) {
   return `<section class="dr-intro">
-    ${again ? '' : `<ul class="dr-rules">
-      <li>Pick a captain, then five more players, each from five cards.</li>
-      <li>You can only have each player once, whatever the card.</li>
-      <li>Rarer cards play better than the same player's Base card.</li>
-      <li>Each game is two trebles and three doubles of 701, then six singles of 501, all best of three.</li>
-      <li>Everyone plays a treble, a double and a single. Your picks pair up in order: 1 and 2, 3 and 4, 5 and 6.</li>
-      <li>Win four games to win the Draft. Lose one and you're out.</li>
-      <li>The cards aren't yours to keep.</li>
-    </ul>`}
+    ${again ? '' : `<p class="dr-lead">Pick six players. Win four games. ${helpBtn('draft')}</p>`}
     ${!S.live && !S.super ? '<p class="muted">Draft is closed for now.</p>' : `<button class="tc-btn gold" data-start>${S.live ? `${again ? 'Draft again' : 'Start a draft'} · ${S.free ? 'Free' : `${fmt(S.entry)} tokens`}` : again ? 'New test draft' : 'Start a test draft'}</button>`}
     ${S.live ? freeNote() : ''}
     ${again ? '' : `<h2 class="cn-sub">Prizes</h2>${ladder()}`}
     <div data-best></div>
     ${S.past.length ? `<h2 class="cn-sub">Your last drafts</h2><ul class="dr-past">${S.past.map(p => `<li class="${p.wins === 4 ? 'won' : ''}"><b>${SHORT[p.wins]}</b><span>Team ${p.rating}</span></li>`).join('')}</ul>` : ''}
     ${S.super ? `<h2 class="cn-sub">Admin</h2>
-      <p class="muted small">${S.live ? 'Draft is open to everyone. If you close it, anyone partway through can still finish.' : 'Only super admins can play Draft until you open it.'}</p>
+      <p class="muted small">${S.live ? 'Open to everyone' : 'Super admins only'}</p>
       <button class="tc-btn small${S.live ? '' : ' gold'}" data-live>${S.live ? 'Close Draft' : 'Open Draft to everyone'}</button>
-      <p class="muted small">Every player's hidden rating is worked out again each Monday from the latest stats, and new cards are added. This does it now.</p><button class="tc-btn small" data-refresh>Update ratings</button>` : ''}
+      <button class="tc-btn small" data-refresh>Update ratings</button>` : ''}
   </section>`;
 }
 
@@ -274,7 +270,7 @@ function gameView() {
     <div class="dr-stage" data-stage>${stage()}</div>
     <ol class="dr-sheet">${g.matches.map((x, i) => (x.kind !== g.matches[i - 1]?.kind ? `<li class="head">${x.kind}</li>` : '') + sheetRow(x, i)).join('')}
     </ol>
-    <p class="muted small">Trebles and doubles are 701, singles 501, all best of three. The small numbers are three-dart averages.</p>`;
+`;
 }
 
 function sheetRow(x, i) {

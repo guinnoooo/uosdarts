@@ -27,7 +27,7 @@ export async function drawTests(el, tools, places) {
   kit = tools;
   venues = places;
   if (!T) load();
-  box.innerHTML = '<p class="muted small">Loading everyone\'s team and every card…</p>';
+  box.innerHTML = '<p class="muted small">Loading…</p>';
   const [a, b] = await Promise.all([people ? { data: people } : sb.rpc('super_squad_people'), cards ? { data: cards } : sb.rpc('super_throw_cards')]);
   people = a.data || [];
   cards = b.data || [];
@@ -54,7 +54,7 @@ function side(s) {
     <label>Team <select data-from="${s}"><option value="">Custom: any cards</option>${people.map(p => `<option value="${p.id}"${p.id === t.user ? ' selected' : ''}>${esc(p.name)} (${p.rating})</option>`).join('')}</select></label>
     ${t.user ? `<div class="sq-btns"><button class="tc-btn small" data-copy="${s}">Change their cards</button></div>` : `
       <ol>${t.cards.map((c, i) => `<li><button class="tc-reset sq-row" data-slot="${s}|${i}">${c ? `<strong>${rate(c)}</strong><span><b>${esc(find(c.id).name)}</b><span class="sq-type">${esc(type(c))}</span></span>` : `<strong>+</strong><span class="sq-type">${i ? `Player ${i + 1}` : 'Captain'}</span>`}</button></li>`).join('')}</ol>
-      <p class="sq-type">${n.length === 6 ? `Average ${Math.round(n.reduce((a, c) => a + rate(c), 0) / 6)}. ` : ''}They play in this order: 1 to 3 then 4 to 6 in trebles, and in pairs in doubles.</p>
+      <p class="sq-type">${n.length === 6 ? `Average ${Math.round(n.reduce((a, c) => a + rate(c), 0) / 6)}` : ''}</p>
       ${s === 'home' ? `<label>Venue <select data-venue><option value="">None</option>${venues.map(v => `<option value="${esc(v.id)}"${v.id === t.venue?.id ? ' selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>
         ${t.venue ? `<label>Its level <select data-vlvl>${['Normal', 'Prestige I', 'Prestige II'].map((l, i) => `<option value="${i}"${i === t.venue.lvl ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}` : ''}
       <div class="sq-btns"><button class="tc-btn small" data-any="${s}">Random six</button><button class="tc-btn small" data-none="${s}">Clear</button></div>`}</section>`;
@@ -62,10 +62,8 @@ function side(s) {
 
 function draw() {
   const ready = ['home', 'away'].every(s => T[s].user || T[s].cards.every(Boolean));
-  box.innerHTML = `<p class="muted small">Use anyone's team, or build one from any cards. Nothing here counts.</p>
-    <div class="sq-trials">${side('home')}${side('away')}</div>
+  box.innerHTML = `<div class="sq-trials">${side('home')}${side('away')}</div>
     <div class="sq-btns"><button class="tc-btn gold" data-paper${ready ? '' : ' disabled'}>Play 100 times</button><button class="tc-btn" data-real${ready ? '' : ' disabled'}>Play it yourself</button></div>
-    <p class="muted small">If you play it yourself, you're the away team.</p>
     ${res ? sheet() : ''}`;
   const on = (sel, ev, fn) => box.querySelectorAll(sel).forEach(x => x.addEventListener(ev, () => fn(x)));
   const change = fn => { fn(); res = null; save(); draw(); };
@@ -109,7 +107,7 @@ async function go(b, play) {
 function sheet() {
   const g = res.game, h = res.home, a = res.away, top = (t, name) => `<div><b>${esc(name)}</b><span class="sq-type">Rated ${t.rating}</span></div>`;
   return `<section class="sq-sheet">
-    <p class="sq-pct">The home team won <b>${res.home_pct}</b> of 100. Here's one more:</p>
+    <p class="sq-pct">Home won <b>${res.home_pct}</b> of 100. One of them:</p>
     <header>${top(h, res.names[0])}<strong>${g.for}–${g.against}</strong>${top(a, res.names[1])}</header>
     ${h.venue ? `<p class="sq-type">At ${esc(h.venue.name)}${h.venue.prestige ? ` (${prestigeName(h.venue.prestige)})` : ''}: ${kit.buff(h.venue)}</p>` : '<p class="sq-type">No home venue</p>'}
     ${matchRows(g.matches, h.cards, a.cards)}
