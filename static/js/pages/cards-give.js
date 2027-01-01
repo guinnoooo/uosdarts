@@ -1,7 +1,7 @@
 // Give (super admins only): put things right for a player, or treat them.
-// Four kinds of gift: a custom pack they open in the shop, particular cards
-// straight into their collection, free shop packs, or tokens (give or take
-// back). Every gift is logged, and the log is at the bottom.
+// Five kinds of gift: a custom pack they open in the shop (which can come with
+// tokens and free drafts), particular cards straight into their collection,
+// free shop packs, free drafts, or tokens (give or take back). Every gift is logged, and the log is at the bottom.
 
 import { sb, esc, toast, showLoadError } from '../db.js';
 import { KIND_LABEL, REFRACTOR_TIERS, GEM_TIERS, packName } from '../cards.js';
@@ -26,7 +26,10 @@ const when = t => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: '
 const MOST = 100;
 
 // Who's getting it, what kind of gift, and what's in it so far.
-const G = { who: new Set(), find: '', what: 'pack', slots: [], cards: [] };
+const G = { who: new Set(), find: '', what: 'pack', slots: [], cards: [], tokens: 0, drafts: 0 };
+const drafts = n => `${n} free draft${n === 1 ? '' : 's'}`;
+// What comes with a pack besides its cards.
+const extras = x => [Number(x?.tokens) > 0 && `${fmt(x.tokens)} tokens`, Number(x?.drafts) > 0 && drafts(Number(x.drafts))].filter(Boolean);
 
 export async function drawGive(panel) {
   const { data, error } = await sb.rpc('super_gift_info');
@@ -37,7 +40,7 @@ export async function drawGive(panel) {
   const person = id => data.people.find(p => p.user_id === id);
   const draw = () => {
     const count = G.slots.reduce((t, s) => t + s.n, 0);
-    const tabs = [['pack', 'Custom pack'], ['cards', 'Cards'], ['packs', 'Free shop packs'], ['tokens', 'Tokens']];
+    const tabs = [['pack', 'Custom pack'], ['cards', 'Cards'], ['packs', 'Free shop packs'], ['drafts', 'Free drafts'], ['tokens', 'Tokens']];
     panel.innerHTML = `<p class="tc-lab-note">Only super admins can see this page. Gifts happen straight away and can't be undone here.</p>
       <datalist id="give-cards">${data.cards.map(c => `<option value="${esc(cardLabel(c))}"></option>`).join('')}</datalist>
       <div class="tc-give">
@@ -67,7 +70,11 @@ export async function drawGive(panel) {
             <button class="tc-btn small" data-addpool>Add random</button>
           </div>
           ${G.slots.length ? `<ul class="tc-give-list">${G.slots.map((s, i) => `<li><span>${s.n > 1 ? `${s.n} × ` : ''}${s.card ? esc(cardLabel(byId.get(s.card))) : `Random ${esc(poolName(s.pool))}`}</span><button class="tc-linkbtn" data-drop="${i}">Remove</button></li>`).join('')}</ul>
-            <p class="small"><b>${count}</b> card${count === 1 ? '' : 's'}${count > MOST ? ` (${MOST} at most)` : ''}</p>` : '<p class="muted small">Nothing in the pack yet.</p>'}`
+            <p class="small"><b>${count}</b> card${count === 1 ? '' : 's'}${count > MOST ? ` (${MOST} at most)` : ''}</p>` : '<p class="muted small">No cards in the pack yet.</p>'}
+          <div class="tc-give-add tc-give-extra">
+            <label>Tokens <input type="number" data-xtokens min="0" max="100000" step="1" placeholder="0" value="${G.tokens || ''}"></label>
+            <label>Free drafts <input type="number" data-xdrafts min="0" max="50" step="1" placeholder="0" value="${G.drafts || ''}"></label>
+          </div>`
         : G.what === 'cards' ? `
           <p class="muted small">Straight into their collection, numbered from the print run like a pulled card.</p>
           <div class="tc-give-add">
@@ -80,6 +87,9 @@ export async function drawGive(panel) {
           <p class="muted small">Free packs they open from the shop, like the daily wheel's.</p>
           <div class="tc-give-add"><select data-pack>${GIVE_PACKS.map(k => `<option value="${k}">${esc(packName(k))}</option>`).join('')}</select>
             <input type="number" data-n min="1" max="50" value="1" aria-label="How many"></div>`
+        : G.what === 'drafts' ? `
+          <p class="muted small">Used the next time they start a draft.</p>
+          <div class="tc-give-add"><input type="number" data-n min="1" max="50" value="1" aria-label="How many"></div>`
         : `
           <p class="muted small">A positive number gives tokens, a negative one takes them back (never below zero).</p>
           <div class="tc-give-add"><input type="number" data-tokens min="-100000" max="100000" step="1" placeholder="e.g. 500"></div>`}
@@ -109,6 +119,10 @@ export async function drawGive(panel) {
     chosen();
     panel.querySelectorAll('[data-what]').forEach(b => b.addEventListener('click', () => { G.what = b.dataset.what; draw(); }));
     $('[data-name]')?.addEventListener('input', e => { G.name = e.target.value; });
+    // Both are kept as they're typed, so adding a card doesn't lose them.
+    const extra = (key, most) => $(`[data-x${key}]`)?.addEventListener('input', e => { G[key] = Math.max(0, Math.min(most, Math.floor(Number(e.target.value)) || 0)); });
+    extra('tokens', 100000);
+    extra('drafts', 50);
     $('[data-note]').addEventListener('input', e => { G.note = e.target.value; });
     const n = (box = '[data-n]', most = MOST) => Math.max(1, Math.min(most, Math.floor(Number($(box)?.value)) || 1));
     $('[data-addcard]')?.addEventListener('click', () => {
@@ -129,10 +143,10 @@ export async function drawGive(panel) {
       const note = (G.note || '').trim() || null;
       let ask, args;
       if (G.what === 'pack') {
-        if (!count) { toast('Add something to the pack first'); return; }
+        if (!count) { toast('Add a card to the pack first'); return; }
         if (count > MOST) { toast(`A pack can hold ${MOST} cards at most`); return; }
-        ask = `Give ${who} a ${count}-card pack called "${(G.name ?? 'Special Delivery').trim() || 'Special Delivery'}"${each}?`;
-        args = { name: G.name ?? 'Special Delivery', slots: G.slots };
+        ask = `Give ${who} a ${count}-card pack called "${(G.name ?? 'Special Delivery').trim() || 'Special Delivery'}"${extras(G).length ? ` with ${extras(G).join(' and ')}` : ''}${each}?`;
+        args = { name: G.name ?? 'Special Delivery', slots: G.slots, tokens: G.tokens, drafts: G.drafts };
       } else if (G.what === 'cards') {
         if (!G.cards.length) { toast('Pick some cards first'); return; }
         const ids = G.cards.flatMap(s => Array(s.n).fill(s.card));
@@ -142,6 +156,10 @@ export async function drawGive(panel) {
         const pack = $('[data-pack]').value, qty = n('[data-n]', 50);
         ask = `Give ${who} ${qty} free ${packName(pack)}${qty === 1 ? '' : 's'}${each}?`;
         args = { pack, qty };
+      } else if (G.what === 'drafts') {
+        const qty = n('[data-n]', 50);
+        ask = `Give ${who} ${drafts(qty)}${each}?`;
+        args = { pack: 'draft', qty };
       } else {
         const t = Math.trunc(Number($('[data-tokens]').value));
         if (!t) { toast('Enter how many tokens'); return; }
@@ -150,13 +168,13 @@ export async function drawGive(panel) {
       }
       if (!confirm(many > 1 && many < data.people.length ? `${ask}\n\n${names([...G.who].map(id => person(id).name), 30)}` : ask)) return;
       btn.disabled = true;
-      const { error: err } = await sb.rpc('super_give_many', { p_users: [...G.who], p_what: G.what, p_args: args, p_note: note });
+      const { error: err } = await sb.rpc('super_give_many', { p_users: [...G.who], p_what: G.what === 'drafts' ? 'packs' : G.what, p_args: args, p_note: note });
       if (err) { toast(err.message); btn.disabled = false; return; }
       toast(`Given to ${who}`, false);
       // A group is cleared, so the next gift doesn't go to them all by mistake.
       if (many > 1) G.who.clear();
       G.find = '';
-      G.slots = []; G.cards = []; G.note = '';
+      G.slots = []; G.cards = []; G.note = ''; G.tokens = 0; G.drafts = 0;
       drawGive(panel);
     });
   };
@@ -180,12 +198,13 @@ function logGroups(log) {
 function logText(g, byId) {
   if (g.what === 'pack') {
     const n = (g.slots || []).length;
-    return `${g.name}, ${n}-card pack${g.whos.length > 1 ? `, ${g.opened} of ${g.whos.length} opened` : g.opened_at ? `, opened ${when(g.opened_at)}` : ', not opened yet'}`;
+    return `${g.name}, ${n}-card pack${extras(g.detail).length ? ` with ${extras(g.detail).join(' and ')}` : ''}${g.whos.length > 1 ? `, ${g.opened} of ${g.whos.length} opened` : g.opened_at ? `, opened ${when(g.opened_at)}` : ', not opened yet'}`;
   }
   if (g.what === 'cards') {
     const list = (g.cards || []).map(c => `${c.name} ${typeName(byId.get(c.id) || c)}${c.serial ? ` #${c.serial}` : ''}`);
     return `${list.length} card${list.length === 1 ? '' : 's'}: ${list.slice(0, 4).join(', ')}${list.length > 4 ? ` and ${list.length - 4} more` : ''}`;
   }
+  if (g.what === 'packs' && g.detail.pack === 'draft') return drafts(Number(g.detail.qty));
   if (g.what === 'packs') return `${g.detail.qty} free ${packName(g.detail.pack)}${g.detail.qty === 1 ? '' : 's'}`;
   const t = Number(g.detail.tokens);
   return t > 0 ? `${fmt(t)} tokens` : `${fmt(-t)} tokens taken back`;

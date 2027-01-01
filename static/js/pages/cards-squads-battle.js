@@ -69,11 +69,11 @@ function list() {
 // Just the people, so typing in the search leaves its box alone.
 function people() {
   const at = $('[data-people]'), find = L.find.trim().toLowerCase();
-  const all = D.rivals.filter(r => (L.friendly || r.near) && (!find || r.name.toLowerCase().includes(find)));
+  const all = D.rivals.filter(r => (L.friendly || r.near) && (!find || r.name.toLowerCase().includes(find))).sort((a, b) => !!a.today - !!b.today);
   const far = !L.friendly && find && !all.length && D.rivals.some(r => r.name.toLowerCase().includes(find));
-  at.innerHTML = all.slice(0, L.most).map(r => `<div class="sq-place${open === r.id ? ' open' : ''}">
+  at.innerHTML = all.slice(0, L.most).map(r => `<div class="sq-place${open === r.id ? ' open' : ''}${r.today ? ' done' : ''}">
       <button class="tc-reset" data-open="${esc(r.id)}" aria-expanded="${open === r.id}"><span class="sq-rival">${kit.tierBadge(r.tier, 50)}</span>
-        <span><b>${esc(r.name)}</b><span class="sq-type">${r.tier ? `${r.tier === 'top' ? 'Rank 1' : esc(r.tier)} · ${r.elo.toLocaleString('en-GB')} · ` : ''}Team rated ${r.rating}</span></span>${L.friendly ? '' : stakes(r)}</button>
+        <span><b>${esc(r.name)}</b><span class="sq-type">${r.tier ? `${r.tier === 'top' ? 'Rank 1' : esc(r.tier)} · ${r.elo.toLocaleString('en-GB')} · ` : ''}Team rated ${r.rating}</span></span>${stakes(r)}</button>
       ${open === r.id ? `<div class="sq-more-info" data-six>${six(r)}</div>` : ''}</div>`).join('')
     + (all.length > L.most ? `<button class="tc-btn small sq-more" data-more>Show more (${all.length - L.most} left)</button>` : '')
     || `<p class="muted">${far ? 'Too far away in the ranking. Try a friendly.' : 'Nobody found'}</p>`;
@@ -91,17 +91,15 @@ function people() {
   at.querySelector('[data-attack]')?.addEventListener('click', attack);
 }
 
-// What a win and a loss would do, after playing them already today.
-const share = r => (r.today > 1 ? 0 : r.today ? 0.5 : 1);
-const stakes = r => (r.stakes ? `<span class="sq-stakes"><b class="won">${signed(r.stakes.win * share(r)) || '0'}</b><b class="lost">${signed(r.stakes.lose * share(r)) || '0'}</b></span>` : '');
+// What a win and a loss would do. Each person can only be played once a day.
+const stakes = r => (r.today ? '<span class="sq-type">Played today</span>' : r.stakes && !L.friendly ? `<span class="sq-stakes"><b class="won">${signed(r.stakes.win) || '0'}</b><b class="lost">${signed(r.stakes.lose) || '0'}</b></span>` : '');
 
 function six(r) {
   const t = seen.get(r.id);
   if (!t) return '<p class="muted small">Loading their team…</p>';
   return `<div class="sq-theirs">${t.cards.map(c => `<div><span class="sq-card tc-still">${kit.fit(c, 78)}</span><b>${esc(c.name)}</b></div>`).join('')}</div>
     <p class="sq-type">${t.venue ? venue(t.venue) : 'No home venue'}</p>
-    ${!L.friendly && r.today ? `<p class="sq-type">${r.today === 1 ? 'Second time today: half points' : 'Played twice today: no points'}</p>` : ''}
-    <button class="tc-btn gold" data-attack="${esc(r.id)}"${D.ready ? '' : ' disabled'}>Play ${esc(r.name)}</button>`;
+    <button class="tc-btn gold" data-attack="${esc(r.id)}"${D.ready && !r.today ? '' : ' disabled'}>${r.today ? 'Play again tomorrow' : `Play ${esc(r.name)}`}</button>`;
 }
 
 async function attack(e) {

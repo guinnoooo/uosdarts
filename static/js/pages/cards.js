@@ -119,7 +119,7 @@ async function drawShop() {
       </div>`;
   };
   panel.innerHTML = `${open ? '' : '<div class="tc-banner"><span><b>Coming soon</b> · Packs go on sale shortly. Prices are below so you can save up.</span></div>'}
-    ${giftsOf(shop).map(g => `<div class="tc-banner tc-pickwait tc-giftwait"><span><b>${esc(g.name)}</b> · a ${g.count}-card pack made just for you${g.note ? `: ${esc(g.note)}` : ''}</span><button class="tc-btn gold small" data-gift="${g.id}">Open</button></div>`).join('')}
+    ${giftsOf(shop).map(g => `<div class="tc-banner tc-pickwait tc-giftwait"><span><b>${esc(g.name)}</b> · a ${g.count}-card pack made just for you${withIt(g)}${g.note ? `: ${esc(g.note)}` : ''}</span><button class="tc-btn gold small" data-gift="${g.id}">Open</button></div>`).join('')}
     ${Object.keys(shop?.vouchers || {}).length ? `<div class="tc-banner tc-pickwait"><span><b>Free packs</b> from the daily wheel, ready to open.</span><span class="tc-freepacks">${Object.entries(shop.vouchers).filter(([k]) => PACKS[k]).map(([k, n]) => `<button class="tc-btn gold small" data-free="${k}">Open ${esc(packName(k))}${n > 1 ? ` (${n})` : ''}</button>`).join('')}</span></div>` : ''}
     ${shop?.pick ? '<div class="tc-banner tc-pickwait"><span><b>Your Player Pick is waiting.</b> Choose which card to keep.</span><button class="tc-btn gold small" data-resume>Choose</button></div>' : ''}
     ${onSale.length ? `<div class="tc-shop tc-shop-sales">${onSale.map(item).join('')}</div>` : ''}
@@ -175,7 +175,7 @@ async function drawHome(panel) {
   const from = prices.length ? Math.min(...prices) : 0;
   const banners = [
     shop.pick && '<a class="cn-banner" href="/cards/packs/"><b>Your Player Pick is waiting.</b> Choose which card to keep.</a>',
-    ...giftsOf(shop).map(g => `<a class="cn-banner gold" href="/cards/packs/"><b>A pack just for you:</b> ${esc(g.name)}, ${g.count} card${g.count === 1 ? '' : 's'}${g.note ? `. ${esc(g.note)}` : ''}</a>`),
+    ...giftsOf(shop).map(g => `<a class="cn-banner gold" href="/cards/packs/"><b>A pack just for you:</b> ${esc(g.name)}, ${g.count} card${g.count === 1 ? '' : 's'}${withIt(g)}${g.note ? `. ${esc(g.note)}` : ''}</a>`),
     shop.draft === 'live' && shop.drafts && `<a class="cn-banner gold" href="/cards/draft/"><b>You have ${shop.drafts} free draft${shop.drafts === 1 ? '' : 's'}.</b> Pick a team of six and play for packs</a>`,
     free.length && `<a class="cn-banner" href="/cards/packs/"><b>Free packs to open:</b> ${free.map(([k, n]) => `${n > 1 ? `${n} × ` : ''}${esc(packName(k))}`).join(', ')}</a>`,
     ...sbcs.map(x => `<a class="cn-banner" href="/cards/sbc/"><b>${esc(x.title)} is live.</b> ${x.tiers.filter(t => t.done).length} of ${x.tiers.length} tiers done. Ends ${esc(ends(x.ends_at))}</a>`),
@@ -607,6 +607,9 @@ let O = null; // the opening in progress
 
 // Gift packs waiting to be opened. One with a Christmas Star in it comes with
 // the players to choose from.
+// The tokens and free drafts that come with one: " with 500 tokens".
+const extrasOf = g => [g?.tokens > 0 && `${tokens(g.tokens)} tokens`, g?.drafts > 0 && `${g.drafts} free draft${g.drafts === 1 ? '' : 's'}`].filter(Boolean);
+const withIt = g => (extrasOf(g).length ? ` with ${extrasOf(g).join(' and ')}` : '');
 const giftsOf = shop => [...(shop?.gifts || []), ...(shop?.star_gifts || [])];
 
 // The star in a gift pack can be any player: they pick, then the pack opens.
@@ -702,7 +705,7 @@ function openPack(kind, sale = null, preset = null, free = false, test = false, 
   document.body.classList.add('tc-opening');
   document.documentElement.classList.add('tc-opening');
 
-  O = { kind, sale, test, root, cards: [], els: {}, phase: 'sealed', tearT: 0, flipped: false, k: 0, timers: [], ready: false };
+  O = { kind, sale, test, gift, root, cards: [], els: {}, phase: 'sealed', tearT: 0, flipped: false, k: 0, timers: [], ready: false };
   const $ = s => root.querySelector(s);
   O.els = {
     hint: $('[data-hint]'), wrap: $('[data-wrap]'), stage: $('[data-stage]'), dim: $('[data-dim]'), halo: $('[data-halo]'),
@@ -1000,7 +1003,7 @@ function showResults() {
   O.els.cardsBox.innerHTML = '';
   O.cardEls = [];
   O.els.results.classList.toggle('tc-still', O.cards.length > BIG_PACK);
-  O.els.results.innerHTML = together(O.cards).map(([c, count], i) => `
+  O.els.results.innerHTML = (extrasOf(O.gift).length ? `<p class="tc-came">Plus ${extrasOf(O.gift).join(' and ')}</p>` : '') + together(O.cards).map(([c, count], i) => `
     <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; animation-delay: ${Math.min(i, 20) * 90}ms">
       <div style="position: relative">${cardHTML(c, ctx, s)}${count > 1 ? `<span class="tc-count">×${count}</span>` : ''}</div>
       <div style="font-size: 13px; color: #a7a39a; text-align: center">${esc(KIND_LABEL[c.kind] || c.kind)}${c.serial && c.print_run > 1 ? ` · ${c.serial} of ${c.print_run}` : ''}</div>

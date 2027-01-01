@@ -499,6 +499,10 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
   });
   canvas.addEventListener('pointercancel', () => { if (drag?.timer) clearTimeout(drag.timer); drag = null; letDown(); });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
+  // Holding a finger down is also how phones pick out text, and they'll take
+  // the nearest they can find if the board has none. Stopping the touch itself
+  // stops that; the pointer events above still come.
+  canvas.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
   // With a keyboard: hold space, steady with the arrows.
   const STEP = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
   canvas.addEventListener('keydown', e => {
