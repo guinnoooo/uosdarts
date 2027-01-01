@@ -94,6 +94,30 @@
 .sq-rem i.on { font-weight: 700; color: #f0c75e; }
 .sq-darts { display: grid; align-content: center; gap: 4px; }
 .sq-darts b { display: grid; place-items: center; width: 50px; height: 25px; border: 1px solid #3a362d; border-radius: 6px; font: 700 1rem "Barlow Condensed", sans-serif; color: #f0c75e; }
+.sq-rem em { display: flex; gap: 5px; }
+.sq-rem u { width: 9px; height: 9px; border: 1.5px solid #6a6455; border-radius: 50%; }
+.sq-rem u.got { border-color: #f0c75e; background: #f0c75e; }
+/* What's over the board: who's throwing, a leg or match won, what's next. */
+.sq-stage { position: relative; }
+.sq-pop { position: absolute; z-index: 1; animation: sq-pop .18s ease-out; }
+.sq-pop[hidden] { display: none; }
+.sq-pop.turn { top: 12px; left: 50%; width: max-content; max-width: 94%; padding: 9px 16px; transform: translateX(-50%); border: 1px solid #e5484d; border-radius: 99px; background: rgba(38, 10, 13, .95); text-align: center; line-height: 1.25; }
+.sq-pop:not(.turn) { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 20px; border: 2px solid #6a6455; border-radius: 16px; background: rgba(12, 11, 9, .9); text-align: center; cursor: pointer; }
+.sq-pop:not(.turn) b { font: 700 2.1rem/1.05 "Barlow Condensed", sans-serif; }
+.sq-pop.big b { font-size: 2.6rem; }
+.sq-pop small { font-size: .95rem; color: #b9b4a8; }
+.sq-pop p { margin: 0; font-weight: 600; }
+.sq-pop strong { font: 700 4rem/1 "Barlow Condensed", sans-serif; }
+.sq-pop.won { border-color: #f0c75e; }
+.sq-pop.won b, .sq-pop.won strong { color: #f0c75e; }
+.sq-pop.won.big { background: rgba(58, 42, 8, .94); }
+.sq-pop.lost { border-color: #e5484d; }
+.sq-pop.lost b, .sq-pop.lost strong { color: #ff9b8a; }
+.sq-pop.lost.big { background: rgba(48, 12, 15, .94); }
+.sq-pop.next p { display: flex; flex-direction: column; gap: 4px; font-size: 1.15rem; }
+.sq-pop.next i { font-style: normal; color: #b9b4a8; }
+@keyframes sq-pop { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sq-pop { animation: none; } }
 /* Holding and dragging is the game, so the page mustn't scroll or select. */
 .sq-board { display: block; width: 100%; aspect-ratio: 1; border-radius: 16px; background: #0c0b09; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: crosshair; }
 .sq-board.aiming { cursor: none; }

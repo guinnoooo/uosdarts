@@ -127,7 +127,7 @@ function start() {
     <header class="sq-vs"><div><b>You</b><span class="sq-type">Rated ${B.rating}</span></div><strong data-won></strong><div><b>${esc(B.them)}</b><span class="sq-type">Rated ${B.their_rating}</span></div></header>
     <p class="sq-type sq-at">${B.venue ? venue(B.venue) : ''}</p>
     <div class="sq-now" data-now></div>
-    <div data-play><canvas class="sq-board" tabindex="0" role="img" aria-label="Dartboard. Hold to aim and let go to throw. With a keyboard, hold space and steady it with the arrow keys."></canvas>
+    <div data-play><div class="sq-stage"><canvas class="sq-board" tabindex="0" role="img" aria-label="Dartboard. Hold to aim and let go to throw. With a keyboard, hold space and steady it with the arrow keys."></canvas><div class="sq-pop" data-pop hidden></div></div>
       <p class="sq-say" data-say aria-live="polite"></p></div>
     <div data-rows></div>
     <p class="sq-quit"><button class="tc-linkbtn" data-quit>Give up</button></p></div>`;
@@ -139,6 +139,27 @@ function start() {
 }
 
 const say = (text, cls = '') => { const p = $('[data-say]'); if (p) { p.textContent = text; p.className = `sq-say ${cls}`; } };
+// Something over the board. For ms, or until it's tapped.
+async function pop(html, cls, ms) {
+  const p = $('[data-pop]');
+  if (!p) return;
+  p.className = `sq-pop ${cls}`;
+  p.innerHTML = html;
+  p.hidden = false;
+  await Promise.race([wait(ms), new Promise(r => { p.onclick = r; })]);
+}
+const unpop = () => { const p = $('[data-pop]'); if (p) { p.hidden = true; p.innerHTML = ''; } };
+
+const group = m => (m <= 2 ? 1 : m <= 5 ? 2 : 3);
+const title = m => { const g = group(m); return `${KIND[g]} ${m - BEFORE[g]} of ${OF[g]}`; };
+// Who's in a match: one already played, or the one that's on.
+const sides = m => { const x = B.matches[m - 1] || (B.now?.m === m ? B.now : null); return x && [names(x.a.map(n => B.mine[n])), names(x.h.map(n => B.theirs[n]))]; };
+async function intro(m) {
+  const who = sides(m);
+  if (who) await pop(`<small>Next up</small><b>${title(m)}</b><p><span>${esc(who[0])}</span><i>v</i><span>${esc(who[1])}</span></p>`, 'next', 2000);
+  unpop();
+}
+
 function tallies(won = B.won, matches = B.matches) {
   $('[data-won]').textContent = `${won[0]}–${won[1]}`;
   $('[data-rows]').innerHTML = matches?.length ? matchRows(matches, B.mine, B.theirs, true) : '';
@@ -147,9 +168,9 @@ function tallies(won = B.won, matches = B.matches) {
 // The match being played: who's in it, what each side has left, and who's
 // throwing ({ who: 1 them, 2 you, slot }).
 function board(m, rem, up, hits, legs) {
-  const g = m <= 2 ? 1 : m <= 5 ? 2 : 3, side = (who, slots, team, left) => `<div class="${up?.who === who ? 'on' : ''}"><strong>${left}</strong>${slots ? `<span>${slots.map(n => `<i class="${up?.who === who && up.slot === n ? 'on' : ''}">${esc(last(team[n].name))}</i>`).join(' ')}</span>` : up?.who === who ? `<span><i class="on">${esc(last(team[up.slot].name))}</i></span>` : ''}</div>`;
+  const won = who => legs?.[who === 2 ? 0 : 1] || 0, side = (who, slots, team, left) => `<div class="${up?.who === who ? 'on' : ''}"><em aria-label="${won(who)} leg${won(who) === 1 ? '' : 's'}">${[0, 1].map(i => `<u class="${i < won(who) ? 'got' : ''}"></u>`).join('')}</em><strong>${left}</strong>${slots ? `<span>${slots.map(n => `<i class="${up?.who === who && up.slot === n ? 'on' : ''}">${esc(last(team[n].name))}</i>`).join(' ')}</span>` : up?.who === who ? `<span><i class="on">${esc(last(team[up.slot].name))}</i></span>` : ''}</div>`;
   const here = B.now?.m === m ? B.now : null, done = B.matches[m - 1];
-  $('[data-now]').innerHTML = `<p>${KIND[g]} ${m - BEFORE[g]} of ${OF[g]}${legs?.some(Boolean) ? ` · legs ${legs[0]}–${legs[1]}` : ''}</p><div class="sq-rem">${side(2, (here || done)?.a, B.mine, rem[0])}
+  $('[data-now]').innerHTML = `<p>${title(m)}</p><div class="sq-rem">${side(2, (here || done)?.a, B.mine, rem[0])}
     <div class="sq-darts">${[0, 1, 2].map(i => `<b>${esc(hits?.[i] || '')}</b>`).join('')}</div>${side(1, (here || done)?.h, B.theirs, rem[1])}</div>`;
 }
 
@@ -181,6 +202,9 @@ async function bullThrown(hit) {
   if (!b.w) { say(`Both ${PLACE[ringOf(b.me)]}. Throw again.`); await wait(1600); if (mine === run) bullOff(); return; }
   say(b.w === 2 ? 'You\'re closest, so you throw first.' : 'They\'re closest, so they throw first.', b.w === 2 ? 'good' : 'bad');
   await wait(1800);
+  if (mine !== run) return;
+  game.clear();
+  await intro(1);
   if (mine === run) carryOn();
 }
 
@@ -213,7 +237,7 @@ async function finishThrown(hit) {
   const h = data.hit;
   board(m, [h.left, before], { who: 2, slot }, hits, legs);
   say(h.out ? `${h.label}! ${last(B.mine[slot].name)} checks out.` : h.bust ? 'Bust.' : `${h.left} left.`, h.out ? 'good' : h.bust ? 'bad' : '');
-  await wait(h.out ? 1700 : 1100);
+  await wait(h.out ? 1200 : 1100);
   if (mine !== run) return;
   game.clear();
   B = data;
@@ -239,37 +263,53 @@ async function send(fn, hit) {
 // ---------------------------------------------------------- what happened
 
 // Plays out every visit since your last dart, then it's your throw again. rem
-// is where match m stood, and legs the legs in it.
-async function carryOn(rem = null, m = 0, legs = [0, 0]) {
-  const mine = run, log = B.log || [], pace = Math.max(70, Math.min(260, 3000 / (log.length || 1)));
-  let won = null, at = m, left = rem;
-  const sofar = () => { const ms = B.matches.slice(0, at); tallies([ms.filter(x => x.w === 2).length, ms.filter(x => x.w === 1).length], ms); };
+// is where match m stood, and legs the legs in it. Between two of your own
+// finishes it slows down and says who's throwing; a leg or a match stops to
+// say who's won it.
+async function carryOn(rem = null, m = 1, legs = [0, 0]) {
+  const mine = run, log = B.log || [], pace = Math.max(70, Math.min(260, 3000 / (log.length || 1))), gone = () => mine !== run || !box.isConnected;
+  let at = m, left = rem;
   for (const x of log) {
-    if (mine !== run || !box.isConnected) return;
+    if (gone()) return;
     if (Array.isArray(x)) {
-      const [n, who, slot, s, now] = x;
-      if (n !== at) legs = [0, 0];
-      if (n !== at || !left) { at = n; const from = n <= 5 ? 701 : 501; left = [from, from]; }
+      const [n, who, slot, s, now] = x, name = (who === 2 ? B.mine : B.theirs)[slot].name, from = n <= 5 ? 701 : 501;
+      at = n;
+      left ??= [from, from];
+      const slow = who === 1 && left[0] <= 170, did = now === 0 ? 'checks out' : s ? `scores ${s}` : 'scores nothing';
+      if (slow) {
+        board(n, left, { who, slot }, null, legs);
+        say('');
+        await pop(`<b>${esc(name)}</b> is throwing`, 'turn', 1000);
+        if (gone()) return;
+      }
       left[who === 2 ? 0 : 1] = now;
       board(n, left, { who, slot }, null, legs);
-      say(`${last((who === 2 ? B.mine : B.theirs)[slot].name)} ${now === 0 ? 'checks out' : s ? `scores ${s}` : 'scores nothing'}.`);
-      await wait(now <= 170 ? Math.max(pace, 320) : pace);
+      say(`${last(name)} ${did}.`);
+      if (slow) await pop(`<b>${esc(name)}</b> ${did}${now ? `, ${now} left` : ''}`, 'turn', 1000);
+      else await wait(now <= 170 ? Math.max(pace, 320) : pace);
+      unpop();
     } else if (x.leg) {
-      left = null;
+      const won = x.leg === 2;
       legs = [x.legs[1], x.legs[0]];
-      say(`${x.leg === 2 ? 'You win' : `${B.them} wins`} the leg. ${legs[0]}–${legs[1]}.`, x.leg === 2 ? 'good' : 'bad');
-      await wait(1100);
-    } else {
-      at = x.m;
+      if (left) board(x.m, left, null, null, legs);
       left = null;
-      won = x.w === 2;
-      if (x.kicked != null) { $('[data-now]').innerHTML = `<p>Single ${x.m - 5} of 6</p>`; say(`${B.mine[x.kicked].name} has been kicked out! They win that match.`, 'bad'); await wait(2600); }
-      else { say(won ? 'You win the match.' : `${B.them} wins the match.`, won ? 'good' : 'bad'); await wait(1300); }
-      if (mine !== run) return;
-      sofar();
+      say('');
+      await pop(`<small>${title(x.m)}</small><b>${won ? 'You win the leg' : `${esc(B.them)} wins the leg`}</b><strong>${legs[0]}–${legs[1]}</strong>${legs[0] === legs[1] ? '<small>Deciding leg next</small>' : ''}`, won ? 'won' : 'lost', 1900);
+      unpop();
+    } else {
+      const won = x.w === 2, done = B.matches[x.m - 1], sofar = B.matches.slice(0, x.m), tot = [sofar.filter(y => y.w === 2).length, sofar.filter(y => y.w === 1).length];
+      if (left) board(x.m, left, null, null, [done.legs[1], done.legs[0]]);
+      left = null;
+      legs = [0, 0];
+      say('');
+      if (x.kicked != null) await pop(`<small>${title(x.m)}</small><b>${esc(B.mine[x.kicked].name)} has been kicked out!</b><p>${esc(B.them)} wins the match without throwing.</p><small>Matches</small><strong>${tot[0]}–${tot[1]}</strong>`, 'lost big', 3200);
+      else await pop(`<small>${title(x.m)}</small><b>${won ? 'You win the match' : `${esc(B.them)} wins the match`}</b><p>${done.legs[1]}–${done.legs[0]} in legs</p><small>Matches</small><strong>${tot[0]}–${tot[1]}</strong>`, `${won ? 'won' : 'lost'} big`, 2800);
+      if (gone()) return;
+      tallies(tot, sofar);
+      if (x.m < B.matches.length || B.status !== 'done') { const from = x.m + 1 <= 5 ? 701 : 501; board(x.m + 1, [from, from]); await intro(x.m + 1); } else unpop();
     }
   }
-  if (mine !== run) return;
+  if (gone()) return;
   tallies();
   if (B.status === 'done') result(); else yours();
 }
