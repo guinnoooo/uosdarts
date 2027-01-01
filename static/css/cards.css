@@ -800,24 +800,35 @@ body.tc-viewing .tc-page { content-visibility: hidden; }
 .dg-days li.pack b { background: linear-gradient(90deg, #f3d98b, #fff1c1); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
 /* ------------------------------------------------------------ cards menu */
-.cn-bar { position: relative; z-index: 40; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; }
-.cn-menu { position: relative; }
-.cn-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border-radius: 10px; border: 1px solid #3a352b; background: #15130f; color: #fff; font: inherit; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 1.05rem; letter-spacing: .5px; text-transform: uppercase; cursor: pointer; }
-.cn-toggle:hover, .cn-toggle[aria-expanded="true"] { border-color: var(--gold); }
-.cn-caret { color: var(--gold); font-size: .8rem; transition: transform .15s ease; }
+.cn-bar { position: relative; z-index: 40; display: flex; align-items: center; gap: 12px; margin: 0 0 14px; border-bottom: 1px solid #2d2a23; }
+/* One row of tabs; on a phone it scrolls sideways, fading at the end with more. */
+.cn-tabs { display: flex; flex: 1; min-width: 0; gap: 2px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.cn-tabs::-webkit-scrollbar { display: none; }
+.cn-tabs.more-right { mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
+.cn-tabs.more-left { mask-image: linear-gradient(90deg, transparent, #000 36px); }
+.cn-tabs.more-left.more-right { mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
+.cn-tab { position: relative; display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 46px; padding: 0 11px; border: 0; background: none; color: #a7a39a; font: 600 .95rem/1 inherit; font-family: inherit; white-space: nowrap; text-decoration: none; cursor: pointer; }
+.cn-tab[hidden] { display: none; }
+.cn-tab:hover { color: #fff; }
+.cn-tab.on { color: var(--gold); }
+.cn-tab.on::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--gold); }
+.cn-tab .tc-tabcount { margin-left: 0; }
+@media (min-width: 640px) { .cn-tabs { gap: 0; } .cn-tab { padding: 0 10px; } }
+.cn-caret { color: var(--gold); font-size: .75rem; transition: transform .15s ease; }
 .cn-toggle[aria-expanded="true"] .cn-caret { transform: rotate(180deg); }
-.cn-toggle .tc-tabcount { margin-left: 0; }
-.cn-list { position: absolute; left: 0; top: calc(100% + 6px); min-width: 240px; padding: 6px; border-radius: 12px; border: 1px solid #3a352b; background: #15130f; box-shadow: 0 16px 40px rgba(0, 0, 0, .6); display: flex; flex-direction: column; }
+.cn-list { position: fixed; min-width: 220px; padding: 6px; border-radius: 12px; border: 1px solid #3a352b; background: #15130f; box-shadow: 0 16px 40px rgba(0, 0, 0, .55); z-index: 60; }
 .cn-list[hidden] { display: none; }
-.cn-list a { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 8px 12px; border-radius: 8px; color: #ddd; text-decoration: none; font-weight: 500; }
+.cn-list a { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 8px 12px; border-radius: 8px; color: #ddd; text-decoration: none; font-weight: 600; }
 .cn-list a:hover { background: #221f19; color: #fff; }
 .cn-list a.on { background: rgba(201, 169, 97, .16); color: var(--gold); font-weight: 700; }
-.cn-group { margin: 6px 12px 2px; font-size: .7rem; letter-spacing: 2px; text-transform: uppercase; color: #8f8a7f; }
-.cn-bal { color: #c9c3b6; font-size: .9rem; white-space: nowrap; }
+/* The balance sits on the title's line, under the tabs, so the tabs get the whole width. */
+.cn-bal { position: absolute; right: 0; top: calc(100% + 20px); color: #c9c3b6; font-size: .9rem; white-space: nowrap; }
+.cn-bar + .cn-title { padding-right: 120px; }
 .cn-bal b { color: #fff; font-variant-numeric: tabular-nums; }
 .cn-title { margin: 4px 0 14px; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 2rem; letter-spacing: .5px; text-transform: uppercase; }
 @media (max-width: 639px) {
-  .cn-list { position: fixed; left: 12px; right: 12px; top: auto; min-width: 0; margin-top: 6px; }
+  .cn-tab { padding: 0 10px; font-size: .9rem; }
+  .cn-bar + .cn-title { padding-right: 100px; }
   .cn-title { font-size: 1.7rem; }
 }
 .cn-banners { display: flex; flex-direction: column; gap: 8px; margin: 0 0 14px; }
@@ -837,6 +848,7 @@ body.tc-viewing .tc-page { content-visibility: hidden; }
 .cn-tile em { position: absolute; right: 14px; top: 14px; font-style: normal; }
 .cn-tile.gold { background: linear-gradient(160deg, #2a2416, #15130f); border-color: #5a4a26; }
 .cn-tile.gold b { color: var(--gold); }
+.cn-sub.cn-first { margin-top: 4px; }
 .cn-sub { margin: 22px 0 10px; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 1.1rem; letter-spacing: 2px; text-transform: uppercase; color: #8f8a7f; }
 .tc-lab-note { margin: 0 0 14px; padding: 8px 12px; border: 1px solid rgba(255, 176, 122, .4); border-radius: 8px; color: #ffb07a; font-size: .9rem; }
 .tc-lab-pick { display: inline-flex; align-items: center; gap: 8px; font-size: .9rem; color: #c9c3b6; }

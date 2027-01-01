@@ -185,15 +185,19 @@ async function drawHome(panel) {
   const tile = (href, title, sub, badge = '', cls = '') => `<a class="cn-tile${cls}" href="${href}">
       <b>${title}</b><span>${sub}</span>${badge ? `<em class="tc-tabcount">${badge}</em>` : ''}</a>`;
   panel.innerHTML = `${banners ? `<div class="cn-banners">${banners}</div>` : ''}
+    <h2 class="cn-sub cn-first">Your cards</h2>
     <div class="cn-tiles">
       ${tile('/cards/packs/', 'Open Packs', sales.length ? 'Flash sale on now' : from ? `From ${tokens(from)} tokens` : 'Standard, Premium and Gold', free.length ? free.reduce((t, [, n]) => t + n, 0) : '', ' gold')}
-      ${daily ? tile('/daily/', 'Daily Games', left ? `${left} to play today` : 'All played. Back tomorrow', left || '') : ''}
-      ${shop.draft ? tile('/cards/draft/', 'Draft', shop.draft === 'live' ? 'Pick a team of six and win packs' : 'Not open yet: only super admins see this', shop.draft === 'live' && shop.drafts || '') : ''}
-      ${shop.squads ? tile('/cards/squad-battles/', 'Squad Battles', shop.squads === 'live' ? 'Play other people with your own cards' : 'Not open yet: only super admins see this') : ''}
       ${tile('/collection/', 'My Collection', 'Your cards, prestige and quick sell')}
       ${tile('/cards/market/', 'Market', 'Buy and sell cards with tokens')}
-      ${tile('/cards/sbc/', 'SBCs', sbcs.length ? `${sbcs.length} running now` : 'None running right now', sbcs.length || '')}
       ${tile('/cards/trades/', 'Trades', offers ? `${offers} offer${offers === 1 ? '' : 's'} waiting` : 'Swap cards with anyone', offers || '')}
+    </div>
+    <h2 class="cn-sub">Play</h2>
+    <div class="cn-tiles">
+      ${daily ? tile('/daily/', 'Daily Games', left ? `${left} to play today` : 'All played. Back tomorrow', left || '') : ''}
+      ${shop.squads ? tile('/cards/squad-battles/', 'Squad Battles', shop.squads === 'live' ? 'Play other people with your own cards' : 'Not open yet: only super admins see this') : ''}
+      ${shop.draft ? tile('/cards/draft/', 'Draft', shop.draft === 'live' ? 'Pick a team of six and win packs' : 'Not open yet: only super admins see this', shop.draft === 'live' && shop.drafts || '') : ''}
+      ${tile('/cards/sbc/', 'SBCs', sbcs.length ? `${sbcs.length} running now` : 'None running right now', sbcs.length || '')}
     </div>
     ${isSuper ? `<h2 class="cn-sub">Admin</h2><div class="cn-tiles">
       ${tile('/cards/drop-rates/', 'Drop Rates', 'Odds, pack prices, quick sell and the wheel')}
