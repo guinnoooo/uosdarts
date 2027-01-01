@@ -22,9 +22,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 // puts the away team on the left.
 export function matchRows(matches, left, right, flip = false) {
   return `<ol class="sq-rows">${matches.map((x, i) => {
-    const [l, r] = flip ? [x.a, x.h] : [x.h, x.a], won = (x.w === 1) !== flip, avg = x.avg && (flip ? [x.avg[1], x.avg[0]] : x.avg);
+    const [l, r] = flip ? [x.a, x.h] : [x.h, x.a], won = (x.w === 1) !== flip, legs = x.legs && (flip ? [x.legs[1], x.legs[0]] : x.legs), avg = x.avg && (flip ? [x.avg[1], x.avg[0]] : x.avg);
     return `${x.g !== matches[i - 1]?.g ? `<li class="head">${KIND[x.g]}s</li>` : ''}<li class="${won ? 'won' : 'lost'}">
-      <span>${esc(names(l.map(n => left[n])))}<small>${x.kicked ? (flip ? 'Kicked out' : '') : avg[0]}</small></span><b>${won ? '1–0' : '0–1'}</b><span>${esc(names(r.map(n => right[n])))}<small>${x.kicked ? (flip ? '' : 'Kicked out') : avg[1]}</small></span></li>`;
+      <span>${esc(names(l.map(n => left[n])))}<small>${x.kicked ? (flip ? 'Kicked out' : '') : avg[0]}</small></span><b>${legs ? legs.join('–') : won ? 'W' : 'L'}</b><span>${esc(names(r.map(n => right[n])))}<small>${x.kicked ? (flip ? '' : 'Kicked out') : avg[1]}</small></span></li>`;
   }).join('')}</ol>`;
 }
 
@@ -49,33 +49,75 @@ export function leave() { run++; game?.destroy(); game = null; busy = false; }
 
 // ------------------------------------------------------- picking someone
 
+const signed = n => `${Math.round(n) > 0 ? '+' : Math.round(n) < 0 ? '−' : ''}${Math.abs(Math.round(n))}`;
+// Typed in the search, whether friendlies are showing, and how many to draw.
+const L = { find: '', friendly: false, most: 12 };
+const seen = new Map();   // each person's six, once they've been opened
+
 function list() {
-  const signed = n => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(Math.round(n))}`;
-  box.innerHTML = `<div class="sq-head"><div><h2>Pick a battle</h2><p class="muted small">You play away, against the team they've set. New people every day.</p></div></div>
+  box.innerHTML = `<div class="sq-head"><div><h2>Pick a battle</h2><p class="muted small">You play away, against the team they've set.</p></div></div>
     ${D.ready ? '' : '<p class="tc-lab-note">You need six different players before you can play.</p>'}
-    <div class="sq-places">${D.rivals.map(r => `<div class="sq-place${open === r.id ? ' open' : ''}">
-      <button class="tc-reset" data-open="${esc(r.id)}" aria-expanded="${open === r.id}"><span class="sq-rival">${kit.tierBadge(r.tier, 46)}</span>
-        <span><b>${esc(r.name)}</b><span class="sq-type">${r.tier ? `${esc(r.tier)} · ` : ''}Team rated ${r.rating}${r.today ? ` · played ${r.today === 1 ? 'once' : `${r.today} times`} today` : ''}</span><span class="sq-type">${esc([...r.cards].map(c => last(c.name)).sort().join(', '))}</span></span></button>
-      ${open === r.id ? `<div class="sq-more-info"><div class="sq-theirs">${[...r.cards].sort((a, b) => a.name.localeCompare(b.name)).map(c => `<div><span class="sq-card tc-still">${kit.fit(c, 78)}</span><b>${esc(c.name)}</b></div>`).join('')}</div>
-        <p class="sq-type">${r.venue ? venue(r.venue) : 'They have no home venue.'}</p>
-        ${r.today ? `<p class="sq-type">${r.today === 1 ? 'A second battle today moves your rating half as far.' : 'Your rating won\'t move if you play them again today.'}</p>` : ''}
-        <button class="tc-btn gold" data-attack="${esc(r.id)}"${D.ready ? '' : ' disabled'}>Play ${esc(r.name)}</button></div>` : ''}</div>`).join('') || '<p class="muted">Nobody to play yet.</p>'}</div>
-    ${D.recent.length ? `<h3 class="cn-sub">Your last battles</h3><ul class="sq-recent">${D.recent.map(x => `<li><b class="${x.won ? 'won' : 'lost'}">${x.won ? 'Won' : 'Lost'} ${x.score[0]}–${x.score[1]}</b><span>${x.attack ? 'You played' : 'Played by'} ${esc(x.who)}</span><span>${x.change == null ? '' : signed(x.change)}</span></li>`).join('')}</ul>` : ''}
+    <div class="tc-own sq-kind" role="group" aria-label="What to play for"><button class="tc-reset${L.friendly ? '' : ' on'}" data-kind="" aria-pressed="${!L.friendly}">Ranked</button><button class="tc-reset${L.friendly ? ' on' : ''}" data-kind="1" aria-pressed="${L.friendly}">Friendly</button></div>
+    <p class="muted small">${L.friendly ? 'Play anyone you like. It doesn\'t touch either rating.' : 'Anyone near you in the ranking. The numbers are what your rating gains or loses, so beating a weaker team is worth less.'}</p>
+    <input type="search" class="sq-find" data-find value="${esc(L.find)}" placeholder="Search for someone" aria-label="Search for someone" autocomplete="off">
+    <div class="sq-places" data-people></div>
+    ${D.recent.length ? `<h3 class="cn-sub">Your last battles</h3><ul class="sq-recent">${D.recent.map(x => `<li><b class="${x.won ? 'won' : 'lost'}">${x.won ? 'Won' : 'Lost'} ${x.score[0]}–${x.score[1]}</b><span>${x.attack ? 'You played' : 'Played by'} ${esc(x.who)}</span><span>${x.friendly ? 'Friendly' : x.change == null ? '' : signed(x.change)}</span></li>`).join('')}</ul>` : ''}
     <h3 class="cn-sub">How it works</h3>
     <ul class="sq-rules"><li>Throw for the bull against their best player. Nearest throws first.</li>
       <li>The scoring is played for you. When your side is on a finish, you throw it. Better cards are easier to throw with.</li>
-      <li>Each match is one leg. First to six wins.</li><li>A battle you leave for a day is lost.</li></ul>`;
-  box.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => { open = open === b.dataset.open ? null : b.dataset.open; list(); }));
-  $('[data-attack]')?.addEventListener('click', async e => {
-    const b = e.currentTarget;
-    b.disabled = true;
-    const { data, error } = await sb.rpc('squad_attack', { p_user: b.dataset.attack });
-    if (error) { toast(error.message); b.disabled = false; return; }
-    if (!box.isConnected) return;
-    B = data;
-    start();
-    box.scrollIntoView({ block: 'start' });
-  });
+      <li>Each match is the best of three legs. First to six matches wins.</li><li>A battle you leave for a day is lost.</li></ul>`;
+  box.querySelectorAll('[data-kind]').forEach(b => b.addEventListener('click', () => { L.friendly = !!b.dataset.kind; L.most = 12; open = null; list(); }));
+  $('[data-find]').addEventListener('input', e => { L.find = e.target.value; L.most = 12; people(); });
+  people();
+}
+
+// Just the people, so typing in the search leaves its box alone.
+function people() {
+  const at = $('[data-people]'), find = L.find.trim().toLowerCase();
+  const all = D.rivals.filter(r => (L.friendly || r.near) && (!find || r.name.toLowerCase().includes(find)));
+  const far = !L.friendly && find && !all.length && D.rivals.some(r => r.name.toLowerCase().includes(find));
+  at.innerHTML = all.slice(0, L.most).map(r => `<div class="sq-place${open === r.id ? ' open' : ''}">
+      <button class="tc-reset" data-open="${esc(r.id)}" aria-expanded="${open === r.id}"><span class="sq-rival">${kit.tierBadge(r.tier, 50)}</span>
+        <span><b>${esc(r.name)}</b><span class="sq-type">${r.tier ? `${r.tier === 'top' ? 'Rank 1' : esc(r.tier)} · ${r.elo.toLocaleString('en-GB')} · ` : ''}Team rated ${r.rating}</span></span>${L.friendly ? '' : stakes(r)}</button>
+      ${open === r.id ? `<div class="sq-more-info" data-six>${six(r)}</div>` : ''}</div>`).join('')
+    + (all.length > L.most ? `<button class="tc-btn small sq-more" data-more>Show more (${all.length - L.most} left)</button>` : '')
+    || `<p class="muted">${far ? 'They\'re too far from you in the ranking, but you can play them in a friendly.' : 'Nobody by that name.'}</p>`;
+  at.querySelector('[data-more]')?.addEventListener('click', () => { L.most += 24; people(); });
+  at.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', async () => {
+    const id = b.dataset.open;
+    open = open === id ? null : id;
+    people();
+    if (!open || seen.has(id)) return;
+    const { data, error } = await sb.rpc('squad_rival', { p_user: id });
+    if (error) { toast(error.message); return; }
+    seen.set(id, data);
+    if (box.isConnected && open === id && $('[data-six]')) people();
+  }));
+  at.querySelector('[data-attack]')?.addEventListener('click', attack);
+}
+
+// What a win and a loss would do, after playing them already today.
+const share = r => (r.today > 1 ? 0 : r.today ? 0.5 : 1);
+const stakes = r => (r.stakes ? `<span class="sq-stakes"><b class="won">${signed(r.stakes.win * share(r)) || '0'}</b><b class="lost">${signed(r.stakes.lose * share(r)) || '0'}</b></span>` : '');
+
+function six(r) {
+  const t = seen.get(r.id);
+  if (!t) return '<p class="muted small">Loading their team…</p>';
+  return `<div class="sq-theirs">${t.cards.map(c => `<div><span class="sq-card tc-still">${kit.fit(c, 78)}</span><b>${esc(c.name)}</b></div>`).join('')}</div>
+    <p class="sq-type">${t.venue ? venue(t.venue) : 'They have no home venue.'}</p>
+    ${!L.friendly && r.today ? `<p class="sq-type">${r.today === 1 ? 'You\'ve played them once today, so this one counts for half.' : 'You\'ve played them twice today, so your rating won\'t move.'}</p>` : ''}
+    <button class="tc-btn gold" data-attack="${esc(r.id)}"${D.ready ? '' : ' disabled'}>Play ${esc(r.name)}</button>`;
+}
+
+async function attack(e) {
+  const b = e.currentTarget;
+  b.disabled = true;
+  const { data, error } = await sb.rpc('squad_attack', { p_user: b.dataset.attack, p_friendly: L.friendly });
+  if (error) { toast(error.message); b.disabled = false; return; }
+  if (!box.isConnected) return;
+  B = data;
+  start();
+  box.scrollIntoView({ block: 'start' });
 }
 
 // ------------------------------------------------------------ the board
@@ -104,10 +146,10 @@ function tallies(won = B.won, matches = B.matches) {
 
 // The match being played: who's in it, what each side has left, and who's
 // throwing ({ who: 1 them, 2 you, slot }).
-function board(m, rem, up, hits) {
+function board(m, rem, up, hits, legs) {
   const g = m <= 2 ? 1 : m <= 5 ? 2 : 3, side = (who, slots, team, left) => `<div class="${up?.who === who ? 'on' : ''}"><strong>${left}</strong>${slots ? `<span>${slots.map(n => `<i class="${up?.who === who && up.slot === n ? 'on' : ''}">${esc(last(team[n].name))}</i>`).join(' ')}</span>` : up?.who === who ? `<span><i class="on">${esc(last(team[up.slot].name))}</i></span>` : ''}</div>`;
   const here = B.now?.m === m ? B.now : null, done = B.matches[m - 1];
-  $('[data-now]').innerHTML = `<p>${KIND[g]} ${m - BEFORE[g]} of ${OF[g]}</p><div class="sq-rem">${side(2, (here || done)?.a, B.mine, rem[0])}
+  $('[data-now]').innerHTML = `<p>${KIND[g]} ${m - BEFORE[g]} of ${OF[g]}${legs?.some(Boolean) ? ` · legs ${legs[0]}–${legs[1]}` : ''}</p><div class="sq-rem">${side(2, (here || done)?.a, B.mine, rem[0])}
     <div class="sq-darts">${[0, 1, 2].map(i => `<b>${esc(hits?.[i] || '')}</b>`).join('')}</div>${side(1, (here || done)?.h, B.theirs, rem[1])}</div>`;
 }
 
@@ -147,7 +189,7 @@ async function bullThrown(hit) {
 function yours() {
   const t = B.throw;
   if (!t) { result(); return; }
-  board(B.now.m, [t.left, B.now.rem[1]], { who: 2, slot: t.slot }, t.hits);
+  board(B.now.m, [t.left, B.now.rem[1]], { who: 2, slot: t.slot }, t.hits, B.now.legs);
   game.setCard(t.ovr);
   game.lock(false);
   const n = 3 - t.hits.length;
@@ -162,20 +204,20 @@ async function landed(hit) {
 }
 
 async function finishThrown(hit) {
-  const mine = run, slot = B.throw.slot, m = B.now.m, before = B.now.rem[1], hits = [...B.throw.hits, hit.label];
-  board(m, [B.throw.left, before], { who: 2, slot }, hits);
+  const mine = run, slot = B.throw.slot, m = B.now.m, legs = B.now.legs, before = B.now.rem[1], hits = [...B.throw.hits, hit.label];
+  board(m, [B.throw.left, before], { who: 2, slot }, hits, legs);
   const data = await send('squad_dart', hit);
   if (!data || mine !== run) return;
   const over = !data.throw || data.throw.hits.length === 0;
   if (!over) { B = data; yours(); return; }
   const h = data.hit;
-  board(m, [h.left, before], { who: 2, slot }, hits);
-  say(h.out ? `${h.label}! ${last(B.mine[slot].name)} wins the match.` : h.bust ? 'Bust.' : `${h.left} left.`, h.out ? 'good' : h.bust ? 'bad' : '');
+  board(m, [h.left, before], { who: 2, slot }, hits, legs);
+  say(h.out ? `${h.label}! ${last(B.mine[slot].name)} checks out.` : h.bust ? 'Bust.' : `${h.left} left.`, h.out ? 'good' : h.bust ? 'bad' : '');
   await wait(h.out ? 1700 : 1100);
   if (mine !== run) return;
   game.clear();
   B = data;
-  carryOn([h.left, before], m);
+  carryOn([h.left, before], m, legs);
 }
 
 // Sends a dart, trying again if the connection drops. If it can't be sent
@@ -197,8 +239,8 @@ async function send(fn, hit) {
 // ---------------------------------------------------------- what happened
 
 // Plays out every visit since your last dart, then it's your throw again. rem
-// is where match m stood.
-async function carryOn(rem = null, m = 0) {
+// is where match m stood, and legs the legs in it.
+async function carryOn(rem = null, m = 0, legs = [0, 0]) {
   const mine = run, log = B.log || [], pace = Math.max(70, Math.min(260, 3000 / (log.length || 1)));
   let won = null, at = m, left = rem;
   const sofar = () => { const ms = B.matches.slice(0, at); tallies([ms.filter(x => x.w === 2).length, ms.filter(x => x.w === 1).length], ms); };
@@ -206,17 +248,23 @@ async function carryOn(rem = null, m = 0) {
     if (mine !== run || !box.isConnected) return;
     if (Array.isArray(x)) {
       const [n, who, slot, s, now] = x;
+      if (n !== at) legs = [0, 0];
       if (n !== at || !left) { at = n; const from = n <= 5 ? 701 : 501; left = [from, from]; }
       left[who === 2 ? 0 : 1] = now;
-      board(n, left, { who, slot });
+      board(n, left, { who, slot }, null, legs);
       say(`${last((who === 2 ? B.mine : B.theirs)[slot].name)} ${now === 0 ? 'checks out' : s ? `scores ${s}` : 'scores nothing'}.`);
       await wait(now <= 170 ? Math.max(pace, 320) : pace);
+    } else if (x.leg) {
+      left = null;
+      legs = [x.legs[1], x.legs[0]];
+      say(`${x.leg === 2 ? 'You win' : `${B.them} wins`} the leg. ${legs[0]}–${legs[1]}.`, x.leg === 2 ? 'good' : 'bad');
+      await wait(1100);
     } else {
       at = x.m;
       left = null;
       won = x.w === 2;
       if (x.kicked != null) { $('[data-now]').innerHTML = `<p>Single ${x.m - 5} of 6</p>`; say(`${B.mine[x.kicked].name} has been kicked out! They win that match.`, 'bad'); await wait(2600); }
-      else if (!won) { say(`${B.them} wins the match.`, 'bad'); await wait(1300); }
+      else { say(won ? 'You win the match.' : `${B.them} wins the match.`, won ? 'good' : 'bad'); await wait(1300); }
       if (mine !== run) return;
       sofar();
     }
@@ -230,7 +278,7 @@ function result() {
   const r = B.result, c = Math.round(r.change ?? 0);
   tallies();
   $('[data-now]').innerHTML = '';
-  $('[data-play]').innerHTML = `<div class="sq-over ${r.won ? 'won' : 'lost'}"><b>${r.won ? 'You won' : r.gave_up ? 'You gave up' : 'You lost'}</b><p>${c ? `Your rating went ${c > 0 ? 'up' : 'down'} by ${Math.abs(c)}.` : 'Your rating didn\'t change.'}</p><button class="tc-btn gold" data-back>Play someone else</button></div>`;
+  $('[data-play]').innerHTML = `<div class="sq-over ${r.won ? 'won' : 'lost'}"><b>${r.won ? 'You won' : r.gave_up ? 'You gave up' : 'You lost'}</b><p>${B.friendly ? 'It was a friendly, so nobody\'s rating changed.' : c ? `Your rating went ${c > 0 ? 'up' : 'down'} by ${Math.abs(c)}.` : 'Your rating didn\'t change.'}</p><button class="tc-btn gold" data-back>Play someone else</button></div>`;
   $('.sq-quit')?.remove();
   game?.destroy();
   game = null;
