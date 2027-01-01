@@ -7,6 +7,7 @@ import { updateBalance } from '../cards-nav.js';
 import { sb, esc, toast } from '../db.js';
 import { KIND_LABEL, prestigeName, cardHTML, cardFace, rarity } from '../cards.js';
 import { noFilter, filterCards, filterBar, wireFilter, filtering, kindName } from '../card-filter.js';
+import { loadOveralls, overallOf, byOverall } from '../card-overall.js';
 
 const tokens = n => Number(n).toLocaleString('en-GB');
 const ago = at => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
@@ -14,7 +15,7 @@ const ago = at => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', mon
 // What the trades tab is showing, kept while you move about.
 // side: which collection the builder is showing. dir: whether the tokens are
 // added to your side ('give') or asked of them ('ask').
-const T = { view: 'list', with: null, withName: '', mine: [], theirs: [], pick: { mine: {}, theirs: {} }, f: { mine: noFilter(), theirs: noFilter() }, more: 0, tokens: 0, side: 'theirs', dir: 'give' };
+const T = { view: 'list', with: null, withName: '', mine: [], theirs: [], pick: { mine: {}, theirs: {} }, f: { mine: noFilter(), theirs: noFilter() }, more: 0, tokens: 0, side: 'theirs', dir: 'give', sort: 'rare', ovr: {} };
 
 // A card shrunk to a set width, portrait or landscape.
 function small(c, ctx, w) {
@@ -22,13 +23,17 @@ function small(c, ctx, w) {
   return cardHTML(c, ctx, land ? w / 420 : w / 300);
 }
 
-const what = c => `${esc(kindName(c))}${c.prestige ? ` · ${prestigeName(c.prestige)}` : ''}${c.serial && c.print_run > 1 ? ` · #${c.serial}` : ''}`;
+// With its Squad Battles overall in front, for cards that play.
+const what = c => `${overallOf(T.ovr, c) != null ? `<em class="tc-ovr">${overallOf(T.ovr, c)}</em> · ` : ''}${esc(kindName(c))}${c.prestige ? ` · ${prestigeName(c.prestige)}` : ''}${c.serial && c.print_run > 1 ? ` · #${c.serial}` : ''}`;
+// The same without markup, for labels read out by screen readers.
+const whatText = c => `${overallOf(T.ovr, c) != null ? `overall ${overallOf(T.ovr, c)}, ` : ''}${kindName(c)}${c.prestige ? `, ${prestigeName(c.prestige)}` : ''}${c.serial && c.print_run > 1 ? `, #${c.serial}` : ''}`;
 
 export async function drawTrades(panel, ctx) {
   if (T.view === 'new') { drawNew(panel, ctx); return; }
   panel.innerHTML = '<p class="muted">Loading your trades…</p>';
-  const { data, error } = await sb.rpc('card_trades');
+  const [{ data, error }, ovr] = await Promise.all([sb.rpc('card_trades'), loadOveralls()]);
   if (error) { panel.innerHTML = `<p class="error">${esc(error.message)}</p>`; return; }
+  T.ovr = ovr;
   const all = data.trades || [];
   const incoming = all.filter(t => t.open && !t.mine), outgoing = all.filter(t => t.open && t.mine), past = all.filter(t => !t.open);
   const w = window.innerWidth < 640 ? 64 : 84;
@@ -131,7 +136,8 @@ async function drawNew(panel, ctx) {
   }
 
   panel.innerHTML = '<p class="muted">Loading both collections…</p>';
-  const [mine, theirs, shop] = await Promise.all([sb.rpc('card_trade_cards'), sb.rpc('card_trade_cards', { p_user: T.with }), sb.rpc('card_shop')]);
+  const [mine, theirs, shop, ovr] = await Promise.all([sb.rpc('card_trade_cards'), sb.rpc('card_trade_cards', { p_user: T.with }), sb.rpc('card_shop'), loadOveralls()]);
+  T.ovr = ovr;
   const err = mine.error || theirs.error;
   if (err) { panel.innerHTML = `<p class="error">${esc(err.message)}</p>`; return; }
   T.mine = group(mine.data || []);
@@ -141,12 +147,14 @@ async function drawNew(panel, ctx) {
   const w = phone ? 92 : 110;
 
   const grid = (who, list, owner) => {
-    const all = filterCards(list, T.f[who]), shown = all.slice(0, PAGE * (T.more + 1)), some = filtering(T.f[who]);
+    const all = filterCards(list, T.f[who]);
+    if (T.sort === 'overall') all.sort((a, b) => byOverall(T.ovr)(a, b) || rarity(a) - rarity(b) || a.name.localeCompare(b.name));
+    const shown = all.slice(0, PAGE * (T.more + 1)), some = filtering(T.f[who]);
     return `${some ? `<p class="tc-found"><span>${all.length} card${all.length === 1 ? '' : 's'}</span><button class="tc-linkbtn" data-clear>Clear search</button></p>` : ''}
       ${shown.length ? `<div class="tc-tgrid tc-still">${shown.map(c => {
         const n = T.pick[who][c.key] || 0;
         return `<div class="tc-slot">
-          <button class="tc-reset tc-tpick${n ? ' on' : ''}" data-pick="${who}|${esc(c.key)}" aria-pressed="${!!n}" aria-label="${esc(c.name)}, ${what(c)}${c.pulls.length > 1 ? `, ${n} of ${c.pulls.length} picked` : ''}">
+          <button class="tc-reset tc-tpick${n ? ' on' : ''}" data-pick="${who}|${esc(c.key)}" aria-pressed="${!!n}" aria-label="${esc(c.name)}, ${esc(whatText(c))}${c.pulls.length > 1 ? `, ${n} of ${c.pulls.length} picked` : ''}">
             ${small(c, { ...ctx, owner }, w)}${c.pulls.length > 1 ? `<span class="tc-count">${n ? `${n}/` : '×'}${c.pulls.length}</span>` : n ? '<span class="tc-count">✓</span>' : ''}
           </button>
           <div class="tc-meta"><b>${esc(c.name)}</b><span>${what(c)}</span></div>
@@ -181,7 +189,7 @@ async function drawNew(panel, ctx) {
       <div class="tc-tbuild-head"><h3>Trade with ${esc(T.withName)}</h3><button class="tc-btn small" data-back>Pick someone else</button></div>
       <div class="tc-tabs tc-ttabs" role="tablist">${tab('theirs', 'Their cards', wnt)}${tab('mine', 'Your cards', g)}</div>
       <p class="muted small">${T.side === 'theirs' ? 'Tap the cards you want from them.' : 'Tap the cards you\'ll give them.'}</p>
-      ${filterBar(T[T.side], T.f[T.side])}
+      ${filterBar(T[T.side], T.f[T.side], { extra: `<select data-tsort aria-label="Sort">${[['rare', 'Rarest first'], ['overall', 'Best overall']].map(([k, name]) => `<option value="${k}"${T.sort === k ? ' selected' : ''}>${name}</option>`).join('')}</select>` })}
       <div data-tcards></div>
       <div class="tc-tsend">
         <div class="tc-tok">
@@ -200,6 +208,7 @@ async function drawNew(panel, ctx) {
     wireFilter(panel, T.f[T.side], { typed: () => { T.more = 0; drawCards(); }, picked: () => { T.more = 0; render(); } });
     const keep = fn => () => { const y = window.scrollY; fn(); render(); window.scrollTo(0, y); };
     panel.querySelector('[data-back]').addEventListener('click', () => { T.with = null; drawNew(panel, ctx); });
+    panel.querySelector('[data-tsort]').addEventListener('change', e => { T.sort = e.target.value; T.more = 0; drawCards(); });
     panel.querySelectorAll('[data-side]').forEach(b => b.addEventListener('click', () => { T.side = b.dataset.side; T.more = 0; render(); }));
     panel.querySelectorAll('[data-dir]').forEach(b => b.addEventListener('click', keep(() => { T.dir = b.dataset.dir; })));
     panel.querySelector('[data-tokens]').addEventListener('change', keep(() => {

@@ -711,7 +711,7 @@ body.tc-viewing .tc-page { content-visibility: hidden; }
 @media (max-width: 640px) {
   .tc-find input { flex-basis: 100%; }
   .tc-find select { flex: 1 1 0; }
-  .tc-find [data-sort] { flex-basis: 100%; }
+  .tc-find [data-sort], .tc-find [data-tsort] { flex-basis: 100%; }
   .tc-tnames { white-space: nowrap; overflow: auto hidden; scrollbar-width: none; }
   .tc-show { width: auto; }
   .tc-show .tc-reset { flex: 1; padding: 6px 4px; }
@@ -941,3 +941,7 @@ body.tc-viewing .tc-page { content-visibility: hidden; }
 .tc-helpbox { width: min(420px, 100%); }
 .tc-helpbox ul { width: 100%; }
 .dr-lead { font-size: 1.05rem; }
+/* Squad Battles overall, in front of a card's details and in the large view. */
+.tc-ovr { font-style: normal; font-weight: 700; color: var(--gold); }
+.tc-ovrline { margin: 2px 0 6px; color: #c9c3b6; font-size: .95rem; }
+.tc-ovrline b { color: var(--gold); font-size: 1.15rem; }

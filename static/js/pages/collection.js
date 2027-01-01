@@ -7,9 +7,10 @@ import { loadCardImages } from '../card-images.js';
 import { navHTML, wireNav, setNavTokens } from '../cards-nav.js';
 import { KIND_LABEL, CHASE, loadStats, cardHTML, cardFace, prestigeName, setTilt, rarity, rarityBand, RARITY_BANDS, qsPrice } from '../cards.js';
 import { noFilter, filterCards, filterBar, wireFilter, filtering, kindName } from '../card-filter.js';
+import { loadOveralls, overallOf, byOverall } from '../card-overall.js';
 
 const app = document.getElementById('app');
-const ctx = { stats: {}, owner: '' };
+const ctx = { stats: {}, owner: '', ovr: {} };
 // who: whose collection is showing (null is your own). all: show every card
 // face, owned or not, and who owns each one. Both are for super admins.
 // show: the cards you have ('mine'), the ones you don't ('missing') or both
@@ -27,9 +28,10 @@ async function loadInner() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session || session.user.is_anonymous) { location.replace('/account/?next=/collection/'); return; }
   // Everything the page needs at once, rather than one request after another.
-  const [{ data: role }, { data: me }, stats, , shop, col] = await Promise.all([
-    sb.rpc('my_admin_role'), sb.rpc('my_account'), loadStats(), loadCardImages(), sb.rpc('card_shop'), sb.rpc('card_collection'),
+  const [{ data: role }, { data: me }, stats, , shop, col, ovr] = await Promise.all([
+    sb.rpc('my_admin_role'), sb.rpc('my_account'), loadStats(), loadCardImages(), sb.rpc('card_shop'), sb.rpc('card_collection'), loadOveralls(),
   ]);
+  ctx.ovr = ovr;
   isSuper = role === 'super';
   // The name on the card is the account's username, never an email address.
   ctx.owner = myName = String(me?.display_name || toUsername(session.user.email)).split('@')[0];
@@ -66,7 +68,9 @@ function show(data) {
   draw();
 }
 
-const SORTS = { rare: 'Rarest first', new: 'Newest first', copies: 'Most copies', name: 'A to Z' };
+const SORTS = { rare: 'Rarest first', overall: 'Best overall', new: 'Newest first', copies: 'Most copies', name: 'A to Z' };
+// The best prestige level you have of a card, for its overall.
+const topLevel = c => (c.levels ? [2, 1, 0].find(i => c.levels[i] > 0) ?? 0 : c.prestige || 0);
 // "12/40": how many of some cards are in the collection.
 const ratio = list => `${list.filter(c => c.copies > 0).length}/${list.length}`;
 
@@ -120,6 +124,7 @@ function results() {
   // Most copies first puts your duplicates at the top; ties keep the usual
   // rarest-first order.
   if (S.sort === 'copies') shown.sort((a, b) => b.copies - a.copies || byRarity(a, b));
+  if (S.sort === 'overall') shown.sort((a, b) => byOverall(ctx.ovr, topLevel)(a, b) || byRarity(a, b));
   if (S.sort === 'name') shown.sort((a, b) => a.name.localeCompare(b.name) || byRarity(a, b));
   if (S.sort === 'new' && S.got) shown.sort((a, b) => (S.got[b.id] || 0) - (S.got[a.id] || 0) || byRarity(a, b));
   // Rarest first comes in bands (1 of 1s, Ultra rare and so on), each with a
@@ -277,7 +282,7 @@ function slot(c, s) {
       <button class="tc-reset" data-view="${esc(c.id)}" aria-label="Look at ${esc(c.name)}, ${esc(KIND_LABEL[c.kind])}">
         ${cardHTML(card, ctx, s)}${c.copies > 1 ? `<span class="tc-count">×${c.copies}</span>` : ''}
       </button>
-      <div class="tc-meta"><b>${esc(c.name)}</b><span>${label(c)}${c.print_run > 1 ? ` · ${numbers(c)} of ${c.print_run}` : ''}</span></div>
+      <div class="tc-meta"><b>${esc(c.name)}</b><span>${S.sort === 'overall' && overallOf(ctx.ovr, c, topLevel(c)) != null ? `<em class="tc-ovr">${overallOf(ctx.ovr, c, topLevel(c))}</em> · ` : ''}${label(c)}${c.print_run > 1 ? ` · ${numbers(c)} of ${c.print_run}` : ''}</span></div>
     </div>`;
   }
   const soldOut = c.print_run && c.pulled_total >= c.print_run;
@@ -318,6 +323,7 @@ function view(c, lvl = c.prestige || 0, idx = 0) {
       <span>#${String(serials[idx]).padStart(2, '0')} · ${idx + 1} of ${serials.length}</span>
       <button class="tc-btn small" data-step="1" aria-label="Next number"${idx < serials.length - 1 ? '' : ' disabled'}>›</button></div>` : ''}
     <div class="tc-viewer-info"><h2>${esc(c.name)}</h2>
+      ${overallOf(ctx.ovr, c, lvl) != null ? `<p class="tc-ovrline">Squad Battles overall <b>${overallOf(ctx.ovr, c, lvl)}</b></p>` : ''}
       ${label(c, lvl)}${c.print_run > 1 && serials.length ? ` · numbered to ${c.print_run}<br>${S.who ? 'Their' : 'Your'} ${serials.length === 1 ? 'number' : 'numbers'}: ${numbers(c)}` : c.print_run > 1 ? ` · numbered to ${c.print_run}` : ''}
       <br>${S.who ? (tiered ? `They have ${levels[lvl]}` : `They have ${c.copies}`) : tiered ? (levels[lvl] ? `You have ${levels[lvl]}` : 'You don\'t have this one yet') : !c.copies ? 'You don\'t have this one' : c.copies === 1 ? 'You have 1' : `You have ${c.copies}`}${first && !tiered ? ` · first pulled ${esc(first)}` : ''}
       <br><span style="color: #8f8f8f; font-size: .85rem">Drag the card to tilt it${many ? ', or swipe for your other numbers' : ''}</span></div>
