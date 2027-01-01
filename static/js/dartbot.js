@@ -14,12 +14,12 @@ import { checkout } from './darts.js';
 import { careerOf } from './winprob.js';
 
 // Board sizes in mm from the centre (standard board).
-const R = { bull: 6.35, outer: 15.9, tripleIn: 99, tripleOut: 107, doubleIn: 162, doubleOut: 170 };
+export const R = { bull: 6.35, outer: 15.9, tripleIn: 99, tripleOut: 107, doubleIn: 162, doubleOut: 170 };
 // Numbers clockwise from the top.
-const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
+export const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
 
 // Where to aim for a target like "T20", "D16", "Bull", "25" or "7".
-function aimPoint(t) {
+export function aimPoint(t) {
   if (t === 'Bull') return [0, 0];
   if (t === '25') return [0, (R.bull + R.outer) / 2];
   const ring = t[0] === 'T' ? 'T' : t[0] === 'D' ? 'D' : 'S';
@@ -32,7 +32,7 @@ function aimPoint(t) {
 }
 
 // What a dart landing at (x, y) scores: { v, dbl, label }.
-function scoreAt(x, y) {
+export function scoreAt(x, y) {
   const r = Math.hypot(x, y);
   if (r <= R.bull) return { v: 50, dbl: true, label: 'Bull' };
   if (r <= R.outer) return { v: 25, dbl: false, label: '25' };
@@ -57,7 +57,7 @@ function rng(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-function normal(rand) {
+export function normal(rand) {
   const u = Math.max(rand(), 1e-12);
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rand());
 }

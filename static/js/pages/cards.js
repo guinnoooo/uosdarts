@@ -35,7 +35,7 @@ async function loadInner() {
 }
 
 // Which page this is, from its address.
-const PAGES = { '/cards/': 'home', '/cards/packs/': 'packs', '/cards/market/': 'market', '/cards/trades/': 'trades', '/cards/sbc/': 'sbc', '/cards/drop-rates/': 'odds', '/cards/flash-sales/': 'flash', '/cards/christmas-tree/': 'tree', '/cards/card-lab/': 'lab', '/cards/give/': 'give', '/cards/draft/': 'draft' };
+const PAGES = { '/cards/': 'home', '/cards/packs/': 'packs', '/cards/market/': 'market', '/cards/trades/': 'trades', '/cards/sbc/': 'sbc', '/cards/drop-rates/': 'odds', '/cards/flash-sales/': 'flash', '/cards/christmas-tree/': 'tree', '/cards/card-lab/': 'lab', '/cards/give/': 'give', '/cards/draft/': 'draft', '/cards/squad-battles/': 'squads', '/cards/throwing-lab/': 'throw' };
 const PATHS = Object.fromEntries(Object.entries(PAGES).map(([p, k]) => [k, p]));
 // Old links used /cards/?tab=market and so on.
 const oldTab = new URLSearchParams(location.search).get('tab');
@@ -44,8 +44,8 @@ const tab = PAGES[location.pathname] || 'home';
 let isSuper = false;
 
 async function drawShop() {
-  const page = (tab === 'odds' || tab === 'flash' || tab === 'lab' || tab === 'give') && !isSuper ? 'home' : tab;
-  const titles = { home: 'Trading Cards', packs: 'Open Packs', market: 'Market', trades: 'Trades', sbc: 'Squad Building Challenges', odds: 'Drop Rates', flash: 'Flash Sales', tree: 'Christmas Tree', lab: 'Card Lab', give: 'Give', draft: 'Draft' };
+  const page = (tab === 'odds' || tab === 'flash' || tab === 'lab' || tab === 'throw' || tab === 'give') && !isSuper ? 'home' : tab;
+  const titles = { home: 'Trading Cards', packs: 'Open Packs', market: 'Market', trades: 'Trades', sbc: 'Squad Building Challenges', odds: 'Drop Rates', flash: 'Flash Sales', tree: 'Christmas Tree', lab: 'Card Lab', give: 'Give', draft: 'Draft', squads: 'Squad Battles', throw: 'Throwing Lab' };
   app.innerHTML = `${FILTER_DEFS}<div class="tc-page tc-scope">
     ${navHTML(page, { isSuper })}
     <h1 class="cn-title">${titles[page]}</h1>
@@ -62,13 +62,16 @@ async function drawShop() {
   if (page === 'tree') { drawTree(panel, ctx, isSuper); return; }
   if (page === 'lab') { drawLab(panel, ctx); return; }
   if (page === 'give') { drawGive(panel); return; }
-  // Draft brings its own script and styles, fetched only on its own page.
-  if (page === 'draft') {
-    const css = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/css/draft.css' });
+  // Draft, Squad Battles and the Throwing Lab bring their own script and styles, fetched only on
+  // their own pages.
+  if (page === 'draft' || page === 'squads' || page === 'throw') {
+    const css = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `/css/${page}.css` });
     const styled = new Promise(done => { css.onload = done; css.onerror = done; });
     document.head.append(css);
-    const [{ drawDraft }] = await Promise.all([import('./cards-draft.js'), styled]);
-    drawDraft(panel, ctx);
+    if (page === 'draft') { const [{ drawDraft }] = await Promise.all([import('./cards-draft.js'), styled]); drawDraft(panel, ctx); return; }
+    if (page === 'throw') { const [{ drawThrowLab }] = await Promise.all([import('./cards-throw.js'), styled]); drawThrowLab(panel, ctx); return; }
+    const [{ drawSquads }] = await Promise.all([import('./cards-squads.js'), styled]);
+    drawSquads(panel, ctx);
     return;
   }
   panel.innerHTML = '<p class="muted">Loading the packs…</p>';
@@ -186,6 +189,7 @@ async function drawHome(panel) {
       ${tile('/cards/packs/', 'Open Packs', sales.length ? 'Flash sale on now' : from ? `From ${tokens(from)} tokens` : 'Standard, Premium and Gold', free.length ? free.reduce((t, [, n]) => t + n, 0) : '', ' gold')}
       ${daily ? tile('/daily/', 'Daily Games', left ? `${left} to play today` : 'All played. Back tomorrow', left || '') : ''}
       ${shop.draft ? tile('/cards/draft/', 'Draft', shop.draft === 'live' ? 'Pick a team of six and win packs' : 'Not open yet: only super admins see this', shop.draft === 'live' && shop.drafts || '') : ''}
+      ${shop.squads ? tile('/cards/squad-battles/', 'Squad Battles', shop.squads === 'live' ? 'Play other people with your own cards' : 'Not open yet: only super admins see this') : ''}
       ${tile('/collection/', 'My Collection', 'Your cards, prestige and quick sell')}
       ${tile('/cards/market/', 'Market', 'Buy and sell cards with tokens')}
       ${tile('/cards/sbc/', 'SBCs', sbcs.length ? `${sbcs.length} running now` : 'None running right now', sbcs.length || '')}
@@ -195,6 +199,7 @@ async function drawHome(panel) {
       ${tile('/cards/drop-rates/', 'Drop Rates', 'Odds, pack prices, quick sell and the wheel')}
       ${tile('/cards/flash-sales/', 'Flash Sales', 'Run a sale, show or hide packs')}
       ${tile('/cards/card-lab/', 'Card Lab', 'Try new card designs before they go in packs')}
+      ${tile('/cards/throwing-lab/', 'Throwing Lab', 'Try the throwing game with any card')}
       ${tile('/cards/give/', 'Give', 'Custom packs, cards, free packs or tokens for a player')}
     </div>` : ''}`;
 }
