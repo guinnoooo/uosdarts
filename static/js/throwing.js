@@ -26,6 +26,7 @@ const EDGE = 215;          // what the whole-board view fits, from the centre
 const ZOOM = 2;            // how far it closes in
 const BACK = 1.55;         // and how far it eases back to, to watch the dart in
 const LEAN = 0.8;          // how far across it moves towards what's being aimed at
+const REST = 0.2;          // and how far it sits that way before and between throws
 const PACE = 9;            // how quickly the view moves (higher is quicker)
 const FLIGHT = 0.46;       // seconds from hand to board
 const STRIP = 0.13;        // how much of the bottom of the board is for cancelling
@@ -114,6 +115,7 @@ const PARTS = [
   [77, 80, 2.9, 2.9, ['#7d5c16', '#ffe08a', '#a87c22']],                  // gold collar
   [80, 116, 2.1, 1.9, ['#0b0b0d', '#5c5e66', '#17181b']],                 // stem
 ];
+const RED = ['#3a0508', '#ec5660', '#9c1522'];                            // the other side's stems
 const GRIP = [37, 40, 43, 46, 52, 55, 58, 61, 67];                        // rings cut in the barrel
 const FIN = [[106, 0], [115, 20], [139, 21], [149, 13], [150, 0]];      // one wing of the flight: along, out
 const EYE = 760;           // how far back the player's eye is, for perspective
@@ -180,7 +182,8 @@ function makeRoom(darts) {
 // A dart with its point at (x, y), `out` mm off the board, ready to draw: its
 // shadow, and its parts each with how far out they are. All the darts' parts
 // are drawn together from the board outwards, so one passes in front of or
-// behind another properly. `cam` is the spot the eye is level with.
+// behind another properly. `cam` is the spot the eye is level with. The other
+// side's darts (d.red) have red stems and flights.
 function modelDart(g, d, cam, out = 0) {
   const len = Math.hypot(d.dx, d.dy, 1), ax = [d.dx / len, d.dy / len, 1 / len];
   // Two directions square to the dart, for its wings.
@@ -220,7 +223,7 @@ function modelDart(g, d, cam, out = 0) {
     g.beginPath(); g.arc(b[0], b[1], rb, 0, TAU); g.fill();
   };
   PARTS.forEach((part, i) => add((part[0] + part[1]) / 2, () => {
-    tube(...part);
+    tube(...part.slice(0, 4), i === 5 && d.red ? RED : part[4]);
     if (i !== 2) return;
     // The grip: rings cut round the barrel. Only the half towards the point
     // shows, the barrel itself hides the rest.
@@ -228,7 +231,7 @@ function modelDart(g, d, cam, out = 0) {
     for (const s of GRIP) { const q = eye(point(s)); g.strokeStyle = 'rgba(28, 29, 34, .8)'; g.lineWidth = 0.55 * q[2]; g.beginPath(); g.arc(q[0], q[1], 3.15 * q[2], way - 1.45, way + 1.45); g.stroke(); }
     const e = eye(point(72)); g.fillStyle = '#8f939b'; g.beginPath(); g.arc(e[0], e[1], 3.3 * e[2], 0, TAU); g.fill();
   }));
-  add(117, () => tube(116, 149, 1.7, 1.2, ['#0b0b0d', '#4a4c53', '#17181b']));
+  add(117, () => tube(116, 149, 1.7, 1.2, d.red ? RED : ['#0b0b0d', '#4a4c53', '#17181b']));
 
   // The flight: four wings. Each catches the light by how far it faces up and
   // left.
@@ -236,10 +239,10 @@ function modelDart(g, d, cam, out = 0) {
     const pts = FIN.map(([s, h]) => eye(point(s, h, f.c, f.n))), lit = 0.5 + 0.5 * Math.abs(u[0] * -f.n * -0.6 + v[1] * f.c * 0.8);
     const tone = (r, gg, b2) => `rgb(${Math.round(r * lit)}, ${Math.round(gg * lit)}, ${Math.round(b2 * lit)})`;
     const shape = list => { g.beginPath(); list.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](q[0], q[1])); g.closePath(); };
-    const band = (list) => { shape(list.map(([s, h]) => eye(point(s, h, f.c, f.n)))); g.fillStyle = tone(246, 200, 82); g.fill(); };
+    const band = (list) => { shape(list.map(([s, h]) => eye(point(s, h, f.c, f.n)))); g.fillStyle = d.red ? tone(250, 236, 228) : tone(246, 200, 82); g.fill(); };
     g.lineJoin = 'round';
     // End on, a wing is only as wide as it's thick.
-    shape(pts); g.strokeStyle = tone(64, 66, 74); g.lineWidth = 1.1; g.stroke(); g.fillStyle = tone(34, 35, 41); g.fill();
+    shape(pts); g.strokeStyle = d.red ? tone(236, 70, 82) : tone(64, 66, 74); g.lineWidth = 1.1; g.stroke(); g.fillStyle = d.red ? tone(190, 24, 38) : tone(34, 35, 41); g.fill();
     band([[118, 6], [121, 18], [131, 18.6], [128, 6]]);
     band([[133, 6], [136, 19], [140, 18.5], [137, 6]]);
   });
@@ -307,7 +310,7 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
     // The view eases off and eases to a stop, and only ever goes in once and
     // out once a dart. It leans towards the doubles rather than centring on
     // them, so it has less far to swing.
-    const to = close ? { x: aim[0] * LEAN, y: aim[1] * LEAN, z: fly ? BACK : ZOOM } : { x: 0, y: 0, z: 1 };
+    const to = close ? { x: aim[0] * LEAN, y: aim[1] * LEAN, z: fly ? BACK : ZOOM } : { x: aim[0] * REST, y: aim[1] * REST, z: 1 };
     const fade = Math.exp(-PACE * dt);
     for (const key of ['x', 'y', 'z']) {
       const off = view[key] - to[key], push = (drift[key] + PACE * off) * dt;
@@ -315,8 +318,8 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
       view[key] = to[key] + (off + push) * fade;
     }
     if (fly?.landed && t - fly.at > FLIGHT + 0.75) { fly = null; phase = 'ready'; onState(phase); }
-    const settled = phase === 'ready' && !fly && Math.abs(view.z - 1) < 0.003 && Math.hypot(view.x, view.y) < 0.3 && Math.hypot(drift.x, drift.y) < 2;
-    if (settled) { view = { x: 0, y: 0, z: 1 }; drift = { x: 0, y: 0, z: 0 }; }
+    const settled = phase === 'ready' && !fly && Math.abs(view.z - 1) < 0.003 && Math.hypot(view.x - to.x, view.y - to.y) < 0.3 && Math.hypot(drift.x, drift.y) < 2;
+    if (settled) { view = to; drift = { x: 0, y: 0, z: 0 }; }
     draw(t);
     if (!settled) raf = requestAnimationFrame(frame);
   }
@@ -331,7 +334,7 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
   function sway(d, t) {
     const s = t - d.at, kick = s < 0.6 ? Math.exp(-s * 13) * Math.cos(s * 27) : 0, k = Math.min(1, Math.max(0, (t - d.knocked) / 0.09)), ease = k * k * (3 - 2 * k);
     const mix = key => d.from[key] + (d.to[key] - d.from[key]) * ease, end = path(0);
-    return { x: d.x, y: d.y, dx: mix('dx') + (end.dx - mix('dx')) * kick, dy: mix('dy') + (end.dy - mix('dy')) * kick, roll: mix('roll') };
+    return { x: d.x, y: d.y, dx: mix('dx') + (end.dx - mix('dx')) * kick, dy: mix('dy') + (end.dy - mix('dy')) * kick, roll: mix('roll'), red: d.red };
   }
 
   function draw(t) {
@@ -344,7 +347,7 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
     if (picture) g.drawImage(picture, -BOARD, -BOARD, BOARD * 2, BOARD * 2);
     const cam = { x: view.x, y: view.y - BELOW }, left = fly && !fly.landed ? Math.max(0, 1 - (t - fly.at) / FLIGHT) : 0;
     const all = darts.map(d => modelDart(g, sway(d, t), cam));
-    if (fly && !fly.landed) { const p = path(left); all.push(modelDart(g, { x: fly.x + p.across, y: fly.y + p.up, dx: p.dx, dy: p.dy, roll: fly.roll + left * 1.6 }, cam, p.out)); }
+    if (fly && !fly.landed) { const p = path(left); all.push(modelDart(g, { x: fly.x + p.across, y: fly.y + p.up, dx: p.dx, dy: p.dy, roll: fly.roll + left * 1.6, red: fly.red }, cam, p.out)); }
     all.forEach(m => m.shadow());
     // Darts already in are see-through while aiming, so they don't hide the
     // bed. Drawn on their own first, so they fade as one.
@@ -412,7 +415,7 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
   // lands.
   function send(x, y, timing = null) {
     const [lx, ly] = offWires(x, y);
-    fly = { to: seat(), x: lx, y: ly, at: now(), landed: false, roll: 0, timing };
+    fly = { to: seat(), x: lx, y: ly, at: now(), landed: false, roll: 0, timing, red: timing === null };
     // Where it and any it lands beside will end up. The others are knocked as
     // its nose reaches their flights, just before it's in.
     const seats = makeRoom([...darts, fly]), hit = now() + FLIGHT * 0.74;
@@ -425,7 +428,7 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
   }
   function land() {
     fly.landed = true;
-    darts.push({ x: fly.x, y: fly.y, to: fly.to, from: fly.to, knocked: 0, at: now() });
+    darts.push({ x: fly.x, y: fly.y, to: fly.to, from: fly.to, knocked: 0, at: now(), red: fly.red });
     if (fly.timing === null) return;
     navigator.vibrate?.(12);
     onThrow({ ...scoreAt(fly.x, fly.y), x: fly.x, y: fly.y, target, timing: fly.timing });
@@ -433,7 +436,7 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
   // Puts the dart down without throwing it. It doesn't count.
   function letDown() { if (phase === 'aim') { phase = 'ready'; letGo = false; aim = aimPoint(target); onState(phase); wake(); } }
 
-  const at = e => { const b = canvas.getBoundingClientRect(); return [(e.clientX - b.left - size / 2) / fitted(), -(e.clientY - b.top - size / 2) / fitted()]; };
+  const at = e => { const b = canvas.getBoundingClientRect(), k = fitted() * view.z; return [(e.clientX - b.left - size / 2) / k + view.x, view.y - (e.clientY - b.top - size / 2) / k]; };
   // The doubles, trebles and bull are a few pixels wide on a phone, so a tap
   // near one counts as on it.
   const tapped = (x, y) => {
