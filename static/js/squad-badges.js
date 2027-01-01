@@ -57,7 +57,7 @@ function stone(k, m, g, deep, one) {
   const set = shape([[0, T], [X, S], [0, B], [-X, S]], deep, ` stroke="${deep}" stroke-width="6" stroke-linejoin="round"`) + shape([[0, T], [-X, S], [-x, s], [0, t]], m[0]) + shape([[0, T], [X, S], [x, s], [0, t]], m[1]) + shape([[-X, S], [0, B], [0, b], [-x, s]], m[one ? 1 : 2]) + shape([[X, S], [0, B], [0, b], [x, s]], m[one ? 1 : 3]);
   if (one) {
     return set + shape([[0, t], [x, s], [0, b], [-x, s]], '#0d0d10') + shape([[0, t], [-x, s], [0, b]], '#1b1b20')
-      + `<path d="M-9-15 2-26H8.5V19H-1.5V-11L-9-4.5Z" transform="scale(${(k * 0.84).toFixed(3)})" fill="${g[1]}" stroke="${g[3]}" stroke-width="1"/>`;
+      + `<path d="M-4.5-25H4.5V9H10.5V16H-10.5V9H-4.5V-13.5L-11.5-9.5V-17Z" transform="scale(${(k * 0.84).toFixed(3)})" fill="${g[1]}" stroke="${g[3]}" stroke-width="1"/>`;
   }
   return set + shape([[0, t], [-x, s], [-i, s + 2], [0, it]], g[1]) + shape([[0, t], [x, s], [i, s + 2], [0, it]], g[2]) + shape([[-x, s], [0, b], [0, ib], [-i, s + 2]], g[2]) + shape([[x, s], [0, b], [0, ib], [i, s + 2]], g[3]) + shape([[0, it], [i, s + 2], [0, ib], [-i, s + 2]], g[1]) + shape([[0, it], [-i, s + 2], [0, ib]], g[0]);
 }
