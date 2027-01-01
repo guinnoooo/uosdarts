@@ -31,8 +31,9 @@ export function feelOf(ovr, feel = FEEL) {
 // with each rating from 50 to 100. The other side finishes this well in a
 // battle, so it's worked out again whenever the feel is changed.
 // LATE is how far off the beat they let go (s, one spread), LOOSE how much of
-// the sway they don't steady, and SHAKE what's left over (mm).
-const LATE = 0.07, LOOSE = 0.15, SHAKE = 3;
+// the sway they don't steady, and SHAKE what's left over (mm), fitted to real
+// battles: good cards don't steady a thumb as much as you'd think.
+const LATE = 0.1, LOOSE = 0.15, SHAKE = 6;
 export function oddsOf(feel) {
   const erf = x => { const t = 1 / (1 + 0.3275911 * x); return 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); };
   const within = (mm, sd) => erf(mm / sd / Math.SQRT2), d = [], t = [];
