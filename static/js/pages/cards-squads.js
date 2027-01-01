@@ -39,7 +39,7 @@ const HELP = {
   team: ['Your team', ['Rarer and prestiged cards play better.', 'Until you change it, your best six play.', 'If you sell a card, your best spare steps in.']],
   lineup: ['Who plays where', ['Everyone plays one treble, one double and one single.', 'People can\'t see this before they play you.']],
   venue: ['Home venue', ['It helps when someone plays you, not when you play them.', 'Prestige it for a bigger boost.', '▲ marks the players it helps.']],
-  rank: ['Ranking', ['Everyone starts on 1,000.', 'Your first ten battles count double.', 'It also moves when someone plays you, by half as much.', 'You can play anyone within 200 points.', 'Next season starts halfway back to 1,000.']],
+  rank: ['Ranking', ['Everyone starts on 1,000.', 'Your first ten battles count double.', 'It also moves when someone plays you, by half as much.', 'You can play anyone within 350 points.', 'Next season starts halfway back to 1,000.']],
   season: ['Seasons', ['The end date is only for show. The season ends when you press the button.', 'That pays everyone and starts the next one.', 'Opening it for the first time clears the test ranking. Closing and opening again doesn\'t.', 'Made-up battles use everyone\'s real teams, to see how the tiers come out.']],
   tests: ['Test battles', ['Nothing here counts.', 'Cards play in order: 1 to 3 and 4 to 6 in trebles, then in pairs.', 'If you play it yourself, you\'re the away team.']],
   form: ['Finishing', ['How often each person hits a double, and how often someone decent would with their cards.', 'Red means it looks too good to be true. Check before you end the season.']],
@@ -167,7 +167,7 @@ async function ranking(body) {
   const me = d.me, left = d.placing - (me?.played || 0), up = me?.tier && d.tiers.filter(t => t.from != null)[d.tiers.filter(t => t.from != null).findIndex(t => t.tier === me.tier) - 1];
   body.innerHTML = `
     <div class="sq-head"><div><h2>${esc(d.name)} ${helpBtn('rank')}</h2>${d.ends_on ? `<p class="muted small">Ends ${new Date(`${d.ends_on}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}</p>` : ''}</div>
-      ${me?.tier ? `<div class="sq-rating"><b>${num(me.rating)}</b><span>Rating</span></div>` : ''}</div>
+      ${me ? `<div class="sq-rating"><b>${num(me.rating)}</b><span>Rating</span></div>` : ''}</div>
     <p class="sq-me">${tierBadge(me?.place === 1 ? 'top' : me?.tier, 104)}${me?.tier ? `<span><b>${me.place === 1 ? 'Rank 1' : esc(me.tier)}</b><br>${ordinal(me.place)} of ${d.table.length} · won ${me.won} of ${me.played}${up ? ` · ${num(up.from - me.rating)} to ${esc(up.tier)}` : ''}</span>`
       : `<span><b>${left}</b> ${me?.played ? 'more ' : ''}battle${left === 1 ? '' : 's'} to get a tier</span>`}</p>
     ${d.last ? `<p class="muted small">${esc(d.last.name)}: ${ordinal(d.last.place)}, ${esc(d.last.tier)}. You won ${esc([d.last.reward, d.last.reward.top].filter(Boolean).map(reward).join(', plus '))}.</p>` : ''}
@@ -178,6 +178,9 @@ async function ranking(body) {
     ${d.table.length ? `<table class="sq-table"><thead><tr><th class="n">#</th><th>Name</th><th>Tier</th><th class="n">Won</th><th class="n">Rating</th></tr></thead>
       <tbody>${d.table.map(x => `<tr${x.me ? ' class="me"' : ''}><td class="n">${x.place}</td><td>${esc(x.name)}</td><td>${badge(x.tier, x.place === 1)}</td><td class="n">${x.won}/${x.played}</td><td class="n">${num(x.rating)}</td></tr>`).join('')}</tbody></table>`
       : `<p class="muted">Nobody ranked yet</p>`}
+    ${d.placing_now?.length ? `<h3 class="cn-sub">Still placing</h3>
+    <table class="sq-table"><thead><tr><th>Name</th><th class="n">Played</th><th class="n">Won</th><th class="n">Rating</th></tr></thead>
+      <tbody>${d.placing_now.map(x => `<tr${x.me ? ' class="me"' : ''}><td>${esc(x.name)}</td><td class="n">${x.played}/${d.placing}</td><td class="n">${x.won}</td><td class="n">${num(x.rating)}</td></tr>`).join('')}</tbody></table>` : ''}
 `;
 }
 const ordinal = n => `${n}${['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th'}`;

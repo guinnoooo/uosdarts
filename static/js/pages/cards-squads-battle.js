@@ -74,7 +74,7 @@ function people() {
   const far = !L.friendly && find && !all.length && D.rivals.some(r => r.name.toLowerCase().includes(find));
   at.innerHTML = all.slice(0, L.most).map(r => `<div class="sq-place${open === r.id ? ' open' : ''}${done(r) ? ' done' : ''}">
       <button class="tc-reset" data-open="${esc(r.id)}" aria-expanded="${open === r.id}"><span class="sq-rival">${kit.tierBadge(r.tier, 50)}</span>
-        <span><b>${esc(r.name)}</b><span class="sq-type">${r.tier ? `${r.tier === 'top' ? 'Rank 1' : esc(r.tier)} · ${r.elo.toLocaleString('en-GB')} · ` : ''}Team rated ${r.rating}</span></span>${stakes(r)}</button>
+        <span><b>${esc(r.name)}</b><span class="sq-type">${r.tier ? `${r.tier === 'top' ? 'Rank 1' : esc(r.tier)} · ` : ''}${r.elo.toLocaleString('en-GB')} · Team rated ${r.rating}</span></span>${stakes(r)}</button>
       ${open === r.id ? `<div class="sq-more-info" data-six>${six(r)}</div>` : ''}</div>`).join('')
     + (all.length > L.most ? `<button class="tc-btn small sq-more" data-more>Show more (${all.length - L.most} left)</button>` : '')
     || `<p class="muted">${far ? 'Too far away in the ranking. Try a friendly.' : 'Nobody found'}</p>`;
