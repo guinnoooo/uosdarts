@@ -57,9 +57,10 @@ export async function drawSetup(el, tools) {
     <h3 class="cn-sub">Groups ${kit.helpBtn('groups')}</h3><div data-groups></div>
     <h3 class="cn-sub">Season ${kit.helpBtn('season')}</h3><div data-season></div>
     <h3 class="cn-sub">Finishing ${kit.helpBtn('form')}</h3><div data-form></div>
+    <h3 class="cn-sub">Tokens per battle</h3><div data-pay></div>
     <h3 class="cn-sub">Tiers and rewards</h3><div data-tiers></div>
     <h3 class="cn-sub">Test battles ${kit.helpBtn('tests')}</h3><div data-battle></div>`;
-  venues(); groups(); season(); tiers(); finishing();
+  venues(); groups(); season(); tiers(); finishing(); pay();
   box.querySelector('[data-live]').addEventListener('click', async e => {
     const b = e.currentTarget;
     if (!confirm(D.live ? 'Close Squad Battles? Nobody will be able to play until you open it again.' : D.opened ? 'Open Squad Battles again?' : 'Open Squad Battles to everyone? This clears the test ranking and starts the season now.')) return;
@@ -181,6 +182,18 @@ function season() {
     if (!next) return;
     const r = await run(b, 'super_squad_season_end', { p_next: next });
     if (r) { toast(`Season over. ${r.paid} ${r.paid === 1 ? 'person was' : 'people were'} paid.`, false); again(); }
+  });
+}
+
+// What each ranked battle pays.
+function pay() {
+  const at = box.querySelector('[data-pay]'), p = D.pay, row = (k, t) => `<label>${t} <input type="number" name="${k}" min="0" max="5000" step="1" required value="${p[k]}"></label>`;
+  at.innerHTML = `<form class="sq-form sq-inline">${row('first', 'First of the day')}${row('win', 'Win')}${row('lose', 'Loss')}${row('most', 'Battles a day')}<button class="tc-btn" type="submit">Save</button></form>`;
+  const f = at.querySelector('form');
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const r = await run(f.querySelector('button'), 'super_squad_pay', { p_pay: Object.fromEntries(['first', 'win', 'lose', 'most'].map(k => [k, Number(f[k].value)])) }, 'Saved');
+    if (r) D.pay = r;
   });
 }
 
