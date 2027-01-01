@@ -1,13 +1,13 @@
 // Squad Battles: set a team of six from your own cards, and a Location card to
 // play at home. The database rates the cards and plays the battles
-// (_squad_game); it only sends a team's rating here, and a card's own one to
-// super admins. So far this is the team page, with a test battle for super
+// (_squad_game). A card's rating is only sent for your own, to pick a team
+// with; anyone else's team only comes with its team rating. So far this is the team page, with a test battle for super
 // admins at the bottom.
 //
 // Only loaded on /cards/squad-battles/, with its own stylesheet.
 
 import { sb, esc, toast } from '../db.js';
-import { KINDS, KIND_LABEL, REFRACTOR_TIERS, GEM_TIERS, cardHTML, cardFace, prestigeName, rarity } from '../cards.js';
+import { KINDS, KIND_LABEL, REFRACTOR_TIERS, GEM_TIERS, cardHTML, cardFace, prestigeName } from '../cards.js';
 
 let S = null;       // the team, from squad_state
 let ctx = null;
@@ -16,7 +16,6 @@ let mine = null;    // the cards that can be picked, from squad_cards
 let busy = false;
 let T = { people: null, home: '', away: '', res: null, running: false };   // the test battle
 
-const SIZE = 6;
 const typeName = c => `${(c.kind === 'refractor' ? REFRACTOR_TIERS[(c.info || {}).tier]?.label
   : c.kind === 'gem' && GEM_TIERS[(c.info || {}).tier] ? `${GEM_TIERS[c.info.tier].label} Gem` : '') || KIND_LABEL[c.kind] || c.kind}${c.prestige ? ` · ${prestigeName(c.prestige)}` : ''}`;
 const last = n => n.split(' ').slice(-1)[0];
@@ -43,25 +42,26 @@ function render() {
   const w = Math.min(132, Math.floor((panel.clientWidth - 40) / 3)), full = S.slots.every(Boolean);
   panel.innerHTML = `<div class="sq" style="--w: ${w}px">
     ${!S.live ? '<p class="tc-lab-note">Not open yet: only super admins can see this page.</p>' : ''}
-    <div class="sq-head"><div><h2>Your team</h2><p class="muted small">${full ? 'Tap a card to change it.' : 'Fill all six places to play.'}</p></div>
+    <div class="sq-head"><div><h2>Your team</h2><p class="muted small">${!full ? 'You need six different players to play.' : S.own ? 'Tap a card to change it.' : 'These are your best six, and change as you get better cards. Tap one to set your own team.'}</p></div>
       ${S.rating ? `<div class="sq-rating"><b>${S.rating}</b><span>Rating</span></div>` : ''}</div>
     <ol class="sq-six">${S.slots.map((c, i) => `<li><button class="tc-reset" data-slot="${i}" aria-label="${c ? `Change ${esc(c.name)}` : `Pick ${i ? `player ${i + 1}` : 'your captain'}`}">
       <span class="sq-card tc-still">${c ? fit(c, w) : '<span class="sq-blank">+</span>'}</span>
-      <b>${c ? esc(c.name) : i ? `Player ${i + 1}` : 'Captain'}</b>
-      <span class="sq-type">${c ? `${i ? '' : 'Captain · '}${esc(typeName(c))}${c.ovr ? ` · ${c.ovr}` : ''}` : 'Empty'}</span></button></li>`).join('')}</ol>
+      ${c ? `<strong class="sq-ovr">${c.ovr}</strong>` : ''}<b>${c ? esc(c.name) : i ? `Player ${i + 1}` : 'Captain'}</b>
+      <span class="sq-type">${c ? `${i ? '' : 'Captain · '}${esc(typeName(c))}${c.auto ? '<br><em>Filling in</em>' : ''}` : 'Empty'}</span></button></li>`).join('')}</ol>
     <h3 class="cn-sub">Home venue</h3>
     <button class="tc-reset sq-venue" data-venue>
       <span class="sq-card tc-still">${S.venue ? fit(S.venue, 150) : '<span class="sq-blank land">+</span>'}</span>
-      <span>${S.venue ? `<b>${esc(S.venue.name)}${S.venue.prestige ? ` · ${prestigeName(S.venue.prestige)}` : ''}</b>${buff(S.venue)}` : '<b>No venue set</b><span class="sq-type">Pick one of your Location cards. It helps your team in home games.</span>'}</span>
+      <span>${S.venue ? `<b>${esc(S.venue.name)}${S.venue.prestige ? ` · ${prestigeName(S.venue.prestige)}` : ''}</b>${buff(S.venue)}` : '<b>No venue set</b><span class="sq-type">Pick one of your Location cards. Without one, your team gets no help at home.</span>'}</span>
     </button>
-    <div class="sq-btns"><button class="tc-btn" data-auto>Pick my best team</button><button class="tc-btn" data-clear>Clear</button></div>
+    <div class="sq-btns">${S.own ? '<button class="tc-btn" data-auto>Use my best six</button>' : ''}</div>
+    ${S.slots.some(c => c?.auto) ? '<p class="muted small">You left a place empty or no longer have its card, so your best spare player is filling in.</p>' : ''}
     <h3 class="cn-sub">How it works</h3>
     <ul class="sq-rules">
       <li>A battle is two trebles, three doubles and six singles. First to six wins.</li>
       <li>Your order matters: 1, 2 and 3 play a treble, then 4, 5 and 6. Doubles are 1 and 2, 3 and 4, 5 and 6.</li>
       <li>Rarer cards play better, and so do prestiged ones.</li>
       <li>Your venue only helps at home. Prestige it to make it stronger.</li>
-      <li>If you sell or trade a card in your team, its place is left empty.</li>
+      <li>If you sell or trade a card in your team, your best spare player fills in.</li>
     </ul>
     ${S.super ? testView() : ''}
   </div>`;
@@ -79,7 +79,8 @@ async function save(slots, venue) {
   S = data;
   render();
 }
-const pulls = () => S.slots.map(c => c?.pull ?? null);
+// What's set in each place. Someone filling in isn't set, so they can change.
+const pulls = () => S.slots.map(c => (c && !c.auto ? c.pull : null));
 
 // ------------------------------------------------------------ picking a card
 
@@ -88,9 +89,7 @@ async function pick(slot) {
   if (!mine) {
     const { data, error } = await sb.rpc('squad_cards');
     if (error) { toast(error.message); return; }
-    // Rarest first, then the higher prestige.
-    data.cards.sort((a, b) => rarity(a) - rarity(b) || b.prestige - a.prestige || a.name.localeCompare(b.name));
-    mine = data;
+    mine = data;   // best first
   }
   const venue = slot === 'venue', now = venue ? S.venue : S.slots[slot];
   const box = document.createElement('div');
@@ -98,7 +97,7 @@ async function pick(slot) {
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-label', venue ? 'Pick a venue' : 'Pick a player');
   box.innerHTML = `<div class="sq-pick"><div class="sq-pickbar"><b>${venue ? 'Home venue' : slot ? `Player ${slot + 1}` : 'Captain'}</b>
-      ${now ? '<button class="tc-btn small" data-out>Take out</button>' : ''}<button class="tc-btn small" data-close>Close</button></div>
+      ${now && !now.auto ? '<button class="tc-btn small" data-out>Take out</button>' : ''}<button class="tc-btn small" data-close>Close</button></div>
     ${venue ? '' : `<div class="sq-filter"><input type="search" placeholder="Search for a player" aria-label="Search for a player" data-find>
       <select data-kind aria-label="Card type"><option value="">All cards</option>${KINDS.filter(k => mine.cards.some(c => c.kind === k)).map(k => `<option value="${k}">${esc(KIND_LABEL[k] || k)}</option>`).join('')}</select></div>`}
     <div class="sq-list${venue ? ' land' : ''}" data-list></div></div>`;
@@ -111,11 +110,11 @@ async function pick(slot) {
     list.innerHTML = all.slice(0, most).map(c => {
       // A player who's already in the team can only be picked as another card
       // of theirs for the same place; picking the card itself swaps the two.
-      const at = venue ? -1 : S.slots.findIndex(x => x && x.player_slug === c.player_slug);
+      const at = venue ? -1 : S.slots.findIndex(x => x && !x.auto && x.player_slug === c.player_slug);
       const same = at >= 0 && S.slots[at].id === c.id && S.slots[at].prestige === c.prestige, off = at >= 0 && at !== slot && !same;
       return `<button class="tc-reset" data-pull="${c.pull}"${same ? ` data-at="${at}"` : ''}${off || (same && at === slot) || (venue && S.venue?.pull === c.pull) ? ' disabled' : ''}>
-        <span class="sq-card tc-still">${fit(c, venue ? 132 : 92)}</span><b>${esc(c.name)}</b>
-        ${venue ? buff(c) : `<span class="sq-type">${esc(typeName(c))}${c.ovr ? ` · ${c.ovr}` : ''}${at >= 0 ? `<br>${at === slot && same ? 'Here now' : same ? `Swap with place ${at + 1}` : at === slot ? '' : 'Already in your team'}` : ''}</span>`}</button>`;
+        <span class="sq-card tc-still">${fit(c, venue ? 132 : 92)}</span>${venue ? '' : `<strong class="sq-ovr">${c.ovr}</strong>`}<b>${esc(c.name)}</b>
+        ${venue ? buff(c) : `<span class="sq-type">${esc(typeName(c))}${at >= 0 ? `<br>${at === slot && same ? 'Here now' : same ? `Swap with place ${at + 1}` : at === slot ? '' : 'Already in your team'}` : ''}</span>`}</button>`;
     }).join('') + (all.length > most ? `<button class="tc-btn small sq-more" data-more>Show more (${all.length - most} left)</button>` : '')
       || `<p class="muted">${venue ? 'You don\'t have any Location cards yet. They come in every pack.' : 'No cards like that.'}</p>`;
   };
@@ -143,7 +142,7 @@ async function pick(slot) {
 function testView() {
   const opts = on => (T.people || []).map(p => `<option value="${p.id}"${p.id === on ? ' selected' : ''}>${esc(p.name)} (${p.rating})${p.set ? '' : ' *'}</option>`).join('');
   return `<h3 class="cn-sub">Test battle</h3>
-    <p class="muted small">Only super admins see this. Plays one battle and then 100 more to see how often the home team wins. * hasn't set a team, so their best six play.</p>
+    <p class="muted small">Only super admins see this. Plays one battle and then 100 more to see how often the home team wins. * hasn't set their own team, so their best six play.</p>
     ${T.people ? `<div class="sq-test"><label>Home <select data-home>${opts(T.home)}</select></label><label>Away <select data-away>${opts(T.away)}</select></label>
       <button class="tc-btn gold" data-test${T.running ? ' disabled' : ''}>${T.running ? 'Playing…' : 'Play'}</button></div>` : '<p class="muted small">Working out everyone\'s team…</p>'}
     ${T.res ? sheet(T.res) : ''}`;
@@ -168,13 +167,12 @@ function wire() {
   on('[data-slot]', b => pick(Number(b.dataset.slot)));
   on('[data-venue]', () => pick('venue'));
   on('[data-auto]', async () => {
-    if (S.slots.some(Boolean) && !confirm('Replace your team with your best six cards?')) return;
+    if (!confirm('Replace your team with your best six? It then changes by itself as you get better cards.')) return;
     const { data, error } = await sb.rpc('squad_auto');
     if (error) { toast(error.message); return; }
     S = data;
     render();
   });
-  on('[data-clear]', () => { if (confirm('Take every card out of your team?')) save(Array(SIZE).fill(null), S.venue?.pull ?? null); });
   const home = panel.querySelector('[data-home]'), away = panel.querySelector('[data-away]');
   if (!home) return;
   if (!T.away && T.people[1]) { T.away = T.people[1].id; away.value = T.away; }

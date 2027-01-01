@@ -11,13 +11,14 @@
 .sq .sq-six button, .sq .sq-six button:hover { display: flex; flex-direction: column; align-items: center; width: 100%; padding: 0; text-align: center; line-height: 1.25; }
 .sq-card { display: flex; align-items: center; justify-content: center; }
 .sq-six .sq-card { height: calc(var(--w) * 1.4); }
-.sq-six button > b { margin-top: 6px; font-weight: 600; }
+.sq-six button > b { margin-top: 2px; font-weight: 600; }
+.sq-ovr { display: block; margin-top: 4px; font: 700 1.35rem/1 "Barlow Condensed", sans-serif; color: #f0c75e; }
 .sq-blank { display: grid; place-items: center; width: var(--w); height: calc(var(--w) * 1.4); border: 1px dashed #4a4538; border-radius: 10px; font-size: 1.8rem; color: #8f8a7f; }
 .sq-blank.land { width: 150px; height: 107px; }
 .sq .sq-venue, .sq .sq-venue:hover { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px; border: 1px solid #3a362d; border-radius: 12px; text-align: left; }
 .sq-venue > span:last-child { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .sq-type em { font-style: normal; font-weight: 600; color: #f0c75e; }
-.sq-type em::after { content: ':'; }
+.sq-venue .sq-type em::after, .sq-list .sq-type em::after, .sq-sheet .sq-type em::after { content: ':'; }
 .sq-btns { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 0; }
 .sq-rules { margin: 0; padding-left: 1.1rem; color: var(--soft); }
 .sq-rules li { margin: 5px 0; }
@@ -32,11 +33,11 @@
 .sq-filter select { max-width: 46%; }
 .sq-list { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); align-content: start; gap: 16px 6px; }
 .sq-list.land { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
-.sq-list .tc-reset, .sq-list .tc-reset:hover { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 0; text-align: center; line-height: 1.25; }
+.sq-list .tc-reset, .sq-list .tc-reset:hover, .sq-list .tc-reset:disabled { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 0; text-align: center; line-height: 1.25; }
 .sq-list .tc-reset:disabled { opacity: .4; }
 .sq-list .sq-card { height: 129px; }
 .sq-list.land .sq-card { height: 96px; }
-.sq-list button > b { margin-top: 5px; font-size: .9rem; font-weight: 600; }
+.sq-list button > b { margin-top: 2px; font-size: .9rem; font-weight: 600; }
 .sq-list .sq-type { font-size: .78rem; }
 .sq-more { grid-column: 1 / -1; justify-self: center; }
 
