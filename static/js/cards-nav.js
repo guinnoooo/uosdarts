@@ -46,6 +46,7 @@ export function navHTML(current, { isSuper = false } = {}) {
 // often (the collection) just put them back.
 let info = null;
 let tokensNow = null;
+let counts = null;
 let xmasBonus = null;
 let message = null;
 function load() {
@@ -93,22 +94,24 @@ export function wireNav(root) {
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); });
   }
   load().then(c => {
-    const b = root.querySelector('[data-navtokens]');
-    if (b && tokensNow != null) b.textContent = tokensNow.toLocaleString('en-GB');
-    let total = 0;
+    counts = c;
     if (message) { showMessage(message); message = null; }
     else if (xmasBonus) christmasBonus(xmasBonus);
     else if (c.christmas != null) christmasHello();
     // A seasonal page shows in the menu while it's running.
     root.querySelectorAll('[data-navseason]').forEach(a => { a.hidden = c[a.dataset.navseason] == null; });
-    for (const [key, n] of Object.entries(c)) {
-      const el = root.querySelector(`[data-navcount="${key}"]`);
-      if (el && n) { el.textContent = n; el.hidden = false; }
-      total += n || 0;
-    }
-    const a = root.querySelector('[data-navcount="all"]');
-    if (a && total) { a.textContent = total; a.hidden = false; }
+    paint();
   });
+}
+
+// Puts the balance and the counts on whatever bar is on the page.
+function paint() {
+  if (tokensNow != null) document.querySelectorAll('[data-navtokens]').forEach(b => { b.textContent = tokensNow.toLocaleString('en-GB'); });
+  if (!counts) return;
+  const put = (key, n) => document.querySelectorAll(`[data-navcount="${key}"]`).forEach(el => { el.textContent = n || ''; el.hidden = !n; });
+  let total = 0;
+  for (const [key, n] of Object.entries(counts)) { put(key, n); total += n || 0; }
+  put('all', total);
 }
 
 // Once Christmas is live, everyone gets a short hello the first time they
@@ -189,9 +192,20 @@ export function refreshNav() {
   tokensNow = null;
 }
 
-// Updates the balance shown in the bar after something changes it.
-export function setNavTokens(root, n) {
+// Updates the balance shown in the bar after something changes it, and how
+// many free drafts are left when that's known too.
+export function setNavTokens(n, drafts) {
   tokensNow = Number(n || 0);
-  const b = root.querySelector('[data-navtokens]');
-  if (b) b.textContent = Number(n || 0).toLocaleString('en-GB');
+  if (drafts != null && counts?.draft != null) counts.draft = drafts;
+  paint();
 }
+
+// Looks the balance up again, for anything that spends or wins tokens without
+// being told what's left.
+export async function updateBalance() {
+  const { data } = await sb.rpc('card_shop');
+  if (data) setNavTokens(data.tokens, data.draft === 'live' ? Number(data.drafts || 0) : null);
+}
+
+// Going back to a page the browser kept shows it as it was, so look again.
+addEventListener('pageshow', e => { if (e.persisted && document.querySelector('[data-navtokens]')) updateBalance(); });

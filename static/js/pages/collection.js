@@ -4,7 +4,7 @@
 
 import { sb, esc, toast, toUsername, showLoadError } from '../db.js';
 import { loadCardImages } from '../card-images.js';
-import { navHTML, wireNav } from '../cards-nav.js';
+import { navHTML, wireNav, setNavTokens } from '../cards-nav.js';
 import { KIND_LABEL, CHASE, loadStats, cardHTML, cardFace, prestigeName, setTilt, rarity, rarityBand, RARITY_BANDS, REFRACTOR_TIERS, GEM_TIERS, qsPrice } from '../cards.js';
 
 const app = document.getElementById('app');
@@ -195,6 +195,7 @@ async function quicksellDupes(e) {
   const { data: r, error: err } = await sb.rpc('card_quicksell_dupes', { p_go: true });
   if (err) { toast(err.message); b.disabled = false; return; }
   toast(`Sold ${r.sold} card${r.sold === 1 ? '' : 's'} for ${Number(r.tokens).toLocaleString('en-GB')} tokens`, false);
+  setNavTokens(r.balance);
   await refresh();
 }
 
@@ -259,6 +260,7 @@ async function sellPicked(e) {
   const { data: r, error } = await sb.rpc('card_quicksell', { p_pulls: go.map(x => x.id) });
   if (error) { toast(error.message); Q.copies.clear(); tally(); b.disabled = false; return; }
   toast(`Sold ${r.sold} card${r.sold === 1 ? '' : 's'} for ${Number(r.tokens).toLocaleString('en-GB')} tokens`, false);
+  setNavTokens(r.balance);
   Q.picked.clear();
   Q.copies.clear();
   await refresh();
@@ -527,6 +529,7 @@ async function sellBox(c, box, lvl = null, sold = () => {}, serial = null) {
     const { data: r, error: err } = await sb.rpc('card_quicksell', { p_pulls: go.map(x => x.id) });
     if (err) { toast(err.message); box.querySelectorAll('button').forEach(x => { x.disabled = false; }); return; }
     toast(`Sold for ${Number(r.tokens).toLocaleString('en-GB')} tokens`, false);
+    setNavTokens(r.balance);
     sold();
   });
   const form = box.querySelector('[data-sellform]');
