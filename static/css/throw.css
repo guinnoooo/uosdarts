@@ -11,13 +11,12 @@
 .th-opts { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 18px; margin: 10px 0 0; }
 .th-opts:empty { display: none; }
 .th-opts input[type="range"] { display: block; width: 180px; }
-.th-score { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 76px; margin: 8px 0; }
+.th-score { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 62px; margin: 8px 0; }
 .th-score > div { display: flex; flex-direction: column; align-items: center; min-width: 62px; }
 .th-score small { font-size: .82rem; color: var(--soft); }
 .th-score > div > b { font: 700 2.4rem/1 "Barlow Condensed", sans-serif; }
 .th-score .th-darts { display: grid; grid-template-columns: repeat(3, 54px); gap: 4px 6px; margin: 0 auto; }
 .th-darts i { display: grid; place-items: center; height: 36px; border: 1px solid #3a362d; border-radius: 8px; font: 700 1.1rem "Barlow Condensed", sans-serif; font-style: normal; color: #f0c75e; }
-.th-darts small { grid-column: 1 / -1; text-align: center; }
 /* Holding and dragging is the game, so the page mustn't scroll or select. */
 .th-board { display: block; width: 100%; aspect-ratio: 1; border-radius: 16px; background: #0c0b09; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: crosshair; }
 .th-board.aiming { cursor: none; }
@@ -63,12 +62,11 @@
 .th-pickbar input { flex: 1; min-width: 0; }
 .th-pickbar select { max-width: 46%; }
 .th-pickbar input, .th-pickbar select { font-size: 16px; }
-.th .th-more, .th-list .th-more { grid-column: 1 / -1; justify-self: center; }
-.th-list .tc-reset.on { outline: 2px solid #c99a2e; outline-offset: 3px; border-radius: 6px; }
 .th-pickbar > b { flex: 1; font: 700 1.3rem "Barlow Condensed", sans-serif; }
-.th-list { flex: 1; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: repeat(auto-fill, minmax(94px, 1fr)); align-content: start; gap: 16px 6px; }
-.th-list .tc-reset, .th-list .tc-reset:hover { display: flex; flex-direction: column; align-items: center; padding: 0; text-align: center; line-height: 1.25; }
-.th-list .tc-reset > .tc-still { display: flex; align-items: center; height: 124px; }
-.th-list strong { margin-top: 4px; font: 700 1.3rem/1 "Barlow Condensed", sans-serif; color: #f0c75e; }
-.th-list .tc-reset > b { font-size: .9rem; }
-.th-list .tc-reset > span:last-child { font-size: .78rem; color: #b9b4a8; }
+.th-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.th-list .tc-reset, .th-list .tc-reset:hover { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; padding: 10px 8px; border-bottom: 1px solid #2b2822; text-align: left; }
+.th-list .tc-reset.on { background: #221d11; }
+.th-list strong { font: 700 1.4rem/1 "Barlow Condensed", sans-serif; color: #f0c75e; }
+.th-list b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.th-list .tc-reset > span { font-size: .84rem; color: #b9b4a8; }
+.th-list .th-more { display: block; margin: 14px auto; }

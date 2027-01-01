@@ -24,7 +24,8 @@ export function feelOf(ovr, feel = FEEL) {
 const TAU = Math.PI * 2;
 const EDGE = 215;          // what the whole-board view fits, from the centre
 const ZOOM = 2.5;          // how far it closes in
-const FLIGHT = 0.24;       // seconds from hand to board
+const BACK = 1.5;          // and how far it pulls back to, to watch the dart in
+const FLIGHT = 0.46;       // seconds from hand to board
 const HOLD = 7;            // seconds before the dart goes by itself
 const COL = { black: '#171611', cream: '#e2d2a6', red: '#b4212b', green: '#14683b' };
 
@@ -33,7 +34,7 @@ const COL = { black: '#171611', cream: '#e2d2a6', red: '#b4212b', green: '#14683
 // Drawn once, big enough for the close view, then copied every frame.
 const BOARD = 236;         // how far the picture of it goes, from the centre
 function paintBoard(pxPerMm) {
-  const c = document.createElement('canvas'), side = Math.min(2048, Math.ceil(BOARD * 2 * pxPerMm)), k = side / (BOARD * 2);
+  const c = document.createElement('canvas'), side = Math.min(1500, Math.ceil(BOARD * 2 * pxPerMm)), k = side / (BOARD * 2);
   c.width = c.height = side;
   const g = c.getContext('2d');
   g.scale(k, k);
@@ -115,24 +116,83 @@ const FIN = [[106, 0], [115, 20], [139, 21], [149, 13], [150, 0]];      // one w
 const EYE = 760;           // how far back the player's eye is, for perspective
 const LIGHT = [0.3, -0.38];  // how far a shadow falls for each mm out from the board
 
-// A dart's own lean and turn: no two go in quite the same.
-const lean = () => ({ dx: 0.17 + (Math.random() - 0.5) * 0.16, dy: 0.25 + (Math.random() - 0.5) * 0.14, roll: Math.random() * Math.PI / 2 });
+const BELOW = 75;          // and how far under the target it is, so you see along the dart
 
-// Draws one with its point at (x, y), `out` mm off the board. `cam` is where
-// the eye is level with. `shake` swings the tail as it lands.
-function paintDart(g, d, cam, out = 0, shake = 0) {
-  const len = Math.hypot(d.dx + shake, d.dy + shake * 1.4, 1), ax = [(d.dx + shake) / len, (d.dy + shake * 1.4) / len, 1 / len];
+// How a dart sits once it's in: dx and dy are how far it leans for each mm out
+// from the board (none, on average), roll is how its flight is turned.
+const seat = () => ({ dx: normal(Math.random) * 0.035, dy: normal(Math.random) * 0.035, roll: Math.random() * QUARTER });
+const QUARTER = Math.PI / 2;
+
+// The throw. The dart leaves the hand low and to the right, climbs, tops out
+// above the target about three quarters of the way there and drops in. u is
+// how much of the way is left, 1 to 0; across, up and out are mm from where it
+// lands, and it always points along its path.
+const HAND = { out: 620, right: 42, rise: 215, drop: 415 };
+const path = u => ({ across: HAND.right * u, up: HAND.rise * u - HAND.drop * u * u, out: HAND.out * u,
+  dx: HAND.right / HAND.out, dy: (HAND.rise - 2 * HAND.drop * u) / HAND.out });
+
+// Makes room between darts that are close together. Real ones knock each other
+// aside, so any two that would be inside one another at the nose, along the
+// barrel or at the flight lean away from each other until they aren't, and
+// turn so their wings sit between each other's. Where the points are never
+// changes. Returns each dart's new seat.
+const GAPS = [[34, 5.6], [54, 7.2], [72, 7], [128, 35]];   // mm out from the board, and the room needed there
+function makeRoom(darts) {
+  const now = darts.map(d => ({ x: d.x, y: d.y, dx: d.to.dx, dy: d.to.dy, roll: d.to.roll }));
+  for (let pass = 0; pass < 60; pass++) {
+    let moved = false;
+    for (let i = 0; i < now.length; i++) for (let j = i + 1; j < now.length; j++) for (const [z, room] of GAPS) {
+      const a = now[i], b = now[j];
+      let gx = b.x + b.dx * z - a.x - a.dx * z, gy = b.y + b.dy * z - a.y - a.dy * z, gap = Math.hypot(gx, gy);
+      if (gap >= room - 0.05) continue;
+      if (gap < 0.3) { gx = b.x - a.x || 1; gy = b.y - a.y || 0.3; gap = Math.hypot(gx, gy); }
+      const push = (room - Math.min(room, Math.hypot(b.x + b.dx * z - a.x - a.dx * z, b.y + b.dy * z - a.y - a.dy * z))) / 2 / z / gap;
+      a.dx -= gx * push; a.dy -= gy * push; b.dx += gx * push; b.dy += gy * push;
+      moved = true;
+    }
+    if (!moved) break;
+  }
+  // Then each turns to whichever way keeps its wings furthest from the
+  // others', turning as little as it can.
+  const at = a => [a.x + a.dx * 128, a.y + a.dy * 128];
+  const wings = (a, roll) => [0, 1, 2, 3].map(i => { const [x, y] = at(a), t = roll + i * QUARTER; return [x, y, x + Math.cos(t) * 21, y + Math.sin(t) * 21]; });
+  const apart = (p, q) => {
+    const side = (x, y, [a, b, c, d]) => (c - a) * (y - b) - (d - b) * (x - a), off = (x, y, [a, b, c, d]) => { const k = Math.max(0, Math.min(1, ((x - a) * (c - a) + (y - b) * (d - b)) / 441)); return Math.hypot(x - a - (c - a) * k, y - b - (d - b) * k); };
+    if (side(p[0], p[1], q) * side(p[2], p[3], q) < 0 && side(q[0], q[1], p) * side(q[2], q[3], p) < 0) return -6;
+    return Math.min(off(p[2], p[3], q), off(q[2], q[3], p));
+  };
+  for (let pass = 0; pass < 3; pass++) for (const a of now) {
+    const others = now.filter(b => b !== a && Math.hypot(at(b)[0] - at(a)[0], at(b)[1] - at(a)[1]) < 46).flatMap(b => wings(b, b.roll));
+    if (!others.length) continue;
+    let best = -Infinity, turn = 0;
+    for (let k = -7; k <= 7; k++) {
+      const by = k * QUARTER / 15, room = Math.min(5, ...wings(a, a.roll + by).flatMap(w => others.map(o => apart(w, o)))) - Math.abs(k) * 0.08;
+      if (room > best) { best = room; turn = by; }
+    }
+    a.roll += turn;
+  }
+  return now.map(({ dx, dy, roll }) => ({ dx, dy, roll }));
+}
+
+// A dart with its point at (x, y), `out` mm off the board, ready to draw: its
+// shadow, and its parts each with how far out they are. All the darts' parts
+// are drawn together from the board outwards, so one passes in front of or
+// behind another properly. `cam` is the spot the eye is level with.
+function modelDart(g, d, cam, out = 0) {
+  const len = Math.hypot(d.dx, d.dy, 1), ax = [d.dx / len, d.dy / len, 1 / len];
   // Two directions square to the dart, for its wings.
   const un = Math.hypot(ax[2], ax[0]), u = [ax[2] / un, 0, -ax[0] / un];
   const v = [ax[1] * u[2], ax[2] * u[0] - ax[0] * u[2], -ax[1] * u[0]];
   const point = (along, h = 0, c = 0, n = 0) => [0, 1, 2].map(i => (i === 0 ? d.x : i === 1 ? d.y : out) + ax[i] * along + (u[i] * c + v[i] * n) * h);
-  const eye = p => { const f = EYE / Math.max(60, EYE - p[2]); return [cam.x + (p[0] - cam.x) * f, -(cam.y + (p[1] - cam.y) * f), f]; };
-  const fins = [0, 1, 2, 3].map(i => { const t = d.roll + i * Math.PI / 2; return { c: Math.cos(t), n: Math.sin(t), i }; });
+  const eye = p => { const f = EYE / Math.max(70, EYE - p[2]); return [cam.x + (p[0] - cam.x) * f, -(cam.y + (p[1] - cam.y) * f), f]; };
+  const fins = [0, 1, 2, 3].map(i => { const t = d.roll + i * QUARTER; return { c: Math.cos(t), n: Math.sin(t) }; });
+  const parts = [], add = (z, draw) => parts.push({ z: out + z, draw });
 
   // Its shadow on the board, softened by going over it a few times.
   const shade = p => [p[0] + LIGHT[0] * p[2], -(p[1] + LIGHT[1] * p[2])];
-  if (out < 260) {
-    const near = 1 - out / 260;
+  const shadow = () => {
+    if (out > 300) return;
+    const near = 1 - out / 300;
     g.lineCap = 'round';
     for (const [w, al] of [[9, 0.05], [7, 0.06], [5, 0.08], [3.2, 0.1], [2, 0.12]]) {
       const [p0, p1] = [shade(point(0)), shade(point(112))];
@@ -140,22 +200,23 @@ function paintDart(g, d, cam, out = 0, shake = 0) {
       g.fillStyle = `rgba(0, 0, 0, ${al * 0.75 * near})`;
       for (const f of fins) { g.beginPath(); FIN.forEach(([s, h], i) => g[i ? 'lineTo' : 'moveTo'](...shade(point(s, h + w / 3, f.c, f.n)))); g.closePath(); g.fill(); }
     }
-  }
+    // The hole it's in.
+    if (!out) { g.fillStyle = 'rgba(0, 0, 0, .7)'; g.beginPath(); g.arc(d.x, -d.y, 1.5, 0, TAU); g.fill(); }
+  };
 
-  // The hole it's in.
-  if (!out) { g.fillStyle = 'rgba(0, 0, 0, .7)'; g.beginPath(); g.arc(d.x, -d.y, 1.5, 0, TAU); g.fill(); }
-
-  // Round parts, from the board outwards, each shaded across its width.
+  // Round parts, each shaded across its width.
   const tube = (s1, s2, r1, r2, [edge, hi, mid]) => {
-    const a = eye(point(s1)), b = eye(point(s2)), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L, ra = r1 * a[2], rb = r2 * b[2];
-    const side = nx * -0.6 + ny * -0.8 > 0 ? 1 : -1, w = Math.max(ra, rb);
+    const a = eye(point(s1)), b = eye(point(s2)), L = Math.hypot(b[0] - a[0], b[1] - a[1]), ra = r1 * a[2], rb = r2 * b[2], w = Math.max(ra, rb);
+    // Seen end on there's no width to shade across, so the light comes from
+    // up and to the left.
+    const nx = L > 0.4 ? -(b[1] - a[1]) / L : 0.6, ny = L > 0.4 ? (b[0] - a[0]) / L : 0.8, side = nx * -0.6 + ny * -0.8 > 0 ? 1 : -1;
     const grad = g.createLinearGradient(b[0] + nx * w * side, b[1] + ny * w * side, b[0] - nx * w * side, b[1] - ny * w * side);
     grad.addColorStop(0, mid); grad.addColorStop(0.28, hi); grad.addColorStop(0.6, mid); grad.addColorStop(1, edge);
     g.fillStyle = grad;
     g.beginPath(); g.moveTo(a[0] + nx * ra, a[1] + ny * ra); g.lineTo(b[0] + nx * rb, b[1] + ny * rb); g.lineTo(b[0] - nx * rb, b[1] - ny * rb); g.lineTo(a[0] - nx * ra, a[1] - ny * ra); g.closePath(); g.fill();
     g.beginPath(); g.arc(b[0], b[1], rb, 0, TAU); g.fill();
   };
-  PARTS.forEach((part, i) => {
+  PARTS.forEach((part, i) => add((part[0] + part[1]) / 2, () => {
     tube(...part);
     if (i !== 2) return;
     // The grip: rings cut round the barrel. Only the half towards the point
@@ -163,30 +224,31 @@ function paintDart(g, d, cam, out = 0, shake = 0) {
     const q1 = eye(point(33)), q2 = eye(point(72)), way = Math.atan2(q1[1] - q2[1], q1[0] - q2[0]);
     for (const s of GRIP) { const q = eye(point(s)); g.strokeStyle = 'rgba(28, 29, 34, .8)'; g.lineWidth = 0.55 * q[2]; g.beginPath(); g.arc(q[0], q[1], 3.15 * q[2], way - 1.45, way + 1.45); g.stroke(); }
     const e = eye(point(72)); g.fillStyle = '#8f939b'; g.beginPath(); g.arc(e[0], e[1], 3.3 * e[2], 0, TAU); g.fill();
-  });
+  }));
+  add(117, () => tube(116, 149, 1.7, 1.2, ['#0b0b0d', '#4a4c53', '#17181b']));
 
-  tube(116, 149, 1.7, 1.2, ['#0b0b0d', '#4a4c53', '#17181b']);
-
-  // The flight: four wings, the ones further off first. Each catches the
-  // light by how far it faces up and left.
-  fins.map(f => ({ ...f, z: point(130, 12, f.c, f.n)[2] })).sort((a, b) => a.z - b.z).forEach(f => {
+  // The flight: four wings. Each catches the light by how far it faces up and
+  // left.
+  for (const f of fins) add(point(130, 12, f.c, f.n)[2] - out, () => {
     const pts = FIN.map(([s, h]) => eye(point(s, h, f.c, f.n))), lit = 0.5 + 0.5 * Math.abs(u[0] * -f.n * -0.6 + v[1] * f.c * 0.8);
     const tone = (r, gg, b2) => `rgb(${Math.round(r * lit)}, ${Math.round(gg * lit)}, ${Math.round(b2 * lit)})`;
     const shape = list => { g.beginPath(); list.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](q[0], q[1])); g.closePath(); };
+    const band = (list) => { shape(list.map(([s, h]) => eye(point(s, h, f.c, f.n)))); g.fillStyle = tone(246, 200, 82); g.fill(); };
     g.lineJoin = 'round';
-    shape(pts); g.fillStyle = tone(30, 31, 36); g.fill();
-    shape([[118, 6], [121, 18], [131, 18.6], [128, 6]].map(([s, h]) => eye(point(s, h, f.c, f.n)))); g.fillStyle = tone(246, 200, 82); g.fill();
-    shape([[133, 6], [136, 19], [140, 18.5], [137, 6]].map(([s, h]) => eye(point(s, h, f.c, f.n)))); g.fillStyle = tone(246, 200, 82); g.fill();
-    shape(pts); g.strokeStyle = 'rgba(255, 255, 255, .28)'; g.lineWidth = 0.5; g.stroke();
+    // End on, a wing is only as wide as it's thick.
+    shape(pts); g.strokeStyle = tone(64, 66, 74); g.lineWidth = 1.1; g.stroke(); g.fillStyle = tone(34, 35, 41); g.fill();
+    band([[118, 6], [121, 18], [131, 18.6], [128, 6]]);
+    band([[133, 6], [136, 19], [140, 18.5], [137, 6]]);
   });
-  const end = eye(point(150)); g.fillStyle = '#c9ccd2'; g.beginPath(); g.arc(end[0], end[1], 1.1 * end[2], 0, TAU); g.fill();
+  add(151, () => { const e = eye(point(150)); g.fillStyle = '#c9ccd2'; g.beginPath(); g.arc(e[0], e[1], 1.3 * e[2], 0, TAU); g.fill(); });
+  return { shadow, parts };
 }
 
 // Options: ovr, feel, onThrow(hit), onState('ready' | 'aim' | 'fly').
 export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}, onState = () => {} } = {}) {
-  const g = canvas.getContext('2d');
+  let g = canvas.getContext('2d'), ghost = null;
   let f = feelOf(ovr, feel), t0 = 0, raf = 0, size = 0, dead = false, locked = false;
-  let target = 'T20', aim = aimPoint(target);
+  let target = 'Bull', aim = aimPoint(target);
   let phase = 'ready', held = 0, phaseX = 0, phaseY = 0, drag = null;
   let view = { x: 0, y: 0, z: 1 };    // what's in the middle, and how close
   let darts = [], fly = null, picture = null;
@@ -220,11 +282,11 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
     t0 = t;
     if (phase === 'aim' && t - held > HOLD) release();
     if (fly && !fly.landed && t - fly.at > FLIGHT) land();
-    const close = phase === 'aim' || (fly && t - fly.at < 0.95);
-    const to = close ? { x: phase === 'aim' ? aim[0] : fly.x, y: phase === 'aim' ? aim[1] : fly.y, z: ZOOM } : { x: 0, y: 0, z: 1 };
-    const k = 1 - Math.exp(-dt * 11);
+    const close = phase === 'aim' || (fly && t - fly.at < FLIGHT + 0.75);
+    const to = close ? { x: phase === 'aim' ? aim[0] : fly.x, y: phase === 'aim' ? aim[1] : fly.landed ? fly.y : fly.y + 14, z: fly && !fly.landed ? BACK : ZOOM } : { x: 0, y: 0, z: 1 };
+    const k = 1 - Math.exp(-dt * (fly && !fly.landed ? 18 : 11));
     for (const key of ['x', 'y', 'z']) view[key] += (to[key] - view[key]) * k;
-    if (fly?.landed && t - fly.at > 0.95) { fly = null; phase = 'ready'; onState(phase); }
+    if (fly?.landed && t - fly.at > FLIGHT + 0.75) { fly = null; phase = 'ready'; onState(phase); }
     const settled = phase === 'ready' && !fly && Math.abs(view.z - 1) < 0.003 && Math.hypot(view.x, view.y) < 0.3;
     if (settled) view = { x: 0, y: 0, z: 1 };
     draw(t);
@@ -233,20 +295,15 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
 
   // ---------------------------------------------------------- drawing
 
-  // The bed being aimed at, outlined.
-  function outline() {
-    g.strokeStyle = '#ffd76a';
-    g.lineWidth = 2;
-    g.beginPath();
-    if (target === 'Bull' || target === '25') g.arc(0, 0, target === 'Bull' ? R.bull : R.outer, 0, TAU);
-    else {
-      const ringOf = target[0], n = Number(/\d+/.exec(target)[0]), i = ORDER.indexOf(n), a = -Math.PI / 2 + i * TAU / 20, w = TAU / 40;
-      const [r1, r2] = ringOf === 'T' ? [R.tripleIn, R.tripleOut] : ringOf === 'D' ? [R.doubleIn, R.doubleOut] : [R.tripleOut, R.doubleIn];
-      g.arc(0, 0, r2, a - w, a + w);
-      g.arc(0, 0, r1, a + w, a - w, true);
-      g.closePath();
-    }
-    g.stroke();
+  const paintParts = models => models.flatMap(m => m.parts).sort((a, b) => a.z - b.z).forEach(p => p.draw());
+
+  // How a dart is sitting right now. It goes in nose first, along its path,
+  // then its tail swings back to where it settles; one that's been knocked
+  // moves over to its new place.
+  function sway(d, t) {
+    const s = t - d.at, kick = s < 0.6 ? Math.exp(-s * 13) * Math.cos(s * 27) : 0, k = Math.min(1, Math.max(0, (t - d.knocked) / 0.09)), ease = k * k * (3 - 2 * k);
+    const mix = key => d.from[key] + (d.to[key] - d.from[key]) * ease, end = path(0);
+    return { x: d.x, y: d.y, dx: mix('dx') + (end.dx - mix('dx')) * kick, dy: mix('dy') + (end.dy - mix('dy')) * kick, roll: mix('roll') };
   }
 
   function draw(t) {
@@ -257,12 +314,22 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
     g.scale(fitted() * view.z, fitted() * view.z);
     g.translate(-view.x, view.y);
     if (picture) g.drawImage(picture, -BOARD, -BOARD, BOARD * 2, BOARD * 2);
-    if (!locked && !fly) outline();
-    // Darts already in are see-through while aiming, so they don't hide the bed.
-    g.globalAlpha = phase === 'aim' ? 0.55 : 1;
-    darts.forEach(d => { const s = t - d.at; paintDart(g, d, view, 0, s < 0.45 ? Math.sin(s * 62) * 0.07 * (1 - s / 0.45) ** 2 : 0); });
-    g.globalAlpha = 1;
-    if (fly && !fly.landed) { const left = Math.max(0, 1 - (t - fly.at) / FLIGHT); paintDart(g, { ...fly, y: fly.y - 34 * left * (1 - left) * 4 * 0.5 }, view, left * 560); }
+    const cam = { x: view.x, y: view.y - BELOW }, left = fly && !fly.landed ? Math.max(0, 1 - (t - fly.at) / FLIGHT) : 0;
+    const all = darts.map(d => modelDart(g, sway(d, t), cam));
+    if (fly && !fly.landed) { const p = path(left); all.push(modelDart(g, { x: fly.x + p.across, y: fly.y + p.up, dx: p.dx, dy: p.dy, roll: fly.roll + left * 1.6 }, cam, p.out)); }
+    all.forEach(m => m.shadow());
+    // Darts already in are see-through while aiming, so they don't hide the
+    // bed. Drawn on their own first, so they fade as one.
+    if (phase === 'aim' && all.length) {
+      ghost ??= document.createElement('canvas');
+      if (ghost.width !== canvas.width) ghost.width = ghost.height = canvas.width;
+      const live = g, m = live.getTransform();
+      g = ghost.getContext('2d');
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, ghost.width, ghost.height); g.setTransform(m);
+      paintParts(darts.map(d => modelDart(g, sway(d, t), cam)));
+      g = live;
+      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 0.5; g.drawImage(ghost, 0, 0); g.restore();
+    } else paintParts(all);
     if (phase === 'aim') {
       const s = t - held, [hx, hy] = hand(s), r = ring(s), open = (r - f.tight) / Math.max(0.1, f.wide - f.tight);
       g.beginPath(); g.arc(hx, -hy, r, 0, TAU);
@@ -292,21 +359,36 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
   function release() {
     if (phase !== 'aim') return;
     // Most of the ring's darts land inside it: its edge is two spreads out.
-    const s = now() - held, [hx, hy] = hand(s), sd = ring(s) / 2;
-    fly = { ...lean(), x: hx + normal(Math.random) * sd, y: hy + normal(Math.random) * sd, at: now(), landed: false, timing: (ring(s) - f.tight) / Math.max(0.1, f.wide - f.tight) };
+    const s = now() - held, [hx, hy] = hand(s), sd = ring(s) / 2, [tx, ty] = aimPoint(target);
+    // Dragged well away from what was tapped: they meant wherever it is now.
+    if (Math.hypot(hx - tx, hy - ty) > 25) target = bedAt(hx, hy) || target;
+    aim = aimPoint(target);
+    fly = { to: seat(), x: hx + normal(Math.random) * sd, y: hy + normal(Math.random) * sd, at: now(), landed: false, roll: 0, timing: (ring(s) - f.tight) / Math.max(0.1, f.wide - f.tight) };
+    // Where it and any it lands beside will end up. The others are knocked as
+    // its nose reaches their flights, just before it's in.
+    const seats = makeRoom([...darts, fly]), hit = now() + FLIGHT * 0.74;
+    fly.to = seats.pop();
+    fly.roll = fly.to.roll;
+    darts.forEach((d, i) => { const at = sway({ ...d, at: -9 }, now()); d.from = { dx: at.dx, dy: at.dy, roll: at.roll }; d.to = seats[i]; d.knocked = hit; });
     phase = 'fly';
     onState(phase);
     wake();
   }
   function land() {
     fly.landed = true;
-    darts.push({ dx: fly.dx, dy: fly.dy, roll: fly.roll, x: fly.x, y: fly.y, at: now() });
+    darts.push({ x: fly.x, y: fly.y, to: fly.to, from: fly.to, knocked: 0, at: now() });
     navigator.vibrate?.(12);
     onThrow({ ...scoreAt(fly.x, fly.y), x: fly.x, y: fly.y, target, timing: fly.timing });
   }
   function letDown() { if (phase === 'aim') { phase = 'ready'; onState(phase); wake(); } }
 
   const at = e => { const b = canvas.getBoundingClientRect(); return [(e.clientX - b.left - size / 2) / fitted(), -(e.clientY - b.top - size / 2) / fitted()]; };
+  // The doubles, trebles and bull are a few pixels wide on a phone, so a tap
+  // near one counts as on it.
+  const tapped = (x, y) => {
+    const r = Math.hypot(x, y), to = r < 9 ? 0 : r > 92 && r < 114 ? 103 : r > 153 && r < 205 ? 166 : r, k = r ? to / r : 0;
+    return bedAt(x * k, y * k);
+  };
   const bedAt = (x, y) => { const h = scoreAt(x, y); return h.label === 'Miss' ? null : h.label; };
 
   // A quick tap picks what to aim at; holding throws.
@@ -326,7 +408,7 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
     if (!drag || e.pointerId !== drag.id) return;
     const d = drag;
     drag = null;
-    if (d.timer) { clearTimeout(d.timer); const bed = bedAt(...d.from); if (bed) setTarget(bed); return; }
+    if (d.timer) { clearTimeout(d.timer); const bed = tapped(...d.from); if (bed) setTarget(bed); return; }
     release();
   });
   canvas.addEventListener('pointercancel', () => { if (drag?.timer) clearTimeout(drag.timer); drag = null; letDown(); });

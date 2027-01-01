@@ -8,6 +8,7 @@
 
 import { sb, esc, toast } from '../db.js';
 import { KINDS, KIND_LABEL, REFRACTOR_TIERS, GEM_TIERS, cardHTML, cardFace, prestigeName } from '../cards.js';
+import { holdPage } from '../hold-page.js';
 
 let S = null;       // the team, from squad_state
 let ctx = null;
@@ -101,8 +102,15 @@ async function pick(slot) {
     ${venue ? '' : `<div class="sq-filter"><input type="search" placeholder="Search for a player" aria-label="Search for a player" data-find>
       <select data-kind aria-label="Card type"><option value="">All cards</option>${KINDS.filter(k => mine.cards.some(c => c.kind === k)).map(k => `<option value="${k}">${esc(KIND_LABEL[k] || k)}</option>`).join('')}</select></div>`}
     <div class="sq-list${venue ? ' land' : ''}" data-list></div></div>`;
-  const close = () => { box.remove(); panel.querySelector(venue ? '[data-venue]' : `[data-slot="${slot}"]`)?.focus({ preventScroll: true }); };
+  const held = holdPage();
+  const close = () => { held(); near.disconnect(); box.remove(); panel.querySelector(venue ? '[data-venue]' : `[data-slot="${slot}"]`)?.focus({ preventScroll: true }); };
   const list = box.querySelector('[data-list]');
+  // Only the cards on or near the screen are drawn. A whole collection of
+  // them, each with its photo and foil, is more than a phone has memory for.
+  const near = new IntersectionObserver(seen => seen.forEach(e => {
+    const c = e.isIntersecting && (venue ? mine.venues : mine.cards).find(x => x.pull === Number(e.target.parentElement.dataset.pull));
+    e.target.innerHTML = c ? fit(c, venue ? 132 : 92) : '';
+  }), { root: list, rootMargin: '250px 0px' });
   let most = 48;
   const fill = () => {
     const find = (box.querySelector('[data-find]')?.value || '').trim().toLowerCase(), kind = box.querySelector('[data-kind]')?.value;
@@ -113,10 +121,12 @@ async function pick(slot) {
       const at = venue ? -1 : S.slots.findIndex(x => x && !x.auto && x.player_slug === c.player_slug);
       const same = at >= 0 && S.slots[at].id === c.id && S.slots[at].prestige === c.prestige, off = at >= 0 && at !== slot && !same;
       return `<button class="tc-reset" data-pull="${c.pull}"${same ? ` data-at="${at}"` : ''}${off || (same && at === slot) || (venue && S.venue?.pull === c.pull) ? ' disabled' : ''}>
-        <span class="sq-card tc-still">${fit(c, venue ? 132 : 92)}</span>${venue ? '' : `<strong class="sq-ovr">${c.ovr}</strong>`}<b>${esc(c.name)}</b>
+        <span class="sq-card tc-still" data-draw></span>${venue ? '' : `<strong class="sq-ovr">${c.ovr}</strong>`}<b>${esc(c.name)}</b>
         ${venue ? buff(c) : `<span class="sq-type">${esc(typeName(c))}${at >= 0 ? `<br>${at === slot && same ? 'Here now' : same ? `Swap with place ${at + 1}` : at === slot ? '' : 'Already in your team'}` : ''}</span>`}</button>`;
     }).join('') + (all.length > most ? `<button class="tc-btn small sq-more" data-more>Show more (${all.length - most} left)</button>` : '')
       || `<p class="muted">${venue ? 'You don\'t have any Location cards yet. They come in every pack.' : 'No cards like that.'}</p>`;
+    near.disconnect();
+    list.querySelectorAll('[data-draw]').forEach(x => near.observe(x));
   };
   fill();
   box.querySelector('[data-find]')?.addEventListener('input', () => { most = 48; fill(); });

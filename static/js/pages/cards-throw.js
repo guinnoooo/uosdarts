@@ -9,6 +9,7 @@ import { KINDS, KIND_LABEL, REFRACTOR_TIERS, GEM_TIERS, cardHTML, cardFace, pres
 import { throwingGame, feelOf, FEEL } from '../throwing.js';
 import { checkout } from '../darts.js';
 import { makeBot, throwVisit } from '../dartbot.js';
+import { holdPage } from '../hold-page.js';
 
 let ctx = null;
 let panel = null;
@@ -126,11 +127,13 @@ function choose() {
     <div class="th-pickbar"><input type="search" data-find placeholder="Search for a player" aria-label="Search for a player" autocomplete="off">
       <select data-kind aria-label="Card type"><option value="">All cards</option>${KINDS.filter(k => cards.some(c => c.kind === k)).map(k => `<option value="${k}">${esc(KIND_LABEL[k] || k)}</option>`).join('')}</select></div>
     <div class="th-list" data-list></div></div>`;
-  const all = every(), list = box.querySelector('[data-list]'), PAGE = 45;
+  // A plain list: drawing every card, each with its photo and foil, is more
+  // than a phone has memory for.
+  const all = every(), list = box.querySelector('[data-list]'), PAGE = 80;
   let most = PAGE, shown = [];
-  const scroll = document.documentElement.style.overflow;
-  const close = () => { document.documentElement.style.overflow = scroll; box.remove(); $('.th-picks [data-change]').focus({ preventScroll: true }); };
-  const tiles = from => shown.slice(from, most).map((x, i) => `<button class="tc-reset${same(x, me) ? ' on' : ''}" data-pick="${from + i}"><span class="tc-still">${fit(x.c, x.lvl, 88)}</span><strong>${x.o}</strong><b>${esc(x.c.name)}</b><span>${esc(typeName(x.c, x.lvl))}</span></button>`).join('')
+  const held = holdPage();
+  const close = () => { held(); box.remove(); $('.th-picks [data-change]').focus({ preventScroll: true }); };
+  const tiles = from => shown.slice(from, most).map((x, i) => `<button class="tc-reset${same(x, me) ? ' on' : ''}" data-pick="${from + i}"><strong>${x.o}</strong><b>${esc(x.c.name)}</b><span>${esc(typeName(x.c, x.lvl))}</span></button>`).join('')
     + (shown.length > most ? `<button class="tc-btn small th-more" data-more>Show more (${shown.length - most} left)</button>` : '');
   const fill = () => {
     const find = box.querySelector('[data-find]').value.trim().toLowerCase(), kind = box.querySelector('[data-kind]').value;
@@ -148,7 +151,6 @@ function choose() {
     if (b) { const x = shown[b.dataset.pick]; close(); use(x.c, x.lvl); } else if (e.target === box || e.target.closest('[data-close]')) close();
   });
   box.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
-  document.documentElement.style.overflow = 'hidden';
   document.body.append(box);
   box.querySelector('[data-close]').focus({ preventScroll: true });
 }
@@ -181,18 +183,14 @@ function begin(keep) {
   const was = game.target;
   game.reset();
   game.lock(false);
-  if (rem) aimNext(); else game.setTarget(was);
-  say(setup.mode === 'practice' ? 'Tap anything to aim at it, then hold to throw.' : setup.mode === 'checkout' ? `${rem} left. Three darts to finish it.` : 'You throw first.');
+  game.setTarget(was);
+  say(setup.mode === 'practice' ? 'Tap anything to aim at it, then hold to throw.' : setup.mode === 'checkout' ? `${rem} left. Three darts to finish it. Tap the board to aim.` : 'You throw first. Tap the board to aim.');
   score();
 }
 
-// Aims at what the checkout chart says, or treble 20. Tapping changes it.
-const aimNext = () => game.setTarget(checkout(M.rem, 3 - M.visit.length)?.[0] || 'T20');
-
 function score() {
-  const route = M.rem && !M.over ? checkout(M.rem, 3 - M.visit.length) : null;
   $('[data-score]').innerHTML = `${M.rem != null ? `<div><small>You</small><b>${M.rem}</b></div>` : ''}
-    <div class="th-darts">${[0, 1, 2].map(i => `<i>${esc(M.visit[i]?.label || '')}</i>`).join('')}<small>${route ? route.join(' ') : '&nbsp;'}</small></div>
+    <div class="th-darts">${[0, 1, 2].map(i => `<i>${esc(M.visit[i]?.label || '')}</i>`).join('')}</div>
     ${M.mode === 'leg' ? `<div><small>Them</small><b>${M.them}</b></div>` : ''}`;
   const again = $('[data-again]');
   again.hidden = !M.over;
@@ -215,7 +213,7 @@ function landed(hit) {
       if (bust || M.visit.length === 3) {
         if (M.mode === 'checkout') finish(false, bust ? 'Bust.' : `${M.rem} left. No good this time.`);
         else { if (bust) say('Bust.', 'bad'); theirs(); }
-      } else aimNext();
+      }
     }
   }
   score();
@@ -243,7 +241,6 @@ function theirs() {
     else { say(`They threw ${threw}${v.bust ? ' and bust' : ''}. Your throw.`); game.lock(false); }
     now.visit = [];
     game.clear();
-    if (!now.over) aimNext();
     score();
     drawTally();
   }, 1100);
