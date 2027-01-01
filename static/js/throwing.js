@@ -14,7 +14,7 @@ import { R, ORDER, aimPoint, scoreAt, normal } from './dartbot.js';
 // How each thing feels with a 50 card and a 100 card; others are in between.
 //   tight, wide: the ring at its smallest and biggest (radius, mm)
 //   sway: how far the hand wanders (mm); beat: seconds for the ring to close and open
-export const FEEL = { tight: [22, 9.5], wide: [60, 48], sway: [13, 5.5], beat: [1.05, 1.4] };
+export const FEEL = { tight: [28, 9.5], wide: [68, 48], sway: [16, 5.5], beat: [0.9, 1.4] };
 
 export function feelOf(ovr, feel = FEEL) {
   const k = Math.max(0, Math.min(1, (ovr - 50) / 50));

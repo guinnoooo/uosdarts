@@ -1,13 +1,14 @@
 // Squad Battles: set a team of six from your own cards, and a Location card to
-// play at home. The database rates the cards and plays the battles
-// (_squad_game). A card's rating is only sent for your own, to pick a team
-// with; anyone else's team only comes with its team rating. So far this is the team page, with a test battle for super
-// admins at the bottom.
+// play at home, and choose who plays where. The database rates the cards and
+// plays the battles (_squad_game). A card's rating is only sent for your own,
+// to pick a team with; anyone else's team only comes with its team rating.
+// Three tabs: the team, the ranking, and for super admins a setup page
+// (cards-squads-setup.js).
 //
 // Only loaded on /cards/squad-battles/, with its own stylesheet.
 
 import { sb, esc, toast } from '../db.js';
-import { KINDS, KIND_LABEL, REFRACTOR_TIERS, GEM_TIERS, cardHTML, cardFace, prestigeName } from '../cards.js';
+import { KINDS, KIND_LABEL, REFRACTOR_TIERS, GEM_TIERS, cardHTML, cardFace, packName, prestigeName } from '../cards.js';
 import { holdPage } from '../hold-page.js';
 
 let S = null;       // the team, from squad_state
@@ -15,12 +16,14 @@ let ctx = null;
 let panel = null;
 let mine = null;    // the cards that can be picked, from squad_cards
 let busy = false;
-let T = { people: null, home: '', away: '', res: null, running: false };   // the test battle
+let tab = 'team';
+let held = null;    // the place tapped in the lineup, waiting for who to swap with: { k, at }
+
+// The matches, in the order they're played: which players of each group.
+const GROUPS = [['t', 'Treble', 3], ['d', 'Double', 2], ['s', 'Single', 1]];
 
 const typeName = c => `${(c.kind === 'refractor' ? REFRACTOR_TIERS[(c.info || {}).tier]?.label
   : c.kind === 'gem' && GEM_TIERS[(c.info || {}).tier] ? `${GEM_TIERS[c.info.tier].label} Gem` : '') || KIND_LABEL[c.kind] || c.kind}${c.prestige ? ` · ${prestigeName(c.prestige)}` : ''}`;
-const last = n => n.split(' ').slice(-1)[0];
-const names = cs => (cs.length === 1 ? cs[0].name : `${cs.slice(0, -1).map(c => last(c.name)).join(', ')} & ${last(cs[cs.length - 1].name)}`);
 // A card fitted to a width: Moments and Locations lie on their side.
 const fit = (c, w) => cardHTML(c, ctx, cardFace(c, ctx).land ? w / 420 : w / 300);
 
@@ -31,24 +34,37 @@ export async function drawSquads(el, context) {
   const { data, error } = await sb.rpc('squad_state');
   if (error) { panel.innerHTML = `<p class="muted">${esc(error.message)}</p>`; return; }
   S = data;
-  render();
-  if (S.super) {
-    const { data: people } = await sb.rpc('super_squad_people');
-    T.people = people || [];
-    render();
-  }
+  show();
+}
+
+// The tabs, and whichever of them is open.
+function show() {
+  const tabs = [['team', 'Team'], ['rank', 'Ranking'], ...(S.super ? [['setup', 'Setup']] : [])];
+  panel.innerHTML = `<div class="sq">
+    ${!S.live ? '<p class="tc-lab-note">Not open yet: only super admins can see this page.</p>' : ''}
+    <div class="tc-tabs" role="tablist">${tabs.map(([k, t]) => `<button role="tab" data-tab="${k}" class="${tab === k ? 'on' : ''}" aria-selected="${tab === k}">${t}</button>`).join('')}</div>
+    <div data-body></div></div>`;
+  panel.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { if (tab !== b.dataset.tab) { tab = b.dataset.tab; show(); } }));
+  const body = panel.querySelector('[data-body]');
+  if (tab === 'rank') ranking(body);
+  else if (tab === 'setup') setup(body);
+  else render();
 }
 
 function render() {
+  const body = panel.querySelector('[data-body]');
+  if (!body || tab !== 'team') return;
   const w = Math.min(132, Math.floor((panel.clientWidth - 40) / 3)), full = S.slots.every(Boolean);
-  panel.innerHTML = `<div class="sq" style="--w: ${w}px">
-    ${!S.live ? '<p class="tc-lab-note">Not open yet: only super admins can see this page.</p>' : ''}
+  held = null;
+  body.style.setProperty('--w', `${w}px`);
+  body.innerHTML = `
     <div class="sq-head"><div><h2>Your team</h2><p class="muted small">${!full ? 'You need six different players to play.' : S.own ? 'Tap a card to change it.' : 'These are your best six, and change as you get better cards. Tap one to set your own team.'}</p></div>
       ${S.rating ? `<div class="sq-rating"><b>${S.rating}</b><span>Rating</span></div>` : ''}</div>
     <ol class="sq-six">${S.slots.map((c, i) => `<li><button class="tc-reset" data-slot="${i}" aria-label="${c ? `Change ${esc(c.name)}` : `Pick ${i ? `player ${i + 1}` : 'your captain'}`}">
       <span class="sq-card tc-still">${c ? fit(c, w) : '<span class="sq-blank">+</span>'}</span>
       ${c ? `<strong class="sq-ovr">${c.ovr}</strong>` : ''}<b>${c ? esc(c.name) : i ? `Player ${i + 1}` : 'Captain'}</b>
       <span class="sq-type">${c ? `${i ? '' : 'Captain · '}${esc(typeName(c))}${c.auto ? '<br><em>Filling in</em>' : ''}` : 'Empty'}</span></button></li>`).join('')}</ol>
+    ${full ? '<h3 class="cn-sub">Who plays where</h3><div data-lineup></div>' : ''}
     <h3 class="cn-sub">Home venue</h3>
     <button class="tc-reset sq-venue" data-venue>
       <span class="sq-card tc-still">${S.venue ? fit(S.venue, 150) : '<span class="sq-blank land">+</span>'}</span>
@@ -59,22 +75,115 @@ function render() {
     <h3 class="cn-sub">How it works</h3>
     <ul class="sq-rules">
       <li>A battle is two trebles, three doubles and six singles. First to six wins.</li>
-      <li>Your order matters: 1, 2 and 3 play a treble, then 4, 5 and 6. Doubles are 1 and 2, 3 and 4, 5 and 6.</li>
+      <li>Everyone plays one treble, one double and one single. You choose which, and with who.</li>
       <li>Rarer cards play better, and so do prestiged ones.</li>
       <li>Your venue only helps at home. Prestige it to make it stronger.</li>
       <li>If you sell or trade a card in your team, your best spare player fills in.</li>
-    </ul>
-    ${S.super ? testView() : ''}
-  </div>`;
-  wire();
+    </ul>`;
+  if (full) lineup();
+  const on = (sel, fn) => body.querySelectorAll(sel).forEach(b => b.addEventListener('click', () => fn(b)));
+  on('[data-slot]', b => pick(Number(b.dataset.slot)));
+  on('[data-venue]', () => pick('venue'));
+  on('[data-auto]', async () => {
+    if (busy || !confirm('Replace your team with your best six? It then changes by itself as you get better cards.')) return;
+    const { data, error } = await sb.rpc('squad_auto');
+    if (error) { toast(error.message); return; }
+    S = data;
+    render();
+  });
 }
 
-const buff = v => { const b = S.venues[v.id] || {}; return `<span class="sq-type"><em>${esc(b.title || '')}</em> ${esc(b.blurb || '')}</span>`; };
+// ------------------------------------------------------- who plays where
 
-async function save(slots, venue) {
+// Everyone is in each group once, so the only move is two people in the same
+// group swapping: tap one, then the other.
+function lineup() {
+  const box = panel.querySelector('[data-lineup]');
+  if (!box) return;
+  const inOrder = GROUPS.every(([k]) => S.lineup[k].every((n, i) => n === i + 1));
+  box.innerHTML = `<p class="muted small" aria-live="polite">${held ? `Now tap who ${esc(S.slots[S.lineup[held.k][held.at] - 1].name)} should swap with.` : 'Tap two players to swap them.'}</p>
+    ${GROUPS.map(([k, name, n]) => `<div class="sq-group"><h4>${name}s</h4><div class="sq-matches ${k}">${Array.from({ length: 6 / n }, (_, m) => `<div class="sq-match"><span class="sq-type">${name} ${m + 1}</span>
+      ${S.lineup[k].slice(m * n, m * n + n).map((who, i) => { const at = m * n + i, c = S.slots[who - 1], on = held?.k === k && held.at === at;
+        return `<button class="tc-reset sq-seat${on ? ' on' : ''}" data-seat="${k}|${at}" aria-pressed="${on}"${held && held.k !== k ? ' disabled' : ''}><b>${esc(c.name)}</b><strong>${c.ovr}</strong></button>`; }).join('')}</div>`).join('')}</div></div>`).join('')}
+    ${inOrder ? '' : '<button class="tc-linkbtn" data-order>Put everyone back in order</button>'}`;
+  box.querySelectorAll('[data-seat]').forEach(b => b.addEventListener('click', () => {
+    const [k, i] = b.dataset.seat.split('|'), at = Number(i);
+    if (!held) held = { k, at };
+    else {
+      const row = [...S.lineup[k]], from = held.at;
+      held = null;
+      if (from !== at) { [row[from], row[at]] = [row[at], row[from]]; arrange({ ...S.lineup, [k]: row }); return; }
+    }
+    lineup();
+    box.querySelector(`[data-seat="${k}|${at}"]`).focus({ preventScroll: true });
+  }));
+  box.querySelector('[data-order]')?.addEventListener('click', () => arrange(Object.fromEntries(GROUPS.map(([k]) => [k, [1, 2, 3, 4, 5, 6]]))));
+}
+
+// Shows the change straight away and puts it back if it doesn't save.
+async function arrange(next) {
+  if (busy) { lineup(); return; }
+  const was = S.lineup, own = S.own;
+  S.lineup = next;
+  lineup();
+  busy = true;
+  const { data, error } = await sb.rpc('squad_save', { p_slots: pulls(), p_venue: S.venue?.pull ?? null, p_lineup: next });
+  busy = false;
+  if (error) { S.lineup = was; toast(error.message); lineup(); return; }
+  S = data;
+  // Setting the lineup of the default team makes it their own.
+  if (own) lineup(); else render();
+}
+
+// --------------------------------------------------------------- ranking
+
+const num = n => Number(n).toLocaleString('en-GB');
+const reward = t => [t.tokens ? `${num(t.tokens)} tokens` : '', t.pack ? `${t.packs > 1 ? t.packs : 'a'} ${packName(t.pack)}${t.packs > 1 ? 's' : ''}` : ''].filter(Boolean).join(' and ') || 'Nothing';
+const badge = t => `<span class="sq-tier ${esc(t.toLowerCase())}">${esc(t)}</span>`;
+
+async function ranking(body) {
+  body.innerHTML = '<p class="muted">Loading the ranking…</p>';
+  const { data: d, error } = await sb.rpc('squad_ranking');
+  if (!body.isConnected) return;
+  if (error) { body.innerHTML = `<p class="muted">${esc(error.message)}</p>`; return; }
+  const me = d.me, left = d.placing - (me?.played || 0), up = me?.tier && d.tiers[d.tiers.findIndex(t => t.tier === me.tier) - 1];
+  body.innerHTML = `
+    <div class="sq-head"><div><h2>${esc(d.name)}</h2><p class="muted small">${d.ends_on ? `Ends ${new Date(`${d.ends_on}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}. ` : ''}You get your tier's reward when the season ends.</p></div>
+      ${me?.tier ? `<div class="sq-rating"><b>${num(me.rating)}</b><span>Rating</span></div>` : ''}</div>
+    <p class="sq-me">${me?.tier ? `${badge(me.tier)} <span>${ordinal(me.place)} of ${d.table.length} · won ${me.won} of ${me.played}${up ? ` · ${num(up.from - me.rating)} to ${esc(up.tier)}` : ''}</span>`
+      : `<span>Play <b>${left}</b> ${me?.played ? 'more ' : ''}battle${left === 1 ? '' : 's'} to get a tier.</span>`}</p>
+    ${d.last ? `<p class="muted small">${esc(d.last.name)}: you finished ${ordinal(d.last.place)} in ${esc(d.last.tier)} and got ${esc(reward(d.last.reward).replace(/^Nothing$/, 'nothing'))}.</p>` : ''}
+    <h3 class="cn-sub">Tiers</h3>
+    <table class="sq-table"><thead><tr><th>Tier</th><th>Rating</th><th>Reward</th><th class="n">People</th></tr></thead>
+      <tbody>${d.tiers.map(t => `<tr${t.tier === me?.tier ? ' class="me"' : ''}><td>${badge(t.tier)}</td><td>${t.from ? `${num(t.from)}+` : 'Below'}</td><td>${esc(reward(t))}</td><td class="n">${t.people}</td></tr>`).join('')}</tbody></table>
+    <h3 class="cn-sub">Ranking</h3>
+    ${d.table.length ? `<table class="sq-table"><thead><tr><th class="n">#</th><th>Name</th><th>Tier</th><th class="n">Won</th><th class="n">Rating</th></tr></thead>
+      <tbody>${d.table.map(x => `<tr${x.me ? ' class="me"' : ''}><td class="n">${x.place}</td><td>${esc(x.name)}</td><td>${badge(x.tier)}</td><td class="n">${x.won}/${x.played}</td><td class="n">${num(x.rating)}</td></tr>`).join('')}</tbody></table>`
+      : `<p class="muted">Nobody has played ${d.placing} battles yet.</p>`}
+    <h3 class="cn-sub">How it works</h3>
+    <ul class="sq-rules">
+      <li>Everyone starts on 1,000. Beating someone rated higher is worth more, and losing to them costs less.</li>
+      <li>Your first ${d.placing} battles move your rating twice as far.</li>
+      <li>Your rating also moves when someone attacks your team, by half as much.</li>
+      <li>Playing the same person twice in a day counts for half, then for nothing.</li>
+      <li>Ratings go halfway back to 1,000 for the next season.</li>
+    </ul>`;
+}
+const ordinal = n => `${n}${['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th'}`;
+
+// Only super admins load this.
+async function setup(body) {
+  body.innerHTML = '<p class="muted">Loading…</p>';
+  const { drawSetup } = await import('./cards-squads-setup.js');
+  if (body.isConnected) drawSetup(body, { fit, badge, buff, refresh: async () => { const { data } = await sb.rpc('squad_state'); if (data) S = data; } });
+}
+
+const buff = v => { const b = S.venues[v.id] || {}; return `<span class="sq-type">${b.title ? `<em>${esc(b.title)}</em> ${esc(b.blurb)}` : 'No buff'}</span>`; };
+
+async function save(slots, venue, order = S.lineup) {
   if (busy) return;
   busy = true;
-  const { data, error } = await sb.rpc('squad_save', { p_slots: slots, p_venue: venue });
+  const { data, error } = await sb.rpc('squad_save', { p_slots: slots, p_venue: venue, p_lineup: order });
   busy = false;
   if (error) { toast(error.message); return; }
   S = data;
@@ -102,8 +211,8 @@ async function pick(slot) {
     ${venue ? '' : `<div class="sq-filter"><input type="search" placeholder="Search for a player" aria-label="Search for a player" data-find>
       <select data-kind aria-label="Card type"><option value="">All cards</option>${KINDS.filter(k => mine.cards.some(c => c.kind === k)).map(k => `<option value="${k}">${esc(KIND_LABEL[k] || k)}</option>`).join('')}</select></div>`}
     <div class="sq-list${venue ? ' land' : ''}" data-list></div></div>`;
-  const held = holdPage();
-  const close = () => { held(); near.disconnect(); box.remove(); panel.querySelector(venue ? '[data-venue]' : `[data-slot="${slot}"]`)?.focus({ preventScroll: true }); };
+  const letGo = holdPage();
+  const close = () => { letGo(); near.disconnect(); box.remove(); panel.querySelector(venue ? '[data-venue]' : `[data-slot="${slot}"]`)?.focus({ preventScroll: true }); };
   const list = box.querySelector('[data-list]');
   // Only the cards on or near the screen are drawn. A whole collection of
   // them, each with its photo and foil, is more than a phone has memory for.
@@ -139,64 +248,16 @@ async function pick(slot) {
     const slots = pulls(), id = b ? Number(b.dataset.pull) : null;
     close();
     if (venue) { save(slots, id); return; }
-    if (b?.dataset.at != null) { const at = Number(b.dataset.at); [slots[slot], slots[at]] = [slots[at], slots[slot]]; } else slots[slot] = id;
-    save(slots, S.venue?.pull ?? null);
+    let order = S.lineup;
+    if (b?.dataset.at != null) {
+      // The two change places here but keep the matches they're down for.
+      const at = Number(b.dataset.at), swap = { [slot + 1]: at + 1, [at + 1]: slot + 1 };
+      [slots[slot], slots[at]] = [slots[at], slots[slot]];
+      order = Object.fromEntries(GROUPS.map(([k]) => [k, order[k].map(n => swap[n] || n)]));
+    } else slots[slot] = id;
+    save(slots, S.venue?.pull ?? null, order);
   });
   box.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
   document.body.append(box);
   box.querySelector('[data-close]').focus({ preventScroll: true });
-}
-
-// ------------------------------------------------------------ test battle
-
-function testView() {
-  const opts = on => (T.people || []).map(p => `<option value="${p.id}"${p.id === on ? ' selected' : ''}>${esc(p.name)} (${p.rating})${p.set ? '' : ' *'}</option>`).join('');
-  return `<h3 class="cn-sub">Test battle</h3>
-    <p class="muted small">Only super admins see this. Plays one battle and then 100 more to see how often the home team wins. * hasn't set their own team, so their best six play.</p>
-    ${T.people ? `<div class="sq-test"><label>Home <select data-home>${opts(T.home)}</select></label><label>Away <select data-away>${opts(T.away)}</select></label>
-      <button class="tc-btn gold" data-test${T.running ? ' disabled' : ''}>${T.running ? 'Playing…' : 'Play'}</button></div>` : '<p class="muted small">Working out everyone\'s team…</p>'}
-    ${T.res ? sheet(T.res) : ''}`;
-}
-
-function sheet(r) {
-  const g = r.game, h = r.home, a = r.away, who = id => T.people.find(p => p.id === id)?.name || '?';
-  const side = (t, name) => `<div><b>${esc(name)}</b><span class="sq-type">Rated ${t.rating}</span></div>`;
-  return `<section class="sq-sheet">
-    <header>${side(h, who(r.ids[0]))}<strong>${g.for}–${g.against}</strong>${side(a, who(r.ids[1]))}</header>
-    ${h.venue ? `<p class="sq-type">At ${esc(h.venue.name)}${h.venue.prestige ? ` (${prestigeName(h.venue.prestige)})` : ''}: ${buff(h.venue)}</p>` : '<p class="sq-type">No home venue</p>'}
-    <ol>${g.matches.map((x, i) => `${x.kind !== g.matches[i - 1]?.kind ? `<li class="head">${x.kind}</li>` : ''}<li class="${x.for === 2 ? 'won' : 'lost'}">
-      <span>${esc(names(h.cards.slice(x.from, x.to)))}<small>${x.avg[0]}</small></span><b>${x.for}–${x.against}</b><span>${esc(names(a.cards.slice(x.from, x.to)))}<small>${x.avg[1]}</small></span></li>`).join('')}</ol>
-    <p class="sq-pct">The home team wins <b>${r.home_pct}%</b> of the time (${r.runs} battles).</p>
-  </section>`;
-}
-
-// ------------------------------------------------------------ buttons
-
-function wire() {
-  const on = (sel, fn) => panel.querySelectorAll(sel).forEach(b => b.addEventListener('click', () => fn(b)));
-  on('[data-slot]', b => pick(Number(b.dataset.slot)));
-  on('[data-venue]', () => pick('venue'));
-  on('[data-auto]', async () => {
-    if (!confirm('Replace your team with your best six? It then changes by itself as you get better cards.')) return;
-    const { data, error } = await sb.rpc('squad_auto');
-    if (error) { toast(error.message); return; }
-    S = data;
-    render();
-  });
-  const home = panel.querySelector('[data-home]'), away = panel.querySelector('[data-away]');
-  if (!home) return;
-  if (!T.away && T.people[1]) { T.away = T.people[1].id; away.value = T.away; }
-  T.home = home.value;
-  T.away = away.value;
-  home.addEventListener('change', () => { T.home = home.value; });
-  away.addEventListener('change', () => { T.away = away.value; });
-  on('[data-test]', async () => {
-    if (T.home === T.away) { toast('Pick two different people'); return; }
-    T.running = true;
-    render();
-    const ids = [T.home, T.away], { data, error } = await sb.rpc('super_squad_test', { p_home: ids[0], p_away: ids[1], p_runs: 100 });
-    T.running = false;
-    if (error) toast(error.message); else T.res = { ...data, ids };
-    render();
-  });
 }

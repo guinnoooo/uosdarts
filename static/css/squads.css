@@ -24,6 +24,59 @@
 .sq-rules li { margin: 5px 0; }
 @media (hover: hover) { .sq-six button:hover .sq-card { transform: translateY(-3px); } .sq .sq-venue:hover { border-color: #c99a2e; } }
 
+/* Who plays where: tap two in the same group to swap them. */
+.sq-group h4 { margin: 14px 0 6px; font: 700 1.1rem "Barlow Condensed", sans-serif; }
+.sq-matches { display: grid; gap: 8px; }
+.sq-matches.t { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sq-matches.d, .sq-matches.s { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sq-match { display: flex; flex-direction: column; gap: 5px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: #12110d; }
+.sq .sq-seat, .sq .sq-seat:hover, .sq .sq-seat:disabled { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; min-height: 44px; padding: 5px 8px; border: 1px solid #3a362d; border-radius: 8px; background: #1b1914; text-align: left; line-height: 1.15; }
+.sq-seat b { min-width: 0; font-size: .9rem; font-weight: 600; overflow-wrap: anywhere; }
+.sq-seat strong { font: 700 1.05rem/1 "Barlow Condensed", sans-serif; color: #f0c75e; }
+.sq .sq-seat.on, .sq .sq-seat.on:hover { border-color: #f0c75e; background: #3a2e12; }
+.sq .sq-seat:disabled { opacity: .45; }
+@media (max-width: 560px) {
+  .sq-matches.d { grid-template-columns: 1fr; }
+  .sq-matches.s { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sq-matches.d .sq-match { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sq-matches.d .sq-match > .sq-type { grid-column: 1 / -1; }
+}
+@media (hover: hover) { .sq .sq-seat:not(:disabled):hover { border-color: #c99a2e; } }
+
+/* The ranking. */
+.sq-me { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sq-tier { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: .8rem; font-weight: 600; color: #17130a; background: #b9b4a8; white-space: nowrap; }
+.sq-tier.bronze { background: #c98a5a; }
+.sq-tier.silver { background: #c3c8cf; }
+.sq-tier.gold { background: #f0c75e; }
+.sq-tier.platinum { background: #8fd8cf; }
+.sq-tier.diamond { background: #9cc4ff; }
+.sq-tier.champion { background: #e58bd6; }
+.sq-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.sq-table th { padding: 6px 8px; font-size: .8rem; font-weight: 600; text-align: left; color: var(--soft); }
+.sq-table td { padding: 7px 8px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.sq-table .n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sq-table tr.me td { background: #2a2210; }
+
+/* Setup, for super admins. */
+.sq-places { display: grid; gap: 8px; }
+.sq-place { border: 1px solid #3a362d; border-radius: 12px; }
+.sq-place.open { border-color: #c99a2e; }
+.sq .sq-place > button, .sq .sq-place > button:hover { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px; text-align: left; }
+.sq-place > button > span:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sq-form { display: grid; gap: 12px; }
+.sq-place .sq-form { padding: 4px 12px 12px; }
+.sq-form label { margin: 0; text-transform: none; letter-spacing: normal; font-size: .88rem; color: var(--soft); }
+.sq-form input, .sq-form select { width: 100%; margin-top: 4px; }
+.sq-form fieldset { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; border: 0; }
+.sq-form legend { padding: 0 0 6px; font-size: .88rem; color: var(--soft); }
+.sq-form .sq-btns { margin: 0; }
+.sq-inline { grid-template-columns: 1fr 1fr auto; align-items: end; }
+.sq-edit input, .sq-edit select { margin: 0; padding: 6px; min-width: 0; }
+.sq-edit td { padding: 5px 4px; }
+.sq-edit td:last-child { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 4px; }
+@media (max-width: 480px) { .sq-inline { grid-template-columns: 1fr 1fr; } .sq-inline button { justify-self: start; } .sq-edit td:last-child { grid-template-columns: 1fr; } .sq-table { font-size: .86rem; } .sq-table th, .sq-table td { padding-left: 4px; padding-right: 4px; } }
+
 /* Picking a card. */
 .sq-pick { --soft: #b9b4a8; display: flex; flex-direction: column; gap: 12px; width: min(680px, 100%); height: min(820px, 100%); padding: 14px; border: 1px solid #3a362d; border-radius: 14px; background: #100f0b; }
 .sq-pickbar { display: flex; align-items: center; gap: 8px; }
