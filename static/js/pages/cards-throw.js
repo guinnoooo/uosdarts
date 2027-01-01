@@ -15,6 +15,7 @@ let panel = null;
 let cards = [];
 let game = null;
 let me = null;                  // { c, lvl }: the card throwing
+let recent = [];                // the last few used, to go between
 let feel = structuredClone(FEEL);
 let tally = new Map();          // by card and level
 let M = null;                   // what's being played
@@ -43,9 +44,11 @@ export async function drawThrowLab(el, context) {
   if (error || !data?.length) { panel.innerHTML = `<p class="muted">${esc(error?.message || 'No cards to throw with.')}</p>`; return; }
   cards = data;
   me = { c: cards[0], lvl: 0 };
+  recent = [{ ...me }];
   panel.innerHTML = `<div class="th">
-    <p class="tc-lab-note">Only super admins can see this page. Nothing here is saved or wins anything.</p>
+    <p class="tc-lab-note">Super admins only. Nothing here is saved.</p>
     <div class="th-top">
+      <div class="th-who" data-card></div>
       <div class="th-play">
         <div class="th-modes" role="group" aria-label="What to play">${Object.entries(MODES).map(([k, t]) => `<button class="tc-btn small" data-mode="${k}">${t}</button>`).join('')}</div>
         <div class="th-opts" data-opts></div>
@@ -55,7 +58,6 @@ export async function drawThrowLab(el, context) {
         <button class="tc-btn gold th-again" data-again hidden></button>
       </div>
       <div class="th-side">
-        <div data-card></div>
         <h3 class="cn-sub">How to throw</h3>
         <ul class="th-rules"><li>Tap the board to pick what to aim at.</li><li>Hold anywhere to close in. The ring opens and closes, and your hand sways.</li><li>Drag to steady it, and let go when the ring turns green.</li></ul>
       </div>
@@ -69,7 +71,7 @@ export async function drawThrowLab(el, context) {
     if (s === 'aim' && M.visit.length === 3) { M.visit = []; game.clear(); score(); }
   } });
   panel.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { setup.mode = b.dataset.mode; begin(); }));
-  $('[data-again]').addEventListener('click', begin);
+  $('[data-again]').addEventListener('click', () => begin());
   drawTune();
   drawCard();
   begin();
@@ -77,46 +79,76 @@ export async function drawThrowLab(el, context) {
 
 // ------------------------------------------------------------ the card
 
-function use(c, lvl = 0) { me = { c, lvl }; game.setCard(ovr(), feel); drawCard(); drawTally(); begin(); }
+// Changing card starts again, on the same finish so two cards can be compared.
+function use(c, lvl = 0) {
+  if (me.c === c && me.lvl === lvl) return;
+  me = { c, lvl };
+  remember();
+  game.setCard(ovr(), feel);
+  drawCard();
+  begin(true);
+}
+const same = (a, b) => a.c === b.c && a.lvl === b.lvl;
+function remember() { recent = [{ ...me }, ...recent.filter(r => !same(r, me))].slice(0, 5); }
+
+// Every card at every level, best first.
+const every = () => cards.flatMap(c => c.ovr.map((o, lvl) => ({ c, lvl, o }))).sort((a, b) => b.o - a.o);
+const QUICK = { best: ['Best', all => all[0]], mid: ['Middle', all => all[all.length >> 1]], worst: ['Weakest', all => all[all.length - 1]],
+  any: ['Random', all => { const rest = all.filter(x => !same(x, me)); return rest[Math.floor(Math.random() * rest.length)]; }] };
 
 function drawCard() {
-  const c = me.c, f = feelOf(ovr(), feel);
-  $('[data-card]').innerHTML = `<div class="th-card"><span class="tc-still">${fit(c, me.lvl, 116)}</span>
+  const c = me.c, others = recent.filter(r => !same(r, me));
+  $('[data-card]').innerHTML = `<div class="th-card"><button class="tc-reset th-thumb tc-still" data-change aria-label="Change card">${fit(c, me.lvl, 84)}</button>
       <div><strong>${ovr()}</strong><b>${esc(c.name)}</b><span>${esc(typeName(c, me.lvl))}</span>
-      ${c.ovr.length > 1 ? `<div class="th-lvls" role="group" aria-label="Prestige">${c.ovr.map((o, i) => `<button class="tc-btn small${i === me.lvl ? ' gold' : ''}" data-lvl="${i}" aria-pressed="${i === me.lvl}">${i ? 'I'.repeat(i) : 'Normal'}</button>`).join('')}</div>` : ''}
-      <small>Ring ${f.tight.toFixed(1)} to ${f.wide.toFixed(0)} mm, sway ${f.sway.toFixed(1)} mm, beat ${f.beat.toFixed(2)} s</small></div></div>
-    <div class="th-picks"><button class="tc-btn small" data-change>Change card</button><button class="tc-btn small" data-quick="best">Best</button><button class="tc-btn small" data-quick="mid">Middle</button><button class="tc-btn small" data-quick="worst">Weakest</button><button class="tc-btn small" data-quick="any">Random</button></div>`;
+      ${c.ovr.length > 1 ? `<div class="th-lvls" role="group" aria-label="Prestige">${c.ovr.map((o, i) => `<button class="tc-btn small${i === me.lvl ? ' gold' : ''}" data-lvl="${i}" aria-pressed="${i === me.lvl}">${i ? `P${i}` : 'Normal'} · ${o}</button>`).join('')}</div>` : ''}</div></div>
+    <div class="th-picks"><button class="tc-btn small gold" data-change>Change card</button>${Object.entries(QUICK).map(([k, [t]]) => `<button class="tc-btn small" data-quick="${k}">${t}</button>`).join('')}</div>
+    ${others.length ? `<div class="th-picks th-recent"><span>Used before</span>${others.map((r, i) => `<button class="tc-btn small" data-recent="${i}"><b>${r.c.ovr[r.lvl]}</b> ${esc(r.c.name)}</button>`).join('')}</div>` : ''}
+    <small class="th-feel" data-feelnow></small>`;
+  drawFeel();
   panel.querySelectorAll('[data-lvl]').forEach(b => b.addEventListener('click', () => use(c, Number(b.dataset.lvl))));
-  $('[data-change]').addEventListener('click', choose);
-  // Every card at every level, best first.
-  const all = cards.flatMap(x => x.ovr.map((o, lvl) => ({ c: x, lvl, o }))).sort((a, b) => b.o - a.o);
-  const quick = { best: () => all[0], mid: () => all[all.length >> 1], worst: () => all[all.length - 1], any: () => all[Math.floor(Math.random() * all.length)] };
-  panel.querySelectorAll('[data-quick]').forEach(b => b.addEventListener('click', () => { const q = quick[b.dataset.quick](); use(q.c, q.lvl); }));
+  panel.querySelectorAll('[data-change]').forEach(b => b.addEventListener('click', choose));
+  panel.querySelectorAll('[data-quick]').forEach(b => b.addEventListener('click', () => { const q = QUICK[b.dataset.quick][1](every()); use(q.c, q.lvl); }));
+  panel.querySelectorAll('[data-recent]').forEach(b => b.addEventListener('click', () => { const r = others[b.dataset.recent]; use(r.c, r.lvl); }));
+}
+function drawFeel() {
+  const f = feelOf(ovr(), feel);
+  $('[data-feelnow]').textContent = `Ring ${f.tight.toFixed(1)} to ${f.wide.toFixed(0)} mm, sway ${f.sway.toFixed(1)} mm, beat ${f.beat.toFixed(2)} s`;
 }
 
+// Picking a card, with each prestige level as its own choice.
 function choose() {
   const box = document.createElement('div');
   box.className = 'tt-modal tc-scope';
   box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
   box.setAttribute('aria-label', 'Pick a card to throw with');
-  box.innerHTML = `<div class="th-pick"><div class="th-pickbar"><input type="search" data-find placeholder="Search for a player" aria-label="Search for a player">
-      <select data-kind aria-label="Card type"><option value="">All cards</option>${KINDS.filter(k => cards.some(c => c.kind === k)).map(k => `<option value="${k}">${esc(KIND_LABEL[k] || k)}</option>`).join('')}</select>
-      <button class="tc-btn small" data-close>Close</button></div><div class="th-list" data-list></div></div>`;
-  const close = () => { box.remove(); $('[data-change]').focus({ preventScroll: true }); };
+  box.innerHTML = `<div class="th-pick"><div class="th-pickbar"><b>Pick a card</b><button class="tc-btn small" data-close>Close</button></div>
+    <div class="th-pickbar"><input type="search" data-find placeholder="Search for a player" aria-label="Search for a player" autocomplete="off">
+      <select data-kind aria-label="Card type"><option value="">All cards</option>${KINDS.filter(k => cards.some(c => c.kind === k)).map(k => `<option value="${k}">${esc(KIND_LABEL[k] || k)}</option>`).join('')}</select></div>
+    <div class="th-list" data-list></div></div>`;
+  const all = every(), list = box.querySelector('[data-list]'), PAGE = 45;
+  let most = PAGE, shown = [];
+  const scroll = document.documentElement.style.overflow;
+  const close = () => { document.documentElement.style.overflow = scroll; box.remove(); $('.th-picks [data-change]').focus({ preventScroll: true }); };
+  const tiles = from => shown.slice(from, most).map((x, i) => `<button class="tc-reset${same(x, me) ? ' on' : ''}" data-pick="${from + i}"><span class="tc-still">${fit(x.c, x.lvl, 88)}</span><strong>${x.o}</strong><b>${esc(x.c.name)}</b><span>${esc(typeName(x.c, x.lvl))}</span></button>`).join('')
+    + (shown.length > most ? `<button class="tc-btn small th-more" data-more>Show more (${shown.length - most} left)</button>` : '');
   const fill = () => {
     const find = box.querySelector('[data-find]').value.trim().toLowerCase(), kind = box.querySelector('[data-kind]').value;
-    const all = cards.filter(c => (!find || c.name.toLowerCase().includes(find)) && (!kind || c.kind === kind));
-    box.querySelector('[data-list]').innerHTML = all.slice(0, 60).map(c => `<button class="tc-reset" data-id="${esc(c.id)}"><span class="tc-still">${fit(c, 0, 88)}</span><strong>${c.ovr[0]}</strong><b>${esc(c.name)}</b><span>${esc(typeName(c, 0))}</span></button>`).join('')
-      + (all.length > 60 ? `<p class="muted small">${all.length - 60} more. Search to narrow it down.</p>` : all.length ? '' : '<p class="muted">No cards like that.</p>');
+    shown = all.filter(({ c }) => (!find || c.name.toLowerCase().includes(find)) && (!kind || c.kind === kind));
+    most = PAGE;
+    list.innerHTML = tiles(0) || '<p class="muted">No cards like that.</p>';
+    list.scrollTop = 0;
   };
   fill();
   box.querySelector('[data-find]').addEventListener('input', fill);
   box.querySelector('[data-kind]').addEventListener('change', fill);
   box.addEventListener('click', e => {
-    const b = e.target.closest('[data-id]');
-    if (b) { close(); use(cards.find(c => c.id === b.dataset.id)); } else if (e.target === box || e.target.closest('[data-close]')) close();
+    const b = e.target.closest('[data-pick]'), more = e.target.closest('[data-more]');
+    if (more) { const from = most; most += PAGE; more.remove(); list.insertAdjacentHTML('beforeend', tiles(from)); return; }
+    if (b) { const x = shown[b.dataset.pick]; close(); use(x.c, x.lvl); } else if (e.target === box || e.target.closest('[data-close]')) close();
   });
   box.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  document.documentElement.style.overflow = 'hidden';
   document.body.append(box);
   box.querySelector('[data-close]').focus({ preventScroll: true });
 }
@@ -132,7 +164,8 @@ const say = (text, cls = '') => { const p = $('[data-say]'); p.textContent = tex
 // A finish that can be done in three.
 const pickFinish = () => { const [, lo, hi] = FINISH[setup.finish]; for (;;) { const n = lo + Math.floor(Math.random() * (hi - lo + 1)); if (checkout(n, 3) && (setup.finish !== 'one' || n % 2 === 0)) return n; } };
 
-function begin() {
+// keep: play the same finish again, after changing card.
+function begin(keep) {
   panel.querySelectorAll('[data-mode]').forEach(b => { const on = b.dataset.mode === setup.mode; b.classList.toggle('gold', on); b.setAttribute('aria-pressed', on); });
   const opts = $('[data-opts]');
   opts.innerHTML = setup.mode === 'checkout' ? `<label>Finish <select data-finish>${Object.entries(FINISH).map(([k, [t]]) => `<option value="${k}"${k === setup.finish ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`
@@ -141,13 +174,14 @@ function begin() {
   $('[data-finish]')?.addEventListener('change', e => { setup.finish = e.target.value; begin(); });
   $('[data-start]')?.addEventListener('change', e => { setup.start = Number(e.target.value); begin(); });
   $('[data-opp]')?.addEventListener('input', e => { setup.opp = Number(e.target.value); $('[data-opts] output').textContent = setup.opp; });
-  $('[data-opp]')?.addEventListener('change', begin);
+  $('[data-opp]')?.addEventListener('change', () => begin());
   clearTimeout(M?.timer);
-  const rem = setup.mode === 'checkout' ? pickFinish() : setup.mode === 'leg' ? setup.start : null;
+  const rem = setup.mode === 'checkout' ? (keep === true && M?.mode === 'checkout' ? M.from : pickFinish()) : setup.mode === 'leg' ? setup.start : null;
   M = { mode: setup.mode, rem, from: rem, them: rem, visit: [], over: false, timer: 0 };
-  game.clear();
+  const was = game.target;
+  game.reset();
   game.lock(false);
-  if (rem) aimNext();
+  if (rem) aimNext(); else game.setTarget(was);
   say(setup.mode === 'practice' ? 'Tap anything to aim at it, then hold to throw.' : setup.mode === 'checkout' ? `${rem} left. Three darts to finish it.` : 'You throw first.');
   score();
 }
@@ -233,9 +267,9 @@ function drawTune() {
     feel[r.dataset.feel][Number(r.dataset.end)] = Number(r.value);
     r.previousElementSibling.textContent = r.value;
     game.setCard(ovr(), feel);
-    drawCard();
+    drawFeel();
   }));
-  $('[data-reset]').addEventListener('click', () => { feel = structuredClone(FEEL); game.setCard(ovr(), feel); drawTune(); drawCard(); });
+  $('[data-reset]').addEventListener('click', () => { feel = structuredClone(FEEL); game.setCard(ovr(), feel); drawTune(); drawFeel(); });
   $('[data-copy]').addEventListener('click', async e => {
     const b = e.currentTarget, text = JSON.stringify(feel);
     try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { prompt('Copy these settings', text); }
