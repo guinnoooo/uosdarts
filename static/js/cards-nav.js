@@ -1,19 +1,20 @@
-// The menu bar at the top of every trading cards page: a dropdown of every
-// section, and your token balance. Each section is its own page.
+// The bar at the top of every trading cards page: a tab for every section,
+// in a row that scrolls sideways on a phone, and your token balance. Super
+// admins get one more tab, Admin, with their pages under it.
 
 import { sb, esc } from './db.js';
 
 export const SECTIONS = [
-  { key: 'home', label: 'Cards Home', href: '/cards/' },
-  { key: 'packs', label: 'Open Packs', href: '/cards/packs/' },
+  { key: 'home', label: 'Home', href: '/cards/' },
+  { key: 'packs', label: 'Packs', href: '/cards/packs/' },
+  { key: 'collection', label: 'Collection', href: '/collection/' },
   { key: 'daily', label: 'Daily Games', href: '/daily/' },
-  { key: 'collection', label: 'My Collection', href: '/collection/' },
+  // Only shown when it's open, or to super admins (card_shop says so).
+  { key: 'squads', label: 'Squad Battles', href: '/cards/squad-battles/', seasonal: true },
+  { key: 'draft', label: 'Draft', href: '/cards/draft/', seasonal: true },
+  { key: 'sbc', label: 'SBCs', href: '/cards/sbc/' },
   { key: 'market', label: 'Market', href: '/cards/market/' },
   { key: 'trades', label: 'Trades', href: '/cards/trades/' },
-  { key: 'sbc', label: 'SBCs', href: '/cards/sbc/' },
-  // Only shown when it's open, or to super admins (card_shop says so).
-  { key: 'draft', label: 'Draft', href: '/cards/draft/', seasonal: true },
-  { key: 'squads', label: 'Squad Battles', href: '/cards/squad-battles/', seasonal: true },
   // Only shown while the Christmas tree is up (card_shop says so).
   { key: 'tree', label: 'Christmas Tree', href: '/cards/christmas-tree/', seasonal: true },
 ];
@@ -25,21 +26,15 @@ export const ADMIN = [
   { key: 'give', label: 'Give', href: '/cards/give/' },
 ];
 
-const all = () => [...SECTIONS, ...ADMIN];
-
 export function navHTML(current, { isSuper = false } = {}) {
-  const here = all().find(s => s.key === current) || SECTIONS[0];
-  const item = s => `<a href="${s.href}" class="${s.key === current ? 'on' : ''}"${s.key === current ? ' aria-current="page"' : ''}${s.seasonal && s.key !== current ? ` data-navseason="${s.key}" hidden` : ''}>${esc(s.label)}<span class="tc-tabcount" data-navcount="${s.key}" hidden></span></a>`;
+  const item = (s, cls = '') => `<a href="${s.href}" class="${cls}${s.key === current ? ' on' : ''}"${s.key === current ? ' aria-current="page"' : ''}${s.seasonal && s.key !== current ? ` data-navseason="${s.key}" hidden` : ''}>${esc(s.label)}<span class="tc-tabcount" data-navcount="${s.key}" hidden></span></a>`;
+  const admin = ADMIN.some(s => s.key === current);
   return `<div class="cn-bar">
-    <div class="cn-menu">
-      <button class="cn-toggle" type="button" aria-expanded="false" aria-controls="cn-list" data-navtoggle>
-        <span>${esc(here.label)}</span><span class="tc-tabcount" data-navcount="all" hidden></span><span class="cn-caret" aria-hidden="true">▾</span>
-      </button>
-      <nav class="cn-list" id="cn-list" aria-label="Trading cards" hidden>
-        ${SECTIONS.map(item).join('')}
-        ${isSuper ? `<p class="cn-group">Admin</p>${ADMIN.map(item).join('')}` : ''}
-      </nav>
-    </div>
+    <nav class="cn-tabs" aria-label="Trading cards" data-navtabs>
+      ${SECTIONS.map(s => item(s, 'cn-tab')).join('')}
+      ${isSuper ? `<button class="cn-tab cn-toggle${admin ? ' on' : ''}" type="button" aria-expanded="false" aria-controls="cn-list" data-navtoggle>Admin<span class="cn-caret" aria-hidden="true">▾</span></button>` : ''}
+    </nav>
+    ${isSuper ? `<nav class="cn-list" id="cn-list" aria-label="Admin" hidden>${ADMIN.map(s => item(s)).join('')}</nav>` : ''}
     <span class="cn-bal"><b data-navtokens>…</b> tokens</span>
   </div>`;
 }
@@ -81,28 +76,42 @@ function closeAll() {
 // Opens and closes the menu, and fills in the balance and the counts of
 // things waiting: trade offers, and daily games still to play today.
 export function wireNav(root) {
+  const tabs = root.querySelector('[data-navtabs]');
+  if (!tabs) return;
+  // The tab you're on is in view, and the row fades at whichever end has more.
+  const centre = () => { const on = tabs.querySelector('.on'); if (on) tabs.scrollLeft = on.offsetLeft - (tabs.clientWidth - on.offsetWidth) / 2; };
+  centre();
+  const ends = () => { tabs.classList.toggle('more-left', tabs.scrollLeft > 4); tabs.classList.toggle('more-right', tabs.scrollLeft + tabs.clientWidth < tabs.scrollWidth - 4); };
+  tabs.addEventListener('scroll', ends, { passive: true });
+  addEventListener('resize', ends);
+  ends();
   const btn = root.querySelector('[data-navtoggle]');
   const list = root.querySelector('.cn-list');
-  if (!btn || !list) return;
-  btn.addEventListener('click', e => {
+  if (btn && list) btn.addEventListener('click', e => {
     e.stopPropagation();
     const open = list.hidden;
     closeAll();
     list.hidden = !open;
     btn.setAttribute('aria-expanded', String(open));
+    // It hangs under the button, kept on the screen.
+    if (open) { const b = btn.getBoundingClientRect(), w = list.offsetWidth; list.style.top = `${b.bottom + 6}px`; list.style.left = `${Math.max(12, Math.min(innerWidth - w - 12, b.right - w))}px`; }
   });
   if (!listening) {
     listening = true;
     document.addEventListener('click', e => { if (!e.target.closest('.cn-list')) closeAll(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); });
+    addEventListener('scroll', closeAll, { passive: true });
   }
   load().then(c => {
     counts = c;
+    if (!root.isConnected) return;
     if (message) { showMessage(message); message = null; }
     else if (xmasBonus) christmasBonus(xmasBonus);
     else if (c.christmas != null) christmasHello();
     // A seasonal page shows in the menu while it's running.
     root.querySelectorAll('[data-navseason]').forEach(a => { a.hidden = c[a.dataset.navseason] == null; });
+    centre();
+    ends();
     paint();
   });
 }
