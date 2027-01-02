@@ -18,15 +18,19 @@ const wait = ms => new Promise(done => setTimeout(done, ms));
 
 // level: your { avg, dbl } tonight, pints included. sway: how much more
 // the hand wanders (1 is normal).
-export function playMatch(root, { s, opp, opp2 = null, partner = null, legs = 3, total = 0, start = 501, mode = 'all', level, sway = 1, beers = 0, feel, title = '', onDone }) {
+// For doubles and trebles, `partners` and `opps` give everyone on each side.
+export function playMatch(root, { s, opp, opp2 = null, partner = null, partners = null, opps = null, legs = 3, total = 0, start = 501, mode = 'all', level, sway = 1, beers = 0, feel, title = '', onDone }) {
+  partners = partners || (partner ? [partner] : []);
+  opps = opps || [opp, ...(opp2 ? [opp2] : [])];
   const feelNow = sway === 1 ? feel : { ...feel, sway: feel.sway.map(v => v * sway) };
   const odds = oddsOf(feelNow);
   const card = { score: ovrFromAvg(level.avg), finish: ovrFromDbl(level.dbl, odds) };
   const mine = botFor(level);
   // Each side's throwers in turn: you (null, thrown by hand) then a partner.
-  const sides = [[null, ...(partner ? [botFor(partner)] : [])], [botFor(opp), ...(opp2 ? [botFor(opp2)] : [])]];
-  const names = [[s.name, partner?.name], [opp.name, opp2?.name]];
+  const sides = [[null, ...partners.map(botFor)], opps.map(botFor)];
+  const names = [[s.name, ...partners.map(p => p.name)], opps.map(p => p.name)];
   const sideName = i => names[i].filter(Boolean).join(' & ');
+  partner = partners[0] || null;
   const M = { legs: [0, 0], rem: [start, start], next: [0, 0], first: Math.random() < 0.5 ? 0 : 1, who: 0, darts: 0, points: 0, tons: 0, best: 0, bounces: 0, visit: [], show: [null, null], over: false, left: false };
   M.who = M.first;
   const over = () => (total ? M.legs[0] + M.legs[1] >= total : M.legs[0] >= legs || M.legs[1] >= legs);
