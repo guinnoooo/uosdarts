@@ -282,7 +282,7 @@ function makeRoom(darts) {
 function modelDart(g, d, cam, out = 0, look = {}) {
   // Darts thrown for someone else can carry their own look (d.look); without
   // one, the other side's are red.
-  const L = d.look || (red ? null : look), red = d.red && !d.look, FINS = (L && LOOKS.shape[L.shape]) || FIN;
+  const red = d.red && !d.look, L = d.look || (red ? null : look), FINS = (L && LOOKS.shape[L.shape]) || FIN;
   const len = Math.hypot(d.dx, d.dy, 1), ax = [d.dx / len, d.dy / len, 1 / len];
   // Two directions square to the dart, for its wings.
   const un = Math.hypot(ax[2], ax[0]), u = [ax[2] / un, 0, -ax[0] / un];
@@ -321,7 +321,7 @@ function modelDart(g, d, cam, out = 0, look = {}) {
     g.beginPath(); g.arc(b[0], b[1], rb, 0, TAU); g.fill();
   };
   PARTS.forEach((part, i) => add((part[0] + part[1]) / 2, () => {
-    tube(...part.slice(0, 4), i === 0 && L && LOOKS.point[L.point] ? LOOKS.point[look.point] : i === 5 && red ? RED : i === 5 && L && LOOKS.stem[L.stem] ? LOOKS.stem[look.stem] : i === 2 && L && LOOKS.barrel[L.barrel] ? LOOKS.barrel[look.barrel] : part[4]);
+    tube(...part.slice(0, 4), i === 0 && L && LOOKS.point[L.point] ? LOOKS.point[L.point] : i === 5 && red ? RED : i === 5 && L && LOOKS.stem[L.stem] ? LOOKS.stem[L.stem] : i === 2 && L && LOOKS.barrel[L.barrel] ? LOOKS.barrel[L.barrel] : part[4]);
     if (i !== 2) return;
     // The grip: rings cut round the barrel. Only the half towards the point
     // shows, the barrel itself hides the rest.

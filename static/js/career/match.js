@@ -14,9 +14,9 @@
 // end: { won, legs: [you, them], darts, points, oneEighties, best, bounces },
 // where the darts and points are yours alone.
 
-import { throwingGame, oddsOf, withPints, lookFor } from '../throwing.js?v=14';
+import { throwingGame, oddsOf, withPints, lookFor } from '../throwing.js?v=15';
 import { checkout } from '../darts.js';
-import { visit, botFor, ovrFromAvg, ovrFromDbl, bounceOf, THEIR_BOUNCE } from './engine.js?v=14';
+import { visit, botFor, ovrFromAvg, ovrFromDbl, bounceOf, THEIR_BOUNCE } from './engine.js?v=15';
 import { esc } from '../db.js';
 
 const wait = ms => new Promise(done => setTimeout(done, ms));
@@ -24,7 +24,7 @@ const wait = ms => new Promise(done => setTimeout(done, ms));
 // level: your { avg, dbl } tonight, pints included. sway: how much more
 // the hand wanders (1 is normal).
 // For doubles and trebles, `partners` and `opps` give everyone on each side.
-export function playMatch(root, { s, opp, opp2 = null, partner = null, partners = null, opps = null, legs = 3, total = 0, start = 501, mode = 'all', level, sway = 1, beers = 0, feel, title = '', onDone }) {
+export function playMatch(root, { s, opp, opp2 = null, partner = null, partners = null, opps = null, legs = 3, total = 0, start = 501, mode = 'all', level, sway = 1, beers = 0, feel, title = '', from = [0, 0], onLeg = () => {}, onDone }) {
   partners = partners || (partner ? [partner] : []);
   opps = opps || [opp, ...(opp2 ? [opp2] : [])];
   const feelNow = withPints(feel, beers);
@@ -35,7 +35,7 @@ export function playMatch(root, { s, opp, opp2 = null, partner = null, partners 
   const sides = [[mine, ...partners.map(botFor)], opps.map(botFor)];
   const names = [[s.name, ...partners.map(p => p.name)], opps.map(p => p.name)];
   const sideName = i => names[i].join(' & ');
-  const M = { legs: [0, 0], rem: [start, start], next: [0, 0], first: Math.random() < 0.5 ? 0 : 1, who: 0, darts: 0, points: 0, tons: 0, best: 0, bounces: 0, visit: [], show: [null, null], over: false, gen: 0 };
+  const M = { legs: [...from], rem: [start, start], next: [0, 0], first: Math.random() < 0.5 ? 0 : 1, who: 0, darts: 0, points: 0, tons: 0, best: 0, bounces: 0, visit: [], show: [null, null], over: false, gen: 0 };
   M.who = M.first;
   const over = () => (total ? M.legs[0] + M.legs[1] >= total : M.legs[0] >= legs || M.legs[1] >= legs);
   const thrower = () => M.next[M.who] % sides[M.who].length;
@@ -44,8 +44,8 @@ export function playMatch(root, { s, opp, opp2 = null, partner = null, partners 
   root.innerHTML = `<div class="cr-match">
     <p class="cr-mtitle">${esc(title)}</p>
     <div class="cr-score">
-      <div data-side="0"><b>${esc(sideName(0))}</b><span class="cr-legs" data-legs="0">0</span><span class="cr-rem" data-rem="0">${start}</span></div>
-      <div data-side="1"><b>${esc(sideName(1))}</b><span class="cr-legs" data-legs="1">0</span><span class="cr-rem" data-rem="1">${start}</span></div>
+      <div data-side="0"><b>${esc(sideName(0))}</b><span class="cr-legs" data-legs="0">${M.legs[0]}</span><span class="cr-rem" data-rem="0">${start}</span></div>
+      <div data-side="1"><b>${esc(sideName(1))}</b><span class="cr-legs" data-legs="1">${M.legs[1]}</span><span class="cr-rem" data-rem="1">${start}</span></div>
     </div>
     <p class="cr-fmt muted small">${total ? `${total} legs` : `First to ${legs}`} · ${start}${beers ? ` · ${beers} pint${beers > 1 ? 's' : ''} down` : ''}</p>
     <canvas class="cr-board" tabindex="0" role="img" aria-label="Dartboard. Hold to aim and let go to throw."></canvas>
@@ -100,7 +100,7 @@ export function playMatch(root, { s, opp, opp2 = null, partner = null, partners 
       const i = M.who, k = thrower();
       const v = visit(sides[i][k], M.rem[i], i === 0 && k === 0 ? bounceOf(s) : THEIR_BOUNCE, i === 0 && k === 0 ? s.me?.fav || null : null);
       count(i, k, v);
-      if (M.rem[i] === 0) { M.legs[i]++; if (over()) return; newLeg(); if (oneLeg) return; } else M.who = 1 - i;
+      if (M.rem[i] === 0) { M.legs[i]++; onLeg([...M.legs]); if (over()) return; newLeg(); if (oneLeg) return; } else M.who = 1 - i;
     }
   }
 
@@ -197,6 +197,7 @@ export function playMatch(root, { s, opp, opp2 = null, partner = null, partners 
 
   function legOver(i) {
     M.legs[i]++;
+    onLeg([...M.legs]);
     paint();
     if (over()) { finish(); return; }
     newLeg();

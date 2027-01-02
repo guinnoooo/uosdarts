@@ -8,9 +8,9 @@
 //
 // runDrill(root, options) draws it into root and calls onDone(score).
 
-import { throwingGame, oddsOf } from '../throwing.js?v=14';
+import { throwingGame, oddsOf } from '../throwing.js?v=15';
 import { checkout } from '../darts.js';
-import { yourLevel, ovrFromAvg, ovrFromDbl, bounceOf, DRILLS, drillSpec } from './engine.js?v=14';
+import { yourLevel, ovrFromAvg, ovrFromDbl, bounceOf, DRILLS, drillSpec } from './engine.js?v=15';
 import { R } from '../dartbot.js';
 
 const wait = ms => new Promise(done => setTimeout(done, ms));
