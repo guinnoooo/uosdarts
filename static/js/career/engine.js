@@ -484,14 +484,22 @@ export function udukWeek(s) {
     if (rating(s, cap('C')) >= bar('C')) s.uduk = 'C';
   } else {
     const t = s.uduk, up = UDUK_TEAMS[UDUK_TEAMS.indexOf(t) - 1];
-    // Moving up takes a while: a few weeks in your team first, an average
-    // near the players you'd replace (not just a good word from the captain
-    // and a hot streak), and in your first year the A's want more still.
+    // Moving up takes a while, but nothing is a hard wall. The captain's
+    // rating (your average, how well they know you, your form) is weighed
+    // against the player you'd replace, less a bit if you've only just got
+    // into your team, if your average is well short of theirs, or if you're
+    // a first year going for the A's. The closer you are (or the further
+    // over), the likelier the call each week: 50% when level, 90% two clear,
+    // 10% two short. So a really good player can go up on poor form, just
+    // less often.
     s.udukWeeks = (s.udukWeeks || 0) + 1;
     if (up) {
-      const need = bar(up) + 1 + (up === 'A' && s.year === 1 ? 3 : 0), floor = nth(s, UDUK_CUT[up]) - 2, avg = yourLevel(s).avg, weeks = up === 'A' ? 6 : 4;
-      note(`Sheffield ${up}'s: ${capName(s, cap(up))} rates you ${ratingText(s, cap(up))}; needs ${n1(need)} (${up === 'A' ? '6th' : '14th'} best + 1${up === 'A' && s.year === 1 ? ', +3 as a first year' : ''}), form 2+ (form ${n1(s.form)}), an average of ${n1(floor)}+ (yours ${n1(avg)}) and ${weeks} weeks in the ${t}'s (${s.udukWeeks})`);
-      if (rating(s, cap(up)) >= need && s.form >= 2 && avg >= floor && s.udukWeeks >= weeks) s.uduk = up;
+      const avg = yourLevel(s).avg, floor = nth(s, UDUK_CUT[up]) - 2, weeks = up === 'A' ? 6 : 4;
+      const need = bar(up) + 1, r = rating(s, cap(up));
+      const early = Math.max(0, weeks - s.udukWeeks) * 0.5, short = Math.max(0, floor - avg) * 0.5, fresh = up === 'A' && s.year === 1 ? 2 : 0;
+      const margin = r - need - early - short - fresh, chance = margin < -2.5 ? 0 : clamp(0.5 + margin * 0.2, 0, 0.9), roll = Math.random();
+      note(`Sheffield ${up}'s: ${capName(s, cap(up))} rates you ${ratingText(s, cap(up))} against ${n1(need)} (${up === 'A' ? '6th' : '14th'} best + 1)${early ? `, −${n1(early)} for only ${s.udukWeeks} week${s.udukWeeks === 1 ? '' : 's'} in the ${t}'s` : ''}${short ? `, −${n1(short)} with your average ${n1(avg)} short of ${n1(floor)}` : ''}${fresh ? `, −${fresh} as a first year` : ''}: ${sign(margin)}, so a ${pc(chance)} chance this week, rolled ${pc(roll)}`);
+      if (roll < chance) s.uduk = up;
     }
     if (s.uduk === t) {
       note(`Staying in ${t}: ${capName(s, cap(t))} rates you ${n1(rating(s, cap(t)))}; dropped below ${n1(bar(t) - 2)} with form −4 or worse`);
