@@ -192,3 +192,5 @@
 .cr-chat li { display: flex; gap: .5rem; align-items: baseline; padding: .3rem 0; border-bottom: 1px solid var(--line, #333); }
 .cr-chat li b { flex: none; }
 .cr-chat li span { margin-left: auto; flex: none; }
+.cr-fix.skipped { opacity: .45; text-decoration: line-through; }
+.cr-skip { margin-left: .4rem; font-size: .85rem; }

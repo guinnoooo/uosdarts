@@ -34,7 +34,7 @@ export function runDrill(root, { s, kind, feel, onDone }) {
   </div>`;
   const $ = q => root.querySelector(q);
   const say = (t, cls = '') => { $('[data-say]').textContent = t; $('[data-say]').className = `cr-say ${cls}`; };
-  const game = throwingGame($('canvas'), { ovr: kind === 'scoring' ? card.score : card.finish, feel, onThrow: landed, onState: st => $('canvas')?.classList.toggle('aiming', st === 'aim'), bounce: () => Math.random() < bounceOf(s), board: s.kit.board || 'old', look: s.me?.look || {} });
+  const game = throwingGame($('canvas'), { ovr: kind === 'scoring' ? card.score : card.finish, feel, onThrow: landed, onState: st => $('canvas')?.classList.toggle('aiming', st === 'aim'), bounce: () => Math.random() < bounceOf(s), board: s.kit.board || 'old', look: s.me?.look || {}, fav: s.me?.fav || null });
 
   function paint() {
     $('[data-score]').textContent = kind === 'both' ? `${D.score} out` : D.score;
