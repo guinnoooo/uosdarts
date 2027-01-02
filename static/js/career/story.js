@@ -226,7 +226,7 @@ export const EVENTS = [
     { label: 'Ask home for a loan', fx: { money: 30, mood: -2 } },
     { label: 'Tighten your belt', fx: { mood: -1 } }] },
   // The committee.
-  { id: 'agm', when: s => s.week === 27 && E_staying(s), who: 'none', always: true, text: 'Nominations are open for next year\'s committee. The vote is at the AGM next Wednesday.', choices: [
+  { id: 'agm', when: s => s.week === 26 && E_staying(s), who: 'none', always: true, text: 'Nominations for next year\'s committee, and applications to captain a team, are open for the next two weeks. The AGM on the Wednesday after decides them all.', choices: [
     { label: 'Stand for President', fx: { stand: 'president' } },
     { label: 'Stand for Treasurer', fx: { stand: 'treasurer' } },
     { label: 'Stand for Social Secretary', fx: { stand: 'socsec' } },
@@ -287,27 +287,27 @@ const onBreakWeek = w => w >= 12 && w <= 14;
 // costs 3 bond with whoever set it.
 //   count: what's counted (see life.js), n: how many, weeks: time allowed
 export const QUESTS = [
-  { id: 'uduk3', from: 'uduk', when: s => !!s.uduk, count: 'udukWin', n: 3, weeks: 5, text: 'Win 3 games for Sheffield {team} in the next 5 weeks', reward: { bond: 8, form: 1 } },
-  { id: 'franny3', from: 'franny', when: s => !!s.franny, count: 'frannyWin', n: 3, weeks: 6, text: 'Win 3 Franny games for {franny} in the next 6 weeks', reward: { bond: 8, form: 1 } },
-  { id: 'pcqf', from: 'self', when: s => s.pcLeft >= 3, count: 'pcQuarter', n: 1, weeks: 6, text: 'Reach a PC quarter-final in the next 6 weeks', reward: { mood: 5, form: 2 } },
+  { id: 'uduk3', from: 'uduk', when: s => !!s.uduk && s.ahead(['uduk', 'cup'], 5) >= 2, count: 'udukWin', n: 3, weeks: 5, text: 'Win 3 games for Sheffield {team} in the next 5 weeks', reward: { bond: 8, form: 1 } },
+  { id: 'franny3', from: 'franny', when: s => !!s.franny && s.ahead(['franny'], 6) >= 3, count: 'frannyWin', n: 3, weeks: 6, text: 'Win 3 Franny games for {franny} in the next 6 weeks', reward: { bond: 8, form: 1 } },
+  { id: 'pcqf', from: 'self', when: s => s.ahead(['pc'], 6) >= 3, count: 'pcQuarter', n: 1, weeks: 6, text: 'Reach a PC quarter-final in the next 6 weeks', reward: { mood: 5, form: 2 } },
   { id: 'practise4', from: 'captain', when: s => true, count: 'practice', n: 4, weeks: 3, text: 'Practice 4 times in the next 3 weeks', reward: { bond: 6, finishing: 0.3, scoring: 0.3 } },
-  { id: 'socials3', from: 'captain', when: s => true, count: 'social', n: 3, weeks: 4, text: 'Come to 3 socials in the next 4 weeks', reward: { bond: 6, social: 3 } },
-  { id: 'avg', from: 'self', when: s => true, count: 'avgMatch', n: 1, weeks: 4, text: 'Average {avg}+ in a match in the next 4 weeks', reward: { mood: 4, form: 1 } },
-  { id: 'rival', from: 'self', when: s => !!s.rival, count: 'beatRival', n: 1, weeks: 8, text: 'Beat {rival} the next time you play them', reward: { mood: 6, form: 2 } },
+  { id: 'socials3', from: 'captain', when: s => s.ahead(['social'], 4) >= 3, count: 'social', n: 3, weeks: 4, text: 'Come to 3 socials in the next 4 weeks', reward: { bond: 6, social: 3 } },
+  { id: 'avg', from: 'self', when: s => s.ahead(['pc', 'uduk', 'cup', 'franny', 'major', 'pl'], 4) >= 1, count: 'avgMatch', n: 1, weeks: 4, text: 'Average {avg}+ in a match in the next 4 weeks', reward: { mood: 4, form: 1 } },
+  { id: 'rival', from: 'self', when: s => !!s.rival && s.ahead(['pc', 'major'], 8) >= 3, count: 'beatRival', n: 1, weeks: 8, text: 'Beat {rival} the next time you play them', reward: { mood: 6, form: 2 } },
   { id: 'gold', from: 'self', when: s => true, count: 'gold', n: 1, weeks: 4, text: 'Get a gold medal in a practice drill in the next 4 weeks', reward: { mood: 3, scoring: 0.3 } },
-  { id: 'oom10', from: 'self', when: s => s.week <= 20, count: 'oomTop10', n: 1, weeks: 6, text: 'Be in the top 10 on the Order of Merit within 6 weeks', reward: { mood: 5, social: 3 } },
-  { id: 'study3', from: 'self', when: s => s.student && s.week <= 27, count: 'study', n: 3, weeks: 4, text: 'Study 3 times in the next 4 weeks', reward: { academics: 4, mood: 2 } },
-  { id: 'ton80', from: 'self', when: s => s.stats.scoring >= 30, count: 'oneEighty', n: 1, weeks: 3, text: 'Hit a 180 in the next 3 weeks', reward: { mood: 4, scoring: 0.3 } },
-  { id: 'tonco', from: 'self', when: s => s.stats.finishing >= 30, count: 'tonFinish', n: 1, weeks: 4, text: 'Take out a ton-plus finish in the next 4 weeks', reward: { mood: 4, finishing: 0.3 } },
-  { id: 'wins5', from: 'self', when: s => true, count: 'win', n: 5, weeks: 3, text: 'Win 5 matches in the next 3 weeks', reward: { mood: 5, form: 1 } },
-  { id: 'pcwin', from: 'self', when: s => s.pcLeft >= 4 && s.pcs >= 3, count: 'pcWin', n: 1, weeks: 8, text: 'Win a PC in the next 8 weeks', reward: { mood: 8, social: 3, form: 2 } },
-  { id: 'majorqf', from: 'self', when: s => [10, 24].some(w => w > s.week && w <= s.week + 5), count: 'majorQF', n: 1, weeks: 5, text: 'Reach the quarter-finals of the next major', reward: { mood: 6, form: 2 } },
+  { id: 'oom10', from: 'self', when: s => s.week <= 20 && s.ahead(['pc', 'major'], 6) >= 3, count: 'oomTop10', n: 1, weeks: 6, text: 'Be in the top 10 on the Order of Merit within 6 weeks', reward: { mood: 5, social: 3 } },
+  { id: 'study3', from: 'self', when: s => s.student && s.week <= 25, count: 'study', n: 3, weeks: 4, text: 'Study 3 times in the next 4 weeks', reward: { academics: 4, mood: 2 } },
+  { id: 'ton80', from: 'self', when: s => s.stats.scoring >= 30 && s.ahead(['pc', 'uduk', 'cup', 'franny', 'major', 'pl'], 3) >= 2, count: 'oneEighty', n: 1, weeks: 3, text: 'Hit a 180 in the next 3 weeks', reward: { mood: 4, scoring: 0.3 } },
+  { id: 'tonco', from: 'self', when: s => s.stats.finishing >= 30 && s.ahead(['pc', 'uduk', 'cup', 'franny', 'major', 'pl'], 4) >= 2, count: 'tonFinish', n: 1, weeks: 4, text: 'Take out a ton-plus finish in the next 4 weeks', reward: { mood: 4, finishing: 0.3 } },
+  { id: 'wins5', from: 'self', when: s => s.ahead(['pc', 'uduk', 'cup', 'franny', 'major', 'pl'], 3) >= 3, count: 'win', n: 5, weeks: 3, text: 'Win 5 matches in the next 3 weeks', reward: { mood: 5, form: 1 } },
+  { id: 'pcwin', from: 'self', when: s => s.ahead(['pc'], 8) >= 4 && s.pcs >= 3, count: 'pcWin', n: 1, weeks: 8, text: 'Win a PC in the next 8 weeks', reward: { mood: 8, social: 3, form: 2 } },
+  { id: 'majorqf', from: 'self', when: s => [10, 24].some(w => w >= s.week && w <= s.week + 5) && s.ahead(['major'], 5) >= 1, count: 'majorQF', n: 1, weeks: 5, text: 'Reach the quarter-finals of the next major', reward: { mood: 6, form: 2 } },
   { id: 'qual', from: 'uduk', when: s => s.student && !!s.uduk && s.week >= 16 && s.week < 20, count: 'qualWin', n: 1, weeks: 4, text: 'Win a Dartsity Qualifier', reward: { bond: 10, mood: 6 } },
   { id: 'rest2', from: 'self', when: s => (s.stats.energy ?? 80) < 40, count: 'rest', n: 2, weeks: 1, text: 'Take 2 rest days this week', reward: { mood: 3, energy: 10 } },
   { id: 'work3', from: 'self', when: s => !!s.job && s.stats.money < 30, count: 'work', n: 3, weeks: 2, text: 'Work 3 shifts in the next 2 weeks', reward: { mood: 2 } },
   { id: 'ovrup', from: 'self', when: s => true, count: 'ovrUp', n: 1, weeks: 6, text: 'Raise your overall by 2 in the next 6 weeks', reward: { mood: 5 } },
   { id: 'save100', from: 'self', when: s => s.stats.money < 60, count: 'money', n: 1, weeks: 8, text: 'Save up £100', reward: { mood: 4 } },
-  { id: 'captsocial', from: 'captain', when: s => s.week <= 26, count: 'socialWith', n: 1, weeks: 3, text: 'Spend a social with {captain}', reward: { bond: 8, social: 2 } },
+  { id: 'captsocial', from: 'captain', when: s => s.ahead(['social'], 3) >= 1, count: 'socialWith', n: 1, weeks: 3, text: 'Spend a social with {captain}', reward: { bond: 8, social: 2 } },
 ];
 
 // ------------------------------------------------------------ milestones
@@ -371,10 +371,11 @@ export const NIGHTS = {
 // (week 24) instead of UDUK. Two qualifier days come first (the Friday and
 // Saturday of week 20, the first week of February): a full-society knockout,
 // best of 5 the whole way. Each day's winner goes, with the A captain and
-// four of the captain's picks. On the night it's seven singles, best of 5,
+// two of the captain's picks (students), plus two alumni who left last
+// summer (in a career's first year, Lewis Forrest and Mikey Guinness). On the night it's seven singles, best of 5,
 // seeded: captain v captain, then their best v our best and so on. Four wins
 // it.
-export const DARTSITY = { week: 24, qualWeek: 20, name: 'Dartsity', theirs: 'Hallam', level: 52, size: 7, picks: 4, winBy: 4, legs: 3 };
+export const DARTSITY = { week: 24, qualWeek: 20, name: 'Dartsity', theirs: 'Hallam', level: 52, size: 7, picks: 2, alumni: 2, firstAlumni: ['lewis-forrest', 'mikey-guinness'], winBy: 4, legs: 3 };
 
 // The end-of-season awards, on awards night.
 export const AWARDS = [
@@ -410,8 +411,8 @@ export const RUMOURS = [
 
 // ------------------------------------------------------------ the committee
 
-// Nominations open in the Easter break (week 27); the vote is at the AGM on
-// the Wednesday of week 28. A role lasts the next year. `weekly` is what it
+// Nominations are open for two weeks (weeks 26 and 27); the vote is at the
+// AGM on the Wednesday of week 28. A role lasts the next year. `weekly` is what it
 // does for you each week; the rest is noted where the engine uses it.
 export const ROLES = {
   president: { name: 'President', text: 'Runs the society. +1 social a week and captains warm to you 20% faster, but it costs 5 energy a week and the problems land on you.', weekly: { social: 1, energy: -5 }, capBond: 1.2, bar: 10 },

@@ -3,8 +3,8 @@
 // and the awards. The content is in career/story.js; the numbers it moves
 // go through career/engine.js.
 
-import * as E from './engine.js?v=13';
-import { EVENTS, QUESTS, MILESTONES, PEOPLE, AWARDS, RUMOURS, DARTSITY, TRAITS, ROLES, ROLE_KEYS, HOUSE, CHAT } from './story.js?v=13';
+import * as E from './engine.js?v=14';
+import { EVENTS, QUESTS, MILESTONES, PEOPLE, AWARDS, RUMOURS, DARTSITY, TRAITS, ROLES, ROLE_KEYS, HOUSE, CHAT } from './story.js?v=14';
 
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const stamp = s => ({ y: s.year, w: s.week });
@@ -204,7 +204,14 @@ export const inboxOpen = s => (s.inbox || []).some(x => !x.done);
 export function maybeQuest(s) {
   s.quests = (s.quests || []).filter(q => !q.done && !q.failed);
   if (s.quests.length >= 3 || Math.random() > 0.5) return null;
-  const ctx = { ...s, student: E.isStudent(s), pcLeft: pcLeft(s.week) };
+  // How many days in the next few weeks have one of `kinds` on, so a target
+  // is only set when it can be done.
+  const ahead = (kinds, weeks) => {
+    let n = 0;
+    for (let w = s.week; w <= Math.min(E.WEEKS, s.week + weeks); w++) n += E.weekPlan({ ...s, week: w, skip: w === s.week ? s.skip : {} }).filter(d => d.on.some(e => kinds.includes(e.kind) && !e.skipped)).length;
+    return n;
+  };
+  const ctx = { ...s, student: E.isStudent(s), pcLeft: pcLeft(s.week), ahead };
   const have = new Set(s.quests.map(q => q.id));
   const ok = QUESTS.filter(q => !have.has(q.id) && safe(() => q.when(ctx)));
   if (!ok.length) return null;
@@ -284,15 +291,18 @@ export function dartsityTeam(s) {
   // An older save that missed the qualifiers: the two best go instead.
   const best = [...E.students(s)].sort((a, b) => b.avg - a.avg).map(p => p.slug);
   while (won.length < 2) won.push(best.find(x => !won.includes(x) && x !== cap));
+  // Two alumni who left last summer: fixed in a career's first year.
+  const here = x => s.people.some(p => p.slug === x);
+  const alumni = (s.year === 1 ? DARTSITY.firstAlumni : s.lastGrads || []).filter(here).slice(0, DARTSITY.alumni);
   const team = [cap, ...won].filter(Boolean);
   const view = x => (x === 'you' ? E.rating(s, s.caps.uduk.A) : E.person(s, x).avg);
   const pool = ['you', ...E.students(s).map(p => p.slug)].filter(x => !team.includes(x) && (x !== 'you' || E.isStudent(s))).sort((a, b) => view(b) - view(a));
-  const picks = pool.slice(0, DARTSITY.size - team.length);
+  const picks = pool.slice(0, DARTSITY.size - team.length - alumni.length);
   if (!team.includes('you') && E.isStudent(s)) {
     const at = pool.indexOf('you');
     E.note(`Dartsity picks: the A captain rates you ${view('you').toFixed(1)}, ${at + 1}${['st', 'nd', 'rd'][at] || 'th'} of the rest, and ${picks.length} get picked`);
   }
-  return { team: [...team, ...picks], why: x => (x === cap ? 'captain' : won.includes(x) ? 'qualifier' : 'pick') };
+  return { team: [...team, ...picks, ...alumni], why: x => (x === cap ? 'captain' : won.includes(x) ? 'qualifier' : alumni.includes(x) ? 'alumni' : 'pick') };
 }
 export function dartsitySelected(s) {
   return E.isStudent(s) && dartsityTeam(s).team.includes('you');
