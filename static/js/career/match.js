@@ -8,7 +8,8 @@
 // In 'all', every dart lands on the board as it's thrown, and a button plays
 // out the rest of the leg. In 'fin' it goes like a Squad Battle: the
 // scoring is played out at once, and the board only comes in when someone is
-// on a finish.
+// on a finish. In 'key' only the big moments are thrown: your finishes of
+// 100 or more, and the finishes in a leg that could decide the match.
 //
 // playMatch(root, options) draws it into root and calls onDone(result) at the
 // end: { won, legs: [you, them], darts, points, oneEighties, best, bounces },
@@ -16,7 +17,7 @@
 
 import { throwingGame, oddsOf } from '../throwing.js';
 import { checkout } from '../darts.js';
-import { visit, botFor, ovrFromAvg, ovrFromDbl, bounceOf, THEIR_BOUNCE } from './engine.js?v=7';
+import { visit, botFor, ovrFromAvg, ovrFromDbl, bounceOf, THEIR_BOUNCE } from './engine.js?v=8';
 import { esc } from '../db.js';
 
 const wait = ms => new Promise(done => setTimeout(done, ms));
@@ -40,6 +41,8 @@ export function playMatch(root, { s, opp, opp2 = null, partner = null, partners 
   const over = () => (total ? M.legs[0] + M.legs[1] >= total : M.legs[0] >= legs || M.legs[1] >= legs);
   const thrower = () => M.next[M.who] % sides[M.who].length;
   const onFinish = i => !!checkout(M.rem[i], 3);
+  const deciding = () => (total ? M.legs[0] + M.legs[1] === total - 1 : M.legs[0] === legs - 1 || M.legs[1] === legs - 1);
+  const keyNow = () => (M.who === 0 && thrower() === 0 && onFinish(0) && (deciding() || M.rem[0] >= 100)) || (M.who === 1 && deciding() && onFinish(1));
 
   root.innerHTML = `<div class="cr-match">
     <p class="cr-mtitle">${esc(title)}</p>
@@ -109,6 +112,10 @@ export function playMatch(root, { s, opp, opp2 = null, partner = null, partners 
   async function next() {
     if (M.over) return;
     if (over()) { finish(); return; }
+    // Key moments: everything is played out except your finishes of 100 or
+    // more, and the finishes in a leg that could decide the match.
+    while (mode === 'key' && !over() && !keyNow()) quick(() => !keyNow(), true);
+    if (mode === 'key') { paint(); if (over()) { finish(); return; } }
     // Finishes only: nothing is shown until someone's on a finish.
     if (mode === 'fin' && !onFinish(M.who)) {
       quick(() => !onFinish(M.who), true);
@@ -131,7 +138,7 @@ export function playMatch(root, { s, opp, opp2 = null, partner = null, partners 
     game.lock(true);
     const v = visit(sides[i][k], M.rem[i], THEIR_BOUNCE);
     const who = names[i][k];
-    say(mode === 'fin' ? `${who} needs ${M.rem[i]}` : `${who} to throw`);
+    say(mode !== 'all' ? `${who} needs ${M.rem[i]}` : `${who} to throw`);
     M.visit = [];
     paint();
     for (const d of v.darts) {

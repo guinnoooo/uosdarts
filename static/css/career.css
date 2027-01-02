@@ -153,3 +153,31 @@
 .cr-medals span.got.bronze { border-color: #b07a45; color: #e0a870; }
 .cr-medals span.got.silver { border-color: #b9bcc2; color: #e3e6ea; }
 .cr-medals span.got.gold { border-color: #f0c75e; color: #f0c75e; }
+
+/* Who you are, messages, targets and the society */
+.cr-profile-form { display: grid; gap: .5rem; margin: .75rem 0; }
+.cr-traits { border: 1px solid var(--line, #333); border-radius: 8px; padding: .5rem .75rem; display: grid; gap: .4rem; }
+.cr-traits label.cr-trait { display: grid; grid-template-columns: auto 1fr; flex-direction: row; text-transform: none; letter-spacing: 0; font-size: 1rem; }
+.cr-trait input { width: auto; margin-top: .3rem; flex: none; }
+.cr-trait { display: flex; gap: .5rem; align-items: flex-start; cursor: pointer; }
+.cr-trait span { display: flex; flex-direction: column; }
+.cr-trait em { font-style: normal; font-size: .85em; opacity: .75; text-transform: none; letter-spacing: 0; }
+.cr-trait b { color: inherit; }
+.cr-nick { font-weight: 400; opacity: .8; }
+.cr-inbox, .cr-targets { margin-bottom: 1rem; }
+.cr-msg { border: 1px solid var(--line, #333); border-radius: 8px; padding: .6rem .75rem; margin-bottom: .5rem; }
+.cr-msg p { margin: 0 0 .4rem; }
+.cr-msg.done { opacity: .7; }
+.cr-choices { display: flex; flex-wrap: wrap; gap: .4rem; }
+.cr-targets ul, .cr-feed, .cr-miles { list-style: none; padding: 0; margin: 0; }
+.cr-targets li { display: flex; gap: .75rem; align-items: baseline; padding: .3rem 0; border-bottom: 1px solid var(--line, #333); }
+.cr-targets li span:first-child { flex: 1; }
+.cr-feed li { padding: .35rem 0; border-bottom: 1px solid var(--line, #333); }
+.cr-feed li.win { font-weight: 600; }
+.cr-miles { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: .3rem; }
+.cr-miles li { padding: .3rem .5rem; border-radius: 6px; opacity: .45; border: 1px dashed var(--line, #333); }
+.cr-miles li.got { opacity: 1; border-style: solid; }
+.cr-profile { display: grid; grid-template-columns: max-content 1fr; gap: .25rem .75rem; margin: 0 0 .5rem; }
+.cr-profile dt { opacity: .7; }
+.cr-profile dd { margin: 0; }
+.cr-headline { font-size: 1.15em; font-weight: 700; margin: 0 0 .5rem; }
