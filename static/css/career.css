@@ -181,3 +181,14 @@
 .cr-profile dt { opacity: .7; }
 .cr-profile dd { margin: 0; }
 .cr-headline { font-size: 1.15em; font-weight: 700; margin: 0 0 .5rem; }
+.cr-houselist { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .3rem; margin: .4rem 0 .6rem; }
+.cr-houselist label.cr-housepick { display: grid; grid-template-columns: auto 1fr; text-align: left; }
+.cr-housepick { display: flex; gap: .4rem; align-items: center; text-transform: none; letter-spacing: 0; font-size: 1rem; }
+.cr-housepick input { width: auto; flex: none; }
+.cr-said { list-style: none; padding: 0; margin: 0 0 .4rem; }
+.cr-said li.good { color: var(--good, #7bc67b); }
+.cr-said li.bad { opacity: .75; }
+.cr-chat { list-style: none; padding: 0; margin: 0 0 1rem; }
+.cr-chat li { display: flex; gap: .5rem; align-items: baseline; padding: .3rem 0; border-bottom: 1px solid var(--line, #333); }
+.cr-chat li b { flex: none; }
+.cr-chat li span { margin-left: auto; flex: none; }
