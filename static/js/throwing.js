@@ -547,9 +547,9 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
   }
   // Puts a dart in the air. Without a timing it's someone else's, which just
   // lands.
-  function send(x, y, timing = null, out = false) {
+  function send(x, y, timing = null, out = false, mine = false) {
     const [lx, ly] = offWires(x, y);
-    fly = { to: seat(), x: lx, y: ly, at: now(), landed: false, roll: 0, timing, red: timing === null, out: out || (timing !== null && !!bounce?.()) };
+    fly = { to: seat(), x: lx, y: ly, at: now(), landed: false, roll: 0, timing, red: timing === null && !mine, out: out || (timing !== null && !!bounce?.()) };
     // Where it and any it lands beside will end up. The others are knocked as
     // its nose reaches their flights, just before it's in.
     const seats = makeRoom([...darts, fly]), hit = now() + FLIGHT * 0.74;
@@ -636,7 +636,9 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
     setTarget,
     setCard(o, feelNow = feel) { f = feelOf(o, feelNow); },
     clear() { darts = []; wake(); },
-    theirs(x, y, out = false) { if (phase === 'ready') send(x, y, null, out); },
+    // A dart thrown for someone (the other side's, in red, or one of yours
+    // that's been simmed, with `mine`).
+    theirs(x, y, out = false, mine = false) { if (phase === 'ready') send(x, y, null, out, mine); },
     // Drops whatever's in hand or in the air, for when the card or the game
     // changes: that dart never counts.
     reset() { letGo = false; if (drag?.timer) clearTimeout(drag.timer); drag = null; fly = null; darts = []; if (phase !== 'ready') { phase = 'ready'; onState(phase); } wake(); },

@@ -154,13 +154,13 @@ export const EVENTS = [
   { id: 'exams', when: s => s.week >= 27 && s.week <= 29 && s.student, who: 'friend', text: '{name} wants a few at Beehive tonight. Exams are days away.', choices: [
     { label: 'Few beers can\'t hurt', fx: { bond: 6, mood: 3, academics: -4, energy: -8 } },
     { label: 'Stay in and revise', fx: { academics: 3, bond: -2 } }] },
-  { id: 'flights', when: s => !s.kit.flights, who: 'none', text: 'Your last stem snaps in the warm-up before Monday\'s PC.', choices: [
+  { id: 'flights', when: s => !s.kit.flights && s.pcNow, who: 'none', text: 'Your last stem snaps in the warm-up before Monday\'s PC.', choices: [
     { label: 'Buy a spare set from a mate (£4)', fx: { money: -4 } },
     { label: 'Just play on as is', fx: { buff: -1.5 } }] },
   { id: 'hangover', when: s => s.wentOut, who: 'none', text: 'You wake up on Thursday with a very sore head.', choices: [
     { label: 'Chug some water and go back to bed', fx: { mood: -2, energy: 5 } },
     { label: 'Hair of the dog (£4)', fx: { money: -4, mood: 2, buff: -1, energy: -5 } }] },
-  { id: 'extension', when: s => s.student && s.week >= 5 && s.week <= 24, who: 'none', text: 'Your lecturer will give you an extension if you come to office hours on Wednesday evening, the same time as the social.', choices: [
+  { id: 'extension', when: s => s.student && s.socialNow && s.week >= 5 && s.week <= 24, who: 'none', text: 'Your lecturer will give you an extension if you come to office hours on Wednesday evening, the same time as the social.', choices: [
     { label: 'Go to office hours', fx: { academics: 5, skip: 'social', energy: -5 } },
     { label: 'Skip it and go out', fx: { academics: -2, mood: 1 } }] },
   { id: 'deadline', when: s => s.student && s.week >= 6 && s.week <= 25 && s.stats.academics < 60, who: 'none', text: 'There\'s a deadline on Friday and you haven\'t started.', choices: [
@@ -170,7 +170,7 @@ export const EVENTS = [
   { id: 'studygroup', when: s => s.student && s.week >= 4 && s.week <= 27, who: 'friend', text: '{name} asks if you want to join their study group.', choices: [
     { label: 'Join in', fx: { academics: 4, bond: 4, mood: -1, energy: -8 } },
     { label: 'No thanks', fx: { bond: -1 } }] },
-  { id: 'taxi', when: s => !!s.uduk, who: 'teammate', text: '{name} is skint and asks to borrow £10 for the train to the away match.', choices: [
+  { id: 'taxi', when: s => s.udukNow && s.udukAway, who: 'teammate', text: '{name} is skint and asks to borrow £10 for the train to the away match.', choices: [
     { label: 'Lend it', fx: { money: -10, bond: 6 } },
     { label: 'Say no', fx: { bond: -3 } }] },
   { id: 'flatboard', when: s => true, who: 'friend', text: '{name} has a board up at their gaff and they fancy a chuck. Go down?', choices: [
@@ -191,7 +191,7 @@ export const EVENTS = [
     { label: 'Not this year', fx: {} }] },
   { id: 'praise', when: s => s.form >= 2, who: 'captain', text: '{name} says they\'ve been watching you lately and they like what they see.', choices: [
     { label: 'Thanks', fx: { form: 1, bond: 2, mood: 2 } }] },
-  { id: 'short', when: s => !!s.uduk, who: 'captain', text: 'Word is {name} is struggling for players this week.', choices: [
+  { id: 'short', when: s => s.udukNow, who: 'captain', text: 'Word is {name} is struggling for players this week.', choices: [
     { label: 'Let them know you\'re available', fx: { bond: 4, energy: -6 } },
     { label: 'Keep your head down', fx: {} }] },
   { id: 'party', when: s => true, who: 'none', text: 'Your flatmates are throwing a party on a Sunday night.', choices: [
@@ -204,10 +204,10 @@ export const EVENTS = [
     { label: 'Class', fx: { form: 1, mood: 3 } }] },
   { id: 'wallet', when: s => s.wentOut, who: 'none', text: 'You\'ve lost your wallet somewhere between the social and home.', choices: [
     { label: 'Cancel the cards and carry on', fx: { money: -15, mood: -3 } }] },
-  { id: 'raffle', when: s => s.week >= 4, who: 'captain', text: '{name} asks you to help run a football card at the next PC.', choices: [
+  { id: 'raffle', when: s => s.week >= 4 && s.pcNow, who: 'captain', text: '{name} asks you to help run a football card at Monday\'s PC.', choices: [
     { label: 'Happy to', fx: { bond: 6, social: 2, energy: -10 } },
     { label: 'Make an excuse', fx: { bond: -2 } }] },
-  { id: 'coach', when: s => !!s.uduk, who: 'none', text: 'UDUK is away at {uni} this week. Train drink of choice?', choices: [
+  { id: 'coach', when: s => s.udukNow && s.udukAway, who: 'none', text: 'UDUK is away at {uni} this week. Train drink of choice?', choices: [
     { label: 'Cider', fx: { buff: 1 } },
     { label: 'Lager', fx: { buff: 0.5, social: 2 } },
     { label: 'Lambrini', fx: { social: 5 } }] },

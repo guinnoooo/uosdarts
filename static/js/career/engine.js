@@ -15,8 +15,8 @@
 
 import { aimPoint, scoreAt, normal, target, makeBot, botLevel } from '../dartbot.js';
 import { checkout } from '../darts.js';
-import { TRAITS, COURSES, WEIGHTS, PEOPLE, PEOPLE_KEYS, NIGHTS, DARTSITY, ROLES, HOUSE } from './story.js?v=11';
-import { pintFeel } from '../throwing.js?v=11';
+import { TRAITS, COURSES, WEIGHTS, PEOPLE, PEOPLE_KEYS, NIGHTS, DARTSITY, ROLES, HOUSE } from './story.js?v=12';
+import { pintFeel } from '../throwing.js?v=12';
 // Your committee role's number for something.
 const roleOf = (s, k, d = 1) => ROLES[s.role]?.[k] ?? d;
 
@@ -156,7 +156,7 @@ export function weekPlan(s) {
     if (i === 2 && student && w === DARTSITY.week) on.push({ kind: 'dartsity', name: `${DARTSITY.name}: Sheffield v ${DARTSITY.theirs}` });
     else if (i === 2 && student && s.uduk && UDUK_WEEKS(w)) {
       const cup = CUP[w] && s.uduk !== 'C';
-      if (!cup) on.push({ kind: 'uduk', name: `UDUK: Sheffield ${s.uduk}'s` });
+      if (!cup) on.push({ kind: 'uduk', name: `UDUK: Sheffield ${s.uduk}'s ${s.udukAway ? 'away at' : 'v'} ${udukUni(s)}` });
       else if (s.cup[s.uduk] === 'in') on.push({ kind: 'cup', name: `UDUK Cup ${CUP[w]}: Sheffield ${s.uduk}'s` });
     }
     if (i === 2 && w === EXAM_WEEK && student) on.push({ kind: 'exam', name: 'Exams' });
@@ -484,14 +484,22 @@ export function udukWeek(s) {
     if (rating(s, cap('C')) >= bar('C')) s.uduk = 'C';
   } else {
     const t = s.uduk, up = UDUK_TEAMS[UDUK_TEAMS.indexOf(t) - 1];
-    // Moving up takes a while: a few weeks in your team first, an average
-    // near the players you'd replace (not just a good word from the captain
-    // and a hot streak), and in your first year the A's want more still.
+    // Moving up takes a while, but nothing is a hard wall. The captain's
+    // rating (your average, how well they know you, your form) is weighed
+    // against the player you'd replace, less a bit if you've only just got
+    // into your team, if your average is well short of theirs, or if you're
+    // a first year going for the A's. The closer you are (or the further
+    // over), the likelier the call each week: 50% when level, 90% two clear,
+    // 10% two short. So a really good player can go up on poor form, just
+    // less often.
     s.udukWeeks = (s.udukWeeks || 0) + 1;
     if (up) {
-      const need = bar(up) + 1 + (up === 'A' && s.year === 1 ? 3 : 0), floor = nth(s, UDUK_CUT[up]) - 2, avg = yourLevel(s).avg, weeks = up === 'A' ? 6 : 4;
-      note(`Sheffield ${up}'s: ${capName(s, cap(up))} rates you ${ratingText(s, cap(up))}; needs ${n1(need)} (${up === 'A' ? '6th' : '14th'} best + 1${up === 'A' && s.year === 1 ? ', +3 as a first year' : ''}), form 2+ (form ${n1(s.form)}), an average of ${n1(floor)}+ (yours ${n1(avg)}) and ${weeks} weeks in the ${t}'s (${s.udukWeeks})`);
-      if (rating(s, cap(up)) >= need && s.form >= 2 && avg >= floor && s.udukWeeks >= weeks) s.uduk = up;
+      const avg = yourLevel(s).avg, floor = nth(s, UDUK_CUT[up]) - 2, weeks = up === 'A' ? 6 : 4;
+      const need = bar(up) + 1, r = rating(s, cap(up));
+      const early = Math.max(0, weeks - s.udukWeeks) * 0.5, short = Math.max(0, floor - avg) * 0.5, fresh = up === 'A' && s.year === 1 ? 2 : 0;
+      const margin = r - need - early - short - fresh, chance = margin < -2.5 ? 0 : clamp(0.5 + margin * 0.2, 0, 0.9), roll = Math.random();
+      note(`Sheffield ${up}'s: ${capName(s, cap(up))} rates you ${ratingText(s, cap(up))} against ${n1(need)} (${up === 'A' ? '6th' : '14th'} best + 1)${early ? `, −${n1(early)} for only ${s.udukWeeks} week${s.udukWeeks === 1 ? '' : 's'} in the ${t}'s` : ''}${short ? `, −${n1(short)} with your average ${n1(avg)} short of ${n1(floor)}` : ''}${fresh ? `, −${fresh} as a first year` : ''}: ${sign(margin)}, so a ${pc(chance)} chance this week, rolled ${pc(roll)}`);
+      if (roll < chance) s.uduk = up;
     }
     if (s.uduk === t) {
       note(`Staying in ${t}: ${capName(s, cap(t))} rates you ${n1(rating(s, cap(t)))}; dropped below ${n1(bar(t) - 2)} with form −4 or worse`);
@@ -527,6 +535,8 @@ const GAMES = [['treble', 2, 3, 701], ['double', 3, 2, 501], ['single', 6, 1, 50
 function pickWeighted(w) { let r = Math.random(); for (const [k, p] of Object.entries(w)) { if ((r -= p) <= 0) return k; } return Object.keys(w).at(-1); }
 // A league day: one uni's C, B and A teams back to back. One fixture for
 // energy and pints.
+// Who UDUK are playing this week, and whether it's away (set each week).
+export const udukUni = s => UNIS[(s.week * 7 + s.year * 3) % UNIS.length];
 export function udukDay(s, team) {
   return ['C', 'B', 'A'].map(vs => udukNight(s, team, false, vs));
 }
@@ -534,7 +544,7 @@ export function udukNight(s, team, cup = false, vs = null) {
   // The cup is A against A and B against B.
   const their = cup ? team : vs || team;
   const level = { A: 56, B: 49, C: 43 }[their] + (cup ? Object.keys(CUP).indexOf(String(s.week)) * 1.5 : 0) + (Math.random() - 0.5) * 8;
-  const uni = UNIS[(s.week * 7 + s.year * 3) % UNIS.length];
+  const uni = udukUni(s);
   if (cup) return cupNight(s, team, uni, level);
   const them = Array.from({ length: 6 }, () => { const avg = round1(level + gauss() * 4); return { name: madeName(() => false), avg, dbl: dblFor(avg) }; });
   const mates = udukSquad(s, team);
@@ -1268,9 +1278,19 @@ export function afterMatch(s, r, big = false) {
   se.points += r.points?.[0] || 0; se.darts += r.darts?.[0] || 0;
   se.oneEighties += r.oneEighties || 0; se.best = Math.max(se.best, r.best || 0);
   se.bounces += r.bounces || 0;
-  const m = (r.won ? 1.5 : r.legs[0] === r.legs[1] ? 0 : -2 * trait(s, 'lossMood')) * (big ? 1.5 : 1);
-  note(`Mood ${sign(m)} for the ${r.won ? 'win' : r.legs[0] === r.legs[1] ? 'draw' : 'defeat'}${r.bounces ? `; ${r.bounces} bounce-out${r.bounces > 1 ? 's' : ''}` : ''}`);
+  // What a match does to mood and form. Winning matters most; then the
+  // margin (a 2-0 win beats a 2-1 one, a 0-2 defeat is worse than a 1-2)
+  // and how well you threw against your usual average.
+  const drew = r.legs[0] === r.legs[1], res = r.won ? 1 : drew ? 0 : -1;
+  const margin = (r.legs[0] - r.legs[1]) / Math.max(1, r.legs[0] + r.legs[1]);
+  const avg = r.darts?.[0] >= 9 ? r.points[0] / r.darts[0] * 3 : null;
+  const played = avg != null && r.expect ? clamp((avg - r.expect) / 10, -1, 1) : 0;
+  const k = big ? 1.5 : 1;
+  let m = (res * 1.5 + margin * 0.75 + played * 0.75) * k;
+  if (m < 0) m *= trait(s, 'lossMood');
+  note(`Mood ${sign(m)}: ${r.won ? 'won' : drew ? 'drew' : 'lost'} (${sign(res * 1.5)}), ${r.legs[0]}–${r.legs[1]} (${sign(margin * 0.75)})${avg != null && r.expect ? `, ${n1(avg)} average against your usual ${n1(r.expect)} (${sign(played * 0.75)})` : ''}${big ? ', ×1.5 on a big night' : ''}${r.bounces ? `; ${r.bounces} bounce-out${r.bounces > 1 ? 's' : ''}` : ''}`);
   st.mood = clamp(st.mood + m);
+  addForm(s, (res * 0.6 + margin * 0.3 + played * 0.3) * k, `${r.won ? 'won' : drew ? 'drew' : 'lost'} ${r.legs[0]}–${r.legs[1]}${avg != null ? `, ${n1(avg)} average` : ''}`);
 }
 
 // The end of the week: things drift back if left alone.
