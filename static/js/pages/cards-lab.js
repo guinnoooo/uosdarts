@@ -11,6 +11,7 @@ const SETS = [
   { key: 'refractor', title: 'Refractors', blurb: 'Unnumbered, then Red, Blue and Green numbered to 20, then a Superfractor 1/1. They refract as they move.', tiers: Object.keys(REFRACTOR_TIERS) },
   { key: 'gem', title: 'Precious Metal Gems', blurb: 'Ruby /100, Sapphire /50, Emerald /10 and a Diamond 1/1.', tiers: Object.keys(GEM_TIERS) },
   { key: 'drinker', title: 'Big Drinkers', blurb: 'Shaped like a pint glass, unnumbered.' },
+  { key: 'pro', title: 'Pro cards', blurb: 'The Pro Card SBC reward: any player, always 90 overall. Never in packs, and can\'t be traded.' },
   { key: 'special', title: 'Specials', blurb: 'One of one.' },
 ];
 

@@ -11,7 +11,7 @@ export const LOGO = '/images/trading-cards/logo.png';
 const PACK_PHOTO = '/images/players/oli-graham.jpg';
 
 // Order for sorting and for revealing a pack, commonest first.
-export const KINDS = ['base', 'xmas', 'foil', 'holo', 'refractor', 'bauble', 'snowglobe', 'drinker', 'location', 'stage-winner', 'alt-art', 'gem', 'full-art', 'totw', 'committee', 'moments', 'rivalry', 'captain', 'legend', 'signature', 'star', 'one-of-one', 'tribute', 'special'];
+export const KINDS = ['base', 'xmas', 'foil', 'holo', 'refractor', 'bauble', 'snowglobe', 'drinker', 'location', 'stage-winner', 'alt-art', 'gem', 'full-art', 'totw', 'committee', 'moments', 'rivalry', 'captain', 'legend', 'pro', 'signature', 'star', 'one-of-one', 'tribute', 'special'];
 // Kinds whose card isn't a full rectangle: nothing is drawn around them.
 export const SHAPED = ['bauble', 'drinker'];
 export const KIND_LABEL = {
@@ -19,7 +19,7 @@ export const KIND_LABEL = {
   'stage-winner': 'Stage Winner', signature: 'Signature', 'one-of-one': '1 of 1', tribute: 'Tribute', special: 'Special 1 of 1', location: 'Location',
   rivalry: 'Rivalry', committee: 'Committee', captain: 'A Team Captain', 'full-art': 'Full Art', 'alt-art': 'Alternate Art', totw: 'Team of the Week',
   xmas: 'Christmas Series', snowglobe: 'Snow Globe', bauble: 'Bauble', star: 'Christmas Star',
-  refractor: 'Refractor', gem: 'Precious Metal Gems', drinker: 'Big Drinker',
+  refractor: 'Refractor', gem: 'Precious Metal Gems', drinker: 'Big Drinker', pro: 'Pro',
 };
 export const CHASE = ['legend', 'moments', 'stage-winner', 'signature', 'one-of-one', 'tribute', 'special', 'location', 'rivalry', 'committee', 'captain', 'full-art', 'alt-art', 'totw'];
 export const rank = kind => KINDS.indexOf(kind);
@@ -32,7 +32,7 @@ export const rank = kind => KINDS.indexOf(kind);
 // order wants looking at again.
 export const RARITY_BANDS = [
   ['1 of 1s', ['one-of-one']],
-  ['Ultra rare', ['gem-emerald', 'refractor-colour', 'signature', 'legend']],
+  ['Ultra rare', ['pro', 'gem-emerald', 'refractor-colour', 'signature', 'legend']],
   ['Very rare', ['committee', 'moments', 'gem-sapphire', 'stage-winner', 'location', 'gem-ruby']],
   ['Rare', ['alt-art', 'captain', 'full-art', 'refractor', 'drinker', 'rivalry', 'totw']],
   ['Christmas', ['star', 'snowglobe', 'bauble', 'xmas']],
@@ -1132,6 +1132,41 @@ function gemFace(c, st) {
   </div>`;
 }
 
+// Pro: an SBC reward, pink and based on FIFA's pro cards. Whoever it's of,
+// it plays at 90 overall (info.ovr), which sits on the photo. Deep magenta
+// into near black, with pink foil only on the edges, name and rating.
+const PRO = { top: '#c2186e', mid: '#7e0b47', base: '#2a0418', glow: 'rgba(255,120,190,0.45)', foil1: '#ffc9e4', foil2: '#ff7fbf', foil3: '#b83c7e', line: 'rgba(255,160,210,0.35)', shade: 'rgba(42,4,24,0.6)' };
+function proFace(c, st) {
+  const P = PRO, ovr = (c.info || {}).ovr || 90;
+  const foilText = top => `background: linear-gradient(180deg, #ffffff ${top}, ${P.foil1} 100%); -webkit-background-clip: text; background-clip: text; color: transparent`;
+  const cell = (k, v) => `<div style="display: flex; flex-direction: column; align-items: center; padding: 5px 0; border-radius: 5px; background: rgba(255,255,255,0.06); box-shadow: inset 0 0 0 1px ${P.line}"><span style="font-weight: 700; font-size: 10px; letter-spacing: 1.5px; color: ${P.foil1}">${k}</span><span style="font-weight: 800; font-size: 22px; color: #ffffff">${esc(v)}</span></div>`;
+  return `<div class="tc-face tc-cond" style="background: linear-gradient(165deg, ${P.top} 0%, ${P.mid} 50%, ${P.base} 100%); color: #ffffff">
+    <div aria-hidden="true" style="position: absolute; left: -40px; right: -40px; top: 10px; height: 300px; background: radial-gradient(ellipse at 50% 45%, ${P.glow} 0%, rgba(0,0,0,0) 62%); pointer-events: none"></div>
+    <div aria-hidden="true" style="position: absolute; inset: 7px; border-radius: 11px; border: 1px solid ${P.foil2}; opacity: 0.55; pointer-events: none"></div>
+    <div style="position: absolute; left: 14px; right: 14px; top: 14px; height: 34px; display: flex; align-items: center; justify-content: center">
+      <span class="tc-name" style="display: block; max-width: 100%; text-align: center; padding: 0; font-weight: 800; font-size: 21px; letter-spacing: 3px; ${foilText('0%')}">${esc(c.name)}</span>
+    </div>
+    <div style="position: absolute; left: 14px; right: 14px; top: 56px; height: 236px; border-radius: 8px; padding: 2px; background: linear-gradient(160deg, ${P.foil1}, ${P.foil2} 45%, ${P.foil3} 70%, ${P.foil1}); box-shadow: 0 6px 16px rgba(0,0,0,0.5)">
+      <div style="position: relative; width: 100%; height: 100%; border-radius: 6px; overflow: hidden">
+        ${photo(c, 'pro', { style: 'object-position: 50% 30%', bg: `linear-gradient(160deg, ${P.mid}, ${P.base})` })}
+        <div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 62%, ${P.shade} 100%); pointer-events: none"></div>
+        <div style="position: absolute; left: 10px; top: 10px; width: 52px; padding: 7px 0 6px; display: flex; flex-direction: column; align-items: center; border-radius: 6px; background: ${P.base}; box-shadow: inset 0 0 0 1px ${P.foil2}, 0 4px 10px rgba(0,0,0,0.5)">
+          <span style="font-weight: 900; font-size: 32px; line-height: 0.9; ${foilText('10%')}">${esc(ovr)}</span>
+          <span style="margin-top: 2px; font-weight: 700; font-size: 10px; letter-spacing: 2.5px; color: ${P.foil1}">OVR</span>
+        </div>
+      </div>
+    </div>
+    <div style="position: absolute; left: 14px; right: 14px; top: 304px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">${cell('AVG', st.avg)}${cell('F9', st.f9)}${cell('CHECKOUT', st.co)}</div>
+    <div style="position: absolute; left: 18px; right: 18px; bottom: 14px; display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 11px; letter-spacing: 2px; color: ${P.foil1}">
+      <span>UOS DARTS</span>
+      <span aria-hidden="true" style="flex: 1; height: 1px; background: linear-gradient(90deg, rgba(255,255,255,0), ${P.foil2}, rgba(255,255,255,0))"></span>
+      <span style="font-weight: 800; letter-spacing: 4px; color: #ffffff">PRO</span>
+    </div>
+    <div class="tc-pro-sheen" aria-hidden="true"></div>
+    <div aria-hidden="true" style="position: absolute; inset: 0; border-radius: 16px; box-shadow: inset 0 0 0 2px ${P.foil2}, inset 0 0 0 3px rgba(0,0,0,0.5); pointer-events: none"></div>
+  </div>`;
+}
+
 // Big Drinker: the card is the shape of a tulip pint glass, like the Bauble
 // is a bauble (the outline is measured from a real glass). The player shows
 // through the beer under a head of foam; bubbles rise and light catches the
@@ -1271,6 +1306,7 @@ export function cardFace(c, ctx = {}) {
     case 'refractor': return { html: refractorFace(c, st), land: false };
     case 'gem': return { html: gemFace(c, st), land: false };
     case 'drinker': return { html: drinkerFace(c), land: false };
+    case 'pro': return { html: proFace(c, st), land: false };
     default: return { html: tierFace(c, st, 'base'), land: false };
   }
 }
