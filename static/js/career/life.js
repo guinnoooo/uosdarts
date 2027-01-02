@@ -3,8 +3,8 @@
 // and the awards. The content is in career/story.js; the numbers it moves
 // go through career/engine.js.
 
-import * as E from './engine.js?v=8';
-import { EVENTS, QUESTS, MILESTONES, PEOPLE, AWARDS, RUMOURS, DARTSITY, TRAITS, ROLES, ROLE_KEYS, HOUSE, CHAT } from './story.js?v=8';
+import * as E from './engine.js?v=9';
+import { EVENTS, QUESTS, MILESTONES, PEOPLE, AWARDS, RUMOURS, DARTSITY, TRAITS, ROLES, ROLE_KEYS, HOUSE, CHAT } from './story.js?v=9';
 
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const stamp = s => ({ y: s.year, w: s.week });
@@ -27,7 +27,7 @@ export function feed(s, text, kind = 'news') {
 export function rumour(s) {
   if (Math.random() > 0.4 || s.people.length < 2) return;
   const r = pick(RUMOURS), text = r.text || r;
-  const ranked = [...s.people].sort((x, y) => y.avg - x.avg);
+  const ranked = [...(r.who ? E.students(s) : s.people)].sort((x, y) => y.avg - x.avg);
   const band = { high: ranked.slice(0, 6), mid: ranked.slice(6, 14), low: ranked.slice(14) }[r.who] || ranked;
   const a = pick(band), b = pick(s.people.filter(p => p !== a));
   if (!a || !b) return;
@@ -54,14 +54,28 @@ export function matchMilestones(s, r) {
   if (r.won) out.push(milestone(s, 'first_win'));
   if (r.oneEighties) out.push(milestone(s, 'ton80'));
   if (r.best >= 100) out.push(milestone(s, 'ton_finish'));
-  if (r.darts?.[0] >= 9) { if (avg >= 50) out.push(milestone(s, 'avg50')); if (avg >= 60) out.push(milestone(s, 'avg60')); if (avg >= 70) out.push(milestone(s, 'avg70')); }
-  if (r.darts?.[0] >= 9) track(s, 'avgMatch', 1, avg);
+  if (r.darts?.[0] >= 9) { for (const n of [50, 60, 70, 80]) if (avg >= n) out.push(milestone(s, `avg${n}`)); }
+  if (r.best >= 150) out.push(milestone(s, 'co150'));
+  if (r.best === 170) out.push(milestone(s, 'co170'));
+  if (r.oneEighties >= 3) out.push(milestone(s, 'three180'));
+  if (r.won && r.legs?.[1] === 0 && r.legs?.[0] >= 3) out.push(milestone(s, 'whitewash'));
+  const done = [];
+  if (r.darts?.[0] >= 9) done.push(...track(s, 'avgMatch', 1, avg));
+  if (r.oneEighties) done.push(...track(s, 'oneEighty', r.oneEighties));
+  if (r.best >= 100) done.push(...track(s, 'tonFinish', 1));
+  if (r.won) done.push(...track(s, 'win', 1));
+  r.targets = done;
   return out.filter(Boolean);
 }
 // Each week: overall marks, and anything else that's true now.
 export function weekMilestones(s) {
   const o = E.overall(s), out = [];
-  for (const n of [50, 60, 70, 80]) if (o >= n) out.push(milestone(s, `ovr${n}`));
+  for (const n of [50, 60, 70, 80, 90]) if (o >= n) out.push(milestone(s, `ovr${n}`));
+  if (s.pl?.you) out.push(milestone(s, 'pl'));
+  if (s.trophies.some(t => t.name === 'Order of Merit')) out.push(milestone(s, 'oom1'));
+  if (s.role) out.push(milestone(s, 'committee'));
+  if (s.house?.length) out.push(milestone(s, 'house'));
+  if (s.kit.board === 'pro') out.push(milestone(s, 'proboard'));
   if (s.uduk) out.push(milestone(s, `uduk_${s.uduk}`));
   if (s.franny) out.push(milestone(s, 'franny'));
   if (s.capt?.uduk || s.capt?.franny) out.push(milestone(s, 'captain'));
@@ -195,7 +209,7 @@ export function maybeQuest(s) {
   const from = q.from === 'uduk' ? s.caps.uduk[s.uduk]?.[0] : q.from === 'franny' ? s.caps.franny[s.franny]?.[0] : q.from === 'captain' ? pick(E.allCaptains(s)) : null;
   const avg = Math.round(E.yourLevel(s).avg + 5);
   const text = q.text.replace('{team}', s.uduk || '').replace('{franny}', s.franny || '').replace('{rival}', s.rival ? E.nameOf(s, s.rival) : '').replace('{avg}', avg);
-  const quest = { id: q.id, count: q.count, n: q.n, got: 0, avg, from: from && from !== 'you' ? from : null, text, ends: s.week + q.weeks, year: s.year, reward: q.reward };
+  const quest = { id: q.id, count: q.count, n: q.n, got: 0, avg, base: E.overall(s), from: from && from !== 'you' ? from : null, text: text.replace('{captain}', from && from !== 'you' ? E.nameOf(s, from) : 'a captain'), ends: q.id === 'qual' ? 20 : s.week + q.weeks, year: s.year, reward: q.reward };
   s.quests.push(quest);
   return quest;
 }
@@ -206,6 +220,7 @@ export function track(s, count, n = 1, value = 0) {
   for (const q of s.quests || []) {
     if (q.done || q.failed || q.count !== count) continue;
     if (count === 'avgMatch' && value < q.avg) continue;
+    if (count === 'socialWith' && value !== q.from) continue;
     q.got += n;
     if (q.got >= q.n) { q.done = true; done.push(reward(s, q)); }
   }
@@ -213,7 +228,7 @@ export function track(s, count, n = 1, value = 0) {
 }
 function reward(s, q) {
   const r = q.reward, bits = [];
-  for (const k of ['mood', 'social', 'academics', 'scoring', 'finishing']) if (r[k]) { s.stats[k] = Math.min(100, s.stats[k] + r[k]); bits.push(`${k} +${r[k]}`); }
+  for (const k of ['mood', 'social', 'academics', 'scoring', 'finishing', 'energy']) if (r[k]) { s.stats[k] = Math.min(100, (s.stats[k] ?? 80) + r[k]); bits.push(`${k} +${r[k]}`); }
   if (r.form) { E.addForm(s, r.form, 'quest'); bits.push(`form +${r.form}`); }
   if (r.bond && q.from) { E.nudge(s, q.from, r.bond); bits.push(`${E.nameOf(s, q.from)} +${r.bond}`); }
   highlight(s, `Target done: ${q.text}`, 3);
@@ -224,6 +239,11 @@ function reward(s, q) {
 // it), and the Order of Merit target is checked.
 export function questWeek(s) {
   const out = [];
+  for (const q of s.quests || []) {
+    if (q.done || q.failed) continue;
+    if (q.count === 'ovrUp' && E.overall(s) >= q.base + 2) out.push(...track(s, 'ovrUp', 1));
+    if (q.count === 'money' && s.stats.money >= 100) out.push(...track(s, 'money', 1));
+  }
   const i = E.oomTable(s).findIndex(r => r.slug === 'you');
   if (i >= 0 && i < 10 && (s.oom.you?.all || 0) > 0) out.push(...track(s, 'oomTop10', 1));
   for (const q of s.quests || []) {
@@ -244,7 +264,7 @@ export const qualified = s => dq(s).won.includes('you');
 // Everyone still to qualify plays each day.
 export function qualField(s) {
   const won = dq(s).won;
-  return ['you', ...s.people.map(p => p.slug)].filter(x => !won.includes(x) && (x !== 'you' || E.isStudent(s)));
+  return ['you', ...E.students(s).map(p => p.slug)].filter(x => !won.includes(x) && (x !== 'you' || E.isStudent(s)));
 }
 export function qualWon(s, slug, n) {
   dq(s).won.push(slug);
@@ -256,11 +276,11 @@ export function qualWon(s, slug, n) {
 export function dartsityTeam(s) {
   const cap = s.caps.uduk.A?.[0], won = [...dq(s).won];
   // An older save that missed the qualifiers: the two best go instead.
-  const best = [...s.people].sort((a, b) => b.avg - a.avg).map(p => p.slug);
+  const best = [...E.students(s)].sort((a, b) => b.avg - a.avg).map(p => p.slug);
   while (won.length < 2) won.push(best.find(x => !won.includes(x) && x !== cap));
   const team = [cap, ...won].filter(Boolean);
   const view = x => (x === 'you' ? E.rating(s, s.caps.uduk.A) : E.person(s, x).avg);
-  const pool = ['you', ...s.people.map(p => p.slug)].filter(x => !team.includes(x) && (x !== 'you' || E.isStudent(s))).sort((a, b) => view(b) - view(a));
+  const pool = ['you', ...E.students(s).map(p => p.slug)].filter(x => !team.includes(x) && (x !== 'you' || E.isStudent(s))).sort((a, b) => view(b) - view(a));
   const picks = pool.slice(0, DARTSITY.size - team.length);
   if (!team.includes('you') && E.isStudent(s)) {
     const at = pool.indexOf('you');
@@ -336,7 +356,7 @@ export function agmChance(s, role) {
 }
 export function agm(s) {
   const out = [], next = {};
-  const staying = s.people.filter(p => p.years > 1);
+  const staying = E.students(s).filter(p => p.years > 1);
   const taken = new Set();
   for (const role of ROLE_KEYS) {
     if (s.stand === role) {
@@ -379,7 +399,7 @@ export function roleWeek(s) {
 
 // Who you could ask: people you get on with who are still here next year.
 export function houseOptions(s) {
-  return E.byBond(s).filter(p => p.years > 1 && E.relOf(s, p.slug) >= HOUSE.minBond).slice(0, 12).map(p => p.slug);
+  return E.byBond(s).filter(p => !p.alum && p.years > 1 && E.relOf(s, p.slug) >= HOUSE.minBond).slice(0, 12).map(p => p.slug);
 }
 // Their chance of saying yes: 20%, plus how well you get on, plus their
 // personality's social side, plus 30% for your best mate.

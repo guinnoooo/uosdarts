@@ -297,6 +297,17 @@ export const QUESTS = [
   { id: 'gold', from: 'self', when: s => true, count: 'gold', n: 1, weeks: 4, text: 'Get a gold medal in a practice drill in the next 4 weeks', reward: { mood: 3, scoring: 0.3 } },
   { id: 'oom10', from: 'self', when: s => s.week <= 20, count: 'oomTop10', n: 1, weeks: 6, text: 'Be in the top 10 on the Order of Merit within 6 weeks', reward: { mood: 5, social: 3 } },
   { id: 'study3', from: 'self', when: s => s.student && s.week <= 27, count: 'study', n: 3, weeks: 4, text: 'Study 3 times in the next 4 weeks', reward: { academics: 4, mood: 2 } },
+  { id: 'ton80', from: 'self', when: s => s.stats.scoring >= 30, count: 'oneEighty', n: 1, weeks: 3, text: 'Hit a 180 in the next 3 weeks', reward: { mood: 4, scoring: 0.3 } },
+  { id: 'tonco', from: 'self', when: s => s.stats.finishing >= 30, count: 'tonFinish', n: 1, weeks: 4, text: 'Take out a ton-plus finish in the next 4 weeks', reward: { mood: 4, finishing: 0.3 } },
+  { id: 'wins5', from: 'self', when: s => true, count: 'win', n: 5, weeks: 3, text: 'Win 5 matches in the next 3 weeks', reward: { mood: 5, form: 1 } },
+  { id: 'pcwin', from: 'self', when: s => s.pcLeft >= 4 && s.pcs >= 3, count: 'pcWin', n: 1, weeks: 8, text: 'Win a PC in the next 8 weeks', reward: { mood: 8, social: 3, form: 2 } },
+  { id: 'majorqf', from: 'self', when: s => [10, 24].some(w => w > s.week && w <= s.week + 5), count: 'majorQF', n: 1, weeks: 5, text: 'Reach the quarter-finals of the next major', reward: { mood: 6, form: 2 } },
+  { id: 'qual', from: 'uduk', when: s => s.student && !!s.uduk && s.week >= 16 && s.week < 20, count: 'qualWin', n: 1, weeks: 4, text: 'Win a Dartsity Qualifier', reward: { bond: 10, mood: 6 } },
+  { id: 'rest2', from: 'self', when: s => (s.stats.energy ?? 80) < 40, count: 'rest', n: 2, weeks: 1, text: 'Take 2 rest days this week', reward: { mood: 3, energy: 10 } },
+  { id: 'work3', from: 'self', when: s => !!s.job && s.stats.money < 30, count: 'work', n: 3, weeks: 2, text: 'Work 3 shifts in the next 2 weeks', reward: { mood: 2 } },
+  { id: 'ovrup', from: 'self', when: s => true, count: 'ovrUp', n: 1, weeks: 6, text: 'Raise your overall by 2 in the next 6 weeks', reward: { mood: 5 } },
+  { id: 'save100', from: 'self', when: s => s.stats.money < 60, count: 'money', n: 1, weeks: 8, text: 'Save up £100', reward: { mood: 4 } },
+  { id: 'captsocial', from: 'captain', when: s => s.week <= 26, count: 'socialWith', n: 1, weeks: 3, text: 'Spend a social with {captain}', reward: { bond: 8, social: 2 } },
 ];
 
 // ------------------------------------------------------------ milestones
@@ -326,6 +337,23 @@ export const MILESTONES = [
   { id: 'gold', text: 'First gold medal in practice' },
   { id: 'bestie', text: 'Made a best mate' },
   { id: 'rival', text: 'Got a rival' },
+  { id: 'avg80', text: 'First 80+ average in a match' },
+  { id: 'co150', text: 'First 150+ checkout' },
+  { id: 'co170', text: 'The big fish: a 170 checkout' },
+  { id: 'three180', text: 'Three 180s in one match' },
+  { id: 'whitewash', text: 'Won a best of 5 or longer without dropping a leg' },
+  { id: 'beat_legend', text: 'Beat a legend' },
+  { id: 'ham_qf', text: 'Ham Cup quarter-final' },
+  { id: 'pl', text: 'Made the Premier League' },
+  { id: 'oom1', text: 'Topped the Order of Merit' },
+  { id: 'qualified', text: 'Won a Dartsity Qualifier' },
+  { id: 'dartsity', text: 'Won Dartsity' },
+  { id: 'cup', text: 'Won the UDUK Cup' },
+  { id: 'award', text: 'Won an award on awards night' },
+  { id: 'committee', text: 'Voted onto the committee' },
+  { id: 'house', text: 'Moved in with darts mates' },
+  { id: 'proboard', text: 'Bought a pro board' },
+  { id: 'ovr90', text: 'Overall 90' },
 ];
 
 // ------------------------------------------------------------ the society
@@ -418,5 +446,11 @@ export const CHAT = {
   dartsityWon: ['DARTSITY', 'Hallam in bits', 'best night of the year that'],
   dartsityLost: ['gutted', 'next year lads', 'we go again'],
   agm: ['congrats {who}', 'good luck with the admin {who}', '{who} in charge, god help us'],
-  chatter: ['anyone want a practice tonight', 'who is going to the PC', 'board at the Uni Arms is broken again', 'who has got my flights', 'is anyone going to the Uni Arms later', 'someone left their darts at the Beehive', 'anyone got a spare stem'],
+  chatter: [
+    'anyone want a practice tonight', 'who is going to the PC', 'board at the Uni Arms is broken again', 'who has got my flights', 'someone left their darts at the Beehive',
+    'anyone got a spare stem', 'Springy or Beehive tonight?', 'Crookes Social for a few later if anyone fancies it', 'is Cosy Joe\'s still doing the pint deal', 'who is driving to the away game',
+    'anyone want to split a taxi back from Crookes', 'Beehive board is miles better than the Uni Arms one', 'what is the checkout for 161 again', 'who is watching the darts tonight', 'Springy have put a new board up',
+    'lost a leg on 32 last night, not ok', 'anyone up for Crookes after the PC', 'subs are due, you know who you are', 'whose jacket is this, found it at the Beehive', 'three darts at D16 and didn\'t hit one, I\'m done',
+    'who wants to practise at the Springy tomorrow', 'Cosy Joe\'s is dead tonight', 'anyone need a lift to Crookes', 'got a new set of darts, they\'re rubbish', 'who keeps leaving the chalk at the Uni Arms',
+  ],
 };

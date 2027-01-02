@@ -15,7 +15,7 @@
 
 import { aimPoint, scoreAt, normal, target, makeBot, botLevel } from '../dartbot.js';
 import { checkout } from '../darts.js';
-import { TRAITS, COURSES, WEIGHTS, PEOPLE, PEOPLE_KEYS, NIGHTS, DARTSITY, ROLES, HOUSE } from './story.js?v=8';
+import { TRAITS, COURSES, WEIGHTS, PEOPLE, PEOPLE_KEYS, NIGHTS, DARTSITY, ROLES, HOUSE } from './story.js?v=9';
 // Your committee role's number for something.
 const roleOf = (s, k, d = 1) => ROLES[s.role]?.[k] ?? d;
 
@@ -55,7 +55,7 @@ export const CUP = { 7: 'Round 1', 10: 'Quarter-final', 19: 'Semi-final', 23: 'F
 export const PC_LEGS = { last_32: 1, last_16: 1, quarter: 2, semi: 2, final: 3 };
 export const PC_POINTS = { last_16: 200, quarter: 300, semi: 400, final: 700, winner: 1000 };
 export const MAJORS = {
-  10: { key: 'ham', name: 'Ham Cup', legs: 3, size: 128, points: { last_32: 2000, last_16: 3000, quarter: 5000, semi: 10000, final: 20000, winner: 30000 } },
+  10: { key: 'ham', name: 'Ham Cup', legs: 3, size: 64, points: { last_32: 2000, last_16: 3000, quarter: 5000, semi: 10000, final: 20000, winner: 30000 } },
   18: { key: 'pairs', name: 'Pears Pairs', legs: 3, size: 64, pairs: true, points: {} },
   24: { key: 'easter', name: 'Easter Egg Cup', legs: 3, size: 64, points: { last_16: 2000, quarter: 4000, semi: 8000, final: 14000, winner: 20000 } },
   25: { key: 'plf', name: 'Premier League Finals Night', legs: 4, pl: true, points: {} },
@@ -72,6 +72,27 @@ const CAPTAINS = {
   uduk: { A: ['ben-ocallaghan'], B: ['danny-hartland'], C: ['sam-oddy'] },
   franny: { "Accy D's": ['joe-hopkins'], Understudies: ['mikey-guinness'], Slingers: ['barney-chaudhry'] },
 };
+// Legends only come out for the Ham Cup (every one of them) and sometimes the
+// Easter Egg Cup. Alumni who still come on a Monday: Mikey every week, the
+// others now and then (the chance is each one's).
+export const LEGENDS = ['conall-doughty', 'nathan-hennessy', 'adam-warner'];
+export const MONDAY = { 'mikey-guinness': 1, 'matt-watts': 0.3, 'lewis-forrest': 0.3, 'luke-davies': 0.3, 'joe-hopkins': 0.3 };
+// Ones not on record with enough darts for the pool.
+const EXTRA = { 'matt-watts': { name: 'Matt Watts', avg: 58, dbl: 0.2 }, 'adam-warner': { name: 'Adam Warner', avg: 60, dbl: 0.2 } };
+function markAlumni(s) {
+  for (const [slug, x] of Object.entries(EXTRA)) if (!s.people.some(p => p.slug === slug)) s.people.push({ slug, name: x.name, avg: x.avg, dbl: x.dbl, years: 99, grow: 0 });
+  for (const p of s.people) {
+    if (LEGENDS.includes(p.slug)) { p.alum = 'legend'; p.years = 99; }
+    else if (p.slug in MONDAY) { p.alum = 'mon'; p.years = 99; }
+  }
+}
+// Whether someone comes to a night: students on how good they are, alumni
+// and legends by the rules above.
+function comes(p, kind, key) {
+  if (p.alum === 'legend') return key === 'ham' ? 1 : key === 'easter' ? 0.5 : 0;
+  if (p.alum === 'mon') return key === 'ham' ? 1 : MONDAY[p.slug];
+  return key === 'ham' ? 0.95 : clamp(0.35 + (p.avg - 35) / 60, 0.25, 0.9);
+}
 const KNOWN = { 'joe-hopkins': 'Joe Hopkins', 'ben-ocallaghan': "Ben O'Callaghan", 'danny-hartland': 'Danny Hartland', 'sam-oddy': 'Sam Oddy', 'mikey-guinness': 'Mikey Guinness', 'barney-chaudhry': 'Barney Chaudhry' };
 // The Sheffield Franchise League as it stands in 2026/27, best first. The
 // uni teams are in with everyone else; the rest get made-up players around
@@ -243,7 +264,14 @@ export const SHOP = {
   ],
   flights: { name: 'Fresh flights', cost: 8, weeks: 4, text: 'For four weeks: finishing +3 (about +1% on the doubles) and scoring +1.' },
   points: { name: 'New points', cost: 15, text: 'For good: bounce-outs go from 1 in 250 darts to 1 in 900.' },
+  // Your own board, for practice. Everyone starts on an old stapled one.
+  boards: [
+    { key: 'old', name: 'Old stapled board', cost: 0, worth: 0.9, text: 'Thick round wire and staples at every join. Practice counts 10% less.' },
+    { key: 'std', name: 'Decent board', cost: 40, worth: 1, text: 'Staple-free with thin wires. Practice counts as normal.' },
+    { key: 'pro', name: 'Pro board', cost: 90, worth: 1.1, text: 'Razor-thin wires and tight sisal. Practice counts 10% more.' },
+  ],
 };
+const boardOf = s => SHOP.boards.find(b => b.key === (s.kit.board || 'old')) || SHOP.boards[0];
 
 // ----------------------------------------------------------- a new career
 
@@ -286,6 +314,7 @@ export function newCareer(name, pool, me = null) {
     if (!p) people.push({ slug, name: KNOWN[slug] || slug, avg: 46, dbl: 0.14, years: 2, grow: 0.3 });
     else p.years = Math.max(2, p.years);
   }
+  markAlumni(s);
   franSquads(s);
   newLeague(s);
   return s;
@@ -400,7 +429,12 @@ export function addForm(s, by, why) {
 export const UDUK_SIZE = { A: 6, B: 8, C: 10 };
 const UDUK_CUT = { A: 6, B: 14, C: 24 };
 const UDUK_FROM = { A: 0, B: 6, C: 14 };
-const alive = s => s.people;
+// Students: everyone in the society still at uni. Alumni and the legends
+// below aren't in UDUK, Dartsity or anything else that's students only.
+const alive = s => s.people.filter(p => !p.alum);
+export const students = alive;
+// The Monday regulars: students and the alumni who still come to PCs.
+const regulars = s => s.people.filter(p => !p.alum || p.alum === 'mon');
 const nth = (s, n) => [...alive(s)].map(p => p.avg).sort((a, b) => b - a)[n - 1] ?? 30;
 export function udukWeek(s) {
   if (!isStudent(s)) { s.uduk = null; return null; }
@@ -436,7 +470,7 @@ export function udukPool(s, team) {
 // A team's squad for the night, you aside: as picked if you're its captain,
 // otherwise the best players for its places.
 export function udukSquad(s, team) {
-  if (s.capt?.uduk === team && s.udukPick?.length) return s.udukPick.map(x => person(s, x)).filter(p => s.people.includes(p));
+  if (s.capt?.uduk === team && s.udukPick?.length) return s.udukPick.map(x => person(s, x)).filter(p => s.people.includes(p) && !p.alum);
   const all = [...alive(s)].sort((a, b) => b.avg - a.avg).slice(UDUK_FROM[team], UDUK_FROM[team] + UDUK_SIZE[team]);
   return s.uduk === team ? all.slice(0, UDUK_SIZE[team] - 1) : all;
 }
@@ -505,8 +539,20 @@ export function upgrade(s) {
   }
   for (const [k, v] of Object.entries({ feed: [], inbox: [], miles: {}, quests: [], h2h: {}, flags: {} })) if (s[k] == null) s[k] = v;
   if (s.stats.energy == null) s.stats.energy = 80;
+  if (!s.kit.board) s.kit.board = 'old';
+  if (!s.alumni2) {
+    markAlumni(s);
+    s.alumni2 = 1;
+    // Nobody who's left uni sits on the committee.
+    const on = new Set(Object.values(s.committee || {}));
+    for (const [r, x] of Object.entries(s.committee || {})) {
+      if (!person(s, x).alum) continue;
+      const next = alive(s).filter(p => !on.has(p.slug)).sort((a, b) => b.avg - a.avg).slice(0, 10).sort(() => Math.random() - 0.5)[0];
+      if (next) { s.committee[r] = next.slug; on.add(next.slug); } else delete s.committee[r];
+    }
+  }
   if (!s.committee) {
-    const by = [...s.people].sort((a, b) => b.avg - a.avg).slice(0, 12).sort(() => Math.random() - 0.5);
+    const by = s.people.filter(p => !LEGENDS.includes(p.slug) && !(p.slug in MONDAY)).sort((a, b) => b.avg - a.avg).slice(0, 12).sort(() => Math.random() - 0.5);
     s.committee = Object.fromEntries(Object.keys(ROLES).map((r, i) => [r, by[i]?.slug]).filter(([, x]) => x));
   }
   // Courses were renamed.
@@ -762,9 +808,17 @@ export function knockout(s, spec, field = null) {
   if (!field) {
     // Not everyone comes every week; the better players come more often.
     const want = (spec.pairs ? 2 : 1) * (spec.size || 64) - 1;
-    let come = alive(s).filter(p => Math.random() < clamp(0.35 + (p.avg - 35) / 60, 0.25, 0.9)).map(p => p.slug);
+    const there = s.people.filter(p => Math.random() < comes(p, spec.kind, spec.key));
+    let come = there.map(p => p.slug);
     if (spec.exact && come.length < want) come = [...come, ...shuffle(alive(s).map(p => p.slug).filter(x => !come.includes(x)))];
-    field = ['you', ...shuffle(come).slice(0, want)];
+    // The Ham Cup has all the talent: the best who turn up get in.
+    if (spec.key === 'ham') come = there.sort((a, b) => b.avg - a.avg).map(p => p.slug);
+    // Anyone who always comes (Mikey on a Monday) always gets a place.
+    const always = x => comes(person(s, x), spec.kind, spec.key) >= 1;
+    if (spec.key !== 'ham') { const mixed = shuffle(come); come = [...mixed.filter(always), ...mixed.filter(x => !always(x))]; }
+    field = ['you', ...come.slice(0, want)];
+    const big = field.filter(x => person(s, x).alum);
+    if (big.length) note(`There tonight: ${big.map(x => nameOf(s, x)).join(', ')}`);
   }
   if (spec.pairs) {
     const rest = shuffle(field.filter(x => x !== 'you'));
@@ -871,7 +925,7 @@ export function finalsPlace(s) {
 // On finals night the group winners get a bye through the first round.
 export const PL_GROUPS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 export function setupPL(s) {
-  const players = ['you', ...shuffle(alive(s).map(p => p.slug)).slice(0, 47)];
+  const players = ['you', ...shuffle(regulars(s).map(p => p.slug)).slice(0, 47)];
   const drawn = shuffle(players), groups = {};
   PL_GROUPS.forEach((g, i) => { groups[g] = drawn.slice(i * 6, i * 6 + 6); });
   const table = {};
@@ -1016,7 +1070,8 @@ function gain(s, k, n) {
 // A day's practice. `how` is how well it went: 0.8 to 1.2 when simmed, from
 // the drill's score when you do it yourself.
 export function doPractice(s, kind, how = 0.8 + Math.random() * 0.4) {
-  const n = PRACTICE * how;
+  const b = boardOf(s), n = PRACTICE * how * b.worth;
+  if (b.worth !== 1) note(`Your board (${b.name}): practice ×${b.worth}`);
   let out;
   if (kind === 'doubles') out = `finishing +${gain(s, 'finishing', n).toFixed(1)}`;
   else if (kind === 'both') out = `scoring +${gain(s, 'scoring', n * 0.55).toFixed(1)}, finishing +${gain(s, 'finishing', n * 0.55).toFixed(1)}`;

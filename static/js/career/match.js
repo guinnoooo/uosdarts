@@ -8,8 +8,7 @@
 // In 'all', every dart lands on the board as it's thrown, and a button plays
 // out the rest of the leg. In 'fin' it goes like a Squad Battle: the
 // scoring is played out at once, and the board only comes in when someone is
-// on a finish. In 'key' only the big moments are thrown: your finishes of
-// 100 or more, and the finishes in a leg that could decide the match.
+// on a finish.
 //
 // playMatch(root, options) draws it into root and calls onDone(result) at the
 // end: { won, legs: [you, them], darts, points, oneEighties, best, bounces },
@@ -17,7 +16,7 @@
 
 import { throwingGame, oddsOf } from '../throwing.js';
 import { checkout } from '../darts.js';
-import { visit, botFor, ovrFromAvg, ovrFromDbl, bounceOf, THEIR_BOUNCE } from './engine.js?v=8';
+import { visit, botFor, ovrFromAvg, ovrFromDbl, bounceOf, THEIR_BOUNCE } from './engine.js?v=9';
 import { esc } from '../db.js';
 
 const wait = ms => new Promise(done => setTimeout(done, ms));
@@ -41,8 +40,6 @@ export function playMatch(root, { s, opp, opp2 = null, partner = null, partners 
   const over = () => (total ? M.legs[0] + M.legs[1] >= total : M.legs[0] >= legs || M.legs[1] >= legs);
   const thrower = () => M.next[M.who] % sides[M.who].length;
   const onFinish = i => !!checkout(M.rem[i], 3);
-  const deciding = () => (total ? M.legs[0] + M.legs[1] === total - 1 : M.legs[0] === legs - 1 || M.legs[1] === legs - 1);
-  const keyNow = () => (M.who === 0 && thrower() === 0 && onFinish(0) && (deciding() || M.rem[0] >= 100)) || (M.who === 1 && deciding() && onFinish(1));
 
   root.innerHTML = `<div class="cr-match">
     <p class="cr-mtitle">${esc(title)}</p>
@@ -59,7 +56,7 @@ export function playMatch(root, { s, opp, opp2 = null, partner = null, partners 
   const $ = q => root.querySelector(q);
   const say = (t, cls = '') => { $('[data-say]').textContent = t; $('[data-say]').className = `cr-say ${cls}`; };
   let ready = true;
-  const game = throwingGame($('canvas'), { ovr: card.score, feel: feelNow, onThrow: landed, onState: st => { ready = st === 'ready'; $('canvas')?.classList.toggle('aiming', st === 'aim'); }, bounce: () => Math.random() < bounceOf(s) });
+  const game = throwingGame($('canvas'), { ovr: card.score, feel: feelNow, onThrow: landed, onState: st => { ready = st === 'ready'; $('canvas')?.classList.toggle('aiming', st === 'aim'); }, bounce: () => Math.random() < bounceOf(s), look: s.me?.look || {} });
   game.lock(true);
   // Anything waiting checks it's still the same turn: a button that plays
   // things out moves the match on, and whatever was in progress stops.
@@ -114,8 +111,6 @@ export function playMatch(root, { s, opp, opp2 = null, partner = null, partners 
     if (over()) { finish(); return; }
     // Key moments: everything is played out except your finishes of 100 or
     // more, and the finishes in a leg that could decide the match.
-    while (mode === 'key' && !over() && !keyNow()) quick(() => !keyNow(), true);
-    if (mode === 'key') { paint(); if (over()) { finish(); return; } }
     // Finishes only: nothing is shown until someone's on a finish.
     if (mode === 'fin' && !onFinish(M.who)) {
       quick(() => !onFinish(M.who), true);

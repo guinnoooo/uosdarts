@@ -105,16 +105,8 @@ function paintBoard(pxPerMm) {
     const [ax, ay] = aimPoint(i % 3 ? (i % 2 ? 'T20' : 'T19') : `D${1 + (i % 20)}`), wide = i % 3 ? 15 : 9;
     g.beginPath(); g.arc(ax + normal(Math.random) * wide, -ay + normal(Math.random) * wide, 0.35, 0, TAU); g.fill();
   }
-  // The wires: a shadow on the board under each, and the light along the top.
-  const wires = () => {
-    g.beginPath();
-    for (const r of [R.bull, R.outer, R.tripleIn, R.tripleOut, R.doubleIn, R.doubleOut]) { g.moveTo(r, 0); g.arc(0, 0, r, 0, TAU); }
-    for (let i = 0; i < 20; i++) { const m = -Math.PI / 2 + (i + 0.5) * TAU / 20; g.moveTo(Math.cos(m) * R.outer, Math.sin(m) * R.outer); g.lineTo(Math.cos(m) * 174, Math.sin(m) * 174); }
-    g.stroke();
-  };
-  g.save(); g.translate(0.6, 0.75); g.strokeStyle = 'rgba(0, 0, 0, .55)'; g.lineWidth = 0.75; wires(); g.restore();
-  g.strokeStyle = '#8d8a82'; g.lineWidth = 0.65; wires();
-  g.save(); g.translate(-0.15, -0.2); g.strokeStyle = '#dcd9d0'; g.lineWidth = 0.25; wires(); g.restore();
+  // The wires are drawn over this every frame (drawWires), so they stay sharp
+  // however close the camera gets.
   // The number ring: bent wire, lit the same way.
   g.textAlign = 'center';
   g.textBaseline = 'middle';
@@ -127,6 +119,35 @@ function paintBoard(pxPerMm) {
   light.addColorStop(0, 'rgba(255, 244, 214, .13)'); light.addColorStop(0.5, 'rgba(255, 244, 214, 0)'); light.addColorStop(1, 'rgba(0, 0, 0, .42)');
   circle(227, light);
   return c;
+}
+
+// The wires, in mm, drawn straight onto the view each frame. `px` is how many
+// pixels a mm is right now, so they never go thinner than a hairline. Boards:
+// 'std' (the default), 'pro' with razor-thin wires, and 'old', a cheap
+// stapled board with thick round wire and staples at the joins. Drawing only;
+// where a dart scores never changes.
+const WIRES = { std: { w: 0.42, core: '#8d8a82', hi: '#dcd9d0' }, pro: { w: 0.26, core: '#a5a29a', hi: '#eceae4' }, old: { w: 1.5, core: '#77746c', hi: '#c4c1b8' } };
+const RINGS = [R.bull, R.outer, R.tripleIn, R.tripleOut, R.doubleIn, R.doubleOut];
+function drawWires(g, px, kind = 'std') {
+  const k = WIRES[kind] || WIRES.std, hair = 0.6 / px, w = Math.max(k.w, hair);
+  const path = () => {
+    g.beginPath();
+    for (const r of RINGS) { g.moveTo(r, 0); g.arc(0, 0, r, 0, TAU); }
+    for (let i = 0; i < 20; i++) { const m = -Math.PI / 2 + (i + 0.5) * TAU / 20; g.moveTo(Math.cos(m) * R.outer, Math.sin(m) * R.outer); g.lineTo(Math.cos(m) * 174, Math.sin(m) * 174); }
+  };
+  path();
+  g.save(); g.translate(w * 0.9, w * 1.1); g.strokeStyle = 'rgba(0, 0, 0, .5)'; g.lineWidth = w * 1.15; g.stroke(); g.restore();
+  g.strokeStyle = k.core; g.lineWidth = w; g.stroke();
+  g.save(); g.translate(-w * 0.22, -w * 0.3); g.strokeStyle = k.hi; g.lineWidth = Math.max(hair * 0.5, w * 0.35); path(); g.stroke(); g.restore();
+  if (kind !== 'old') return;
+  // Staples where the spider wires meet the rings.
+  g.fillStyle = '#5d5a53';
+  for (let i = 0; i < 20; i++) {
+    const m = -Math.PI / 2 + (i + 0.5) * TAU / 20, c = Math.cos(m), sn = Math.sin(m);
+    for (const r of [R.outer, R.tripleIn, R.tripleOut, R.doubleIn, R.doubleOut]) {
+      g.save(); g.translate(c * r, sn * r); g.rotate(m); g.fillRect(-2.4, -1.2, 4.8, 2.4); g.fillStyle = '#a19d93'; g.fillRect(-2.4, -1.2, 4.8, 0.7); g.fillStyle = '#5d5a53'; g.restore();
+    }
+  }
 }
 
 // ------------------------------------------------------------ the darts
@@ -143,6 +164,20 @@ const PARTS = [
   [80, 116, 2.1, 1.9, ['#0b0b0d', '#5c5e66', '#17181b']],                 // stem
 ];
 const RED = ['#3a0508', '#ec5660', '#9c1522'];                            // the other side's stems
+
+// How your darts look: barrel finish, stem colour, flight colour and shape.
+// The other side's darts are always red.
+export const LOOKS = {
+  barrel: { silver: ['#45484e', '#dfe2e7', '#7c8088'], black: ['#141417', '#6a6d74', '#2a2b30'], gold: ['#6e5214', '#ffe39a', '#b48a2c'], blue: ['#15305c', '#8fb4f0', '#2c5699'], rose: ['#6b3b33', '#f6c8b8', '#a8695c'] },
+  stem: { black: ['#0b0b0d', '#5c5e66', '#17181b'], white: ['#8d8f94', '#ffffff', '#cfd1d6'], gold: ['#7d5c16', '#ffe08a', '#a87c22'], blue: ['#0d2450', '#6f9be6', '#1f4690'] },
+  flight: { black: [[34, 35, 41], [246, 200, 82]], white: [[232, 232, 228], [30, 30, 34]], blue: [[28, 84, 190], [245, 245, 245]], green: [[24, 122, 66], [245, 245, 245]], yellow: [[236, 196, 38], [24, 24, 28]], purple: [[104, 44, 160], [245, 245, 245]], pink: [[226, 82, 150], [245, 245, 245]], orange: [[236, 120, 30], [24, 24, 28]] },
+  shape: {
+    standard: [[106, 0], [115, 20], [139, 21], [149, 13], [150, 0]],
+    slim: [[106, 0], [113, 12], [140, 13], [149, 9], [150, 0]],
+    kite: [[106, 0], [130, 22], [150, 8], [150, 0]],
+    pear: [[106, 0], [111, 13], [128, 22], [146, 17], [150, 0]],
+  },
+};
 const GRIP = [37, 40, 43, 46, 52, 55, 58, 61, 67];                        // rings cut in the barrel
 const FIN = [[106, 0], [115, 20], [139, 21], [149, 13], [150, 0]];      // one wing of the flight: along, out
 const EYE = 760;           // how far back the player's eye is, for perspective
@@ -211,7 +246,8 @@ function makeRoom(darts) {
 // are drawn together from the board outwards, so one passes in front of or
 // behind another properly. `cam` is the spot the eye is level with. The other
 // side's darts (d.red) have red stems and flights.
-function modelDart(g, d, cam, out = 0) {
+function modelDart(g, d, cam, out = 0, look = {}) {
+  const mine = !d.red, FINS = (mine && LOOKS.shape[look.shape]) || FIN;
   const len = Math.hypot(d.dx, d.dy, 1), ax = [d.dx / len, d.dy / len, 1 / len];
   // Two directions square to the dart, for its wings.
   const un = Math.hypot(ax[2], ax[0]), u = [ax[2] / un, 0, -ax[0] / un];
@@ -231,7 +267,7 @@ function modelDart(g, d, cam, out = 0) {
       const [p0, p1] = [shade(point(0)), shade(point(112))];
       g.strokeStyle = `rgba(0, 0, 0, ${al * near})`; g.lineWidth = w; g.beginPath(); g.moveTo(...p0); g.lineTo(...p1); g.stroke();
       g.fillStyle = `rgba(0, 0, 0, ${al * 0.75 * near})`;
-      for (const f of fins) { g.beginPath(); FIN.forEach(([s, h], i) => g[i ? 'lineTo' : 'moveTo'](...shade(point(s, h + w / 3, f.c, f.n)))); g.closePath(); g.fill(); }
+      for (const f of fins) { g.beginPath(); FINS.forEach(([s, h], i) => g[i ? 'lineTo' : 'moveTo'](...shade(point(s, h + w / 3, f.c, f.n)))); g.closePath(); g.fill(); }
     }
     // The hole it's in.
     if (!out) { g.fillStyle = 'rgba(0, 0, 0, .7)'; g.beginPath(); g.arc(d.x, -d.y, 1.5, 0, TAU); g.fill(); }
@@ -250,7 +286,7 @@ function modelDart(g, d, cam, out = 0) {
     g.beginPath(); g.arc(b[0], b[1], rb, 0, TAU); g.fill();
   };
   PARTS.forEach((part, i) => add((part[0] + part[1]) / 2, () => {
-    tube(...part.slice(0, 4), i === 5 && d.red ? RED : part[4]);
+    tube(...part.slice(0, 4), i === 5 && d.red ? RED : i === 5 && mine && LOOKS.stem[look.stem] ? LOOKS.stem[look.stem] : i === 2 && mine && LOOKS.barrel[look.barrel] ? LOOKS.barrel[look.barrel] : part[4]);
     if (i !== 2) return;
     // The grip: rings cut round the barrel. Only the half towards the point
     // shows, the barrel itself hides the rest.
@@ -263,15 +299,19 @@ function modelDart(g, d, cam, out = 0) {
   // The flight: four wings. Each catches the light by how far it faces up and
   // left.
   for (const f of fins) add(point(130, 12, f.c, f.n)[2] - out, () => {
-    const pts = FIN.map(([s, h]) => eye(point(s, h, f.c, f.n))), lit = 0.5 + 0.5 * Math.abs(u[0] * -f.n * -0.6 + v[1] * f.c * 0.8);
+    const pts = FINS.map(([s, h]) => eye(point(s, h, f.c, f.n))), lit = 0.5 + 0.5 * Math.abs(u[0] * -f.n * -0.6 + v[1] * f.c * 0.8);
     const tone = (r, gg, b2) => `rgb(${Math.round(r * lit)}, ${Math.round(gg * lit)}, ${Math.round(b2 * lit)})`;
     const shape = list => { g.beginPath(); list.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](q[0], q[1])); g.closePath(); };
-    const band = (list) => { shape(list.map(([s, h]) => eye(point(s, h, f.c, f.n)))); g.fillStyle = d.red ? tone(250, 236, 228) : tone(246, 200, 82); g.fill(); };
+    const [base, stripe] = LOOKS.flight[look.flight] || LOOKS.flight.black;
+    const band = (list) => { shape(list.map(([s, h]) => eye(point(s, h, f.c, f.n)))); g.fillStyle = d.red ? tone(250, 236, 228) : tone(...stripe); g.fill(); };
     g.lineJoin = 'round';
     // End on, a wing is only as wide as it's thick.
-    shape(pts); g.strokeStyle = d.red ? tone(236, 70, 82) : tone(64, 66, 74); g.lineWidth = 1.1; g.stroke(); g.fillStyle = d.red ? tone(190, 24, 38) : tone(34, 35, 41); g.fill();
-    band([[118, 6], [121, 18], [131, 18.6], [128, 6]]);
-    band([[133, 6], [136, 19], [140, 18.5], [137, 6]]);
+    shape(pts); g.strokeStyle = d.red ? tone(236, 70, 82) : tone(...base.map(c => Math.min(255, c + 30))); g.lineWidth = 1.1; g.stroke(); g.fillStyle = d.red ? tone(190, 24, 38) : tone(...base); g.fill();
+    // The stripes, kept inside the wing whatever its shape.
+    g.save(); shape(pts); g.clip();
+    band([[118, 6], [121, 24], [131, 24], [128, 6]]);
+    band([[133, 6], [136, 24], [140, 24], [137, 6]]);
+    g.restore();
   });
   add(151, () => { const e = eye(point(150)); g.fillStyle = '#c9ccd2'; g.beginPath(); g.arc(e[0], e[1], 1.3 * e[2], 0, TAU); g.fill(); });
   return { shadow, parts };
@@ -293,7 +333,7 @@ function offWires(x, y) {
 
 // Options: ovr, feel, onThrow(hit), onState('ready' | 'aim' | 'fly'), and
 // bounce(): true when a dart should bounce out (career mode only).
-export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}, onState = () => {}, bounce = null } = {}) {
+export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}, onState = () => {}, bounce = null, board = 'std', look = {} } = {}) {
   let g = canvas.getContext('2d'), ghost = null;
   let f = feelOf(ovr, feel), t0 = 0, raf = 0, size = 0, dead = false, locked = false;
   let target = 'Bull', aim = aimPoint(target);
@@ -375,9 +415,10 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
     g.scale(fitted() * view.z, fitted() * view.z);
     g.translate(-view.x, view.y);
     if (picture) g.drawImage(picture, -BOARD, -BOARD, BOARD * 2, BOARD * 2);
+    drawWires(g, fitted() * view.z, board);
     const cam = { x: view.x, y: view.y - BELOW }, left = fly && !fly.landed ? Math.max(0, 1 - (t - fly.at) / FLIGHT) : 0;
-    const all = darts.map(d => modelDart(g, sway(d, t), cam));
-    if (fly && !fly.landed) { const p = path(left); all.push(modelDart(g, { x: fly.x + p.across, y: fly.y + p.up, dx: p.dx, dy: p.dy, roll: fly.roll + left * 1.6, red: fly.red }, cam, p.out)); }
+    const all = darts.map(d => modelDart(g, sway(d, t), cam, 0, look));
+    if (fly && !fly.landed) { const p = path(left); all.push(modelDart(g, { x: fly.x + p.across, y: fly.y + p.up, dx: p.dx, dy: p.dy, roll: fly.roll + left * 1.6, red: fly.red }, cam, p.out, look)); }
     all.forEach(m => m.shadow());
     // Darts already in are see-through while aiming, so they don't hide the
     // bed. Drawn on their own first, so they fade as one.
@@ -387,7 +428,7 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
       const live = g, m = live.getTransform();
       g = ghost.getContext('2d');
       g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, ghost.width, ghost.height); g.setTransform(m);
-      paintParts(darts.map(d => modelDart(g, sway(d, t), cam)));
+      paintParts(darts.map(d => modelDart(g, sway(d, t), cam, 0, look)));
       g = live;
       g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 0.5; g.drawImage(ghost, 0, 0); g.restore();
     } else paintParts(all);
