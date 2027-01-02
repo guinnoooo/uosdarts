@@ -133,7 +133,7 @@ export const dblOf = finishing => 0.06 + finishing * 0.0032;
 const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 // Your personality's number for something (1, or `d`, if it doesn't change it).
 export const trait = (s, k, d = 1) => TRAITS[s.me?.trait]?.[k] ?? d;
-const course = s => COURSES[s.me?.course] || COURSES.social;
+const course = s => COURSES[s.me?.course] || COURSES.history;
 const weight = s => WEIGHTS[s.me?.weight] || WEIGHTS[22];
 // Each player's personality: the same for them every career.
 export function personalityOf(slug) {
@@ -147,7 +147,28 @@ export const inRut = s => s.stats.mood < trait(s, 'rut', 25);
 // rut (mood under 25), plus 1 when you're flying (75 and up).
 export function moodForm(s) {
   const m = s.stats.mood;
-  return ((m - 50) / 14 + (inRut(s) ? -4 : 0) + (m >= 75 ? 1 : 0)) * trait(s, 'moodForm');
+  const f = (m - 50) / 14 + (inRut(s) ? -4 : 0) + (m >= 75 ? 1 : 0);
+  return f < 0 ? f * trait(s, 'moodForm') : f;
+}
+
+// Energy, 0 to 100. Everything you do costs some; a rest day and the week's
+// sleep put it back. Under 35 you're tired: your average drops by up to 4
+// (at 0) and practice and studying count less (down to 60% at 0).
+export const ENERGY = { practise: 8, study: 6, work: 10, social: 6, match: 6, rest: 30, week: 35 };
+export const TIRED = 35;
+const energyOf = s => s.stats.energy ?? 80;
+export const tired = s => energyOf(s) < TIRED;
+const tiredAvg = s => (tired(s) ? -4 * (TIRED - energyOf(s)) / TIRED : 0);
+const tiredGain = s => (tired(s) ? 0.6 + 0.4 * energyOf(s) / TIRED : 1);
+export function spend(s, what, n = ENERGY[what]) {
+  const before = energyOf(s);
+  s.stats.energy = clamp(before - n);
+  note(`Energy −${n} (${what}): ${Math.round(before)} → ${Math.round(s.stats.energy)}`);
+}
+function restore(s, what, n = ENERGY[what]) {
+  const before = energyOf(s);
+  s.stats.energy = clamp(before + n);
+  note(`Energy +${n} (${what}): ${Math.round(before)} → ${Math.round(s.stats.energy)}`);
 }
 // What the pints do for one game, in average points. One to five steady the
 // nerves: +1, +2, +2.8, +3.4, +3.8 in all. From the sixth on each pint is a
@@ -173,7 +194,7 @@ const DARTS_BONUS = [0, 2, 5];
 // `big` is a big night (a major, cup tie, Dartsity or the Premier League),
 // for a Big-game player. The week's buff comes from the inbox.
 export function yourLevel(s, extra = 0, { big = false } = {}) {
-  const f = moodForm(s) + extra + (s.buff || 0) + trait(s, 'avg', 0) + (big ? trait(s, 'big', 0) : 0), fl = s.kit.flights > 0, w = weight(s);
+  const f = moodForm(s) + tiredAvg(s) + extra + (s.buff || 0) + trait(s, 'avg', 0) + (big ? trait(s, 'big', 0) : 0), fl = s.kit.flights > 0, w = weight(s);
   return {
     avg: avgOf(s.stats.scoring + DARTS_BONUS[s.kit.darts] + (fl ? 1 : 0) + w.scoring) + f,
     dbl: Math.max(0.04, dblOf(s.stats.finishing + (fl ? 3 : 0) + w.finishing) + f / 250 + trait(s, 'dbl', 0)),
@@ -183,13 +204,14 @@ export function yourLevel(s, extra = 0, { big = false } = {}) {
 export function levelWorking(s) {
   const st = s.stats, fl = s.kit.flights > 0, m = moodForm(s);
   return [
-    `Average = 30 + (scoring ${n1(st.scoring)} + darts ${DARTS_BONUS[s.kit.darts]} + flights ${fl ? 1 : 0} + weight ${weight(s).scoring}) × 0.5 = ${n1(avgOf(st.scoring + DARTS_BONUS[s.kit.darts] + (fl ? 1 : 0) + weight(s).scoring))}, then mood ${sign(m)}${trait(s, 'avg', 0) ? `, personality ${sign(trait(s, 'avg', 0))}` : ''}${s.buff ? `, this week ${sign(s.buff)}` : ''} = ${n1(yourLevel(s).avg)}`,
+    `Average = 30 + (scoring ${n1(st.scoring)} + darts ${DARTS_BONUS[s.kit.darts]} + flights ${fl ? 1 : 0} + weight ${weight(s).scoring}) × 0.5 = ${n1(avgOf(st.scoring + DARTS_BONUS[s.kit.darts] + (fl ? 1 : 0) + weight(s).scoring))}, then mood ${sign(m)}${tired(s) ? `, tired ${sign(tiredAvg(s))}` : ''}${trait(s, 'avg', 0) ? `, personality ${sign(trait(s, 'avg', 0))}` : ''}${s.buff ? `, this week ${sign(s.buff)}` : ''} = ${n1(yourLevel(s).avg)}`,
     `Mood form = (mood ${Math.round(st.mood)} − 50) ÷ 14 = ${sign((st.mood - 50) / 14)}${inRut(s) ? ', rut −4' : ''}${st.mood >= 75 ? ', flying +1' : ''}`,
     `Checkout rate = 6% + (finishing ${n1(st.finishing)} + flights ${fl ? 3 : 0}) × 0.32% = ${pc(dblOf(st.finishing + (fl ? 3 : 0)))}, then mood ${sign(m / 2.5)}% = ${pc(yourLevel(s).dbl)}`,
     `Bounce-outs: 1 in ${s.kit.points ? 900 : 250} darts${s.kit.points ? ' (new points)' : ''}`,
     `Darts ${weight(s).name}: scoring ${sign(weight(s).scoring)}, finishing ${sign(weight(s).finishing)}, on top of the stats`,
     s.me?.trait ? `${TRAITS[s.me.trait].name}: ${TRAITS[s.me.trait].text}` : 'No personality picked yet',
     s.buff ? `This week: ${sign(s.buff)} average from the inbox` : '',
+    `Energy ${Math.round(energyOf(s))}: costs practice ${ENERGY.practise}, study ${ENERGY.study}, work ${ENERGY.work}, social ${ENERGY.social}, a match night ${ENERGY.match}; rest +${ENERGY.rest}, +${ENERGY.week} each week. Under ${TIRED}: average −4 × (${TIRED} − energy) ÷ ${TIRED}, practice and study × (0.6 + 0.4 × energy ÷ ${TIRED})`,
   ].filter(Boolean);
 }
 // How often a dart bounces out. Rare, and rarer with decent points.
@@ -247,7 +269,7 @@ export function newCareer(name, pool, me = null) {
   const s = {
     v: VERSION, name: String(name || 'You').slice(0, 24), started: new Date().toISOString(),
     year: 1, week: 1, course: 3, alumni: false, over: false,
-    stats: { scoring: 16, finishing: 20, social: 40, academics: 55, mood: 60, money: 60 },
+    stats: { scoring: 16, finishing: 20, social: 40, academics: 55, mood: 60, money: 60, energy: 80 },
     kit: { darts: 0, flights: 0, points: false }, job: null, asked: null,
     rel: {}, caps: JSON.parse(JSON.stringify(CAPTAINS)), form: 0, capt: {},
     uduk: null, franny: null, frannyOffer: null, declined: [], fran: {},
@@ -480,6 +502,10 @@ export function upgrade(s) {
     s.caps2 = 1;
   }
   for (const [k, v] of Object.entries({ feed: [], inbox: [], miles: {}, quests: [], h2h: {}, flags: {} })) if (s[k] == null) s[k] = v;
+  if (s.stats.energy == null) s.stats.energy = 80;
+  // Courses were renamed.
+  const old = { arts: 'socsci', social: 'history', science: 'civil', engineering: 'maths' };
+  if (s.me && old[s.me.course]) s.me.course = old[s.me.course];
   if (!s.rosters) {
     s.fran = Object.fromEntries(FRANNY_TEAMS.map(t => [t, ROSTERS[t].filter(x => s.people.some(p => p.slug === x))]));
     s.rosters = 1;
@@ -975,8 +1001,8 @@ export const overallOf = p => Math.round(clamp(ovrFromAvg(p.avg) + (p.dbl - Math
 const PRACTICE = 0.6;
 function gain(s, k, n) {
   n *= trait(s, 'practice');
-  const st = s.stats, f = (1 - st[k] / 100) ** 1.6, rut = inRut(s) ? 0.5 : 1, g = n * f * rut;
-  note(`${k[0].toUpperCase()}${k.slice(1)}: ${(n / PRACTICE).toFixed(2)}× session × 0.6 × (1 − ${n1(st[k])} ÷ 100)^1.6 = ${(n * f).toFixed(2)}${rut < 1 ? ', halved in a rut' : ''} → +${g.toFixed(2)}`);
+  const st = s.stats, f = (1 - st[k] / 100) ** 1.6, rut = inRut(s) ? 0.5 : 1, t = tiredGain(s), g = n * f * rut * t;
+  note(`${k[0].toUpperCase()}${k.slice(1)}: ${(n / PRACTICE).toFixed(2)}× session × 0.6 × (1 − ${n1(st[k])} ÷ 100)^1.6 = ${(n * f).toFixed(2)}${rut < 1 ? ', halved in a rut' : ''}${t < 1 ? `, tired ×${t.toFixed(2)}` : ''} → +${g.toFixed(2)}`);
   st[k] = clamp(st[k] + g);
   s.practised[k] = true;
   return g;
@@ -985,9 +1011,12 @@ function gain(s, k, n) {
 // the drill's score when you do it yourself.
 export function doPractice(s, kind, how = 0.8 + Math.random() * 0.4) {
   const n = PRACTICE * how;
-  if (kind === 'doubles') return `finishing +${gain(s, 'finishing', n).toFixed(1)}`;
-  if (kind === 'both') return `scoring +${gain(s, 'scoring', n * 0.55).toFixed(1)}, finishing +${gain(s, 'finishing', n * 0.55).toFixed(1)}`;
-  return `scoring +${gain(s, 'scoring', n).toFixed(1)}`;
+  let out;
+  if (kind === 'doubles') out = `finishing +${gain(s, 'finishing', n).toFixed(1)}`;
+  else if (kind === 'both') out = `scoring +${gain(s, 'scoring', n * 0.55).toFixed(1)}, finishing +${gain(s, 'finishing', n * 0.55).toFixed(1)}`;
+  else out = `scoring +${gain(s, 'scoring', n).toFixed(1)}`;
+  spend(s, 'practise');
+  return out;
 }
 // Drills you do yourself, set at your level so they're winnable, with
 // bronze, silver and gold targets like a training game. Scoring and doubles
@@ -1041,12 +1070,13 @@ export function drillWorth(s, kind, score) {
 //     the oche, how quickly you practise (in a rut) and drifts back if left.
 export function doFree(s, focus, boost = 1) {
   const st = s.stats;
-  if (focus === 'work' && s.job) { const pay = JOBS[s.job].pay; st.money += pay; st.mood = clamp(st.mood - 2); note(`Work: +£${pay} (${JOBS[s.job].name}), mood −2`); return `Worked a shift at ${JOBS[s.job].name} (+£${pay})`; }
-  if (focus === 'study' && isStudent(s)) { boost *= course(s).study * trait(s, 'study'); const g = 7 * (1 - st.academics / 120) * boost; note(`Study: 7 × (1 − ${Math.round(st.academics)} ÷ 120)${boost !== 1 ? ` × ${boost}` : ''} = +${n1(g)} academics, mood −1`); st.academics = clamp(st.academics + g); st.mood = clamp(st.mood - 1); return `Studied (+${g.toFixed(0)} academics)`; }
+  if (focus === 'work' && s.job) { const pay = JOBS[s.job].pay; st.money += pay; st.mood = clamp(st.mood - 2); note(`Work: +£${pay} (${JOBS[s.job].name}), mood −2`); spend(s, 'work'); return `Worked a shift at ${JOBS[s.job].name} (+£${pay})`; }
+  if (focus === 'study' && isStudent(s)) { boost *= course(s).study * trait(s, 'study') * tiredGain(s); spend(s, 'study'); const g = 7 * (1 - st.academics / 120) * boost; note(`Study: 7 × (1 − ${Math.round(st.academics)} ÷ 120)${boost !== 1 ? ` × ${boost}` : ''} = +${n1(g)} academics, mood −1`); st.academics = clamp(st.academics + g); st.mood = clamp(st.mood - 1); return `Studied (+${g.toFixed(0)} academics)`; }
   const g = 6 * (1 - st.mood / 110);
   note(`Rest: 6 × (1 − ${Math.round(st.mood)} ÷ 110) = +${n1(g)} mood`);
   st.mood = clamp(st.mood + g);
-  return `Rested (+${Math.round(g)} mood)`;
+  restore(s, 'rest');
+  return `Rested (+${Math.round(g)} mood, +${ENERGY.rest} energy)`;
 }
 
 // Asking one of the venues for bar work: once a week, and they might say no.
@@ -1080,6 +1110,7 @@ export function doSocial(s, going, mate, played, themed = false) {
     s.season.socials = (s.season.socials || 0) + 1;
     s.wentOut = true;
     s.skipped = 0;
+    spend(s, 'social');
     if (known) { nudge(s, mate, 4, 'a night out together'); return `Went to the social and spent most of it with ${nameOf(s, mate)}`; }
     return 'Went to the social';
   }
@@ -1120,6 +1151,7 @@ export function endWeek(s) {
   }
   if (isStudent(s)) { const a = Math.max(0, (onBreak(s.week) ? 1 : course(s).decay) + trait(s, 'acadDecay', 0)); st.academics = clamp(st.academics - a); w.push(`academics −${n1(a)} (${course(s).name})`); }
   st.social = clamp(st.social - 1);
+  restore(s, 'week');
   for (const c of allCaptains(s)) s.rel[c] = relOf(s, c) + (40 - relOf(s, c)) * 0.03;
   const aim = 50 + (st.social - 50) * 0.25 + (isStudent(s) ? (st.academics - 50) * 0.2 : 5);
   const dm = (aim - st.mood) * 0.25;

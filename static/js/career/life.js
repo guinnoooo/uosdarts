@@ -129,17 +129,16 @@ export function newWeek(s) {
   const seen = new Set((s.seen || []).filter(x => x.y === s.year).map(x => x.id));
   const ctx = { ...s, student: E.isStudent(s), wentOut: s.wentLast, wonLast: s.wonLast };
   const ok = EVENTS.filter(e => !seen.has(e.id) && safe(() => e.when(ctx)));
+  // Events that always come when they can (Chopmaster at Christmas) go first.
+  const must = ok.filter(e => e.always);
   for (const chance of [0.8, 0.35]) {
-    if (!ok.length || Math.random() > chance) break;
-    const e = ok.splice(Math.floor(Math.random() * ok.length), 1)[0];
+    if (!ok.length || (!must.length && Math.random() > chance)) break;
+    const e = must.length ? ok.splice(ok.indexOf(must.shift()), 1)[0] : ok.splice(Math.floor(Math.random() * ok.length), 1)[0];
     const slug = personFor(s, e.who);
     if (slug === undefined) continue;
     s.inbox.push({ id: e.id, from: slug, text: fill(s, e.text, slug), choices: e.choices.map(c => c.label) });
     s.seen = [...(s.seen || []).filter(x => x.y === s.year), { id: e.id, y: s.year }];
   }
-  // Texts from people you're close to (30% of weeks).
-  const close = E.byBond(s).filter(p => E.relOf(s, p.slug) >= 60);
-  if (close.length && Math.random() < 0.3) { const p = pick(close); s.inbox.push({ id: 'text', from: p.slug, text: `${p.name}: "${line(p.slug, 'text')}"`, choices: ['Reply'] }); }
   rumour(s);
 }
 const safe = f => { try { return !!f(); } catch { return false; } };
@@ -154,7 +153,7 @@ export function answer(s, i, c) {
   if (!choice) return null;
   const fx = choice.fx, st = s.stats, bits = [];
   const add = (k, v, label = k) => { if (!v) return; st[k] = Math.max(0, Math.min(k === 'money' ? 1e6 : 100, st[k] + v)); bits.push(`${label} ${v > 0 ? '+' : '−'}${k === 'money' ? `£${Math.abs(v)}` : Math.abs(v)}`); };
-  add('mood', fx.mood); add('social', fx.social); add('academics', fx.academics);
+  add('mood', fx.mood); add('social', fx.social); add('academics', fx.academics); add('energy', fx.energy);
   add('money', fx.money === 'pay' ? (s.job ? E.JOBS[s.job].pay : 0) : fx.money);
   add('scoring', fx.scoring); add('finishing', fx.finishing);
   if (fx.form) E.addForm(s, fx.form, 'inbox');
