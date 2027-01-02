@@ -10,7 +10,7 @@
 
 import { throwingGame, oddsOf } from '../throwing.js';
 import { checkout } from '../darts.js';
-import { yourLevel, ovrFromAvg, ovrFromDbl, bounceOf, DRILLS, drillSpec } from './engine.js?v=7';
+import { yourLevel, ovrFromAvg, ovrFromDbl, bounceOf, DRILLS, drillSpec } from './engine.js?v=8';
 import { R } from '../dartbot.js';
 
 const wait = ms => new Promise(done => setTimeout(done, ms));
