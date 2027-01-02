@@ -3,7 +3,7 @@
 // real throwing game, to have a go with.
 
 import { esc } from '../db.js';
-import { throwingGame } from '../throwing.js';
+import { throwingGame } from '../throwing.js?v=15';
 import { tierBadge } from '../squad-badges.js';
 import { holdPage } from '../hold-page.js';
 

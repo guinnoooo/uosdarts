@@ -13,12 +13,12 @@ import { sb, esc, toast } from '../db.js';
 import { helpBtn, wireHelp } from '../help.js';
 // The career files carry a version, bumped with each change to them, so a
 // browser never mixes a new page with an old cached engine.
-import * as E from '../career/engine.js?v=14';
-import { playMatch } from '../career/match.js?v=14';
-import { runDrill } from '../career/drills.js?v=14';
-import * as L from '../career/life.js?v=14';
-import { LOOKS, drawDartPreview } from '../throwing.js?v=14';
-import { TRAITS, COURSES, WEIGHTS, BRANDS, MILESTONES, DARTSITY, ROLES, HOUSE } from '../career/story.js?v=14';
+import * as E from '../career/engine.js?v=15';
+import { playMatch } from '../career/match.js?v=15';
+import { runDrill } from '../career/drills.js?v=15';
+import * as L from '../career/life.js?v=15';
+import { LOOKS, drawDartPreview } from '../throwing.js?v=15';
+import { TRAITS, COURSES, WEIGHTS, BRANDS, MILESTONES, DARTSITY, ROLES, HOUSE } from '../career/story.js?v=15';
 
 let S = null;        // the save
 let feel = null;     // how the throwing game feels (card_settings 'throwing')
@@ -27,6 +27,67 @@ let tab = 'week';
 let running = false; // a week being played
 let board = null;    // the match or drill on screen, to stop if the page changes
 let dbg = false;     // super admins see the numbers behind everything
+
+// ------------------------------------------------------------ no rerolls
+// Leaving the page part way through a day can't give you another go at it.
+// When a day starts, the save keeps a copy of itself from that moment, a
+// seed for that day's luck, and then everything you do that day as you do
+// it (S.memo). Come back part way through and the day is played again from
+// that copy with the same luck, with what you'd already done put back in
+// order, so the same draw, the same opponents and the same results. Matches
+// and drills you play by hand use ordinary luck, so they don't move the
+// day's luck on. A match you leave part way through carries on from the
+// legs you'd played, and the leg you were in goes to them.
+const native = Math.random;
+function seeded(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+let dayLuck = native, steps = 0;
+const stampOf = () => `${S.year}-${S.week}-${S.day}`;
+// Puts the save back to how it was when this day started.
+function rewind() {
+  const m = S.memo;
+  S = structuredClone(m.start);
+  E.upgrade(S);
+  S.memo = m;
+}
+// The day's copy is taken as it starts. Played again after coming back, the
+// copy is taken again then, so anything done in between (the shop) stays.
+function startDay() {
+  const { memo, ...rest } = S;
+  if (memo?.day === stampOf()) memo.start = structuredClone(rest);
+  else S.memo = { day: stampOf(), seed: Math.floor(native() * 4294967296), start: structuredClone(rest), r: [], live: null };
+  steps = 0;
+  dayLuck = seeded(S.memo.seed);
+  Math.random = dayLuck;
+}
+function endLuck() { Math.random = native; dayLuck = native; }
+// Something you chose or played by hand: done once, then kept. If the day
+// somehow goes differently the second time, what's kept from there on is
+// dropped and you carry on.
+async function step(t, fn) {
+  const m = S.memo, i = steps++;
+  if (!m || m.day !== stampOf()) return fn(null);
+  if (i < m.r.length && m.r[i].t === t) return m.r[i].v;
+  m.r.length = Math.min(m.r.length, i);
+  if (m.live && m.live.i >= i && m.r.length === i && m.live.t !== t) m.live = null;
+  const v = await fn(i);
+  m.r.push({ t, v });
+  m.live = null;
+  await save();
+  return v;
+}
+// Playing by hand, with ordinary luck.
+async function byHand(fn) {
+  Math.random = native;
+  try { return await fn(); } finally { Math.random = dayLuck; }
+}
 
 const money = n => `£${Math.round(n).toLocaleString('en-GB')}`;
 const num = n => Number(n).toLocaleString('en-GB');
@@ -64,6 +125,8 @@ export async function drawCareer(root) {
   if (old) S = null;
   if (S) E.upgrade(S);
   if (!S) { intro(data.name, old); return; }
+  // Left part way through a day: back to how it was when the day started.
+  if (S.memo?.day === stampOf()) rewind();
   // Players added to the society since this career started join it now.
   if ((S.pool || 0) < E.POOL) {
     const { data: more } = await sb.rpc('career_load', { p_pool: true });
@@ -294,6 +357,8 @@ async function runWeek(box) {
   const log = () => { box.innerHTML = `<div class="cr-log">${(S.weekLog || []).map(l => `<p class="${l.cls || ''}">${l.cls === 'dbg' ? '' : `<b>${l.day}</b> `}${esc(l.text)}</p>`).join('')}</div><div data-now></div>`; return box.querySelector('[data-now]'); };
   try {
     while (S.day < 7) {
+      startDay();
+      await save();
       const d = days[S.day], now = log();
       const add = (text, cls) => { S.weekLog.push({ day: d.day, text, cls }); workings(d.day); };
       const workings = day => { const n = E.takeNotes(); if (dbg) n.forEach(t => S.weekLog.push({ day, text: t, cls: 'dbg' })); };
@@ -323,6 +388,8 @@ async function runWeek(box) {
       }
       if (played) { E.spend(S, 'match'); }
       workings(d.day);
+      endLuck();
+      S.memo = null;
       S.day++;
       const cash = panel.querySelector('.cr-money');
       if (cash) cash.textContent = money(S.stats.money);
@@ -330,6 +397,7 @@ async function runWeek(box) {
     }
     endOfWeek(log());
   } finally {
+    endLuck();
     running = false;
   }
 }
@@ -373,7 +441,7 @@ async function freeDay(now, d, add) {
   L.track(S, 'practice').forEach(t => add(t, 'good'));
   const kind = S.drill[d.i] || 'scoring';
   if (S.how[d.i] !== 'me') { add(`Practised ${E.DRILLS[kind].name.toLowerCase()} (${E.doPractice(S, kind, (0.8 + Math.random() * 0.4) * boost)})`); return; }
-  const score = await new Promise(done => { board = runDrill(now, { s: S, kind, feel, onDone: done }); });
+  const score = await step('drill', () => byHand(() => new Promise(done => { board = runDrill(now, { s: S, kind, feel, onDone: done }); })));
   board = null;
   const { worth, medal } = E.drillWorth(S, kind, score);
   if (medal === 'gold') { L.track(S, 'gold').forEach(t => add(t, 'good')); const m = L.milestone(S, 'gold'); if (m) add(`Milestone: ${m}`, 'good'); }
@@ -436,7 +504,13 @@ function endOfWeek(now) {
 // Before each of your matches: how to play it, and more pints if you want
 // them. `have` is how many you've had tonight already (they're bought, so
 // you can only add). `fixture` offers to sim the rest of a team fixture.
-function choose(now, { head, kind, opp, partner, have = 0, fixture = null }) {
+async function choose(now, opts) {
+  const c = await step('choose', () => pick(now, opts)), had = opts.have || 0;
+  if (!c.all) S.modes[opts.kind] = c.mode;
+  if (c.beers > had) S.stats.money -= (c.beers - had) * E.PINT;
+  return c;
+}
+function pick(now, { head, kind, opp, partner, have = 0, fixture = null }) {
   return new Promise(done => {
     const had = have || 0;
     let beers = had;
@@ -454,11 +528,7 @@ function choose(now, { head, kind, opp, partner, have = 0, fixture = null }) {
       if ((beers - had) * E.PINT > S.stats.money) beers = had + Math.floor(S.stats.money / E.PINT);
       now.querySelector('[data-pn]').textContent = beers;
     }));
-    const go = (m, all = false) => {
-      if (!all) S.modes[kind] = m;
-      if (beers > had) S.stats.money -= (beers - had) * E.PINT;
-      done({ mode: m, beers, all });
-    };
+    const go = (m, all = false) => done({ mode: m, beers, all });
     now.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => go(b.dataset.mode)));
     now.querySelector('[data-all]')?.addEventListener('click', () => go('sim', true));
   });
@@ -473,14 +543,20 @@ function match(now, { opp, opp2, partner, partners, opps, legs = 3, total = 0, s
   const bond = E.bondBuff(S, partners.map(p => p.slug)) + E.bondBuff(S, team, false);
   if (bond) E.note(`Bonds: ${bond >= 0 ? '+' : ''}${bond.toFixed(1)} average (partners ${partners.map(p => `${p.name} ${Math.round(E.relOf(S, p.slug))}`).join(', ') || 'none'}${team.length ? `, team average bond ${Math.round(team.reduce((t, x) => t + E.relOf(S, x), 0) / team.length)}` : ''})`);
   const p = E.pintsFor(beers, S), level = E.yourLevel(S, p.avg + bond, { big });
-  if (mode === 'sim') {
+  if (mode !== 'sim') return step('match', i => byHand(() => new Promise(done => {
+    // Left part way through: carry on from the legs played, and the leg that
+    // was going on goes to them.
+    const live = i != null && S.memo.live?.i === i ? S.memo.live.legs : null;
+    const from = live ? [live[0], live[1] + 1] : [0, 0];
+    const kept = legs => { if (i == null) return; S.memo.live = { i, t: 'match', legs }; save(); };
+    kept(from);
+    board = playMatch(now, { s: S, partners, opps, legs, total, start, mode, level, sway: p.sway, beers, feel, title, from, onLeg: kept, onDone: r => { board = null; done(r); } });
+  }))).then(r => after({ ...r, expect: level.avg }, opps, partners));
+  {
     const them = x => x && E.botFor({ ...x, avg: x.avg + (Math.random() - 0.5) * 6 });
     const r = E.playOut([E.botFor(level), ...partners.map(E.botFor)], opps.map(them), { legs, total, start, bounce: [E.bounceOf(S), E.THEIR_BOUNCE], fav: S.me?.fav || null });
     return Promise.resolve(after({ ...r, won: r.legs[0] > r.legs[1], expect: level.avg }, opps, partners));
   }
-  return new Promise(done => {
-    board = playMatch(now, { s: S, partners, opps, legs, total, start, mode, level, sway: p.sway, beers, feel, title, onDone: r => { board = null; done(after({ ...r, expect: level.avg }, opps, partners)); } });
-  });
 }
 // After any match of yours: firsts, what your opponent (or partner) says,
 // and your record against them.

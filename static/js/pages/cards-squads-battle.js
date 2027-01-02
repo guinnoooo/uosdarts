@@ -6,7 +6,7 @@
 // Only loaded when the Battle tab is open.
 
 import { sb, esc, toast } from '../db.js';
-import { throwingGame } from '../throwing.js';
+import { throwingGame } from '../throwing.js?v=15';
 import { setNavTokens } from '../cards-nav.js';
 
 const KIND = ['', 'Treble', 'Double', 'Single'], OF = [0, 2, 3, 6], BEFORE = [0, 0, 2, 5];

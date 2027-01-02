@@ -3,8 +3,8 @@
 // and the awards. The content is in career/story.js; the numbers it moves
 // go through career/engine.js.
 
-import * as E from './engine.js?v=14';
-import { EVENTS, QUESTS, MILESTONES, PEOPLE, AWARDS, RUMOURS, DARTSITY, TRAITS, ROLES, ROLE_KEYS, HOUSE, CHAT } from './story.js?v=14';
+import * as E from './engine.js?v=15';
+import { EVENTS, QUESTS, MILESTONES, PEOPLE, AWARDS, RUMOURS, DARTSITY, TRAITS, ROLES, ROLE_KEYS, HOUSE, CHAT } from './story.js?v=15';
 
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const stamp = s => ({ y: s.year, w: s.week });
