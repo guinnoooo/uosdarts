@@ -177,20 +177,34 @@ const PARTS = [
   [77, 80, 2.9, 2.9, ['#7d5c16', '#ffe08a', '#a87c22']],                  // gold collar
   [80, 116, 2.1, 1.9, ['#0b0b0d', '#5c5e66', '#17181b']],                 // stem
 ];
-const RED = ['#3a0508', '#ec5660', '#9c1522'];                            // the other side's stems
+const RED = ['#3a0508', '#ec5660', '#9c1522'];
+// Prints on a flight: shapes in (along, out) mm on each wing, clipped to it.
+const PATTERNS = {
+  stripes: [[[118, 6], [121, 24], [131, 24], [128, 6]], [[133, 6], [136, 24], [140, 24], [137, 6]]],
+  plain: [],
+  dots: [[[119, 9], [123, 9], [123, 13], [119, 13]], [[129, 15], [133, 15], [133, 19], [129, 19]], [[139, 9], [143, 9], [143, 13], [139, 13]]],
+  chevron: [[[112, 4], [130, 22], [136, 22], [118, 4]], [[128, 4], [146, 22], [150, 18], [134, 4]]],
+  half: [[[100, 14], [160, 14], [160, 30], [100, 30]]],
+};                            // the other side's stems
 
 // How your darts look: barrel finish, stem colour, flight colour and shape.
 // The other side's darts are always red.
 export const LOOKS = {
-  barrel: { silver: ['#45484e', '#dfe2e7', '#7c8088'], black: ['#141417', '#6a6d74', '#2a2b30'], gold: ['#6e5214', '#ffe39a', '#b48a2c'], blue: ['#15305c', '#8fb4f0', '#2c5699'], rose: ['#6b3b33', '#f6c8b8', '#a8695c'] },
-  stem: { black: ['#0b0b0d', '#5c5e66', '#17181b'], white: ['#8d8f94', '#ffffff', '#cfd1d6'], gold: ['#7d5c16', '#ffe08a', '#a87c22'], blue: ['#0d2450', '#6f9be6', '#1f4690'] },
-  flight: { black: [[34, 35, 41], [246, 200, 82]], white: [[232, 232, 228], [30, 30, 34]], blue: [[28, 84, 190], [245, 245, 245]], green: [[24, 122, 66], [245, 245, 245]], yellow: [[236, 196, 38], [24, 24, 28]], purple: [[104, 44, 160], [245, 245, 245]], pink: [[226, 82, 150], [245, 245, 245]], orange: [[236, 120, 30], [24, 24, 28]] },
+  barrel: { silver: ['#45484e', '#dfe2e7', '#7c8088'], copper: ['#5a2d14', '#f0b48a', '#a45d33'], green: ['#123d28', '#8fe0b0', '#2a7a50'], purple: ['#2e1650', '#c6a6f0', '#5e3596'], black: ['#141417', '#6a6d74', '#2a2b30'], gold: ['#6e5214', '#ffe39a', '#b48a2c'], blue: ['#15305c', '#8fb4f0', '#2c5699'], rose: ['#6b3b33', '#f6c8b8', '#a8695c'] },
+  stem: { black: ['#0b0b0d', '#5c5e66', '#17181b'], green: ['#0c3a22', '#6fe0a0', '#1c7a48'], purple: ['#2a1450', '#b896f0', '#563094'], clear: ['#5d6066', '#e8eaee', '#a4a8b0'], white: ['#8d8f94', '#ffffff', '#cfd1d6'], gold: ['#7d5c16', '#ffe08a', '#a87c22'], blue: ['#0d2450', '#6f9be6', '#1f4690'] },
+  flight: { black: [[34, 35, 41], [246, 200, 82]], white: [[232, 232, 228], [30, 30, 34]], blue: [[28, 84, 190], [245, 245, 245]], green: [[24, 122, 66], [245, 245, 245]], yellow: [[236, 196, 38], [24, 24, 28]], purple: [[104, 44, 160], [245, 245, 245]], pink: [[226, 82, 150], [245, 245, 245]], orange: [[236, 120, 30], [24, 24, 28]], teal: [[20, 140, 150], [245, 245, 245]], lime: [[150, 210, 40], [24, 24, 28]], navy: [[22, 34, 80], [236, 196, 38]] },
   shape: {
     standard: [[106, 0], [115, 20], [139, 21], [149, 13], [150, 0]],
     slim: [[106, 0], [113, 12], [140, 13], [149, 9], [150, 0]],
     kite: [[106, 0], [130, 22], [150, 8], [150, 0]],
     pear: [[106, 0], [111, 13], [128, 22], [146, 17], [150, 0]],
+    fantail: [[106, 0], [112, 10], [138, 24], [152, 22], [150, 0]],
   },
+  // What's printed on the flight.
+  pattern: { stripes: 1, plain: 1, dots: 1, chevron: 1, half: 1 },
+  // The barrel's grip, and the point.
+  grip: { rings: [37, 40, 43, 46, 52, 55, 58, 61, 67], smooth: [], shark: [36, 38, 40, 42, 44, 46, 48, 50, 52, 54, 56, 58, 60, 62, 64, 66, 68] },
+  point: { silver: ['#4d4f54', '#c9ccd2', '#6b6e75'], black: ['#141417', '#62656c', '#27282d'], gold: ['#6e5214', '#ffe39a', '#b48a2c'] },
 };
 const GRIP = [37, 40, 43, 46, 52, 55, 58, 61, 67];                        // rings cut in the barrel
 const FIN = [[106, 0], [115, 20], [139, 21], [149, 13], [150, 0]];      // one wing of the flight: along, out
@@ -300,12 +314,12 @@ function modelDart(g, d, cam, out = 0, look = {}) {
     g.beginPath(); g.arc(b[0], b[1], rb, 0, TAU); g.fill();
   };
   PARTS.forEach((part, i) => add((part[0] + part[1]) / 2, () => {
-    tube(...part.slice(0, 4), i === 5 && d.red ? RED : i === 5 && mine && LOOKS.stem[look.stem] ? LOOKS.stem[look.stem] : i === 2 && mine && LOOKS.barrel[look.barrel] ? LOOKS.barrel[look.barrel] : part[4]);
+    tube(...part.slice(0, 4), i === 0 && mine && LOOKS.point[look.point] ? LOOKS.point[look.point] : i === 5 && d.red ? RED : i === 5 && mine && LOOKS.stem[look.stem] ? LOOKS.stem[look.stem] : i === 2 && mine && LOOKS.barrel[look.barrel] ? LOOKS.barrel[look.barrel] : part[4]);
     if (i !== 2) return;
     // The grip: rings cut round the barrel. Only the half towards the point
     // shows, the barrel itself hides the rest.
     const q1 = eye(point(33)), q2 = eye(point(72)), way = Math.atan2(q1[1] - q2[1], q1[0] - q2[0]);
-    for (const s of GRIP) { const q = eye(point(s)); g.strokeStyle = 'rgba(28, 29, 34, .8)'; g.lineWidth = 0.55 * q[2]; g.beginPath(); g.arc(q[0], q[1], 3.15 * q[2], way - 1.45, way + 1.45); g.stroke(); }
+    for (const s of (mine && LOOKS.grip[look.grip]) || GRIP) { const q = eye(point(s)); g.strokeStyle = 'rgba(28, 29, 34, .8)'; g.lineWidth = (look.grip === 'shark' && mine ? 0.8 : 0.55) * q[2]; g.beginPath(); g.arc(q[0], q[1], 3.15 * q[2], way - 1.45, way + 1.45); g.stroke(); }
     const e = eye(point(72)); g.fillStyle = '#8f939b'; g.beginPath(); g.arc(e[0], e[1], 3.3 * e[2], 0, TAU); g.fill();
   }));
   add(117, () => tube(116, 149, 1.7, 1.2, d.red ? RED : ['#0b0b0d', '#4a4c53', '#17181b']));
@@ -323,12 +337,44 @@ function modelDart(g, d, cam, out = 0, look = {}) {
     shape(pts); g.strokeStyle = d.red ? tone(236, 70, 82) : tone(...base.map(c => Math.min(255, c + 30))); g.lineWidth = 1.1; g.stroke(); g.fillStyle = d.red ? tone(190, 24, 38) : tone(...base); g.fill();
     // The stripes, kept inside the wing whatever its shape.
     g.save(); shape(pts); g.clip();
-    band([[118, 6], [121, 24], [131, 24], [128, 6]]);
-    band([[133, 6], [136, 24], [140, 24], [137, 6]]);
+    for (const b of d.red ? PATTERNS.stripes : PATTERNS[look.pattern] || PATTERNS.stripes) band(b);
     g.restore();
   });
   add(151, () => { const e = eye(point(150)); g.fillStyle = '#c9ccd2'; g.beginPath(); g.arc(e[0], e[1], 1.3 * e[2], 0, TAU); g.fill(); });
   return { shadow, parts };
+}
+
+// A dart side on, for picking how yours look: point on the left, flight on
+// the right, filling the canvas.
+export function drawDartPreview(canvas, look = {}) {
+  const dpr = Math.min(3, window.devicePixelRatio || 1), w = canvas.clientWidth || 300, h = canvas.clientHeight || 80;
+  canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+  const g = canvas.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const k = Math.min((w - 16) / 154, (h - 8) / 52), x0 = 8, y = h / 2, X = a => x0 + a * k;
+  const fins = LOOKS.shape[look.shape] || FIN, [base, stripe] = LOOKS.flight[look.flight] || LOOKS.flight.black;
+  const rgb = c => `rgb(${c.join(',')})`;
+  // The flight: one wing up, one down, and the two end-on ones as a line.
+  const wing = dir => { g.beginPath(); fins.forEach(([a, r], i) => g[i ? 'lineTo' : 'moveTo'](X(a), y - dir * r * k)); g.closePath(); };
+  for (const dir of [1, -1]) {
+    wing(dir); g.fillStyle = rgb(base); g.fill();
+    g.save(); wing(dir); g.clip(); g.fillStyle = rgb(stripe);
+    for (const b of PATTERNS[look.pattern] || PATTERNS.stripes) { g.beginPath(); b.forEach(([a, r], i) => g[i ? 'lineTo' : 'moveTo'](X(a), y - dir * r * k)); g.closePath(); g.fill(); }
+    g.restore();
+    wing(dir); g.strokeStyle = rgb(base.map(c => Math.min(255, c + 40))); g.lineWidth = 1; g.stroke();
+  }
+  g.fillStyle = rgb(base.map(c => Math.max(0, c - 20))); g.fillRect(X(106), y - 1.2 * k, X(150) - X(106), 2.4 * k);
+  // The dart itself, each part shaded top to bottom.
+  const parts = PARTS.map((p, i) => [...p.slice(0, 4), i === 0 && LOOKS.point[look.point] ? LOOKS.point[look.point] : i === 2 && LOOKS.barrel[look.barrel] ? LOOKS.barrel[look.barrel] : i === 5 && LOOKS.stem[look.stem] ? LOOKS.stem[look.stem] : p[4]]);
+  for (const [a1, a2, r1, r2, [edge, hi, mid]] of parts) {
+    const gr = g.createLinearGradient(0, y - r1 * k, 0, y + r1 * k);
+    gr.addColorStop(0, mid); gr.addColorStop(0.3, hi); gr.addColorStop(0.65, mid); gr.addColorStop(1, edge);
+    g.fillStyle = gr; g.beginPath(); g.moveTo(X(a1), y - r1 * k); g.lineTo(X(a2), y - r2 * k); g.lineTo(X(a2), y + r2 * k); g.lineTo(X(a1), y + r1 * k); g.closePath(); g.fill();
+  }
+  g.beginPath(); g.moveTo(X(0), y); g.lineTo(X(3), y - 0.7 * k); g.lineTo(X(3), y + 0.7 * k); g.closePath(); g.fillStyle = '#c9ccd2'; g.fill();
+  g.strokeStyle = 'rgba(20, 20, 24, .75)'; g.lineWidth = look.grip === 'shark' ? 1.4 : 1;
+  for (const a of LOOKS.grip[look.grip] || GRIP) { g.beginPath(); g.moveTo(X(a), y - 3.2 * k); g.lineTo(X(a), y + 3.2 * k); g.stroke(); }
 }
 
 // A point can't sit on a wire: it slides off to the side it was on. CLEAR is

@@ -195,3 +195,4 @@
 .cr-chat li span { margin-left: auto; flex: none; }
 .cr-fix.skipped { opacity: .45; text-decoration: line-through; }
 .cr-skip { margin-left: .4rem; font-size: .85rem; }
+.cr-dartpreview { display: block; width: 100%; max-width: 420px; height: 90px; margin: .25rem 0 .5rem; background: radial-gradient(ellipse at 50% 40%, #2a2925, #141411); border-radius: 10px; }

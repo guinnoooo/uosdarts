@@ -7,7 +7,7 @@
 
 import { sb, esc, toast } from '../db.js';
 import { KINDS, KIND_LABEL, REFRACTOR_TIERS, GEM_TIERS, cardHTML, cardFace, prestigeName } from '../cards.js';
-import { throwingGame, feelOf, oddsOf, FEEL, withPints, pintFeel } from '../throwing.js?v=10';
+import { throwingGame, feelOf, oddsOf, FEEL, withPints, pintFeel } from '../throwing.js?v=11';
 import { checkout } from '../darts.js';
 import { makeBot, throwVisit } from '../dartbot.js';
 import { holdPage } from '../hold-page.js';
