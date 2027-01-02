@@ -232,7 +232,7 @@ export function newCareer(name, pool) {
     uduk: null, franny: null, frannyOffer: null, declined: [], fran: {},
     plan: {}, drill: {}, how: {}, practised: {}, social: true, satSocial: true, mate: '',
     modes: {}, oom: {}, cup: { A: 'in', B: 'in' }, pl: null, pcs: 0,
-    season: fresh(), trophies: [], years: [], news: [],
+    season: fresh(), trophies: [], years: [], news: [], rosters: 1,
     people,
   };
   // Captains who aren't on record with enough darts still need to be there.
@@ -440,6 +440,15 @@ const ROSTERS = {
   Understudies: ['danny-hartland', 'mikey-guinness', 'luke-egan', 'max-halder', 'dan-campbell', 'harvey-richards', 'mike-britland', 'will-brice'],
   Slingers: ['barney-chaudhry', 'cian-hughes', 'ruben-parker', 'sam-tookey', 'matt-hawkins', 'aidan-garratt', 'sam-wilkins'],
 };
+// Brings an older save up to date without starting again: careers begun
+// before the real rosters went in get them now (you stay in your team).
+export function upgrade(s) {
+  if (!s.rosters) {
+    s.fran = Object.fromEntries(FRANNY_TEAMS.map(t => [t, ROSTERS[t].filter(x => s.people.some(p => p.slug === x))]));
+    s.rosters = 1;
+  }
+  return s;
+}
 // Each team keeps its players from year to year. When graduations leave
 // one short of eight, the best players not in a team fill the gaps.
 function franSquads(s) {

@@ -57,6 +57,7 @@ export async function drawCareer(root) {
   S = data.save;
   const old = S && S.v !== E.VERSION;
   if (old) S = null;
+  if (S) E.upgrade(S);
   if (!S) { intro(data.name, old); return; }
   draw();
 }
