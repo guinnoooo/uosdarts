@@ -106,6 +106,7 @@ export function weekPlan(s) {
     if (i === 2 && w === EXAM_WEEK && student) on.push({ kind: 'exam', name: 'Exams' });
     if (i === 2 && !onBreak(w) && w < EXAM_WEEK) on.push({ kind: 'social', name: NIGHTS[w]?.day === 2 ? NIGHTS[w].name : 'Wednesday social', themed: NIGHTS[w]?.day === 2 });
     if (i === 3 && s.franny && frannyRound(w) >= 0) { const o = frannyOpponentName(s); if (o) on.push({ kind: 'franny', name: `Franny: ${s.franny} v ${o}` }); }
+    if ((i === 4 || i === 5) && w === DARTSITY.qualWeek && student) on.push({ kind: 'qual', n: i - 3, name: `Dartsity Qualifier ${i - 3}` });
     if (i === 5 && w === DARTSITY.week) {
       on.push({ kind: 'dartsity', name: `${DARTSITY.name}: Sheffield v ${DARTSITY.theirs}` });
       on.push({ kind: 'social', name: NIGHTS[w].name, sat: true, themed: true });

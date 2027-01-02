@@ -26,8 +26,12 @@ export function feed(s, text, kind = 'news') {
 // A rumour about someone now and then (40% of weeks).
 export function rumour(s) {
   if (Math.random() > 0.4 || s.people.length < 2) return;
-  const a = pick(s.people), b = pick(s.people.filter(p => p !== a));
-  feed(s, pick(RUMOURS).replace('{name}', a.name).replace('{name2}', b.name), 'rumour');
+  const r = pick(RUMOURS), text = r.text || r;
+  const ranked = [...s.people].sort((x, y) => y.avg - x.avg);
+  const band = { high: ranked.slice(0, 6), mid: ranked.slice(6, 14), low: ranked.slice(14) }[r.who] || ranked;
+  const a = pick(band), b = pick(s.people.filter(p => p !== a));
+  if (!a || !b) return;
+  feed(s, text.replace('{name}', a.name).replace('{name2}', b.name), 'rumour');
 }
 
 // ------------------------------------------------------------ milestones
@@ -225,22 +229,46 @@ export function questWeek(s) {
 
 // ------------------------------------------------------------ Dartsity
 
-// Who goes: the best eight by the A captain's rating. You're in if fewer
-// than eight are rated above you.
+// Who goes: the A captain, the two qualifier winners and four picks. Picks
+// go on the captain's view: a player's average, or your rating with them.
+const dq = s => (s.dq?.year === s.year ? s.dq : (s.dq = { year: s.year, won: [] }));
+export const qualified = s => dq(s).won.includes('you');
+// Everyone still to qualify plays each day.
+export function qualField(s) {
+  const won = dq(s).won;
+  return ['you', ...s.people.map(p => p.slug)].filter(x => !won.includes(x) && (x !== 'you' || E.isStudent(s)));
+}
+export function qualWon(s, slug, n) {
+  dq(s).won.push(slug);
+  const name = slug === 'you' ? s.name : E.nameOf(s, slug);
+  feed(s, `${name} won Dartsity Qualifier ${n} and is going to Dartsity.`, slug === 'you' ? 'win' : '');
+  highlight(s, `${name} wins Dartsity Qualifier ${n}`, slug === 'you' ? 8 : 2);
+  return name;
+}
+export function dartsityTeam(s) {
+  const cap = s.caps.uduk.A?.[0], won = [...dq(s).won];
+  // An older save that missed the qualifiers: the two best go instead.
+  const best = [...s.people].sort((a, b) => b.avg - a.avg).map(p => p.slug);
+  while (won.length < 2) won.push(best.find(x => !won.includes(x) && x !== cap));
+  const team = [cap, ...won].filter(Boolean);
+  const view = x => (x === 'you' ? E.rating(s, s.caps.uduk.A) : E.person(s, x).avg);
+  const pool = ['you', ...s.people.map(p => p.slug)].filter(x => !team.includes(x) && (x !== 'you' || E.isStudent(s))).sort((a, b) => view(b) - view(a));
+  const picks = pool.slice(0, DARTSITY.size - team.length);
+  if (!team.includes('you') && E.isStudent(s)) {
+    const at = pool.indexOf('you');
+    E.note(`Dartsity picks: the A captain rates you ${view('you').toFixed(1)}, ${at + 1}${['st', 'nd', 'rd'][at] || 'th'} of the rest, and ${picks.length} get picked`);
+  }
+  return { team: [...team, ...picks], why: x => (x === cap ? 'captain' : won.includes(x) ? 'qualifier' : 'pick') };
+}
 export function dartsitySelected(s) {
-  if (!E.isStudent(s)) return false;
-  const you = E.rating(s, s.caps.uduk.A), ahead = s.people.filter(p => p.avg > you).length;
-  E.note(`Dartsity: the A captain rates you ${you.toFixed(1)}; ${ahead} rated higher, and 8 go`);
-  return ahead < DARTSITY.size;
+  return E.isStudent(s) && dartsityTeam(s).team.includes('you');
 }
 export function dartsityNight(s) {
-  const you = dartsitySelected(s);
-  const best = [...s.people].sort((a, b) => b.avg - a.avg).slice(0, you ? 7 : 8).map(p => p.slug);
-  const ours = you ? ['you', ...best] : best;
-  const them = Array.from({ length: 8 }, () => { const avg = Math.round((DARTSITY.level + (Math.random() - 0.5) * 10) * 10) / 10; return { name: `Hallam's ${['Smith', 'Jones', 'Taylor', 'Brown', 'Walker', 'Wood', 'Hall', 'Green'][Math.floor(Math.random() * 8)]}`, avg, dbl: Math.max(0.06, (0.54 * avg - 10.7) / 100) }; });
+  const { team: ours } = dartsityTeam(s), you = ours.includes('you');
+  const them = Array.from({ length: DARTSITY.size }, () => { const avg = Math.round((DARTSITY.level + (Math.random() - 0.5) * 10) * 10) / 10; return { name: `Hallam's ${['Smith', 'Jones', 'Taylor', 'Brown', 'Walker', 'Wood', 'Hall', 'Green'][Math.floor(Math.random() * 8)]}`, avg, dbl: Math.max(0.06, (0.54 * avg - 10.7) / 100) }; });
   const games = [
     ...ours.map((x, i) => ({ type: 'single', start: 501, ours: [x], theirs: [them[i]] })),
-    ...[0, 2, 4, 6].map(i => ({ type: 'double', start: 501, ours: [ours[i], ours[i + 1]], theirs: [them[i], them[i + 1]] })),
+    ...[[0, 1], [2, 3], [4, 5], [6, 0]].map(([a, b]) => ({ type: 'double', start: 501, ours: [ours[a], ours[b]], theirs: [them[a], them[b]] })),
   ];
   return { kind: 'dartsity', ours: 'Sheffield', theirs: DARTSITY.theirs, games, mates: ours.filter(x => x !== 'you').map(x => E.person(s, x)), selected: you };
 }

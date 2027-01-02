@@ -14,7 +14,7 @@
 export const TRAITS = {
   grinder: { name: 'Grinder', text: 'You live on the practice board. Practice counts 20% more, socials do 25% less for your social standing.', practice: 1.2, social: 0.75 },
   butterfly: { name: 'Socialiser', text: 'You know everyone. Socials do 30% more for your social standing, bonds grow 25% faster, practice counts 10% less.', social: 1.3, bond: 1.25, practice: 0.9 },
-  biggame: { name: 'Big Game Player', text: 'You save it for the big nights: +5 average in majors, cup games and Dartsity.', big: 5 },
+  biggame: { name: 'Big Game Player', text: 'You save it for the big nights: +5 average in majors, cup games, Dartsity and the Dartsity Qualifiers.', big: 5 },
   clutch: { name: 'Clutch Finisher', text: 'Better on the doubles than the trebles: +3% checkout rate, −1 average.', dbl: 0.03, avg: -1 },
   party: { name: 'Big Drinker', text: 'Pints help 25% more, socials lift your mood 50% more, but each social costs 1 more to your academics.', pints: 1.25, socialMood: 1.5, socialAcad: -1 },
   bookworm: { name: 'Nerd', text: 'Studying counts 30% more and academics slip 0.5 less a week, but socials do 20% less for your social standing.', study: 1.3, acadDecay: -0.5, social: 0.8 },
@@ -182,7 +182,7 @@ export const EVENTS = [
     { label: 'Pop in for one (£4)', fx: { money: -4, bond: 3, energy: -4 } },
     { label: 'Stay in and study', fx: { bond: -5, academics: 3, energy: -8 } }] },
   { id: 'shift', when: s => !!s.job, who: 'none', text: '{job} are short-staffed and offer you an extra shift.', choices: [
-    { label: 'Take it', fx: { money: 'pay', energy: -15 } },
+    { label: 'Take it', fx: { money: 'pay', mood: -2, energy: -15 } },
     { label: 'Turn it down', fx: {} }] },
   { id: 'shirts', when: s => s.week >= 3 && s.week <= 12 && !s.flags?.shirt, who: 'captain', text: 'The society shirts are in: £25 with your name on the back.', choices: [
     { label: 'Get one', fx: { money: -25, social: 4, mood: 2, flag: 'shirt' } },
@@ -281,14 +281,16 @@ export const NIGHTS = {
   1: { day: 2, name: 'Freshers\' social' },
   6: { day: 2, name: 'Halloween fancy dress social' },
   11: { day: 2, name: 'Christmas social' },
-  20: { day: 5, name: 'Dartsity after-party' },
+  22: { day: 5, name: 'Dartsity after-party' },
   30: { day: 5, name: 'Awards night' },
 };
 
-// Dartsity: Sheffield v Hallam, on a Saturday in week 20. The best 8 in the
-// society by the A captain's rating go. Eight singles and four pairs, all
-// best of three legs: seven wins it.
-export const DARTSITY = { week: 20, name: 'Dartsity', theirs: 'Hallam', level: 52, size: 8 };
+// Dartsity: Sheffield v Hallam, on the Saturday of week 22. Two qualifier
+// days come first (the Friday and Saturday of week 20, the first week of
+// February): a full-society knockout, best of 5 the whole way. Each day's
+// winner goes, with the A captain and four of the captain's picks. On the
+// night it's seven singles and four pairs, best of 3 legs: six wins it.
+export const DARTSITY = { week: 22, qualWeek: 20, name: 'Dartsity', theirs: 'Hallam', level: 52, size: 7, picks: 4, winBy: 6 };
 
 // The end-of-season awards, on awards night.
 export const AWARDS = [
@@ -306,8 +308,14 @@ export const RUMOURS = [
   '{name} is trying a new stance. Early reviews are mixed.',
   '{name} has gone up to 24g darts.',
   '{name} and {name2} have been practising together most nights.',
-  '{name} has been asking around about getting into a Franny team.',
-  '{name} wants to be C team captain next year.',
+  { text: '{name} has been asking around about getting into a Franny team.', who: 'low' },
+  // Some only make sense for certain players: `who` is high (the society's
+  // top 6 on average), mid (7th to 14th) or low (15th and below).
+  { text: '{name} wants to be A team captain next year.', who: 'high' },
+  { text: '{name} wants to be B team captain next year.', who: 'mid' },
+  { text: '{name} wants to be C team captain next year.', who: 'low' },
+  { text: '{name} reckons they\'re a shout for the A team this year.', who: 'mid' },
+  { text: '{name} has been putting in extra hours trying to get into the C team.', who: 'low' },
   '{name} missed the last two socials. Dissertation, apparently.',
   '{name} took a leg off {name2} in practice and has mentioned it more than once.',
   '{name} has been doing checkout practice on the train home.',

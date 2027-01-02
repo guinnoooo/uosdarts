@@ -17,7 +17,7 @@ import * as E from '../career/engine.js?v=8';
 import { playMatch } from '../career/match.js?v=8';
 import { runDrill } from '../career/drills.js?v=8';
 import * as L from '../career/life.js?v=8';
-import { TRAITS, COURSES, WEIGHTS, BRANDS, MILESTONES } from '../career/story.js?v=8';
+import { TRAITS, COURSES, WEIGHTS, BRANDS, MILESTONES, DARTSITY } from '../career/story.js?v=8';
 
 let S = null;        // the save
 let feel = null;     // how the throwing game feels (card_settings 'throwing')
@@ -275,6 +275,7 @@ async function runWeek(box) {
       let played = false;
       for (const e of d.on) {
         if (e.kind === 'pc' || e.kind === 'major') { await knockoutDay(now, d, e, add); played = true; }
+        else if (e.kind === 'qual') { if (await knockoutDay(now, d, e, add)) played = true; }
         else if (e.kind === 'pl') { await plDay(now, d, add); played = true; }
         else if (e.kind === 'uduk' || e.kind === 'cup' || e.kind === 'franny') { await teamDay(now, d, e, add); played = true; if (e.kind === 'franny') d.franny = true; }
         else if (e.kind === 'exam') { const x = E.sitExams(S); add(x.text, x.pass ? 'good' : 'bad'); }
@@ -450,12 +451,15 @@ const score = r => `${r.legs[0]}–${r.legs[1]}`;
 // A PC or a major: a knockout, played round by round while you're in it.
 // Premier League finals night starts with the play-offs and a first round.
 async function knockoutDay(now, d, e, add) {
-  const kind = e.kind === 'pc' ? 'pc' : 'major', stamp = `${S.year}-${S.week}-${d.i}`;
-  const spec = e.kind === 'pc' ? { kind: 'pc', key: 'pc', name: e.name, legs: E.PC_LEGS, size: 32, exact: true, points: E.PC_POINTS, easy: S.year === 1 && !S.pcs } : { kind: 'major', ...E.MAJORS[S.week] };
+  const qual = e.kind === 'qual', kind = e.kind === 'pc' ? 'pc' : 'major', stamp = `${S.year}-${S.week}-${d.i}`;
+  const spec = e.kind === 'pc' ? { kind: 'pc', key: 'pc', name: e.name, legs: E.PC_LEGS, size: 32, exact: true, points: E.PC_POINTS, easy: S.year === 1 && !S.pcs }
+    : qual ? { kind: 'qual', key: 'dq', name: e.name, legs: 3, points: {} } : { kind: 'major', ...E.MAJORS[S.week] };
+  // Already through from the first day: the second is played without you.
+  const sitOut = qual && L.qualified(S);
   if (!S.ko || S.ko.day !== stamp) {
     let ko;
     if (spec.pl) { ko = await finalsNight(now, d, e, add); if (!ko) return; }
-    else ko = E.knockout(S, spec, spec.finals ? E.oomTable(S, true).slice(0, 16).map(r => r.slug) : null);
+    else ko = E.knockout(S, spec, spec.finals ? E.oomTable(S, true).slice(0, 16).map(r => r.slug) : qual ? L.qualField(S) : null);
     S.ko = ko;
     S.ko.day = stamp;
     S.ko.beers = S.nightBeers ?? null;
@@ -476,7 +480,7 @@ async function knockoutDay(now, d, e, add) {
         const partner = ko.sides ? E.person(S, ko.partner) : null;
         const c = await choose(now, { head: `${d.day} · ${esc(e.name)} · ${round} · first to ${legs}`, kind, opp: them.members ? them : opp, partner, pints: ko.beers == null });
         if (ko.beers == null) ko.beers = c.beers;
-        res = await match(now, { opp, opp2, partner, legs, mode: c.mode, beers: ko.beers, title: `${e.name} · ${round}`, big: kind === 'major' });
+        res = await match(now, { opp, opp2, partner, legs, mode: c.mode, beers: ko.beers, title: `${e.name} · ${round}`, big: kind === 'major' || qual });
         E.afterMatch(S, res, kind === 'major');
         add(`${e.name} ${round}: ${res.won ? 'beat' : 'lost to'} ${them.name} ${score(res)}${avgText(res)}`, res.won ? 'good' : 'bad');
         sayings(res, add);
@@ -484,6 +488,17 @@ async function knockoutDay(now, d, e, add) {
     }
     E.playRound(S, ko, res);
     await save();
+  }
+  if (qual) {
+    const w = Object.entries(ko.out).find(([, r]) => r === 'winner')?.[0], r = ko.out.you;
+    const name = L.qualWon(S, w, e.n);
+    if (w === 'you') { S.wonThis = true; S.stats.mood = Math.min(100, S.stats.mood + 6); E.note('Qualifying: mood +6'); add(`Won ${e.name}! You're going to ${DARTSITY.name}.`, 'good'); }
+    else if (r) add(`${e.name}: out in the ${E.ROUND_NAME[r].toLowerCase()}. ${name} won it and goes to ${DARTSITY.name}.`);
+    else add(`${e.name}: ${name} won it and goes to ${DARTSITY.name}.`);
+    workings(d.day);
+    S.ko = null;
+    S.nightBeers = null;
+    return !sitOut;
   }
   const reached = E.finishKnockout(S, ko), pts = spec.points[reached] || 0;
   if (spec.pl) S.pl.result = reached;
@@ -598,7 +613,7 @@ async function teamDay(now, d, e, add) {
     after.push(...(res.says || []), ...(res.miles || []).map(m => `Milestone: ${m}`));
   }
   const t = fr ? E.frannyResult(S, night, mine) : E.udukResult(S, night, mine);
-  if (dart) { t.result = t.won >= 7 ? 'won' : 'lost'; if (t.result === 'won') { S.trophies.push({ year: S.year, name: 'Dartsity' }); S.wonThis = true; } L.feed(S, `Sheffield ${t.result} ${e.name} ${t.won}–${t.lost}.`); L.highlight(S, `Sheffield ${t.result} ${e.name} ${t.won}–${t.lost}`, t.result === 'won' ? 9 : 4); }
+  if (dart) { t.result = t.won >= DARTSITY.winBy ? 'won' : 'lost'; if (t.result === 'won') { S.trophies.push({ year: S.year, name: 'Dartsity' }); S.wonThis = true; } L.feed(S, `Sheffield ${t.result} ${e.name} ${t.won}–${t.lost}.`); L.highlight(S, `Sheffield ${t.result} ${e.name} ${t.won}–${t.lost}`, t.result === 'won' ? 9 : 4); }
   const played = Object.keys(mine).length, wins = Object.values(mine).filter(Boolean).length;
   const caps = dart ? [] : fr ? S.caps.franny[S.franny] : S.caps.uduk[S.uduk], us = dart ? 'Sheffield' : fr ? S.franny : `Sheffield ${S.uduk}`;
   if (played) {
