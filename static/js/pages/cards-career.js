@@ -13,9 +13,9 @@ import { sb, esc, toast } from '../db.js';
 import { helpBtn, wireHelp } from '../help.js';
 // The career files carry a version, bumped with each change to them, so a
 // browser never mixes a new page with an old cached engine.
-import * as E from '../career/engine.js?v=6';
-import { playMatch } from '../career/match.js?v=6';
-import { runDrill } from '../career/drills.js?v=6';
+import * as E from '../career/engine.js?v=7';
+import { playMatch } from '../career/match.js?v=7';
+import { runDrill } from '../career/drills.js?v=7';
 
 let S = null;        // the save
 let feel = null;     // how the throwing game feels (card_settings 'throwing')
@@ -57,6 +57,7 @@ export async function drawCareer(root) {
   S = data.save;
   const old = S && S.v !== E.VERSION;
   if (old) S = null;
+  if (S) E.upgrade(S);
   if (!S) { intro(data.name, old); return; }
   draw();
 }
@@ -264,10 +265,9 @@ async function freeDay(now, d, add) {
   if (S.how[d.i] !== 'me') { add(`Practised ${E.DRILLS[kind].name.toLowerCase()} (${E.doPractice(S, kind, (0.8 + Math.random() * 0.4) * boost)})`); return; }
   const score = await new Promise(done => { board = runDrill(now, { s: S, kind, feel, onDone: done }); });
   board = null;
-  const worth = E.drillWorth(S, kind, score);
-  const word = worth >= 1.4 ? 'A brilliant session' : worth >= 1.05 ? 'A good session' : worth >= 0.75 ? 'An ordinary session' : 'A poor session';
-  const what = kind === 'scoring' ? `${score} in nine darts` : kind === 'doubles' ? `${score} of 12 doubles` : `${score} of 3 finishes`;
-  add(`${word} on ${E.DRILLS[kind].name.toLowerCase()}, ${what} (${E.doPractice(S, kind, worth * boost)})`, worth >= 1.05 ? 'good' : worth < 0.75 ? 'bad' : '');
+  const { worth, medal } = E.drillWorth(S, kind, score);
+  const what = kind === 'scoring' ? `${score} in nine darts` : kind === 'doubles' ? `${score} points` : `${score} of 3 finishes`;
+  add(`${medal ? `${medal[0].toUpperCase()}${medal.slice(1)} medal` : 'No medal'} on ${E.DRILLS[kind].name.toLowerCase()} practice, ${what} (${E.doPractice(S, kind, worth * boost)})`, medal === 'gold' || medal === 'silver' ? 'good' : medal ? '' : 'bad');
 }
 
 function endOfWeek(now) {
