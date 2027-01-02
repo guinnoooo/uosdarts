@@ -3,8 +3,8 @@
 // and the awards. The content is in career/story.js; the numbers it moves
 // go through career/engine.js.
 
-import * as E from './engine.js?v=11';
-import { EVENTS, QUESTS, MILESTONES, PEOPLE, AWARDS, RUMOURS, DARTSITY, TRAITS, ROLES, ROLE_KEYS, HOUSE, CHAT } from './story.js?v=11';
+import * as E from './engine.js?v=12';
+import { EVENTS, QUESTS, MILESTONES, PEOPLE, AWARDS, RUMOURS, DARTSITY, TRAITS, ROLES, ROLE_KEYS, HOUSE, CHAT } from './story.js?v=12';
 
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const stamp = s => ({ y: s.year, w: s.week });
@@ -137,7 +137,7 @@ function personFor(s, who) {
   return list ? (list.length ? pick(list) : undefined) : null;
 }
 function fill(s, text, slug) {
-  return text.replace('{name}', slug ? E.nameOf(s, slug) : '').replace('{job}', s.job ? E.JOBS[s.job].name : 'Work').replace('{uni}', pick(['Leeds', 'Durham', 'Newcastle', 'Manchester', 'Nottingham', 'York']))
+  return text.replace('{name}', slug ? E.nameOf(s, slug) : '').replace('{job}', s.job ? E.JOBS[s.job].name : 'Work').replace('{uni}', E.udukUni(s))
     .replace('{team}', s.uduk || 'C').replace('{franny}', s.franny || '').replace('{rival}', s.rival ? E.nameOf(s, s.rival) : '');
 }
 // The start of a week: up to two events (80% chance of one, then 35% of a
@@ -145,7 +145,10 @@ function fill(s, text, slug) {
 export function newWeek(s) {
   s.inbox = [];
   const seen = new Set((s.seen || []).filter(x => x.y === s.year).map(x => x.id));
-  const ctx = { ...s, student: E.isStudent(s), wentOut: s.wentLast, wonLast: s.wonLast };
+  // What's actually on this week, so events only come up when they fit.
+  const plan = E.weekPlan(s), on = k => plan.some(d => d.on.some(e => k.includes(e.kind)));
+  s.udukAway = Math.random() < 0.5;
+  const ctx = { ...s, student: E.isStudent(s), wentOut: s.wentLast, wonLast: s.wonLast, udukNow: on(['uduk', 'cup']), pcNow: on(['pc']), socialNow: plan.some(d => d.on.some(e => e.kind === 'social' && !e.sat)), udukAway: s.udukAway };
   const ok = EVENTS.filter(e => !seen.has(e.id) && safe(() => e.when(ctx)));
   // Events that always come when they can (Chopmaster at Christmas) go first.
   const must = ok.filter(e => e.always);
@@ -249,8 +252,11 @@ export function questWeek(s) {
   for (const q of s.quests || []) {
     if (q.done || q.failed || q.ends >= s.week) continue;
     q.failed = true;
+    // A captain's target missed costs you with them; one of your own just
+    // stings a bit.
     if (q.from) E.nudge(s, q.from, -3, 'target missed');
-    out.push(`Target missed: ${q.text}`);
+    else s.stats.mood = Math.max(0, s.stats.mood - 2);
+    out.push(`Target missed: ${q.text} (${q.from ? `${E.nameOf(s, q.from)} −3` : 'mood −2'})`);
   }
   return out;
 }

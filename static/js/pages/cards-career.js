@@ -13,12 +13,12 @@ import { sb, esc, toast } from '../db.js';
 import { helpBtn, wireHelp } from '../help.js';
 // The career files carry a version, bumped with each change to them, so a
 // browser never mixes a new page with an old cached engine.
-import * as E from '../career/engine.js?v=11';
-import { playMatch } from '../career/match.js?v=11';
-import { runDrill } from '../career/drills.js?v=11';
-import * as L from '../career/life.js?v=11';
-import { LOOKS, drawDartPreview } from '../throwing.js?v=11';
-import { TRAITS, COURSES, WEIGHTS, BRANDS, MILESTONES, DARTSITY, ROLES, HOUSE } from '../career/story.js?v=11';
+import * as E from '../career/engine.js?v=12';
+import { playMatch } from '../career/match.js?v=12';
+import { runDrill } from '../career/drills.js?v=12';
+import * as L from '../career/life.js?v=12';
+import { LOOKS, drawDartPreview } from '../throwing.js?v=12';
+import { TRAITS, COURSES, WEIGHTS, BRANDS, MILESTONES, DARTSITY, ROLES, HOUSE } from '../career/story.js?v=12';
 
 let S = null;        // the save
 let feel = null;     // how the throwing game feels (card_settings 'throwing')
@@ -32,6 +32,7 @@ const money = n => `£${Math.round(n).toLocaleString('en-GB')}`;
 const num = n => Number(n).toLocaleString('en-GB');
 const HELP = {
   week: ['Your week', ['Pick what each free day is for, then play the week.', 'Practice makes you better. Do it yourself for a bigger gain if it goes well, or let it play out.', 'Work needs a job at one of the venues: ask in the Shop.', 'Skills slip a little in weeks you don\'t practise them.']],
+  form: ['Mood and form from a match', ['Winning matters most: a win is +1.5 mood and +0.6 form, a defeat −1.5 mood and −0.6 form.', 'How it went counts too. The margin: a 2–0 win is better than 2–1, and a 0–2 defeat worse than 1–2 (up to ±0.75 mood and ±0.3 form). And your average against what you usually throw: 10 over is +0.75 mood and +0.3 form, 10 under the same the other way.', 'So a close defeat where you played well barely hurts, and a thrashing where you played badly hurts a lot. Majors, cup ties and Dartsity count half as much again. Form eases back 20% a week.']],
   stats: ['Your stats', ['Scoring sets your average and finishing your checkout rate.', 'Social standing lifts your mood.', 'Academics below 40 at the summer exams fails the year.', 'Low mood puts you off your game. Below 25 you\'re in a rut.', 'Energy goes down with everything you do: practice, study, work, socials and match nights. Rest days and the week\'s sleep bring it back. Under 35 you\'re tired, so you play worse and practice and study count for less.']],
   captains: ['Captains', ['Captains pick the UDUK teams, make Franny offers and choose who gets a Franny singles game. They go on your average, how well they know you and your recent form.', 'Socials help with all of them. Spend the night with one to get on with them faster.', 'Winning for their team helps too.']],
   skip: ['Missing a fixture', ['Untick Play to miss something and use the day for rest, practice or work instead.', 'Missing a PC barely matters once you\'re established. Missing UDUK costs you with the captain and with your form, and the captains rate you lower for a few weeks, so you\'re more likely to be dropped. Franny is the same but less.']],
@@ -141,14 +142,14 @@ function bar(label, v, note = '') {
 function statsBox() {
   const lv = E.yourLevel(S), st = S.stats;
   return `<div class="cr-stats">
-    <h3 class="cn-sub">Stats ${helpBtn('stats')}</h3>
+    <h3 class="cn-sub">Stats ${helpBtn('stats')} ${helpBtn('form')}</h3>
     ${bar('Scoring', st.scoring, `${lv.avg.toFixed(1)} avg`)}
     ${bar('Finishing', st.finishing, `${Math.round(lv.dbl * 100)}%`)}
     ${bar('Social', st.social)}
     ${E.isStudent(S) ? bar('Academics', st.academics) : ''}
     ${bar('Mood', st.mood)}
     ${bar('Energy', st.energy ?? 80)}
-    ${dbg ? `<div class="cr-dbg"><p>Overall ${E.overall(S)}: the card rating that plays at your average (${E.yourLevel(S).avg.toFixed(1)}), plus a point for each 1% your checkout rate is above a typical player's at that average</p>${E.levelWorking(S).map(l => `<p>${esc(l)}</p>`).join('')}<p>Form ${S.form.toFixed(1)} (±2 a UDUK game, ±1 Franny, +1 to +3 for a PC quarter-final or better; ×0.8 a week)</p></div>` : ''}
+    ${dbg ? `<div class="cr-dbg"><p>Overall ${E.overall(S)}: the card rating that plays at your average (${E.yourLevel(S).avg.toFixed(1)}), plus a point for each 1% your checkout rate is above a typical player's at that average</p>${E.levelWorking(S).map(l => `<p>${esc(l)}</p>`).join('')}<p>Form ${S.form.toFixed(1)} (each match: ±0.6 for the result, up to ±0.3 for the margin and ±0.3 for your average against your usual; +1 to +3 for a PC quarter-final or better; ×0.8 a week)</p></div>` : ''}
     ${E.tired(S) ? '<p class="cr-note bad">You\'re shattered. It\'s costing you on the oche and in practice, so take a rest day.</p>' : ''}
     ${E.inRut(S) ? '<p class="cr-note bad">You\'re in a rut. Rest, socials and a good result will help.</p>' : st.mood >= 75 ? '<p class="cr-note good">You\'re full of confidence.</p>' : ''}
   </div>`;
@@ -276,7 +277,8 @@ function wireInbox(body) {
 function targetsHTML() {
   const q = (S.quests || []).filter(x => !x.done && !x.failed);
   if (!q.length) return '';
-  return `<div class="cr-targets"><h3 class="cn-sub">Targets</h3><ul>${q.map(x => `<li><span>${esc(x.text)}${x.from ? ` <i class="muted">(${esc(E.nameOf(S, x.from))})</i>` : ''}</span><b>${x.got}/${x.n}</b><span class="muted small">${Math.max(0, x.ends - S.week + 1)} wk${x.ends - S.week ? 's' : ''} left</span></li>`).join('')}</ul></div>`;
+  const gain = x => Object.entries(x.reward || {}).map(([k, v]) => k === 'bond' ? (x.from ? `${E.nameOf(S, x.from)} +${v}` : '') : `${k} +${v}`).filter(Boolean).join(', ');
+  return `<div class="cr-targets"><h3 class="cn-sub">Targets</h3><ul>${q.map(x => `<li><span>${esc(x.text)}${x.from ? ` <i class="muted">(${esc(E.nameOf(S, x.from))})</i>` : ''}<em class="muted small cr-stake">Do it: ${esc(gain(x))} · Miss it: ${x.from ? `${esc(E.nameOf(S, x.from))} −3` : 'mood −2'}</em></span><b>${x.got}/${x.n}</b><span class="muted small">${Math.max(0, x.ends - S.week + 1)} wk${x.ends - S.week ? 's' : ''} left</span></li>`).join('')}</ul></div>`;
 }
 
 // Plays the week a day at a time, saving after each one.
@@ -469,10 +471,10 @@ function match(now, { opp, opp2, partner, partners, opps, legs = 3, total = 0, s
   if (mode === 'sim') {
     const them = x => x && E.botFor({ ...x, avg: x.avg + (Math.random() - 0.5) * 6 });
     const r = E.playOut([E.botFor(level), ...partners.map(E.botFor)], opps.map(them), { legs, total, start, bounce: [E.bounceOf(S), E.THEIR_BOUNCE], fav: S.me?.fav || null });
-    return Promise.resolve(after({ ...r, won: r.legs[0] > r.legs[1] }, opps, partners));
+    return Promise.resolve(after({ ...r, won: r.legs[0] > r.legs[1], expect: level.avg }, opps, partners));
   }
   return new Promise(done => {
-    board = playMatch(now, { s: S, partners, opps, legs, total, start, mode, level, sway: p.sway, beers, feel, title, onDone: r => { board = null; done(after(r, opps, partners)); } });
+    board = playMatch(now, { s: S, partners, opps, legs, total, start, mode, level, sway: p.sway, beers, feel, title, onDone: r => { board = null; done(after({ ...r, expect: level.avg }, opps, partners)); } });
   });
 }
 // After any match of yours: firsts, what your opponent (or partner) says,
@@ -694,7 +696,6 @@ async function teamDay(now, d, e, add) {
   if (!dart && !fr) L.chat(S, dayWins * 2 >= nights.length ? 'udukWon' : 'udukLost', { team: S.uduk });
   const caps = dart ? [] : fr ? S.caps.franny[S.franny] : S.caps.uduk[S.uduk];
   if (played) {
-    E.addForm(S, (fr ? 1 : 2) * (wins / played * 2 - 1), `won ${wins} of ${played} for ${us}`);
     caps.filter(c => c !== 'you').forEach(cp => E.nudge(S, cp, wins * 2 >= played ? 2 : -1, wins * 2 >= played ? 'you played well for their team' : 'a poor night for their team'));
   }
   // Playing together brings a squad closer.

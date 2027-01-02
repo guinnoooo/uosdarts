@@ -14,9 +14,9 @@
 // end: { won, legs: [you, them], darts, points, oneEighties, best, bounces },
 // where the darts and points are yours alone.
 
-import { throwingGame, oddsOf, withPints } from '../throwing.js?v=11';
+import { throwingGame, oddsOf, withPints } from '../throwing.js?v=12';
 import { checkout } from '../darts.js';
-import { visit, botFor, ovrFromAvg, ovrFromDbl, bounceOf, THEIR_BOUNCE } from './engine.js?v=11';
+import { visit, botFor, ovrFromAvg, ovrFromDbl, bounceOf, THEIR_BOUNCE } from './engine.js?v=12';
 import { esc } from '../db.js';
 
 const wait = ms => new Promise(done => setTimeout(done, ms));
@@ -112,14 +112,16 @@ export function playMatch(root, { s, opp, opp2 = null, partner = null, partners 
     // Key moments: everything is played out except your finishes of 100 or
     // more, and the finishes in a leg that could decide the match.
     // Finishes only: nothing is shown until someone's on a finish.
-    if (mode === 'fin' && !onFinish(M.who)) {
-      quick(() => !onFinish(M.who), true);
+    // Once either side is on a finish, every visit is shown, yours included,
+    // so you can see where the leg is.
+    if (mode === 'fin' && !onFinish(0) && !onFinish(1)) {
+      quick(() => !onFinish(0) && !onFinish(1), true);
       paint();
       if (over()) { finish(); return; }
     }
     paint();
     const k = thrower();
-    if (M.who === 1 || k > 0) { await played(M.who, k); return; }
+    if (M.who === 1 || k > 0 || (mode === 'fin' && !onFinish(0))) { await played(M.who, k); return; }
     M.visit = [];
     game.setCard(onFinish(0) ? card.finish : card.score, feelNow);
     game.lock(false);
@@ -131,16 +133,17 @@ export function playMatch(root, { s, opp, opp2 = null, partner = null, partners 
   async function played(i, k) {
     const gen = M.gen;
     game.lock(true);
-    const v = visit(sides[i][k], M.rem[i], THEIR_BOUNCE);
-    const who = names[i][k];
-    say(mode !== 'all' ? `${who} needs ${M.rem[i]}` : `${who} to throw`);
+    const me = i === 0 && k === 0;
+    const v = visit(sides[i][k], M.rem[i], me ? bounceOf(s) : THEIR_BOUNCE, me ? s.me?.fav || null : null);
+    const who = me ? 'You' : names[i][k];
+    say(mode !== 'all' ? `${who} ${me ? 'need' : 'needs'} ${M.rem[i]}` : `${who} to throw`);
     M.visit = [];
     paint();
     for (const d of v.darts) {
       await wait(400);
       await settled(gen);
       if (stale(gen)) return;
-      game.theirs(d.x, d.y, !!d.bounce);
+      game.theirs(d.x, d.y, !!d.bounce, i === 0);
       await wait(480);
       if (stale(gen)) return;
       M.visit.push(d);
