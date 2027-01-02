@@ -313,6 +313,7 @@ export function capChance(s, kind, team) {
 export function applyCaptain(s, kind, team) {
   s.capApplied = s.capApplied || {};
   if (s.capApplied[kind]) return { ok: false, text: 'You\'ve already applied this summer.' };
+  if (kind === 'uduk' && !s.uduk) return { ok: false, text: 'You need to be in a UDUK team to apply.' };
   s.capApplied[kind] = team;
   const c = capChance(s, kind, team), roll = Math.random();
   note(`Captaincy: ${pc(c)} chance, rolled ${pc(roll)}`);
@@ -1014,15 +1015,19 @@ export function afterMatch(s, r, big = false) {
 }
 
 // The end of the week: things drift back if left alone.
-//   Scoring and finishing −0.15 each if not practised (not below 15).
+//   Scoring and finishing go rusty: nothing for the first week without
+//   practising them, then −0.1 a week after that (not below 15).
 //   Academics −2.2 in term, −1 in the holidays. Social −1.
 //   Captains drift 3% of the way back to 40.
 //   Mood moves a quarter of the way towards 50 + (social − 50) × 0.25 +
 //   (academics − 50) × 0.2 (alumni +5 instead). Form shrinks by a fifth.
 export function endWeek(s) {
   const st = s.stats, w = [];
-  if (!s.practised.scoring && st.scoring > 15) { st.scoring -= 0.15; w.push('scoring −0.15 (not practised)'); }
-  if (!s.practised.finishing && st.finishing > 15) { st.finishing -= 0.15; w.push('finishing −0.15 (not practised)'); }
+  s.rust = s.rust || {};
+  for (const k of ['scoring', 'finishing']) {
+    s.rust[k] = s.practised[k] ? 0 : (s.rust[k] || 0) + 1;
+    if (s.rust[k] >= 2 && st[k] > 15) { st[k] = Math.max(15, st[k] - 0.1); w.push(`${k} −0.1 (not practised for ${s.rust[k]} weeks)`); }
+  }
   if (isStudent(s)) { const a = onBreak(s.week) ? 1 : 2.2; st.academics = clamp(st.academics - a); w.push(`academics −${a}`); }
   st.social = clamp(st.social - 1);
   for (const c of allCaptains(s)) s.rel[c] = relOf(s, c) + (40 - relOf(s, c)) * 0.03;

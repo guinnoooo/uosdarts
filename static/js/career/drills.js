@@ -8,7 +8,7 @@
 
 import { throwingGame, oddsOf } from '../throwing.js';
 import { checkout } from '../darts.js';
-import { yourLevel, ovrFromAvg, ovrFromDbl, bounceOf, DRILLS } from './engine.js?v=5';
+import { yourLevel, ovrFromAvg, ovrFromDbl, bounceOf, DRILLS } from './engine.js?v=6';
 
 const wait = ms => new Promise(done => setTimeout(done, ms));
 const DOUBLES = [...Array.from({ length: 20 }, (_, i) => `D${i + 1}`), 'Bull'];

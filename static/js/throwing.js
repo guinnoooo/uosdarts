@@ -112,9 +112,9 @@ function paintBoard(pxPerMm) {
     for (let i = 0; i < 20; i++) { const m = -Math.PI / 2 + (i + 0.5) * TAU / 20; g.moveTo(Math.cos(m) * R.outer, Math.sin(m) * R.outer); g.lineTo(Math.cos(m) * 174, Math.sin(m) * 174); }
     g.stroke();
   };
-  g.save(); g.translate(0.7, 0.9); g.strokeStyle = 'rgba(0, 0, 0, .55)'; g.lineWidth = 1.2; wires(); g.restore();
-  g.strokeStyle = '#8d8a82'; g.lineWidth = 1.1; wires();
-  g.save(); g.translate(-0.2, -0.25); g.strokeStyle = '#dcd9d0'; g.lineWidth = 0.4; wires(); g.restore();
+  g.save(); g.translate(0.6, 0.75); g.strokeStyle = 'rgba(0, 0, 0, .55)'; g.lineWidth = 0.75; wires(); g.restore();
+  g.strokeStyle = '#8d8a82'; g.lineWidth = 0.65; wires();
+  g.save(); g.translate(-0.15, -0.2); g.strokeStyle = '#dcd9d0'; g.lineWidth = 0.25; wires(); g.restore();
   // The number ring: bent wire, lit the same way.
   g.textAlign = 'center';
   g.textBaseline = 'middle';
@@ -279,7 +279,7 @@ function modelDart(g, d, cam, out = 0) {
 
 // A point can't sit on a wire: it slides off to the side it was on. CLEAR is
 // how far from the middle of a wire it ends up. What it scores never changes.
-const CLEAR = 2.3;
+const CLEAR = 1.6;
 function offWires(x, y) {
   let r = Math.hypot(x, y), a = Math.atan2(y, x);
   for (const w of [R.bull, R.outer, R.tripleIn, R.tripleOut, R.doubleIn, R.doubleOut]) if (Math.abs(r - w) < CLEAR) r = w + (r > w ? CLEAR : -CLEAR);

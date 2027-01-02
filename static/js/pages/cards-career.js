@@ -13,9 +13,9 @@ import { sb, esc, toast } from '../db.js';
 import { helpBtn, wireHelp } from '../help.js';
 // The career files carry a version, bumped with each change to them, so a
 // browser never mixes a new page with an old cached engine.
-import * as E from '../career/engine.js?v=5';
-import { playMatch } from '../career/match.js?v=5';
-import { runDrill } from '../career/drills.js?v=5';
+import * as E from '../career/engine.js?v=6';
+import { playMatch } from '../career/match.js?v=6';
+import { runDrill } from '../career/drills.js?v=6';
 
 let S = null;        // the save
 let feel = null;     // how the throwing game feels (card_settings 'throwing')
@@ -43,8 +43,12 @@ async function save() {
   if (error) toast(error.message);
 }
 
+// The help buttons are wired once: wiring again on every redraw opened a
+// popup for each time, so "Got it" only closed the top one.
+let helpWired = false;
 export async function drawCareer(root) {
   panel = root;
+  if (!helpWired) { wireHelp(panel, HELP); helpWired = true; }
   panel.innerHTML = '<p class="muted">Loading your career…</p>';
   const { data, error } = await sb.rpc('career_load', { p_pool: false });
   if (error) { panel.innerHTML = `<p class="muted">${esc(error.message)}</p>`; return; }
@@ -85,7 +89,7 @@ function draw() {
   board?.leave();
   board = null;
   if (S.over) { finished(); return; }
-  const tabs = [['week', 'Week'], ['teams', 'Teams'], ['oom', 'Order of Merit'], ['career', 'Career'], ['shop', 'Shop']];
+  const tabs = [['week', 'Week'], ['calendar', 'Calendar'], ['teams', 'Teams'], ['oom', 'Order of Merit'], ['career', 'Career'], ['shop', 'Shop']];
   panel.innerHTML = `<div class="cr">
     <div class="cr-top">
       <div><b>${esc(S.name)}</b><span class="muted small">${E.yearName(S)} · Week ${S.week} · ${E.monthOf(S.week)}</span></div>
@@ -95,8 +99,7 @@ function draw() {
     <div data-body></div>
   </div>`;
   panel.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { if (running) return; tab = b.dataset.tab; draw(); }));
-  ({ week, teams, oom, career, shop })[tab](panel.querySelector('[data-body]'));
-  wireHelp(panel, HELP);
+  ({ week, teams, calendar, oom, career, shop })[tab](panel.querySelector('[data-body]'));
 }
 
 function bar(label, v, note = '') {
@@ -312,7 +315,6 @@ function choose(now, { head, kind, opp, partner, pints }) {
       ${pints ? `<div class="cr-pints">Pints (${money(E.PINT)} each) <button class="tc-btn small" data-p="-1" aria-label="One fewer">−</button><b data-pn>0</b><button class="tc-btn small" data-p="1" aria-label="One more">+</button></div>` : ''}
       <div class="cr-modes">${[['all', 'Every dart'], ['fin', 'Finishes only'], ['sim', 'Sim it']].map(([k, t]) => `<button class="tc-btn${k === mode ? ' gold' : ''}" data-mode="${k}">${t}</button>`).join('')}</div>
     </div>`;
-    wireHelp(now, HELP);
     now.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', () => {
       beers = Math.max(0, Math.min(E.MAX_PINTS, beers + Number(b.dataset.p)));
       if (beers * E.PINT > S.stats.money) beers = Math.floor(S.stats.money / E.PINT);
@@ -598,6 +600,26 @@ function teams(body) {
       ${Object.keys(pl.groups).map(g => `<p class="cr-group">Group ${g}</p><table class="cr-table"><thead><tr><th>Player</th><th class="n">P</th><th class="n">+/−</th><th class="n">Pts</th></tr></thead><tbody>
         ${E.plSorted(S, g).map((x, i) => { const r = pl.table[x]; return `<tr class="${x === 'you' ? 'me' : ''}${i === 1 || i === 3 ? ' cut' : ''}"><td>${esc(E.nameOf(S, x))}</td><td class="n">${r.P}</td><td class="n">${r.LF - r.LA}</td><td class="n">${r.Pts}</td></tr>`; }).join('')}
       </tbody></table>`).join('')}` : ''}`;
+}
+
+// Every week of the year, with what's on: yours, and the society's.
+function calendar(body) {
+  const rows = [];
+  for (let w = 1; w <= E.WEEKS; w++) {
+    const plan = E.weekPlan({ ...S, week: w }), on = plan.flatMap(d => d.on.map(e => ({ ...e, day: d.day })));
+    const majors = E.MAJORS[w];
+    const extra = [];
+    if (!on.some(e => e.kind === 'major') && majors) extra.push(`Sat ${majors.name}${majors.finals ? ' (top 16 on PC points)' : majors.pl ? ' (Premier League qualifiers)' : ''}`);
+    if (E.CUP[w] && !on.some(e => e.kind === 'cup')) extra.push(`Wed UDUK Cup ${E.CUP[w].toLowerCase()} (A and B teams)`);
+    if (w >= E.PL_WEEKS[0] && w <= E.PL_WEEKS[1] && !on.some(e => e.kind === 'pl')) extra.push(`Tue Premier League round ${w - E.PL_WEEKS[0] + 1}`);
+    if (w === E.PL_WEEKS[0] - 1) extra.push('Premier League draw at the end of the week');
+    if (w === E.EXAM_WEEK) extra.push('Exams');
+    if (w >= 28) extra.push('Captaincy applications open');
+    const items = [...on.filter(e => e.kind !== 'social' || e.sat).map(e => `<span class="cr-fix ${e.kind}">${e.day} ${esc(e.name)}</span>`), ...extra.map(x => `<span class="cr-fix other">${esc(x)}</span>`)];
+    rows.push(`<li class="${w === S.week ? 'now' : w < S.week ? 'past' : ''}"><b>${w}</b><div><span class="muted small">${E.monthOf(w)}${E.onBreak(w) ? ' · holidays' : ''}</span>${items.join('') || '<span class="muted small">Nothing on</span>'}</div></li>`);
+  }
+  body.innerHTML = `<h3 class="cn-sub">${E.yearName(S)}</h3><ol class="cr-cal">${rows.join('')}</ol>`;
+  body.querySelector('.cr-cal .now')?.scrollIntoView({ block: 'center' });
 }
 
 function oom(body) {
