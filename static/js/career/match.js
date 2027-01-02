@@ -16,7 +16,7 @@
 
 import { throwingGame, oddsOf } from '../throwing.js';
 import { checkout } from '../darts.js';
-import { visit, botFor, ovrFromAvg, ovrFromDbl, bounceOf, THEIR_BOUNCE } from './engine.js?v=6';
+import { visit, botFor, ovrFromAvg, ovrFromDbl, bounceOf, THEIR_BOUNCE } from './engine.js?v=7';
 import { esc } from '../db.js';
 
 const wait = ms => new Promise(done => setTimeout(done, ms));

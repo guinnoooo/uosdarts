@@ -147,3 +147,9 @@
 .cr-fix.other { background: #1b1914; color: var(--soft); font-weight: 500; }
 .cr-fix.pl { background: #1e1a2e; color: #b9a8f0; }
 .cr-fix.cup { background: #16242a; color: #8fcfe6; }
+
+.cr-medals { display: flex; gap: 8px; margin: 0 0 10px; }
+.cr-medals span { padding: 3px 10px; border: 1px solid #3a362d; border-radius: 999px; font-size: .85rem; color: var(--soft); }
+.cr-medals span.got.bronze { border-color: #b07a45; color: #e0a870; }
+.cr-medals span.got.silver { border-color: #b9bcc2; color: #e3e6ea; }
+.cr-medals span.got.gold { border-color: #f0c75e; color: #f0c75e; }

@@ -434,16 +434,25 @@ export function simCup(s, team) {
 
 // Franny squads: nine to a team from the best players, captains with their
 // own team. Kept from year to year, with gaps filled.
+// The Franny squads at the start of a career, as they are now.
+const ROSTERS = {
+  "Accy D's": ['joe-hopkins', 'luke-davies', 'ben-ocallaghan', 'lewis-forrest', 'adam-khalil', 'jack-lewis', 'james-henderson', 'dan-wells'],
+  Understudies: ['danny-hartland', 'mikey-guinness', 'luke-egan', 'max-halder', 'dan-campbell', 'harvey-richards', 'mike-britland', 'will-brice'],
+  Slingers: ['barney-chaudhry', 'cian-hughes', 'ruben-parker', 'sam-tookey', 'matt-hawkins', 'aidan-garratt', 'sam-wilkins'],
+};
+// Each team keeps its players from year to year. When graduations leave
+// one short of eight, the best players not in a team fill the gaps.
 function franSquads(s) {
   const taken = new Set(), squads = {};
+  const start = !Object.keys(s.fran || {}).length;
   for (const t of FRANNY_TEAMS) {
-    squads[t] = (s.fran[t] || []).filter(slug => s.people.some(p => p.slug === slug));
-    for (const c of s.caps.franny[t]) if (!squads[t].includes(c)) squads[t].push(c);
+    squads[t] = (start ? ROSTERS[t] : s.fran[t] || []).filter(slug => s.people.some(p => p.slug === slug));
+    for (const c of s.caps.franny[t]) if (c !== 'you' && !squads[t].includes(c)) squads[t].push(c);
     squads[t].forEach(x => taken.add(x));
   }
   const free = alive(s).filter(p => !taken.has(p.slug)).sort((a, b) => b.avg - a.avg);
-  for (let round = 0; round < 9; round++) {
-    for (const t of shuffle(FRANNY_TEAMS)) if (squads[t].length < 9 && free.length) squads[t].push(free.shift().slug);
+  for (let round = 0; round < 8; round++) {
+    for (const t of shuffle(FRANNY_TEAMS)) if (squads[t].length < (start ? ROSTERS[t].length : 8) && free.length) squads[t].push(free.shift().slug);
   }
   s.fran = squads;
 }
@@ -451,7 +460,7 @@ function franSquads(s) {
 // Franny offers. Any week up to week 24 while you're not in a team, each uni
 // team you haven't turned down this year looks at you: they ask if their
 // captains rate you a point above their weakest player, or like you 65+.
-// The keenest captain asks. Joining takes the weakest player's place.
+// The keenest captain asks.
 export function frannyOfferWeek(s) {
   if (s.franny || s.frannyOffer || s.week > 24) return null;
   const keen = FRANNY_TEAMS.filter(t => !s.declined.includes(t)).map(t => {
@@ -462,9 +471,8 @@ export function frannyOfferWeek(s) {
   s.frannyOffer = keen[0]?.t || null;
   return s.frannyOffer;
 }
+// Joining a team adds you to its squad; nobody has to make way.
 export function joinFranny(s, team) {
-  const squad = s.fran[team].filter(x => !s.caps.franny[team].includes(x)).sort((a, b) => person(s, a).avg - person(s, b).avg);
-  if (squad.length >= 9 - s.caps.franny[team].length && squad[0]) s.fran[team] = s.fran[team].filter(x => x !== squad[0]);
   s.franny = team;
   s.frannyOffer = null;
 }
@@ -934,19 +942,48 @@ export function doPractice(s, kind, how = 0.8 + Math.random() * 0.4) {
   if (kind === 'both') return `scoring +${gain(s, 'scoring', n * 0.55).toFixed(1)}, finishing +${gain(s, 'finishing', n * 0.55).toFixed(1)}`;
   return `scoring +${gain(s, 'scoring', n).toFixed(1)}`;
 }
-// What you'd expect to score in a drill at your level, and what a score is
-// worth as a multiple of an ordinary session: 0.4 + 0.8 × score ÷ expected,
-// between 0.4 and 1.8.
-export function drillExpect(s, kind) {
-  const { avg, dbl } = yourLevel(s);
-  if (kind === 'doubles') return 12 * dbl;
-  if (kind === 'both') return Math.max(0.4, 3 * (1 - (1 - dbl) ** 3.5));
-  return 3 * avg;
+// Drills you do yourself, set at your level so they're winnable, with
+// bronze, silver and gold targets like a training game. Scoring and doubles
+// targets are 0.6, 1 and 1.4 times what you'd expect at your level. The tier is from
+// your overall: under 55 Starter, under 70 Club, then County.
+//   Scoring: nine darts at the treble 20s, points scored. Targets from your
+//     average (Starter ×0.85).
+//   Doubles: twelve darts, each at a double picked for you. A double is 2
+//     points; in Starter the single just inside it is 1 as well.
+//   Both: three finishes, six darts at each: 2 to 40 in Starter, 21 to 70
+//     in Club, 41 to 100 in County. Bronze is 1 finish, silver 2, gold 3.
+// A session counts 0.8× with no medal, 1× bronze, 1.3× silver, 1.7× gold.
+// Simmed, it's 0.8× to 1.2× at random, so doing it yourself pays.
+export const drillTier = s => (overall(s) < 55 ? 'Starter' : overall(s) < 70 ? 'Club' : 'County');
+export function drillSpec(s, kind) {
+  const tier = drillTier(s), { avg, dbl } = yourLevel(s);
+  let expect, text, range = null, near = false;
+  if (kind === 'doubles') {
+    near = tier === 'Starter';
+    expect = 12 * 2 * dbl + (near ? 12 * 0.25 : 0);
+    text = near ? 'Twelve darts at doubles picked for you. The double scores 2, the single just inside it 1.' : 'Twelve darts at doubles picked for you. Each double scores 2.';
+  } else if (kind === 'both') {
+    range = { Starter: [2, 40], Club: [21, 70], County: [41, 100] }[tier];
+    const k = { Starter: 5, Club: 4, County: 3.5 }[tier];
+    expect = Math.max(0.5, 3 * (1 - (1 - dbl) ** k));
+    text = `Three finishes from ${range[0]} to ${range[1]}, six darts at each.`;
+  } else {
+    expect = 3 * avg * (tier === 'Starter' ? 0.85 : 1);
+    text = 'Nine darts at the treble 20s.';
+  }
+  // Finishes are out of three, so those targets are always 1, 2 and 3; the
+  // tier sets how hard the finishes are.
+  const medals = kind === 'both' ? [1, 2, 3] : [0.6, 1, 1.4].map(m => Math.max(1, Math.ceil(expect * m)));
+  if (medals[1] <= medals[0]) medals[1] = medals[0] + 1;
+  if (medals[2] <= medals[1]) medals[2] = medals[1] + 1;
+  return { tier, text, range, near, expect, medals };
 }
 export function drillWorth(s, kind, score) {
-  const e = drillExpect(s, kind), w = clamp(0.4 + 0.8 * score / e, 0.4, 1.8);
-  note(`Drill: scored ${score}, expected ${n1(e)} at your level, so the session counts ${w.toFixed(2)}× (0.4 + 0.8 × ${score} ÷ ${n1(e)})`);
-  return w;
+  const { medals, expect, tier } = drillSpec(s, kind);
+  const medal = score >= medals[2] ? 'gold' : score >= medals[1] ? 'silver' : score >= medals[0] ? 'bronze' : null;
+  const w = { gold: 1.7, silver: 1.3, bronze: 1 }[medal] ?? 0.8;
+  note(`Drill (${tier}): scored ${score}; bronze ${medals[0]}, silver ${medals[1]}, gold ${medals[2]} (from ${n1(expect)} expected at your level), so ${medal || 'no medal'}: the session counts ${w}×`);
+  return { worth: w, medal };
 }
 
 // Any other free day.

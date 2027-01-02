@@ -1,14 +1,17 @@
-// Practice drills, thrown by hand on a practice day. Each gives a score, and
-// the better it is for your level, the more the session is worth:
+// Practice drills, thrown by hand on a practice day. They're set at your
+// level (engine.drillSpec), with bronze, silver and gold targets shown before
+// the first dart:
 //   scoring: nine darts at the treble 20s, points scored
-//   doubles: twelve darts, each at a double picked for you, doubles hit
-//   both: three finishes from 41 to 100, six darts at each, finishes made
+//   doubles: twelve darts, each at a double picked for you: 2 a double (and
+//     1 for the single just inside it at Starter level)
+//   both: three finishes, six darts at each, finishes made
 //
 // runDrill(root, options) draws it into root and calls onDone(score).
 
 import { throwingGame, oddsOf } from '../throwing.js';
 import { checkout } from '../darts.js';
-import { yourLevel, ovrFromAvg, ovrFromDbl, bounceOf, DRILLS } from './engine.js?v=6';
+import { yourLevel, ovrFromAvg, ovrFromDbl, bounceOf, DRILLS, drillSpec } from './engine.js?v=7';
+import { R } from '../dartbot.js';
 
 const wait = ms => new Promise(done => setTimeout(done, ms));
 const DOUBLES = [...Array.from({ length: 20 }, (_, i) => `D${i + 1}`), 'Bull'];
@@ -18,10 +21,12 @@ export function runDrill(root, { s, kind, feel, onDone }) {
   const card = { score: ovrFromAvg(lvl.avg), finish: ovrFromDbl(lvl.dbl, odds) };
   const D = { n: 0, score: 0, darts: [], want: null, rem: 0, from: 0, used: 0, fin: 0, done: false };
   const total = { scoring: 9, doubles: 12, both: 18 }[kind];
+  const spec = drillSpec(s, kind), [bronze, silver, gold] = spec.medals;
 
   root.innerHTML = `<div class="cr-match cr-drill">
-    <p class="cr-mtitle">Practice: ${DRILLS[kind].name}</p>
-    <p class="cr-drill-how">${DRILLS[kind].text}</p>
+    <p class="cr-mtitle">Practice: ${DRILLS[kind].name} · ${spec.tier}</p>
+    <p class="cr-drill-how">${spec.text}</p>
+    <p class="cr-medals"><span class="bronze">Bronze ${bronze}</span><span class="silver">Silver ${silver}</span><span class="gold">Gold ${gold}</span></p>
     <div class="cr-drill-score"><span data-left></span><b data-score>0</b></div>
     <canvas class="cr-board" tabindex="0" role="img" aria-label="Dartboard. Hold to aim and let go to throw."></canvas>
     <p class="cr-say" data-say aria-live="polite"></p>
@@ -32,7 +37,9 @@ export function runDrill(root, { s, kind, feel, onDone }) {
   const game = throwingGame($('canvas'), { ovr: kind === 'scoring' ? card.score : card.finish, feel, onThrow: landed, onState: st => $('canvas')?.classList.toggle('aiming', st === 'aim'), bounce: () => Math.random() < bounceOf(s) });
 
   function paint() {
-    $('[data-score]').textContent = kind === 'scoring' ? D.score : `${D.score} ${kind === 'doubles' ? 'hit' : 'out'}`;
+    $('[data-score]').textContent = kind === 'both' ? `${D.score} out` : D.score;
+    const m = D.score >= gold ? 'gold' : D.score >= silver ? 'silver' : D.score >= bronze ? 'bronze' : '';
+    root.querySelectorAll('.cr-medals span').forEach(x => x.classList.toggle('got', !!m && ['bronze', 'silver', 'gold'].indexOf(x.className.split(' ')[0]) <= ['bronze', 'silver', 'gold'].indexOf(m)));
     $('[data-left]').textContent = kind === 'both' ? `Finish ${Math.min(3, D.fin + 1)} of 3 · ${6 - D.used} darts left at it` : `${total - D.n} dart${total - D.n === 1 ? '' : 's'} left`;
     $('[data-visit]').innerHTML = D.darts.map(d => `<span${d.bounce ? ' class="out"' : ''}>${d.label}</span>`).join('');
   }
@@ -44,7 +51,14 @@ export function runDrill(root, { s, kind, feel, onDone }) {
     if (kind === 'both') { game.setCard(checkout(D.rem, 3) ? card.finish : card.score, feel); say(D.used ? `${D.rem} left` : `Check out ${D.rem}`); }
     paint();
   }
-  const newFinish = () => { D.rem = D.from = 41 + Math.floor(Math.random() * 60); D.used = 0; };
+  // Finishes in the tier's range; at the bottom end, doubles only (2 to 40 even).
+  const newFinish = () => {
+    const [lo, hi] = spec.range;
+    let n = lo + Math.floor(Math.random() * (hi - lo + 1));
+    if (hi <= 40 && n % 2) n++;
+    D.rem = D.from = n;
+    D.used = 0;
+  };
 
   // Clears the board between visits.
   async function nextVisit() {
@@ -69,8 +83,10 @@ export function runDrill(root, { s, kind, feel, onDone }) {
     }
     if (kind === 'doubles') {
       const ok = !hit.bounce && hit.label === D.want;
-      if (ok) D.score++;
-      say(ok ? 'Hit' : hit.bounce ? 'Bounced out' : `Missed: ${hit.label}`, ok ? 'good' : 'bad');
+      // The single just inside the double: same number, outside the treble.
+      const close = !ok && spec.near && !hit.bounce && D.want !== 'Bull' && hit.label === D.want.slice(1) && Math.hypot(hit.x, hit.y) > R.tripleOut;
+      D.score += ok ? 2 : close ? 1 : 0;
+      say(ok ? 'Hit: 2 points' : close ? 'Close: 1 point' : hit.bounce ? 'Bounced out' : `Missed: ${hit.label}`, ok ? 'good' : close ? '' : 'bad');
       paint();
       if (D.n >= total) { finish(); return; }
       if (D.darts.length === 3) await nextVisit(); else { await wait(500); ask(); }
@@ -97,7 +113,8 @@ export function runDrill(root, { s, kind, feel, onDone }) {
   async function finish() {
     D.done = true;
     game.lock(true);
-    say(kind === 'scoring' ? `${D.score} in nine darts` : kind === 'doubles' ? `${D.score} of 12 doubles hit` : `${D.score} of 3 finishes made`, 'good');
+    const m = D.score >= gold ? 'Gold' : D.score >= silver ? 'Silver' : D.score >= bronze ? 'Bronze' : 'No medal';
+    say(`${m}: ${kind === 'scoring' ? `${D.score} in nine darts` : kind === 'doubles' ? `${D.score} points` : `${D.score} of 3 finishes`}`, m === 'No medal' ? 'bad' : 'good');
     await wait(1400);
     game.destroy();
     onDone(D.score);
