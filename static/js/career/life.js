@@ -4,7 +4,7 @@
 // go through career/engine.js.
 
 import * as E from './engine.js?v=8';
-import { EVENTS, QUESTS, MILESTONES, PEOPLE, AWARDS, RUMOURS, DARTSITY, TRAITS } from './story.js?v=8';
+import { EVENTS, QUESTS, MILESTONES, PEOPLE, AWARDS, RUMOURS, DARTSITY, TRAITS, ROLES, ROLE_KEYS, HOUSE, CHAT } from './story.js?v=8';
 
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const stamp = s => ({ y: s.year, w: s.week });
@@ -119,7 +119,7 @@ function personFor(s, who) {
   const caps = E.allCaptains(s);
   const mates = [...(s.uduk ? E.udukSquad(s, s.uduk).map(p => p.slug) : []), ...(s.franny ? s.fran[s.franny] || [] : [])];
   const friends = E.byBond(s).slice(0, 12).map(p => p.slug);
-  const list = { captain: caps, teammate: mates, friend: friends, anyone: s.people.map(p => p.slug), rival: s.rival ? [s.rival] : [], bestie: s.bestie ? [s.bestie] : [], fresher: s.people.filter(p => p.made && p.years >= 3).map(p => p.slug) }[who];
+  const list = { captain: caps, teammate: mates, friend: friends, anyone: s.people.map(p => p.slug), rival: s.rival ? [s.rival] : [], bestie: s.bestie ? [s.bestie] : [], housemate: (s.house || []).filter(x => s.people.some(p => p.slug === x)), fresher: s.people.filter(p => p.made && p.years >= 3).map(p => p.slug) }[who];
   return list ? (list.length ? pick(list) : undefined) : null;
 }
 function fill(s, text, slug) {
@@ -140,10 +140,17 @@ export function newWeek(s) {
     const e = must.length ? ok.splice(ok.indexOf(must.shift()), 1)[0] : ok.splice(Math.floor(Math.random() * ok.length), 1)[0];
     const slug = personFor(s, e.who);
     if (slug === undefined) continue;
-    s.inbox.push({ id: e.id, from: slug, text: fill(s, e.text, slug), choices: e.choices.map(c => c.label) });
+    if (e.house) { const who = houseOptions(s); if (!who.length) continue; s.inbox.push({ id: e.id, house: true, text: e.text, options: who, choices: [] }); }
+    else {
+      // Some choices are only for students staying on next year.
+      const idx = e.choices.map((c, i) => i).filter(i => !e.choices[i].student || (E.isStudent(s) && s.year < s.course));
+      s.inbox.push({ id: e.id, from: slug, text: fill(s, e.text, slug), choices: idx.map(i => e.choices[i].label), idx });
+    }
     s.seen = [...(s.seen || []).filter(x => x.y === s.year), { id: e.id, y: s.year }];
   }
   rumour(s);
+  // The group chat: a bit of chatter now and then.
+  if (Math.random() < 0.35) chat(s, 'chatter');
 }
 const safe = f => { try { return !!f(); } catch { return false; } };
 // Answers an inbox item. Returns what happened, as a line for the log.
@@ -153,7 +160,7 @@ export function answer(s, i, c) {
   item.done = true;
   item.picked = c;
   if (item.id === 'text') { if (item.from) E.nudge(s, item.from, 1, 'you replied'); return null; }
-  const e = EVENTS.find(x => x.id === item.id), choice = e?.choices[c];
+  const e = EVENTS.find(x => x.id === item.id), choice = e?.choices[item.idx ? item.idx[c] : c];
   if (!choice) return null;
   const fx = choice.fx, st = s.stats, bits = [];
   const add = (k, v, label = k) => { if (!v) return; st[k] = Math.max(0, Math.min(k === 'money' ? 1e6 : 100, st[k] + v)); bits.push(`${label} ${v > 0 ? '+' : '−'}${k === 'money' ? `£${Math.abs(v)}` : Math.abs(v)}`); };
@@ -167,8 +174,9 @@ export function answer(s, i, c) {
   if (fx.buff) { s.buff = (s.buff || 0) + fx.buff; bits.push(`${fx.buff > 0 ? '+' : '−'}${Math.abs(fx.buff)} average this week`); }
   if (fx.skip === 'social') { s.social = false; bits.push('no social this Wednesday'); }
   if (fx.flag) s.flags[fx.flag] = true;
+  if (fx.stand) { s.stand = fx.stand; bits.push(`standing for ${ROLES[fx.stand].name}`); }
   if (fx.form) bits.push(`form ${fx.form > 0 ? '+' : '−'}${Math.abs(fx.form)}`);
-  E.note(`Inbox "${e.choices[c].label}": ${bits.join(', ') || 'nothing changes'}`);
+  E.note(`Inbox "${choice.label}": ${bits.join(', ') || 'nothing changes'}`);
   return { text: `${choice.label}`, fx: bits.join(', ') };
 }
 export const inboxOpen = s => (s.inbox || []).some(x => !x.done);
@@ -264,12 +272,14 @@ export function dartsitySelected(s) {
   return E.isStudent(s) && dartsityTeam(s).team.includes('you');
 }
 export function dartsityNight(s) {
-  const { team: ours } = dartsityTeam(s), you = ours.includes('you');
-  const them = Array.from({ length: DARTSITY.size }, () => { const avg = Math.round((DARTSITY.level + (Math.random() - 0.5) * 10) * 10) / 10; return { name: `Hallam's ${['Smith', 'Jones', 'Taylor', 'Brown', 'Walker', 'Wood', 'Hall', 'Green'][Math.floor(Math.random() * 8)]}`, avg, dbl: Math.max(0.06, (0.54 * avg - 10.7) / 100) }; });
-  const games = [
-    ...ours.map((x, i) => ({ type: 'single', start: 501, ours: [x], theirs: [them[i]] })),
-    ...[[0, 1], [2, 3], [4, 5], [6, 0]].map(([a, b]) => ({ type: 'double', start: 501, ours: [ours[a], ours[b]], theirs: [them[a], them[b]] })),
-  ];
+  const { team } = dartsityTeam(s), cap = s.caps.uduk.A?.[0];
+  // Seeded: the captains first, then best v best.
+  const avgOf = x => (x === 'you' ? E.yourLevel(s).avg : E.person(s, x).avg);
+  const ours = [...team.filter(x => x === cap), ...team.filter(x => x !== cap).sort((a, b) => avgOf(b) - avgOf(a))], you = ours.includes('you');
+  const names = ['Smith', 'Jones', 'Taylor', 'Brown', 'Walker', 'Wood', 'Hall', 'Green', 'Turner', 'Hughes'];
+  const them = Array.from({ length: DARTSITY.size }, (_, i) => { const avg = Math.round((DARTSITY.level + (Math.random() - 0.5) * 10) * 10) / 10; return { name: `${names[i]} (${DARTSITY.theirs}${i ? '' : ' captain'})`, avg, dbl: Math.max(0.06, (0.54 * avg - 10.7) / 100) }; });
+  them.splice(1, them.length - 1, ...them.slice(1).sort((a, b) => b.avg - a.avg));
+  const games = ours.map((x, i) => ({ type: 'single', start: 501, legs: DARTSITY.legs, ours: [x], theirs: [them[i]] }));
   return { kind: 'dartsity', ours: 'Sheffield', theirs: DARTSITY.theirs, games, mates: ours.filter(x => x !== 'you').map(x => E.person(s, x)), selected: you };
 }
 
@@ -300,3 +310,107 @@ export function awardsNight(s) {
 }
 
 export { TRAITS };
+
+// ------------------------------------------------------------ the group chat
+
+// Posts a line from the chat for a moment. `who` is the person it's about;
+// `by` who's talking (someone random who isn't them, if not given).
+export function chat(s, kind, { who = null, by = null, team = null } = {}) {
+  const lines = CHAT[kind];
+  if (!lines?.length || !s.people.length) return;
+  const others = s.people.filter(p => p.slug !== who);
+  const from = by ? E.nameOf(s, by) : pick(others.length ? others : s.people).name;
+  const text = pick(lines).replace('{who}', who === 'you' ? s.name : who ? E.nameOf(s, who) : '').replace('{you}', s.name).replace('{team}', team ? `${team}s` : 'lads');
+  s.chat = [{ from, text, y: s.year, w: s.week }, ...(s.chat || [])].slice(0, 60);
+}
+
+// ------------------------------------------------------------ the committee
+
+// The vote at the AGM. Your chance: 25%, plus your social standing and how
+// well the society knows you, plus a bit for being on the committee already.
+// The harder roles have a higher bar.
+export function agmChance(s, role) {
+  const r = ROLES[role], top = E.byBond(s).slice(0, 15), known = top.length ? top.reduce((t, p) => t + E.relOf(s, p.slug), 0) / top.length : 20;
+  const c = 0.25 + (s.stats.social - 50) / 120 + (known - 35) / 150 + (s.role ? 0.1 : 0) - r.bar / 100;
+  return Math.max(0.05, Math.min(0.9, c));
+}
+export function agm(s) {
+  const out = [], next = {};
+  const staying = s.people.filter(p => p.years > 1);
+  const taken = new Set();
+  for (const role of ROLE_KEYS) {
+    if (s.stand === role) {
+      const c = agmChance(s, role), roll = Math.random(), won = roll < c;
+      E.note(`AGM, ${ROLES[role].name}: ${Math.round(c * 100)}% (25% + social ${Math.round(s.stats.social)} and how well people know you${s.role ? ', +10% on the committee' : ''}${ROLES[role].bar ? `, −${ROLES[role].bar}% for the role` : ''}), rolled ${Math.round(roll * 100)}%`);
+      if (won) { next[role] = 'you'; out.push({ good: true, text: `You've been voted in as ${ROLES[role].name} for next year.` }); chat(s, 'agm', { who: 'you' }); feed(s, `${s.name} is next year's ${ROLES[role].name}.`, 'win'); continue; }
+      out.push({ text: `You missed out on ${ROLES[role].name}.` });
+    }
+    const p = [...staying].filter(x => !taken.has(x.slug)).sort((a, b) => b.avg + Math.random() * 20 - (a.avg + Math.random() * 20))[0];
+    if (p) { next[role] = p.slug; taken.add(p.slug); feed(s, `${p.name} is next year's ${ROLES[role].name}.`); }
+  }
+  s.committeeNext = next;
+  s.stand = null;
+  return out;
+}
+// At the start of a year: next year's committee takes over.
+export function newCommittee(s) {
+  const next = s.committeeNext;
+  s.committeeNext = null;
+  s.role = null;
+  if (!next) return;
+  s.committee = next;
+  if (next && Object.entries(next).some(([r, x]) => x === 'you')) {
+    const role = Object.keys(next).find(r => next[r] === 'you');
+    if (E.isStudent(s)) s.role = role;
+    else delete s.committee[role];
+  }
+}
+// What your role does each week (called before the week ends).
+export function roleWeek(s) {
+  const r = ROLES[s.role];
+  if (!r?.weekly) return;
+  const st = s.stats, w = r.weekly;
+  if (w.social) st.social = Math.min(100, st.social + w.social);
+  if (w.energy) st.energy = Math.max(0, (st.energy ?? 80) + w.energy);
+  E.note(`${r.name}: ${Object.entries(w).map(([k, v]) => `${k} ${v > 0 ? '+' : '−'}${Math.abs(v)}`).join(', ')}`);
+}
+
+// ------------------------------------------------------------ houses
+
+// Who you could ask: people you get on with who are still here next year.
+export function houseOptions(s) {
+  return E.byBond(s).filter(p => p.years > 1 && E.relOf(s, p.slug) >= HOUSE.minBond).slice(0, 12).map(p => p.slug);
+}
+// Their chance of saying yes: 20%, plus how well you get on, plus their
+// personality's social side, plus 30% for your best mate.
+export function houseChance(s, slug) {
+  const p = PEOPLE[E.personalityOf(slug)], rel = E.relOf(s, slug);
+  return Math.max(0.05, Math.min(0.95, 0.2 + (rel - HOUSE.minBond) / 60 + (p?.social || 0) + (s.bestie === slug ? 0.3 : 0)));
+}
+// Asks the people picked. Returns what each said.
+export function askHouse(s, i, slugs) {
+  const item = s.inbox[i];
+  if (!item || item.done) return [];
+  item.done = true;
+  const said = slugs.slice(0, HOUSE.size).map(slug => {
+    const c = houseChance(s, slug), roll = Math.random(), yes = roll < c;
+    E.note(`House, ${E.nameOf(s, slug)}: ${Math.round(c * 100)}% (20% + bond ${Math.round(E.relOf(s, slug))} − ${HOUSE.minBond} ÷ 60${PEOPLE[E.personalityOf(slug)]?.social ? ', personality' : ''}${s.bestie === slug ? ', best mate +30%' : ''}), rolled ${Math.round(roll * 100)}%`);
+    if (!yes) E.nudge(s, slug, -1, 'turned down your house');
+    return { slug, yes, line: pick(HOUSE[yes ? 'yes' : 'no']) };
+  });
+  s.houseNext = said.filter(x => x.yes).map(x => x.slug);
+  item.picked = 0;
+  item.choices = [s.houseNext.length ? `Living with ${s.houseNext.map(x => E.nameOf(s, x)).join(', ')}` : 'Living with non-darts mates'];
+  item.said = said.map(x => ({ name: E.nameOf(s, x.slug), yes: x.yes, line: x.line }));
+  return said;
+}
+// At the start of a year: move in.
+export function moveIn(s) {
+  s.house = (s.houseNext || []).filter(x => s.people.some(p => p.slug === x));
+  s.houseNext = null;
+  if (!E.isStudent(s)) s.house = [];
+}
+// Each week, living together.
+export function houseWeek(s) {
+  for (const x of s.house || []) if (s.people.some(p => p.slug === x)) E.nudge(s, x, HOUSE.weeklyBond, 'housemate');
+}

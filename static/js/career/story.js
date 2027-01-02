@@ -139,6 +139,8 @@ export const PEOPLE_KEYS = Object.keys(PEOPLE);
 //   skip: 'social' skips this Wednesday's social
 //   energy: added to your energy (see ENERGY in engine.js)
 // `always` puts an event in the inbox whenever it can happen (once a year).
+// Whether you're a student next year as well.
+const E_staying = s => !s.alumni && (s.year < s.course || s.year === 3);
 export const EVENTS = [
   { id: 'fair', when: s => s.year === 1 && s.week === 1, who: 'captain', text: 'You see the Darts Society stall at the Freshers\' Fair. {name} hands you a flyer and points at the board they\'ve set up.', choices: [
     { label: 'Sign up and have a throw', fx: { social: 3, bond: 4, mood: 2, energy: -3 } },
@@ -223,6 +225,58 @@ export const EVENTS = [
   { id: 'skint', when: s => s.stats.money < 10, who: 'none', text: 'Your bank balance is looking grim.', choices: [
     { label: 'Ask home for a loan', fx: { money: 30, mood: -2 } },
     { label: 'Tighten your belt', fx: { mood: -1 } }] },
+  // The committee.
+  { id: 'agm', when: s => s.week === 27 && E_staying(s), who: 'none', always: true, text: 'Nominations are open for next year\'s committee. The vote is at the AGM next Wednesday.', choices: [
+    { label: 'Stand for President', fx: { stand: 'president' } },
+    { label: 'Stand for Treasurer', fx: { stand: 'treasurer' } },
+    { label: 'Stand for Social Secretary', fx: { stand: 'socsec' } },
+    { label: 'Stand for Competitions Secretary', fx: { stand: 'compsec' } },
+    { label: 'Don\'t stand', fx: {} }] },
+  { id: 'pres_parent', when: s => s.role === 'president', who: 'none', text: 'A fresher\'s parent has emailed the society about their kid getting too drunk at the social.', choices: [
+    { label: 'Reply properly and sort it', fx: { energy: -6, social: 2 } },
+    { label: 'Ignore it', fx: { social: -3 } }] },
+  { id: 'pres_su', when: s => s.role === 'president', who: 'none', text: 'The Students\' Union want someone from the society at a meeting on Thursday.', choices: [
+    { label: 'Go', fx: { energy: -5, social: 1 } },
+    { label: 'Skip it', fx: { social: -2 } }] },
+  { id: 'tres_kit', when: s => s.role === 'treasurer', who: 'none', text: 'The kit order has come in £40 over budget.', choices: [
+    { label: 'Chase the supplier', fx: { energy: -6 } },
+    { label: 'Take it out of the social budget', fx: { social: -3, mood: -1 } }] },
+  { id: 'tres_subs', when: s => s.role === 'treasurer', who: 'friend', text: '{name} still hasn\'t paid their membership.', choices: [
+    { label: 'Chase them', fx: { bond: -3, energy: -2 } },
+    { label: 'Let it slide', fx: { social: -1 } }] },
+  { id: 'soc_venue', when: s => s.role === 'socsec' && s.week >= 3 && s.week <= 10, who: 'none', text: 'The venue for the next big social has cancelled on you.', choices: [
+    { label: 'Ring round and find a new one', fx: { energy: -10, social: 3 } },
+    { label: 'Move it to the Uni Arms', fx: { mood: -2, social: -1 } }] },
+  { id: 'soc_theme', when: s => s.role === 'socsec', who: 'none', text: 'People want a theme for next week\'s social.', choices: [
+    { label: 'Dress as a darts player', fx: { social: 3, energy: -3 } },
+    { label: 'Sports kits', fx: { social: 2 } },
+    { label: 'No theme', fx: { social: -1 } }] },
+  { id: 'comp_board', when: s => s.role === 'compsec', who: 'none', text: 'One of the boards at the PC venue is hanging off the wall.', choices: [
+    { label: 'Fix it before Monday', fx: { energy: -5, social: 1 } },
+    { label: 'Play on it', fx: { social: -1 } }] },
+  { id: 'comp_draw', when: s => s.role === 'compsec', who: 'friend', text: '{name} reckons the PC draw was rigged.', choices: [
+    { label: 'Show them how the draw works', fx: { energy: -2, bond: 2 } },
+    { label: 'Tell them to get over it', fx: { bond: -4 } }] },
+  // Houses.
+  { id: 'house', when: s => s.week === 9 && E_staying(s), who: 'none', always: true, house: true, text: 'Everyone is sorting houses for next year. Who do you want to live with?', choices: [] },
+  { id: 'h_washing', when: s => !!s.house?.length, who: 'housemate', text: '{name} has left the washing up for a week.', choices: [
+    { label: 'Have a word', fx: { bond: -3, mood: 1 } },
+    { label: 'Just do it yourself', fx: { energy: -4, mood: -1 } }] },
+  { id: 'h_party', when: s => !!s.house?.length, who: 'housemate', text: '{name} wants to have people round on Saturday.', choices: [
+    { label: 'Host', fx: { mood: 3, energy: -8, bond: 3, social: 1 } },
+    { label: 'Say no', fx: { bond: -3 } }] },
+  { id: 'h_late', when: s => !!s.house?.length, who: 'housemate', text: '{name} is on the board in the house at 1am.', choices: [
+    { label: 'Join in', fx: { scoring: 0.2, energy: -8, bond: 2 } },
+    { label: 'Ask them to knock it on the head', fx: { bond: -2, energy: 3 } }] },
+  { id: 'h_roast', when: s => !!s.house?.length, who: 'housemate', text: '{name} has done a roast for the house.', choices: [
+    { label: 'Cheers', fx: { mood: 4, bond: 3, energy: 3 } }] },
+  // The summer.
+  { id: 'summer', when: s => s.week === 30, who: 'none', always: true, text: 'What are you doing this summer?', choices: [
+    { label: 'Work full time back home', fx: { money: 300, scoring: -2, finishing: -2, mood: -3 } },
+    { label: 'Play the summer league', fx: { money: -40, scoring: 2, finishing: 2 } },
+    { label: 'Travel with mates (£150)', fx: { money: -150, mood: 15, social: 3, scoring: -1, finishing: -1 } },
+    { label: 'Go home and do nothing', fx: { mood: 8, energy: 20, scoring: -1, finishing: -1 } },
+    { label: 'Get an internship', fx: { money: 200, academics: 8, scoring: -2, finishing: -2 }, student: true }] },
 ];
 const onBreakWeek = w => w >= 12 && w <= 14;
 
@@ -281,16 +335,18 @@ export const NIGHTS = {
   1: { day: 2, name: 'Freshers\' social' },
   6: { day: 2, name: 'Halloween fancy dress social' },
   11: { day: 2, name: 'Christmas social' },
-  22: { day: 5, name: 'Dartsity after-party' },
+  24: { day: 2, name: 'Dartsity after-party' },
   30: { day: 5, name: 'Awards night' },
 };
 
-// Dartsity: Sheffield v Hallam, on the Saturday of week 22. Two qualifier
-// days come first (the Friday and Saturday of week 20, the first week of
-// February): a full-society knockout, best of 5 the whole way. Each day's
-// winner goes, with the A captain and four of the captain's picks. On the
-// night it's seven singles and four pairs, best of 3 legs: six wins it.
-export const DARTSITY = { week: 22, qualWeek: 20, name: 'Dartsity', theirs: 'Hallam', level: 52, size: 7, picks: 4, winBy: 6 };
+// Dartsity: Sheffield v Hallam on stage, on the first Wednesday in March
+// (week 24) instead of UDUK. Two qualifier days come first (the Friday and
+// Saturday of week 20, the first week of February): a full-society knockout,
+// best of 5 the whole way. Each day's winner goes, with the A captain and
+// four of the captain's picks. On the night it's seven singles, best of 5,
+// seeded: captain v captain, then their best v our best and so on. Four wins
+// it.
+export const DARTSITY = { week: 24, qualWeek: 20, name: 'Dartsity', theirs: 'Hallam', level: 52, size: 7, picks: 4, winBy: 4, legs: 3 };
 
 // The end-of-season awards, on awards night.
 export const AWARDS = [
@@ -323,3 +379,44 @@ export const RUMOURS = [
   '{name} and {name2} are arguing about who has the better walk-on.',
   '{name} says the board at the Uni Arms is a touch high. Nobody has measured it.',
 ];
+
+// ------------------------------------------------------------ the committee
+
+// Nominations open in the Easter break (week 27); the vote is at the AGM on
+// the Wednesday of week 28. A role lasts the next year. `weekly` is what it
+// does for you each week; the rest is noted where the engine uses it.
+export const ROLES = {
+  president: { name: 'President', text: 'Runs the society. +1 social a week and captains warm to you 20% faster, but it costs 5 energy a week and the problems land on you.', weekly: { social: 1, energy: -5 }, capBond: 1.2, bar: 10 },
+  treasurer: { name: 'Treasurer', text: 'Looks after the money. +0.5 social a week, and the organising keeps you on top of uni work (academics slip 0.3 less a week). Costs 3 energy a week.', weekly: { social: 0.5, energy: -3 }, acadDecay: -0.3, bar: 0 },
+  socsec: { name: 'Social Secretary', text: 'Runs the nights out. Socials do 25% more for your social standing and mood, but each one costs 4 more energy.', socialMult: 1.25, socialEnergy: 4, bar: 5 },
+  compsec: { name: 'Competitions Secretary', text: 'Runs the PCs. You get to know everyone (+2 bond with three people each PC), but each PC night costs 4 more energy.', pcEnergy: 4, pcBond: 2, bar: 0 },
+};
+export const ROLE_KEYS = Object.keys(ROLES);
+
+// ------------------------------------------------------------ houses
+
+// In week 9 you pick who to live with next year: up to four people you get
+// on with (bond 40+) who are still here next year. Each says yes or no. A
+// darts house has a board, so practice costs 3 less energy, and you bond
+// with housemates every week (+0.5).
+export const HOUSE = { week: 9, size: 4, minBond: 40, practiceEnergy: 3, weeklyBond: 0.5,
+  yes: ['Yeah, go on.', 'Sound, I\'m in.', 'Go on then, as long as I get the big room.', 'Thought you\'d never ask.'],
+  no: ['Already sorted a house, sorry.', 'I\'m living with my course mates.', 'I think I\'m staying with my lot from first year.', 'I\'m moving back home next year.'] };
+
+// ------------------------------------------------------------ the group chat
+
+// The society group chat. {who} is whoever's talking about, {you} is you,
+// {team} a UDUK team. Lines are picked at random for each moment.
+export const CHAT = {
+  youWonPC: ['get in {you}', 'who let {you} win a PC', '{you} buying then?', 'fair play {you}, proper darts', 'how has {you} won that'],
+  wonPC: ['{who} buying then?', 'fair play {who}', 'how has {who} won that', '{who} on one tonight'],
+  udukWon: ['good win {team}', 'get in {team}', 'train back was carnage'],
+  udukLost: ['unlucky {team}', 'next week', 'not our night that'],
+  social: ['who took my jacket', 'never drinking again', 'sorry for last night', 'anyone seen my card', 'Beehive was rank tonight', 'who was the last one out'],
+  themed: ['best costumes in years', 'who came as a bin bag', 'someone send the photos'],
+  qual: ['{who} to Dartsity, get in', 'congrats {who}', 'knew {who} had it in them'],
+  dartsityWon: ['DARTSITY', 'Hallam in bits', 'best night of the year that'],
+  dartsityLost: ['gutted', 'next year lads', 'we go again'],
+  agm: ['congrats {who}', 'good luck with the admin {who}', '{who} in charge, god help us'],
+  chatter: ['anyone want a practice tonight', 'who is going to the PC', 'board at the Uni Arms is broken again', 'who has got my flights', 'is anyone going to the Uni Arms later', 'someone left their darts at the Beehive', 'anyone got a spare stem'],
+};
