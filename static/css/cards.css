@@ -141,6 +141,10 @@
 @keyframes tc-rf-rock { 0%, 100% { --rf-x: 4; --rf-y: -14; --rf-m: .6; } 50% { --rf-x: -4; --rf-y: 14; --rf-m: .6; } }
 .tc-rf { animation: tc-rf-rock 7s ease-in-out infinite; }
 .tc-viewer .tc-rf, .tc-lab-live .tc-rf, .tc-still .tc-rf { animation: none; }
+/* In a grid of still cards nothing moves, so the refracting layers don't
+   need a GPU layer each. With one each (several per card, most of them much
+   bigger than the card) a phone ran out of memory scrolling a collection. */
+.tc-still .tc-rf-chrome, .tc-still .tc-rf-bands, .tc-still .tc-rf-diff, .tc-still .tc-rf-photo, .tc-still .tc-rf-photodiff, .tc-still .tc-rf-glare, .tc-still .tc-rf-rimglare { will-change: auto; }
 .tc-rf-chrome, .tc-rf-bands, .tc-rf-diff, .tc-rf-photo, .tc-rf-photodiff, .tc-rf-glare, .tc-rf-rimglare { position: absolute; inset: 0; pointer-events: none; will-change: transform, opacity; }
 /* Every layer here only slides (transform) or fades (opacity) as the card
    tilts, so a tilt never repaints anything: nothing that changes per frame
@@ -179,7 +183,7 @@
 .tc-gm-line { position: absolute; top: 0; bottom: 0; left: 0; width: 30%; background: linear-gradient(90deg, rgba(255,255,255,0), #ffffff, rgba(255,255,255,0)); animation: tc-gm-line 2.6s linear infinite; }
 .tc-gm-spark { position: absolute; pointer-events: none; animation: tc-twinkle 2.8s ease-in-out infinite; will-change: transform, opacity; }
 .tc-gm-holo { animation: tc-drift 3.5s linear infinite; }
-.tc-still .tc-gm-drift, .tc-still .tc-gm-sheen, .tc-still .tc-gm-glance, .tc-still .tc-gm-run, .tc-still .tc-gm-line, .tc-still .tc-gm-spark, .tc-still .tc-gm-holo { animation: none; }
+.tc-still .tc-gm-drift, .tc-still .tc-gm-sheen, .tc-still .tc-gm-glance, .tc-still .tc-gm-run, .tc-still .tc-gm-line, .tc-still .tc-gm-spark, .tc-still .tc-gm-holo { animation: none; will-change: auto; }
 @media (prefers-reduced-motion: reduce) { .tc-gm-drift, .tc-gm-sheen, .tc-gm-glance, .tc-gm-run, .tc-gm-line, .tc-gm-spark, .tc-gm-holo { animation: none; } }
 
 /* Big Drinker: bubbles rise through the beer all the time, even on a card at
