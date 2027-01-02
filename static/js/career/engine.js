@@ -15,7 +15,9 @@
 
 import { aimPoint, scoreAt, normal, target, makeBot, botLevel } from '../dartbot.js';
 import { checkout } from '../darts.js';
-import { TRAITS, COURSES, WEIGHTS, PEOPLE, PEOPLE_KEYS, NIGHTS, DARTSITY } from './story.js?v=8';
+import { TRAITS, COURSES, WEIGHTS, PEOPLE, PEOPLE_KEYS, NIGHTS, DARTSITY, ROLES, HOUSE } from './story.js?v=8';
+// Your committee role's number for something.
+const roleOf = (s, k, d = 1) => ROLES[s.role]?.[k] ?? d;
 
 const gauss = () => normal(Math.random);
 export const VERSION = 4;
@@ -98,19 +100,17 @@ export function weekPlan(s) {
     const on = [];
     if (i === 0 && PC_WEEKS(w)) on.push({ kind: 'pc', name: `PC ${pcNumber(w)}` });
     if (i === 1 && s.pl?.you && plRound(w) != null) on.push({ kind: 'pl', name: `Premier League, round ${plRound(w) + 1}` });
-    if (i === 2 && student && s.uduk && UDUK_WEEKS(w)) {
+    if (i === 2 && student && w === DARTSITY.week) on.push({ kind: 'dartsity', name: `${DARTSITY.name}: Sheffield v ${DARTSITY.theirs}` });
+    else if (i === 2 && student && s.uduk && UDUK_WEEKS(w)) {
       const cup = CUP[w] && s.uduk !== 'C';
       if (!cup) on.push({ kind: 'uduk', name: `UDUK: Sheffield ${s.uduk}` });
       else if (s.cup[s.uduk] === 'in') on.push({ kind: 'cup', name: `UDUK Cup ${CUP[w]}: Sheffield ${s.uduk}` });
     }
     if (i === 2 && w === EXAM_WEEK && student) on.push({ kind: 'exam', name: 'Exams' });
+    if (i === 2 && w === 28 && student) on.push({ kind: 'agm', name: 'AGM' });
     if (i === 2 && !onBreak(w) && w < EXAM_WEEK) on.push({ kind: 'social', name: NIGHTS[w]?.day === 2 ? NIGHTS[w].name : 'Wednesday social', themed: NIGHTS[w]?.day === 2 });
     if (i === 3 && s.franny && frannyRound(w) >= 0) { const o = frannyOpponentName(s); if (o) on.push({ kind: 'franny', name: `Franny: ${s.franny} v ${o}` }); }
     if ((i === 4 || i === 5) && w === DARTSITY.qualWeek && student) on.push({ kind: 'qual', n: i - 3, name: `Dartsity Qualifier ${i - 3}` });
-    if (i === 5 && w === DARTSITY.week) {
-      on.push({ kind: 'dartsity', name: `${DARTSITY.name}: Sheffield v ${DARTSITY.theirs}` });
-      on.push({ kind: 'social', name: NIGHTS[w].name, sat: true, themed: true });
-    }
     if (i === 5 && w === WEEKS) on.push({ kind: 'awards', name: NIGHTS[w].name }, { kind: 'social', name: NIGHTS[w].name, sat: true, themed: true });
     if (i === 5 && MAJORS[w]) {
       const m = MAJORS[w];
@@ -305,6 +305,7 @@ export function nudge(s, slug, by, why = '') {
   const was = relOf(s, slug);
   // Bonds grow faster with some people, and for a Social butterfly.
   if (by > 0 && slug !== 'you') by *= trait(s, 'bond') * (PEOPLE[personalityOf(slug)]?.bond ?? 1);
+  if (by > 0 && s.role === 'president' && allCaptains(s).includes(slug)) by *= roleOf(s, 'capBond');
   s.rel[slug] = clamp(was + by);
   if (why) note(`${nameOf(s, slug)}: ${sign(by)} (${why}), now ${Math.round(s.rel[slug])}`);
 }
@@ -474,7 +475,7 @@ export function udukResult(s, night, mine) {
     if (i in mine) { if (mine[i]) won++; return; }
     const us = g.ours.map(x => person(s, x)), avg = us.reduce((t, p) => t + p.avg, 0) / us.length;
     const th = g.theirs.reduce((t, p) => t + p.avg, 0) / g.theirs.length;
-    const L = quickMatch(onTheNight({ avg }), onTheNight({ avg: th }), 2);
+    const L = quickMatch(onTheNight({ avg }), onTheNight({ avg: th }), g.legs || 2);
     if (L[0] > L[1]) won++;
   });
   const lost = night.games.length - won;
@@ -504,6 +505,10 @@ export function upgrade(s) {
   }
   for (const [k, v] of Object.entries({ feed: [], inbox: [], miles: {}, quests: [], h2h: {}, flags: {} })) if (s[k] == null) s[k] = v;
   if (s.stats.energy == null) s.stats.energy = 80;
+  if (!s.committee) {
+    const by = [...s.people].sort((a, b) => b.avg - a.avg).slice(0, 12).sort(() => Math.random() - 0.5);
+    s.committee = Object.fromEntries(Object.keys(ROLES).map((r, i) => [r, by[i]?.slug]).filter(([, x]) => x));
+  }
   // Courses were renamed.
   const old = { arts: 'socsci', social: 'history', science: 'civil', engineering: 'maths' };
   if (s.me && old[s.me.course]) s.me.course = old[s.me.course];
@@ -1016,7 +1021,7 @@ export function doPractice(s, kind, how = 0.8 + Math.random() * 0.4) {
   if (kind === 'doubles') out = `finishing +${gain(s, 'finishing', n).toFixed(1)}`;
   else if (kind === 'both') out = `scoring +${gain(s, 'scoring', n * 0.55).toFixed(1)}, finishing +${gain(s, 'finishing', n * 0.55).toFixed(1)}`;
   else out = `scoring +${gain(s, 'scoring', n).toFixed(1)}`;
-  spend(s, 'practise');
+  spend(s, 'practise', ENERGY.practise - (s.house?.length ? HOUSE.practiceEnergy : 0));
   return out;
 }
 // Drills you do yourself, set at your level so they're winnable, with
@@ -1102,8 +1107,8 @@ export function doSocial(s, going, mate, played, themed = false) {
   const st = s.stats, caps = allCaptains(s), known = mate && s.people.some(p => p.slug === mate);
   s.season.socialsTotal = (s.season.socialsTotal || 0) + 1;
   if (going) {
-    const k = themed ? 1.5 : 1, sg = (3 + (played ? 1.5 : 0)) * (1 - st.social / 115) * trait(s, 'social') * k, mg = 4 * (1 - st.mood / 110) * trait(s, 'socialMood') * k, acad = 0.5 - trait(s, 'socialAcad', 0);
-    note(`Social${themed ? ' (themed, +50%)' : ''}: social +${n1(sg)}, mood +${n1(mg)}, academics −${n1(acad)}, all captains +${themed ? 3 : 1}${known ? `, ${nameOf(s, mate)} +4` : ''}`);
+    const k = (themed ? 1.5 : 1) * roleOf(s, 'socialMult'), sg = (3 + (played ? 1.5 : 0)) * (1 - st.social / 115) * trait(s, 'social') * k, mg = 4 * (1 - st.mood / 110) * trait(s, 'socialMood') * k, acad = 0.5 - trait(s, 'socialAcad', 0);
+    note(`Social${themed ? ' (themed, +50%)' : ''}${s.role === 'socsec' ? ' (Social Secretary, +25%)' : ''}: social +${n1(sg)}, mood +${n1(mg)}, academics −${n1(acad)}, all captains +${themed ? 3 : 1}${known ? `, ${nameOf(s, mate)} +4` : ''}`);
     st.social = clamp(st.social + sg);
     st.mood = clamp(st.mood + mg);
     if (isStudent(s)) st.academics = clamp(st.academics - acad);
@@ -1111,7 +1116,7 @@ export function doSocial(s, going, mate, played, themed = false) {
     s.season.socials = (s.season.socials || 0) + 1;
     s.wentOut = true;
     s.skipped = 0;
-    spend(s, 'social');
+    spend(s, 'social', ENERGY.social + roleOf(s, 'socialEnergy', 0));
     if (known) { nudge(s, mate, 4, 'a night out together'); return `Went to the social and spent most of it with ${nameOf(s, mate)}`; }
     return 'Went to the social';
   }
@@ -1150,7 +1155,7 @@ export function endWeek(s) {
     s.rust[k] = s.practised[k] ? 0 : (s.rust[k] || 0) + 1;
     if (s.rust[k] >= 2 && st[k] > 15) { st[k] = Math.max(15, st[k] - 0.1); w.push(`${k} −0.1 (not practised for ${s.rust[k]} weeks)`); }
   }
-  if (isStudent(s)) { const a = Math.max(0, (onBreak(s.week) ? 1 : course(s).decay) + trait(s, 'acadDecay', 0)); st.academics = clamp(st.academics - a); w.push(`academics −${n1(a)} (${course(s).name})`); }
+  if (isStudent(s)) { const a = Math.max(0, (onBreak(s.week) ? 1 : course(s).decay) + trait(s, 'acadDecay', 0) + roleOf(s, 'acadDecay', 0)); st.academics = clamp(st.academics - a); w.push(`academics −${n1(a)} (${course(s).name})`); }
   st.social = clamp(st.social - 1);
   restore(s, 'week');
   for (const c of allCaptains(s)) s.rel[c] = relOf(s, c) + (40 - relOf(s, c)) * 0.03;
