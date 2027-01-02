@@ -13,12 +13,12 @@ import { sb, esc, toast } from '../db.js';
 import { helpBtn, wireHelp } from '../help.js';
 // The career files carry a version, bumped with each change to them, so a
 // browser never mixes a new page with an old cached engine.
-import * as E from '../career/engine.js?v=12';
-import { playMatch } from '../career/match.js?v=12';
-import { runDrill } from '../career/drills.js?v=12';
-import * as L from '../career/life.js?v=12';
-import { LOOKS, drawDartPreview } from '../throwing.js?v=12';
-import { TRAITS, COURSES, WEIGHTS, BRANDS, MILESTONES, DARTSITY, ROLES, HOUSE } from '../career/story.js?v=12';
+import * as E from '../career/engine.js?v=13';
+import { playMatch } from '../career/match.js?v=13';
+import { runDrill } from '../career/drills.js?v=13';
+import * as L from '../career/life.js?v=13';
+import { LOOKS, drawDartPreview } from '../throwing.js?v=13';
+import { TRAITS, COURSES, WEIGHTS, BRANDS, MILESTONES, DARTSITY, ROLES, HOUSE } from '../career/story.js?v=13';
 
 let S = null;        // the save
 let feel = null;     // how the throwing game feels (card_settings 'throwing')
@@ -889,7 +889,7 @@ const LOOK_NAMES = {
   point: ['Point', { silver: 'Silver', black: 'Black', gold: 'Gold' }],
   stem: ['Stems', { black: 'Black', white: 'White', gold: 'Gold', blue: 'Blue', green: 'Green', purple: 'Purple', clear: 'Clear' }],
   flight: ['Flights', { black: 'Black and gold', white: 'White', blue: 'Blue', green: 'Green', yellow: 'Yellow', purple: 'Purple', pink: 'Pink', orange: 'Orange', teal: 'Teal', lime: 'Lime', navy: 'Navy and gold' }],
-  shape: ['Flight shape', { standard: 'Standard', slim: 'Slim', kite: 'Kite', pear: 'Pear', fantail: 'Fantail' }],
+  shape: ['Flight shape', { standard: 'Standard', slim: 'Slim', pear: 'Pear', kite: 'Kite', vortex: 'Vortex', fantail: 'Fantail' }],
   pattern: ['Flight print', { stripes: 'Stripes', plain: 'Plain', dots: 'Dots', chevron: 'Chevrons', half: 'Two-tone' }],
 };
 function dartsHTML() {

@@ -15,8 +15,8 @@
 
 import { aimPoint, scoreAt, normal, target, makeBot, botLevel } from '../dartbot.js';
 import { checkout } from '../darts.js';
-import { TRAITS, COURSES, WEIGHTS, PEOPLE, PEOPLE_KEYS, NIGHTS, DARTSITY, ROLES, HOUSE } from './story.js?v=12';
-import { pintFeel } from '../throwing.js?v=12';
+import { TRAITS, COURSES, WEIGHTS, PEOPLE, PEOPLE_KEYS, NIGHTS, DARTSITY, ROLES, HOUSE } from './story.js?v=13';
+import { pintFeel } from '../throwing.js?v=13';
 // Your committee role's number for something.
 const roleOf = (s, k, d = 1) => ROLES[s.role]?.[k] ?? d;
 

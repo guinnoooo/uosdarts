@@ -193,13 +193,18 @@ export const LOOKS = {
   barrel: { silver: ['#45484e', '#dfe2e7', '#7c8088'], copper: ['#5a2d14', '#f0b48a', '#a45d33'], green: ['#123d28', '#8fe0b0', '#2a7a50'], purple: ['#2e1650', '#c6a6f0', '#5e3596'], black: ['#141417', '#6a6d74', '#2a2b30'], gold: ['#6e5214', '#ffe39a', '#b48a2c'], blue: ['#15305c', '#8fb4f0', '#2c5699'], rose: ['#6b3b33', '#f6c8b8', '#a8695c'] },
   stem: { black: ['#0b0b0d', '#5c5e66', '#17181b'], green: ['#0c3a22', '#6fe0a0', '#1c7a48'], purple: ['#2a1450', '#b896f0', '#563094'], clear: ['#5d6066', '#e8eaee', '#a4a8b0'], white: ['#8d8f94', '#ffffff', '#cfd1d6'], gold: ['#7d5c16', '#ffe08a', '#a87c22'], blue: ['#0d2450', '#6f9be6', '#1f4690'] },
   flight: { black: [[34, 35, 41], [246, 200, 82]], white: [[232, 232, 228], [30, 30, 34]], blue: [[28, 84, 190], [245, 245, 245]], green: [[24, 122, 66], [245, 245, 245]], yellow: [[236, 196, 38], [24, 24, 28]], purple: [[104, 44, 160], [245, 245, 245]], pink: [[226, 82, 150], [245, 245, 245]], orange: [[236, 120, 30], [24, 24, 28]], teal: [[20, 140, 150], [245, 245, 245]], lime: [[150, 210, 40], [24, 24, 28]], navy: [[22, 34, 80], [236, 196, 38]] },
+  // Flight shapes, half of each (along the dart from where it meets the stem
+  // at 106 to its back edge at 150, and out from the middle), traced from the
+  // real ones.
   shape: {
-    standard: [[106, 0], [115, 20], [139, 21], [149, 13], [150, 0]],
-    slim: [[106, 0], [113, 12], [140, 13], [149, 9], [150, 0]],
-    kite: [[106, 0], [130, 22], [150, 8], [150, 0]],
-    pear: [[106, 0], [111, 13], [128, 22], [146, 17], [150, 0]],
-    fantail: [[106, 0], [112, 10], [138, 24], [152, 22], [150, 0]],
+    standard: [[106, 0], [122, 20], [142, 20], [147, 18], [150, 13], [150, 0]],
+    slim: [[106, 0], [112, 9], [145, 9], [149, 7], [150, 4], [150, 0]],
+    pear: [[106, 0], [114, 8], [122, 14], [130, 18], [137, 20], [143, 19], [147, 16], [150, 10], [151, 0]],
+    kite: [[106, 0], [110, 4], [136, 20], [142, 20], [146, 18], [149, 13], [151, 6], [152, 0]],
+    vortex: [[106, 0], [112, 6], [124, 14], [136, 18], [143, 18], [149, 14], [152, 9], [150, 5], [146, 0]],
+    fantail: [[106, 0], [109, 4], [138, 17], [144, 18], [148, 16], [150, 11], [151, 5], [151, 0]],
   },
+
   // What's printed on the flight.
   pattern: { stripes: 1, plain: 1, dots: 1, chevron: 1, half: 1 },
   // The barrel's grip, and the point.
@@ -275,7 +280,9 @@ function makeRoom(darts) {
 // behind another properly. `cam` is the spot the eye is level with. The other
 // side's darts (d.red) have red stems and flights.
 function modelDart(g, d, cam, out = 0, look = {}) {
-  const mine = !d.red, FINS = (mine && LOOKS.shape[look.shape]) || FIN;
+  // Darts thrown for someone else can carry their own look (d.look); without
+  // one, the other side's are red.
+  const L = d.look || (red ? null : look), red = d.red && !d.look, FINS = (L && LOOKS.shape[L.shape]) || FIN;
   const len = Math.hypot(d.dx, d.dy, 1), ax = [d.dx / len, d.dy / len, 1 / len];
   // Two directions square to the dart, for its wings.
   const un = Math.hypot(ax[2], ax[0]), u = [ax[2] / un, 0, -ax[0] / un];
@@ -314,15 +321,15 @@ function modelDart(g, d, cam, out = 0, look = {}) {
     g.beginPath(); g.arc(b[0], b[1], rb, 0, TAU); g.fill();
   };
   PARTS.forEach((part, i) => add((part[0] + part[1]) / 2, () => {
-    tube(...part.slice(0, 4), i === 0 && mine && LOOKS.point[look.point] ? LOOKS.point[look.point] : i === 5 && d.red ? RED : i === 5 && mine && LOOKS.stem[look.stem] ? LOOKS.stem[look.stem] : i === 2 && mine && LOOKS.barrel[look.barrel] ? LOOKS.barrel[look.barrel] : part[4]);
+    tube(...part.slice(0, 4), i === 0 && L && LOOKS.point[L.point] ? LOOKS.point[look.point] : i === 5 && red ? RED : i === 5 && L && LOOKS.stem[L.stem] ? LOOKS.stem[look.stem] : i === 2 && L && LOOKS.barrel[L.barrel] ? LOOKS.barrel[look.barrel] : part[4]);
     if (i !== 2) return;
     // The grip: rings cut round the barrel. Only the half towards the point
     // shows, the barrel itself hides the rest.
     const q1 = eye(point(33)), q2 = eye(point(72)), way = Math.atan2(q1[1] - q2[1], q1[0] - q2[0]);
-    for (const s of (mine && LOOKS.grip[look.grip]) || GRIP) { const q = eye(point(s)); g.strokeStyle = 'rgba(28, 29, 34, .8)'; g.lineWidth = (look.grip === 'shark' && mine ? 0.8 : 0.55) * q[2]; g.beginPath(); g.arc(q[0], q[1], 3.15 * q[2], way - 1.45, way + 1.45); g.stroke(); }
+    for (const s of (L && LOOKS.grip[L.grip]) || GRIP) { const q = eye(point(s)); g.strokeStyle = 'rgba(28, 29, 34, .8)'; g.lineWidth = (L?.grip === 'shark' ? 0.8 : 0.55) * q[2]; g.beginPath(); g.arc(q[0], q[1], 3.15 * q[2], way - 1.45, way + 1.45); g.stroke(); }
     const e = eye(point(72)); g.fillStyle = '#8f939b'; g.beginPath(); g.arc(e[0], e[1], 3.3 * e[2], 0, TAU); g.fill();
   }));
-  add(117, () => tube(116, 149, 1.7, 1.2, d.red ? RED : ['#0b0b0d', '#4a4c53', '#17181b']));
+  add(117, () => tube(116, 149, 1.7, 1.2, red ? RED : ['#0b0b0d', '#4a4c53', '#17181b']));
 
   // The flight: four wings. Each catches the light by how far it faces up and
   // left.
@@ -330,14 +337,14 @@ function modelDart(g, d, cam, out = 0, look = {}) {
     const pts = FINS.map(([s, h]) => eye(point(s, h, f.c, f.n))), lit = 0.5 + 0.5 * Math.abs(u[0] * -f.n * -0.6 + v[1] * f.c * 0.8);
     const tone = (r, gg, b2) => `rgb(${Math.round(r * lit)}, ${Math.round(gg * lit)}, ${Math.round(b2 * lit)})`;
     const shape = list => { g.beginPath(); list.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](q[0], q[1])); g.closePath(); };
-    const [base, stripe] = LOOKS.flight[look.flight] || LOOKS.flight.black;
-    const band = (list) => { shape(list.map(([s, h]) => eye(point(s, h, f.c, f.n)))); g.fillStyle = d.red ? tone(250, 236, 228) : tone(...stripe); g.fill(); };
+    const [base, stripe] = LOOKS.flight[L?.flight] || LOOKS.flight.black;
+    const band = (list) => { shape(list.map(([s, h]) => eye(point(s, h, f.c, f.n)))); g.fillStyle = red ? tone(250, 236, 228) : tone(...stripe); g.fill(); };
     g.lineJoin = 'round';
     // End on, a wing is only as wide as it's thick.
-    shape(pts); g.strokeStyle = d.red ? tone(236, 70, 82) : tone(...base.map(c => Math.min(255, c + 30))); g.lineWidth = 1.1; g.stroke(); g.fillStyle = d.red ? tone(190, 24, 38) : tone(...base); g.fill();
+    shape(pts); g.strokeStyle = red ? tone(236, 70, 82) : tone(...base.map(c => Math.min(255, c + 30))); g.lineWidth = 1.1; g.stroke(); g.fillStyle = red ? tone(190, 24, 38) : tone(...base); g.fill();
     // The stripes, kept inside the wing whatever its shape.
     g.save(); shape(pts); g.clip();
-    for (const b of d.red ? PATTERNS.stripes : PATTERNS[look.pattern] || PATTERNS.stripes) band(b);
+    for (const b of red ? PATTERNS.stripes : PATTERNS[L?.pattern] || PATTERNS.stripes) band(b);
     g.restore();
   });
   add(151, () => { const e = eye(point(150)); g.fillStyle = '#c9ccd2'; g.beginPath(); g.arc(e[0], e[1], 1.3 * e[2], 0, TAU); g.fill(); });
@@ -346,6 +353,15 @@ function modelDart(g, d, cam, out = 0, look = {}) {
 
 // A dart side on, for picking how yours look: point on the left, flight on
 // the right, filling the canvas.
+// A set of darts for someone, picked from their name so they always throw the
+// same ones.
+export function lookFor(name = '') {
+  let h = 2166136261;
+  for (const ch of String(name)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  const pick = key => { const ks = Object.keys(LOOKS[key]); h = Math.imul(h ^ (h >>> 13), 2654435761) >>> 0; return ks[h % ks.length]; };
+  return { barrel: pick('barrel'), grip: pick('grip'), point: pick('point'), stem: pick('stem'), flight: pick('flight'), shape: pick('shape'), pattern: pick('pattern') };
+}
+
 export function drawDartPreview(canvas, look = {}) {
   const dpr = Math.min(3, window.devicePixelRatio || 1), w = canvas.clientWidth || 300, h = canvas.clientHeight || 80;
   canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
@@ -464,7 +480,7 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
   function sway(d, t) {
     const s = t - d.at, kick = s < 0.6 ? Math.exp(-s * 13) * Math.cos(s * 27) : 0, k = Math.min(1, Math.max(0, (t - d.knocked) / 0.09)), ease = k * k * (3 - 2 * k);
     const mix = key => d.from[key] + (d.to[key] - d.from[key]) * ease, end = path(0);
-    return { x: d.x, y: d.y, dx: mix('dx') + (end.dx - mix('dx')) * kick, dy: mix('dy') + (end.dy - mix('dy')) * kick, roll: mix('roll'), red: d.red };
+    return { x: d.x, y: d.y, dx: mix('dx') + (end.dx - mix('dx')) * kick, dy: mix('dy') + (end.dy - mix('dy')) * kick, roll: mix('roll'), red: d.red, look: d.look };
   }
 
   function draw(t) {
@@ -478,7 +494,7 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
     drawWires(g, fitted() * view.z, board);
     const cam = { x: view.x, y: view.y - BELOW }, left = fly && !fly.landed ? Math.max(0, 1 - (t - fly.at) / FLIGHT) : 0;
     const all = darts.map(d => modelDart(g, sway(d, t), cam, 0, look));
-    if (fly && !fly.landed) { const p = path(left); all.push(modelDart(g, { x: fly.x + p.across, y: fly.y + p.up, dx: p.dx, dy: p.dy, roll: fly.roll + left * 1.6, red: fly.red }, cam, p.out, look)); }
+    if (fly && !fly.landed) { const p = path(left); all.push(modelDart(g, { x: fly.x + p.across, y: fly.y + p.up, dx: p.dx, dy: p.dy, roll: fly.roll + left * 1.6, red: fly.red, look: fly.look }, cam, p.out, look)); }
     all.forEach(m => m.shadow());
     // Darts already in are see-through while aiming, so they don't hide the
     // bed. Drawn on their own first, so they fade as one.
@@ -547,9 +563,9 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
   }
   // Puts a dart in the air. Without a timing it's someone else's, which just
   // lands.
-  function send(x, y, timing = null, out = false, mine = false) {
+  function send(x, y, timing = null, out = false, mine = false, dlook = null) {
     const [lx, ly] = offWires(x, y);
-    fly = { to: seat(), x: lx, y: ly, at: now(), landed: false, roll: 0, timing, red: timing === null && !mine, out: out || (timing !== null && !!bounce?.()) };
+    fly = { to: seat(), x: lx, y: ly, at: now(), landed: false, roll: 0, timing, red: timing === null && !mine, look: dlook, out: out || (timing !== null && !!bounce?.()) };
     // Where it and any it lands beside will end up. The others are knocked as
     // its nose reaches their flights, just before it's in.
     const seats = makeRoom([...darts, fly]), hit = now() + FLIGHT * 0.74;
@@ -563,7 +579,7 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
   function land() {
     fly.landed = true;
     // A bounce-out hits the board and drops to the floor: it doesn't stay.
-    if (!fly.out) darts.push({ x: fly.x, y: fly.y, to: fly.to, from: fly.to, knocked: 0, at: now(), red: fly.red });
+    if (!fly.out) darts.push({ x: fly.x, y: fly.y, to: fly.to, from: fly.to, knocked: 0, at: now(), red: fly.red, look: fly.look });
     if (fly.timing === null) return;
     navigator.vibrate?.(fly.out ? [12, 40, 12] : 12);
     onThrow(fly.out ? { v: 0, label: 'Bounce out', dbl: false, bounce: true, x: fly.x, y: fly.y, target, timing: fly.timing } : { ...scoreAt(fly.x, fly.y), x: fly.x, y: fly.y, target, timing: fly.timing });
@@ -638,7 +654,7 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
     clear() { darts = []; wake(); },
     // A dart thrown for someone (the other side's, in red, or one of yours
     // that's been simmed, with `mine`).
-    theirs(x, y, out = false, mine = false) { if (phase === 'ready') send(x, y, null, out, mine); },
+    theirs(x, y, out = false, mine = false, dlook = null) { if (phase === 'ready') send(x, y, null, out, mine, dlook); },
     // Drops whatever's in hand or in the air, for when the card or the game
     // changes: that dart never counts.
     reset() { letGo = false; if (drag?.timer) clearTimeout(drag.timer); drag = null; fly = null; darts = []; if (phase !== 'ready') { phase = 'ready'; onState(phase); } wake(); },

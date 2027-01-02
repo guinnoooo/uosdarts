@@ -14,9 +14,9 @@
 // end: { won, legs: [you, them], darts, points, oneEighties, best, bounces },
 // where the darts and points are yours alone.
 
-import { throwingGame, oddsOf, withPints } from '../throwing.js?v=12';
+import { throwingGame, oddsOf, withPints, lookFor } from '../throwing.js?v=13';
 import { checkout } from '../darts.js';
-import { visit, botFor, ovrFromAvg, ovrFromDbl, bounceOf, THEIR_BOUNCE } from './engine.js?v=12';
+import { visit, botFor, ovrFromAvg, ovrFromDbl, bounceOf, THEIR_BOUNCE } from './engine.js?v=13';
 import { esc } from '../db.js';
 
 const wait = ms => new Promise(done => setTimeout(done, ms));
@@ -143,7 +143,9 @@ export function playMatch(root, { s, opp, opp2 = null, partner = null, partners 
       await wait(400);
       await settled(gen);
       if (stale(gen)) return;
-      game.theirs(d.x, d.y, !!d.bounce, i === 0);
+      // Everyone throws their own darts: yours as you set them, everyone
+      // else's picked for them.
+      game.theirs(d.x, d.y, !!d.bounce, i === 0, me ? null : lookFor(who));
       await wait(480);
       if (stale(gen)) return;
       M.visit.push(d);
