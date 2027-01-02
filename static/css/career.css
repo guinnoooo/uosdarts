@@ -130,3 +130,8 @@
 .cr-picks { margin: 0 0 14px; padding: 12px; border: 1px solid #3a362d; border-radius: 12px; }
 .cr-picks .cr-check { display: flex; padding: 6px 0; }
 .cr-offer .cn-sub { margin-top: 0; }
+
+.cr-right { display: flex; align-items: center; gap: 12px; }
+.cr-ovr { display: flex; flex-direction: column; align-items: center; min-width: 52px; padding: 4px 8px; border: 1px solid #c99a2e; border-radius: 10px; line-height: 1; }
+.cr-ovr b { font: 700 1.6rem/1 "Barlow Condensed", sans-serif; color: #f0c75e; }
+.cr-ovr i { font-style: normal; font-size: .7rem; letter-spacing: 1px; color: var(--soft); }

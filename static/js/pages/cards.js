@@ -65,12 +65,12 @@ async function drawShop() {
   // Draft, Squad Battles, the Throwing Lab and Career bring their own script and styles, fetched
   // only on their own pages.
   if (page === 'draft' || page === 'squads' || page === 'throw' || page === 'career') {
-    const css = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `/css/${page}.css` });
+    const css = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `/css/${page}.css${new URL(import.meta.url).search}` });
     const styled = new Promise(done => { css.onload = done; css.onerror = done; });
     document.head.append(css);
     if (page === 'draft') { const [{ drawDraft }] = await Promise.all([import('./cards-draft.js'), styled]); drawDraft(panel, ctx); return; }
     if (page === 'throw') { const [{ drawThrowLab }] = await Promise.all([import('./cards-throw.js'), styled]); drawThrowLab(panel, ctx); return; }
-    if (page === 'career') { const [{ drawCareer }] = await Promise.all([import('./cards-career.js'), styled]); drawCareer(panel); return; }
+    if (page === 'career') { const [{ drawCareer }] = await Promise.all([import(`./cards-career.js${new URL(import.meta.url).search}`), styled]); drawCareer(panel); return; }
     const [{ drawSquads }] = await Promise.all([import('./cards-squads.js'), styled]);
     drawSquads(panel, ctx);
     return;

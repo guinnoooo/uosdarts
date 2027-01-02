@@ -863,6 +863,56 @@ export function teamMatch(s, side, mineWon) {
   if (result === 'drew' && side.kind === 'cup') result = Math.random() < 0.5 ? 'won' : 'lost';
   return { won, lost, result, theirs: side.theirs };
 }
+// A Franny night: two doubles then five singles, all best of three legs.
+// You always get a game. The captains put the squad in order (you by how
+// they rate you, everyone else by average):
+//   the top two play a singles and a doubles,
+//   the next three a singles,
+//   the next two a doubles, and anyone below sits out. If that's you, you
+//   take the last doubles place instead.
+// As captain you choose your own game (singles, doubles or both), your
+// doubles partner and who sits out.
+export function frannyNightPlan(s) {
+  const them = frannyOpponentName(s), theirs = rosterOf(s, them).slice(0, 7);
+  const capt = s.capt?.franny === s.franny, pick = capt ? s.franPick || {} : {};
+  const caps = s.caps.franny[s.franny], you = rating(s, caps);
+  const mates = rosterOf(s, s.franny).filter(p => p.slug !== pick.rest);
+  const rank = mates.filter(p => p.avg > you).length;
+  const role = capt && pick.game ? pick.game : rank < 2 ? 'both' : rank < 5 ? 'singles' : 'doubles';
+  note(`Franny order: captains rate you ${ratingText(s, caps)}, ${ordinal(rank + 1)} in the squad, so ${role === 'both' ? 'a singles and a doubles' : `a ${role.replace(/s$/, '')}`}${capt ? ' (your pick as captain)' : ''}`);
+  const o = mates.map(p => p.slug);
+  const singles = role === 'doubles' ? o.slice(0, 5) : ['you', ...o.slice(0, 4)];
+  let pairs;
+  if (role === 'singles') pairs = [[o[0], o[4]], [o[1], o[5]]];
+  else {
+    const partner = pick.partner && o.includes(pick.partner) ? pick.partner : o[role === 'both' ? 4 : 5] || o.at(-1);
+    const other = [o[6], o[5], o[1]].find(x => x && x !== partner && x !== o[0]);
+    pairs = [['you', partner], [o[0] === partner ? o[1] : o[0], other]];
+  }
+  const games = [
+    ...pairs.map((p, i) => ({ type: 'double', start: 501, ours: p.filter(Boolean), theirs: [theirs[i], theirs[i + 5] || theirs[i]].filter(Boolean) })),
+    ...singles.map((x, i) => ({ type: 'single', start: 501, ours: [x], theirs: [theirs[i]].filter(Boolean) })),
+  ];
+  return { kind: 'franny', team: s.franny, ours: s.franny, theirs: them, games, mates };
+}
+// The Franny night's result, with your games.
+export function frannyResult(s, night, mine) {
+  const r = udukResult(s, night, mine);
+  frannyNight(s, r.won);
+  return r;
+}
+const ordinal = n => `${n}${['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) || n % 10 > 3 ? 0 : n % 10]}`;
+
+// Your overall, on a card's scale: from your average, with your finishing
+// counted in. A new fresher is about 40; the best in the society are in the
+// high 80s.
+export function overall(s) {
+  const { avg, dbl } = yourLevel(s);
+  const typical = Math.max(0.08, (0.54 * avg - 10.7) / 100);
+  return Math.round(clamp(ovrFromAvg(avg) + (dbl - typical) * 100, 1, 99));
+}
+export const overallOf = p => Math.round(clamp(ovrFromAvg(p.avg) + (p.dbl - Math.max(0.08, (0.54 * p.avg - 10.7) / 100)) * 100, 1, 99));
+
 // -------------------------------------------------------- the week itself
 
 // How much one day's practice adds: 0.6 × how well it went × (1 − the
@@ -1007,7 +1057,7 @@ export function endYear(s) {
   const table = oomTable(s), place = table.findIndex(r => r.slug === 'you') + 1;
   const news = endLeague(s);
   if (place === 1 && (s.oom.you?.all || 0) > 0) s.trophies.push({ year: s.year, name: 'Order of Merit' });
-  s.years.push({ year: s.year, name: yearName(s), place, oomWinner: table[0]?.name, season: s.season, uduk: s.uduk, franny: s.franny, pl: s.pl?.result || null });
+  s.years.push({ year: s.year, name: yearName(s), overall: overall(s), place, oomWinner: table[0]?.name, season: s.season, uduk: s.uduk, franny: s.franny, pl: s.pl?.result || null });
   if (s.alumni) { s.over = true; return; }
   if (s.year >= s.course) s.alumni = true;
   // Captaincy: this year's ends, next year's (if you got one) starts.
