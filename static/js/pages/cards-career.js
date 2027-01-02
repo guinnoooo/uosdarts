@@ -21,16 +21,19 @@ let panel = null;
 let tab = 'week';
 let running = false; // a week being played
 let board = null;    // the match or drill on screen, to stop if the page changes
+let dbg = false;     // super admins see the numbers behind everything
 
 const money = n => `£${Math.round(n).toLocaleString('en-GB')}`;
 const num = n => Number(n).toLocaleString('en-GB');
 const HELP = {
   week: ['Your week', ['Pick what each free day is for, then play the week.', 'Practice makes you better. Do it yourself for a bigger gain if it goes well, or let it play out.', 'Work needs a job at one of the venues: ask in the Shop.', 'Skills slip a little in weeks you don\'t practise them.']],
   stats: ['Your stats', ['Scoring sets your average and finishing your checkout rate.', 'Social standing lifts your mood.', 'Academics below 40 at the summer exams fails the year.', 'Low mood puts you off your game. Below 25 you\'re in a rut.']],
-  captains: ['Captains', ['Captains pick the UDUK teams and who gets a Franny singles game, on ability and on how well they know you.', 'Socials help with all of them. Spend the night with one to get on with them faster.', 'Playing well for their team helps too.']],
+  captains: ['Captains', ['Captains pick the UDUK teams, make Franny offers and choose who gets a Franny singles game. They go on your average, how well they know you and your recent form.', 'Socials help with all of them. Spend the night with one to get on with them faster.', 'Winning for their team helps too.']],
+  uduk: ['UDUK teams', ['Nobody walks into a team. Play well and Sheffield C will call you up, then keep winning to move up to B and then A.', 'Lose a run of games and you can be dropped a team, or out of C altogether.']],
   oom: ['Order of Merit', ['Points from every PC and the singles majors this season.', 'The top 16 on PC points play the Players Championship Finals.', 'The top 24 after Christmas play the Premier League.']],
   match: ['Playing a match', ['Every dart: you throw the whole match.', 'Finishes only: your scoring is played out, and you throw when you\'re on a finish.', 'Sim: the whole match is played out for you.', 'Up to five pints help. After that each one might help more, or might leave you shaky.']],
-  pl: ['Premier League', ['Four groups of six. You play everyone in your group once over eight legs: two points a win, one a draw.', 'The top three in each group go to finals night, and fourth and fifth play off for the last places.']],
+  pl: ['Premier League', ['Eight groups of six, drawn at random. You play everyone in your group once over eight legs: two points a win, one a draw.', 'The top two in each group go to finals night, and third plays fourth for the last place. Group winners get a bye through the first round.']],
+  franny: ['Franny', ['The Sheffield Franchise League, on Thursdays: home and away, 22 nights. Two doubles and five singles, each best of three.', 'Two points for a win and one for losing 4–3. The bottom two in the Elite swap with the top two in Division 2 each summer.']],
 };
 
 async function save() {
@@ -44,6 +47,7 @@ export async function drawCareer(root) {
   const { data, error } = await sb.rpc('career_load', { p_pool: false });
   if (error) { panel.innerHTML = `<p class="muted">${esc(error.message)}</p>`; return; }
   feel = data.feel;
+  dbg = !!data.super;
   S = data.save;
   const old = S && S.v !== E.VERSION;
   if (old) S = null;
@@ -106,6 +110,7 @@ function statsBox() {
     ${bar('Social', st.social)}
     ${E.isStudent(S) ? bar('Academics', st.academics) : ''}
     ${bar('Mood', st.mood)}
+    ${dbg ? `<div class="cr-dbg">${E.levelWorking(S).map(l => `<p>${esc(l)}</p>`).join('')}<p>Form ${S.form.toFixed(1)} (±2 a UDUK game, ±1 Franny, +1 to +3 for a PC quarter-final or better; ×0.8 a week)</p></div>` : ''}
     ${E.inRut(S) ? '<p class="cr-note bad">You\'re in a rut. Rest, socials and a good result will help.</p>' : st.mood >= 75 ? '<p class="cr-note good">You\'re full of confidence.</p>' : ''}
   </div>`;
 }
@@ -126,7 +131,7 @@ function week(body) {
     S.job ? `Job: ${esc(E.JOBS[S.job].name)}` : null,
   ].filter(Boolean);
   const socials = days.some(d => d.on.some(e => e.kind === 'social'));
-  body.innerHTML = `${S.news?.length ? `<div class="cr-news">${S.news.map(n => `<p>${esc(n)}</p>`).join('')}</div>` : ''}
+  body.innerHTML = `${S.news?.length || S.newsWhy?.length ? `<div class="cr-news">${(S.news || []).map(n => `<p>${esc(n)}</p>`).join('')}${dbg ? (S.newsWhy || []).map(n => `<p class="cr-dbgline">${esc(n)}</p>`).join('') : ''}</div>` : ''}
     ${statsBox()}
     ${teams.length ? `<p class="cr-teams">${teams.join(' · ')}</p>` : ''}
     ${S.frannyOffer ? `<div class="cr-offer"><p><b>${esc(S.frannyOffer)}</b> want you in their Franny team. Matches are on Thursdays.</p>
@@ -152,8 +157,8 @@ function week(body) {
   body.querySelectorAll('[data-social]').forEach(c => c.addEventListener('change', () => { if (c.dataset.social === 'sat') S.satSocial = c.checked; else S.social = c.checked; }));
   body.querySelector('[data-mate]')?.addEventListener('change', e => { S.mate = e.target.value; });
   body.querySelectorAll('[data-offer]').forEach(b => b.addEventListener('click', async () => {
-    if (b.dataset.offer === 'yes') S.franny = S.frannyOffer;
-    S.frannyOffer = null;
+    if (b.dataset.offer === 'yes') E.joinFranny(S, S.frannyOffer);
+    else { S.declined.push(S.frannyOffer); S.frannyOffer = null; }
     await save();
     draw();
   }));
@@ -161,6 +166,7 @@ function week(body) {
     S.day = 0;
     S.weekLog = [];
     S.news = [];
+    S.newsWhy = [];
     S.weekFrom = { ...S.stats };
     await save();
     draw();
@@ -172,21 +178,23 @@ async function runWeek(box) {
   if (running) return;
   running = true;
   const days = E.weekPlan(S);
-  const log = () => { box.innerHTML = `<div class="cr-log">${(S.weekLog || []).map(l => `<p class="${l.cls || ''}"><b>${l.day}</b> ${esc(l.text)}</p>`).join('')}</div><div data-now></div>`; return box.querySelector('[data-now]'); };
+  const log = () => { box.innerHTML = `<div class="cr-log">${(S.weekLog || []).map(l => `<p class="${l.cls || ''}">${l.cls === 'dbg' ? '' : `<b>${l.day}</b> `}${esc(l.text)}</p>`).join('')}</div><div data-now></div>`; return box.querySelector('[data-now]'); };
   try {
     while (S.day < 7) {
       const d = days[S.day], now = log();
-      const add = (text, cls) => S.weekLog.push({ day: d.day, text, cls });
+      const add = (text, cls) => { S.weekLog.push({ day: d.day, text, cls }); workings(d.day); };
+      const workings = day => { const n = E.takeNotes(); if (dbg) n.forEach(t => S.weekLog.push({ day, text: t, cls: 'dbg' })); };
       let played = false;
       for (const e of d.on) {
         if (e.kind === 'pc' || e.kind === 'major') { await knockoutDay(now, d, e, add); played = true; }
         else if (e.kind === 'pl') { await plDay(now, d, add); played = true; }
-        else if (e.kind === 'uduk' || e.kind === 'cup' || e.kind === 'franny') { await teamDay(now, d, e, add); played = true; }
+        else if (e.kind === 'uduk' || e.kind === 'cup' || e.kind === 'franny') { await teamDay(now, d, e, add); played = true; if (e.kind === 'franny') d.franny = true; }
         else if (e.kind === 'exam') { const x = E.sitExams(S); add(x.text, x.pass ? 'good' : 'bad'); }
       }
       elsewhere(d, add);
       if (d.free) await freeDay(now, d, add);
       for (const e of d.on.filter(x => x.kind === 'social')) add(E.doSocial(S, e.sat ? S.satSocial : S.social, S.mate, played));
+      workings(d.day);
       S.day++;
       const cash = panel.querySelector('.cr-money');
       if (cash) cash.textContent = money(S.stats.money);
@@ -211,7 +219,7 @@ function elsewhere(d, add) {
     }
   }
   // Franny fixtures without your team.
-  if (d.i === 3 && E.frannyWeek(w) && !(S.franny && E.frannyFixture(w).includes(S.franny))) E.frannyElsewhere(S);
+  if (d.i === 3 && E.frannyRound(w) >= 0 && !d.franny) E.frannyNight(S);
   // Premier League finals night when you're not there.
   if (d.i === 5 && E.MAJORS[w]?.pl && S.pl && !E.plQualified(S)) {
     const who = E.plFinalsWithoutYou(S);
@@ -248,14 +256,15 @@ function endOfWeek(now) {
       news.unshift(S.over ? 'Your career is over.' : `On to your ${E.yearName(S).toLowerCase()}.`);
     }
     if (!S.over) {
-      const picked = E.pickUduk(S);
-      if (picked !== undefined) news.push(picked ? `${E.nameOf(S, S.caps.uduk[picked][0])} has picked you for Sheffield ${picked}.` : 'You\'ve been left out of the UDUK teams.');
-      if (!S.franny && !S.frannyOffer && (S.week === 4 || S.week === 16)) S.frannyOffer = E.frannyOffer(S);
-      if (S.week === E.PL_WEEKS[0] && !S.pl) news.push(E.setupPL(S) ? 'You\'re in the Premier League. Games are on Tuesdays.' : 'You didn\'t make the Premier League this year.');
+      const moved = E.udukWeek(S);
+      if (moved) news.push(moved);
+      if (E.frannyOfferWeek(S)) news.push(`${S.frannyOffer} have asked you to join them.`);
+      if (S.week === E.PL_WEEKS[0] && !S.pl) { E.setupPL(S); news.push('The Premier League draw is out. Group games are on Tuesdays for the next five weeks.'); }
     }
     S.day = null;
     S.weekLog = [];
     S.news = news;
+    S.newsWhy = dbg ? E.takeNotes() : (E.takeNotes(), []);
     await save();
     draw();
   });
@@ -272,6 +281,7 @@ function choose(now, { head, kind, opp, partner, pints }) {
     now.innerHTML = `<div class="cr-choose">
       <p class="cr-head">${head} ${helpBtn('match')}</p>
       <p class="cr-vs">${partner ? `With <b>${esc(partner.name)}</b>, v` : 'v'} <b>${esc(opp.name)}</b> <span class="muted">${opp.avg.toFixed(1)} avg. You're on ${E.yourLevel(S).avg.toFixed(1)}.</span></p>
+      ${dbg ? `<p class="cr-dbgline">Pints: 1 to 5 give +1, +2, +2.8, +3.4, +3.8 average in all. Each from the 6th is a coin flip every game: +0.6, or −2.2 and 30% more sway.</p>` : ''}
       ${pints ? `<div class="cr-pints">Pints (${money(E.PINT)} each) <button class="tc-btn small" data-p="-1" aria-label="One fewer">−</button><b data-pn>0</b><button class="tc-btn small" data-p="1" aria-label="One more">+</button></div>` : ''}
       <div class="cr-modes">${[['all', 'Every dart'], ['fin', 'Finishes only'], ['sim', 'Sim it']].map(([k, t]) => `<button class="tc-btn${k === mode ? ' gold' : ''}" data-mode="${k}">${t}</button>`).join('')}</div>
     </div>`;
@@ -305,30 +315,20 @@ const avgText = r => (r.darts?.[0] ? ` (${(r.points[0] / r.darts[0] * 3).toFixed
 const score = r => `${r.legs[0]}–${r.legs[1]}`;
 
 // A PC or a major: a knockout, played round by round while you're in it.
-// Finals night in the Premier League starts with the play-offs.
+// Premier League finals night starts with the play-offs and a first round.
 async function knockoutDay(now, d, e, add) {
   const kind = e.kind === 'pc' ? 'pc' : 'major', stamp = `${S.year}-${S.week}-${d.i}`;
-  const spec = e.kind === 'pc' ? { kind: 'pc', key: 'pc', name: e.name, legs: 3, size: 64, points: E.PC_POINTS } : { kind: 'major', ...E.MAJORS[S.week] };
+  const spec = e.kind === 'pc' ? { kind: 'pc', key: 'pc', name: e.name, legs: E.PC_LEGS, size: 32, exact: true, points: E.PC_POINTS, easy: S.year === 1 && !S.pcs } : { kind: 'major', ...E.MAJORS[S.week] };
   if (!S.ko || S.ko.day !== stamp) {
-    let field = null;
-    if (spec.finals) field = E.oomTable(S, true).slice(0, 16).map(r => r.slug);
-    if (spec.pl) {
-      const po = E.plPlayoffs(S).find(m => m.includes('you'));
-      let res = { won: true };
-      if (po) {
-        const opp = E.person(S, po[0] === 'you' ? po[1] : po[0]);
-        const c = await choose(now, { head: `${d.day} · ${esc(e.name)} · Play-off`, kind, opp, pints: true });
-        S.nightBeers = c.beers;
-        res = await match(now, { opp, legs: 3, mode: c.mode, beers: c.beers, title: `${e.name} · Play-off` });
-        E.afterMatch(S, res, true);
-        add(`${e.name} play-off: ${res.won ? 'beat' : 'lost to'} ${opp.name} ${score(res)}${avgText(res)}`, res.won ? 'good' : 'bad');
-      }
-      field = [...E.plTopThree(S), ...E.plPlayoffWinners(S, res)];
-      if (!field.includes('you')) { const who = E.plFinalsWithoutYou(S); S.pl.result = 'Play-off'; if (who) add(`${who} won the Premier League`); return; }
-    }
-    S.ko = { ...E.knockout(S, spec, field), day: stamp };
-    S.ko.beers = spec.pl ? S.nightBeers ?? null : null;
+    let ko;
+    if (spec.pl) { ko = await finalsNight(now, d, e, add); if (!ko) return; }
+    else ko = E.knockout(S, spec, spec.finals ? E.oomTable(S, true).slice(0, 16).map(r => r.slug) : null);
+    S.ko = ko;
+    S.ko.day = stamp;
+    S.ko.beers = S.nightBeers ?? null;
     if (spec.pairs) add(`You've been drawn with ${E.nameOf(S, S.ko.partner)} for ${e.name}`);
+    if (kind === 'pc') S.pcs = (S.pcs || 0) + 1;
+    workings(d.day);
   }
   const ko = S.ko;
   while (ko.round > 1) {
@@ -338,12 +338,12 @@ async function knockoutDay(now, d, e, add) {
       const other = mine[0] === 'you' ? mine[1] : mine[0];
       if (other == null) res = { won: true };
       else {
-        const round = E.ROUND_NAME[E.roundOf(ko)], them = E.sideOf(S, ko, other);
+        const round = E.ROUND_NAME[E.roundOf(ko)], them = E.sideOf(S, ko, other), legs = E.legsNow(ko);
         const opp = them.members ? E.person(S, them.members[0]) : them, opp2 = them.members ? E.person(S, them.members[1]) : null;
         const partner = ko.sides ? E.person(S, ko.partner) : null;
-        const c = await choose(now, { head: `${d.day} · ${esc(e.name)} · ${round}`, kind, opp: them.members ? them : opp, partner, pints: ko.beers == null });
+        const c = await choose(now, { head: `${d.day} · ${esc(e.name)} · ${round} · first to ${legs}`, kind, opp: them.members ? them : opp, partner, pints: ko.beers == null });
         if (ko.beers == null) ko.beers = c.beers;
-        res = await match(now, { opp, opp2, partner, legs: spec.legs, mode: c.mode, beers: ko.beers, title: `${e.name} · ${round}` });
+        res = await match(now, { opp, opp2, partner, legs, mode: c.mode, beers: ko.beers, title: `${e.name} · ${round}` });
         E.afterMatch(S, res, kind === 'major');
         add(`${e.name} ${round}: ${res.won ? 'beat' : 'lost to'} ${them.name} ${score(res)}${avgText(res)}`, res.won ? 'good' : 'bad');
       }
@@ -357,13 +357,51 @@ async function knockoutDay(now, d, e, add) {
     S.trophies.push({ year: S.year, name: spec.pairs ? `${e.name} with ${E.nameOf(S, ko.partner)}` : spec.pl ? 'Premier League' : e.name });
     S.stats.mood = Math.min(100, S.stats.mood + 8);
     S.stats.social = Math.min(100, S.stats.social + 2);
+    E.note('Winning it: mood +8, social +2');
     add(`Won ${e.name}!${pts ? ` +${num(pts)} points` : ''}`, 'good');
   } else {
     if (pts) add(`${e.name}: out in the ${E.ROUND_NAME[reached].toLowerCase()}, +${num(pts)} points`);
     if (kind === 'major') { const w = E.winnerOf(S, ko); if (w) add(`${w} won ${e.name}`); }
   }
+  workings(d.day);
   S.ko = null;
   S.nightBeers = null;
+  function workings(day) { const n = E.takeNotes(); if (dbg) n.forEach(t => S.weekLog.push({ day, text: t, cls: 'dbg' })); }
+}
+
+// Premier League finals night up to the last 16: the third v fourth
+// play-offs (first to 3), then the seconds and play-off winners in a first
+// round (first to 3). Group winners have a bye. Returns the last 16, or null
+// if you're out.
+async function finalsNight(now, d, e, add) {
+  const place = E.plPlace(S);
+  const play = async (round, other, legs) => {
+    const opp = E.person(S, other);
+    const c = await choose(now, { head: `${d.day} · ${esc(e.name)} · ${round} · first to ${legs}`, kind: 'major', opp, pints: S.nightBeers == null });
+    if (S.nightBeers == null) S.nightBeers = c.beers;
+    const res = await match(now, { opp, legs, mode: c.mode, beers: S.nightBeers, title: `${e.name} · ${round}` });
+    E.afterMatch(S, res, true);
+    add(`${e.name} ${round}: ${res.won ? 'beat' : 'lost to'} ${opp.name} ${score(res)}${avgText(res)}`, res.won ? 'good' : 'bad');
+    return res;
+  };
+  const po = E.plPlayoffs(S), mine = po.find(m => m.includes('you'));
+  const poRes = mine ? await play('Play-off', mine[0] === 'you' ? mine[1] : mine[0], 3) : null;
+  const poWin = E.quickRound(S, po, 3, poRes);
+  const r1 = E.pairUp([...E.plSeconds(S), ...poWin]), r1mine = r1.find(m => m.includes('you'));
+  let r1Res = null;
+  if (place === 1) add('You won your group, so you have a bye to the last 16');
+  else if (r1mine) r1Res = await play('First round', r1mine[0] === 'you' ? r1mine[1] : r1mine[0], 3);
+  const r1Win = E.quickRound(S, r1, 3, r1Res);
+  const ko = E.knockoutFrom(E.PL_FINALS, E.plWinners(S).map((w, i) => [w, r1Win[i]]));
+  if (!ko.pairs.some(p => p.includes('you'))) {
+    S.pl.result = poRes && !poRes.won ? 'Play-off' : 'First round';
+    while (ko.round > 1) E.playRound(S, ko, { won: false });
+    const w = E.winnerOf(S, ko);
+    if (w) add(`${w} won the Premier League`);
+    S.nightBeers = null;
+    return null;
+  }
+  return ko;
 }
 
 // A Premier League night: your group game over eight legs, then the rest of
@@ -392,13 +430,14 @@ async function teamDay(now, d, e, add) {
   const opp = side.opp || { name: `${side.theirs}'s No. ${1 + Math.floor(Math.random() * 6)}`, avg: side.oppAvg, dbl: Math.max(0.06, (0.54 * side.oppAvg - 10.7) / 100) };
   const partner = side.partner || null, opp2 = partner ? side.opp2 : null;
   const what = kind === 'franny' ? (side.singles ? 'singles' : 'doubles') : 'singles';
-  const c = await choose(now, { head: `${d.day} · ${esc(e.name)} v ${esc(side.theirs)}${kind === 'franny' ? ` · ${what}` : ''}`, kind, opp: opp2 ? { name: `${opp.name} & ${opp2.name}`, avg: (opp.avg + opp2.avg) / 2 } : opp, partner, pints: true });
-  const res = await match(now, { opp, opp2, partner, legs: 2, mode: c.mode, beers: c.beers, title: `${e.name} v ${side.theirs}` });
+  const c = await choose(now, { head: `${d.day} · ${esc(e.name)}${kind === 'franny' ? ` · ${what}` : ` v ${esc(side.theirs)}`}`, kind, opp: opp2 ? { name: `${opp.name} & ${opp2.name}`, avg: (opp.avg + opp2.avg) / 2 } : opp, partner, pints: true });
+  const res = await match(now, { opp, opp2, partner, legs: 2, mode: c.mode, beers: c.beers, title: e.name });
   E.afterMatch(S, res, cup);
   const t = E.teamMatch(S, side, res.won);
   const caps = kind === 'franny' ? S.caps.franny[S.franny] : S.caps.uduk[S.uduk];
-  caps.forEach(cp => E.nudge(S, cp, res.won ? 2 : -1));
-  if (kind === 'franny') E.frannyTable(S, S.franny, side.theirs, t.result);
+  caps.forEach(cp => E.nudge(S, cp, res.won ? 2 : -1, res.won ? 'you won for their team' : 'you lost for their team'));
+  E.addForm(S, (kind === 'franny' ? 1 : 2) * (res.won ? 1 : -1), `${kind === 'franny' ? 'Franny' : 'UDUK'} ${res.won ? 'win' : 'defeat'}`);
+  if (kind === 'franny') E.frannyNight(S, t.won);
   if (cup) {
     const last = S.week === 23;
     S.cup[S.uduk] = t.result === 'won' ? (last ? 'won' : 'in') : 'out';
@@ -417,21 +456,32 @@ function relRow(slug, role) {
   return `<div class="cr-cap"><span><b>${esc(E.nameOf(S, slug))}</b><em>${esc(role)}</em></span>${bar('', v, word)}</div>`;
 }
 function teams(body) {
-  const fr = E.frannyStandings(S), cupWord = t => ({ in: 'Still in', out: 'Out', won: 'Winners' })[S.cup[t]];
+  const cupWord = t => ({ in: 'still in', out: 'out', won: 'winners' })[S.cup[t]];
   const pl = S.pl;
+  const table = d => `<p class="cr-group">${E.LEAGUE[d].name}</p><table class="cr-table"><thead><tr><th class="n">#</th><th>Team</th><th class="n">P</th><th class="n">W</th><th class="n">L</th><th class="n">+/−</th><th class="n">Pts</th></tr></thead><tbody>
+    ${E.leagueTable(S, d).map((t, i) => { const r = S.lg.table[t]; return `<tr class="${t === S.franny ? 'me' : E.FRANNY_TEAMS.includes(t) ? 'uni' : ''}${(d === 'elite' && i === 9) || (d === 'div2' && i === 1) ? ' cut' : ''}"><td class="n">${i + 1}</td><td>${esc(t)}</td><td class="n">${r.P}</td><td class="n">${r.W}</td><td class="n">${r.L}</td><td class="n">${r.F - r.A}</td><td class="n">${r.Pts}</td></tr>`; }).join('')}
+  </tbody></table>`;
+  // The selection sums as they'd be worked out this week, without changing anything.
+  const why = () => {
+    if (!dbg) return '';
+    E.takeNotes();
+    if (E.isStudent(S)) E.udukWeek({ ...S });
+    if (!S.franny) E.frannyOfferWeek({ ...S, frannyOffer: null, declined: [...S.declined] });
+    return `<div class="cr-dbg">${E.takeNotes().map(n => `<p>${esc(n)}</p>`).join('')}</div>`;
+  };
   body.innerHTML = `<h3 class="cn-sub">Captains ${helpBtn('captains')}</h3>
     ${E.UDUK_TEAMS.map(t => relRow(S.caps.uduk[t][0], `Sheffield ${t}`)).join('')}
-    ${E.FRANNY_TEAMS.flatMap(t => S.caps.franny[t].map(c => ({ c, t }))).filter((x, i, a) => a.findIndex(y => y.c === x.c && y.t === x.t) === i).map(x => relRow(x.c, x.t)).join('')}
-    <h3 class="cn-sub">UDUK</h3>
-    <p>${E.isStudent(S) ? (S.uduk ? `You play for <b>Sheffield ${S.uduk}</b>.` : 'You\'re not in a team at the moment.') : 'Alumni can\'t play UDUK.'} UDUK Cup: Sheffield A ${cupWord('A').toLowerCase()}, Sheffield B ${cupWord('B').toLowerCase()}.</p>
-    <h3 class="cn-sub">Franny</h3>
-    <table class="cr-table"><thead><tr><th>Team</th><th class="n">P</th><th class="n">W</th><th class="n">D</th><th class="n">L</th><th class="n">Pts</th></tr></thead><tbody>
-      ${fr.map(r => `<tr${r.t === S.franny ? ' class="me"' : ''}><td>${esc(r.t)}</td><td class="n">${r.P}</td><td class="n">${r.W}</td><td class="n">${r.D}</td><td class="n">${r.L}</td><td class="n">${r.Pts}</td></tr>`).join('')}
-    </tbody></table>
-    ${S.franny ? `<p class="muted small">${esc(S.franny)}: ${S.fran[S.franny].map(x => esc(E.nameOf(S, x))).join(', ')}, and you.</p>` : '<p class="muted small">You\'re not in a Franny team yet.</p>'}
+    ${E.FRANNY_TEAMS.flatMap(t => S.caps.franny[t].map(c => relRow(c, t))).join('')}
+    ${dbg ? '<p class="cr-dbgline">Captains start at 40. A social is +1 each (+4 more for the one you spend it with), skipping one −0.5, a win for their team +2, a defeat −1. They drift 3% back towards 40 each week. Each point over 50 adds 0.18 to how they rate you.</p>' : ''}
+    <h3 class="cn-sub">UDUK ${helpBtn('uduk')}</h3>
+    <p>${E.isStudent(S) ? (S.uduk ? `You play for <b>Sheffield ${S.uduk}</b>.` : 'You\'re not in a team yet.') : 'Alumni can\'t play UDUK.'} UDUK Cup: Sheffield A ${cupWord('A')}, Sheffield B ${cupWord('B')}.</p>
+    ${why()}
+    <h3 class="cn-sub">Franny ${helpBtn('franny')}</h3>
+    ${S.franny ? `<p>You play for <b>${esc(S.franny)}</b> with ${S.fran[S.franny].map(x => esc(E.nameOf(S, x))).join(', ')}.</p>` : '<p class="muted small">You\'re not in a Franny team yet.</p>'}
+    ${table('elite')}${table('div2')}
     ${pl ? `<h3 class="cn-sub">Premier League ${helpBtn('pl')}</h3>
       ${Object.keys(pl.groups).map(g => `<p class="cr-group">Group ${g}</p><table class="cr-table"><thead><tr><th>Player</th><th class="n">P</th><th class="n">+/−</th><th class="n">Pts</th></tr></thead><tbody>
-        ${E.plSorted(S, g).map((x, i) => { const r = pl.table[x]; return `<tr class="${x === 'you' ? 'me' : ''}${i === 2 ? ' cut' : ''}"><td>${esc(E.nameOf(S, x))}</td><td class="n">${r.P}</td><td class="n">${r.LF - r.LA}</td><td class="n">${r.Pts}</td></tr>`; }).join('')}
+        ${E.plSorted(S, g).map((x, i) => { const r = pl.table[x]; return `<tr class="${x === 'you' ? 'me' : ''}${i === 1 || i === 3 ? ' cut' : ''}"><td>${esc(E.nameOf(S, x))}</td><td class="n">${r.P}</td><td class="n">${r.LF - r.LA}</td><td class="n">${r.Pts}</td></tr>`; }).join('')}
       </tbody></table>`).join('')}` : ''}`;
 }
 
@@ -472,7 +522,7 @@ function shop(body) {
     <h3 class="cn-sub">Bar work</h3>
     ${S.job ? `<p>You work at <b>${esc(E.JOBS[S.job].name)}</b> for ${money(E.JOBS[S.job].pay)} a shift. Pick "Work a shift" on a free day.</p><p><button class="tc-linkbtn" data-quit>Leave the job</button></p>`
       : `<p class="muted small">You need a job before you can work. You can ask one venue a week.</p>
-        <div class="cr-jobs">${Object.entries(E.JOBS).map(([k, j]) => `<div><span><b>${esc(j.name)}</b><em>${money(j.pay)} a shift</em></span><button class="tc-btn small" data-ask="${k}"${S.asked === stamp ? ' disabled' : ''}>Ask</button></div>`).join('')}</div>`}`;
+        <div class="cr-jobs">${Object.entries(E.JOBS).map(([k, j]) => `<div><span><b>${esc(j.name)}</b><em>${money(j.pay)} a shift${dbg ? ` · ${Math.round(E.jobChance(S, k) * 100)}% chance (${Math.round(j.chance * 100)}% + social ÷ 250)` : ''}</em></span><button class="tc-btn small" data-ask="${k}"${S.asked === stamp ? ' disabled' : ''}>Ask</button></div>`).join('')}</div>`}`;
   body.querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', async () => {
     const k = b.dataset.buy, cost = k === 'darts' ? E.SHOP.darts[S.kit.darts]?.cost : E.SHOP[k].cost;
     if (!cost || S.stats.money < cost) return;
@@ -488,6 +538,8 @@ function shop(body) {
     const r = E.askForJob(S, b.dataset.ask);
     await save();
     toast(r.text, !r.ok);
+    const why = E.takeNotes();
+    if (dbg) setTimeout(() => toast(why.join(' '), false), 1800);
     draw();
   }));
   body.querySelector('[data-quit]')?.addEventListener('click', async () => {

@@ -27,7 +27,7 @@ export function playMatch(root, { s, opp, opp2 = null, partner = null, legs = 3,
   const sides = [[null, ...(partner ? [botFor(partner)] : [])], [botFor(opp), ...(opp2 ? [botFor(opp2)] : [])]];
   const names = [[s.name, partner?.name], [opp.name, opp2?.name]];
   const sideName = i => names[i].filter(Boolean).join(' & ');
-  const M = { legs: [0, 0], rem: [start, start], next: [0, 0], first: Math.random() < 0.5 ? 0 : 1, who: 0, darts: 0, points: 0, tons: 0, best: 0, bounces: 0, visit: [], over: false, left: false };
+  const M = { legs: [0, 0], rem: [start, start], next: [0, 0], first: Math.random() < 0.5 ? 0 : 1, who: 0, darts: 0, points: 0, tons: 0, best: 0, bounces: 0, visit: [], show: [null, null], over: false, left: false };
   M.who = M.first;
   const over = () => (total ? M.legs[0] + M.legs[1] >= total : M.legs[0] >= legs || M.legs[1] >= legs);
   const thrower = () => M.next[M.who] % sides[M.who].length;
@@ -46,13 +46,17 @@ export function playMatch(root, { s, opp, opp2 = null, partner = null, legs = 3,
   </div>`;
   const $ = q => root.querySelector(q);
   const say = (t, cls = '') => { $('[data-say]').textContent = t; $('[data-say]').className = `cr-say ${cls}`; };
-  const game = throwingGame($('canvas'), { ovr: card.score, feel: feelNow, onThrow: landed, onState: st => $('canvas')?.classList.toggle('aiming', st === 'aim'), bounce: () => Math.random() < bounceOf(s) });
+  let ready = true;
+  const game = throwingGame($('canvas'), { ovr: card.score, feel: feelNow, onThrow: landed, onState: st => { ready = st === 'ready'; $('canvas')?.classList.toggle('aiming', st === 'aim'); }, bounce: () => Math.random() < bounceOf(s) });
+  // The board only takes another dart once the last one has landed and the
+  // view has settled.
+  const settled = async () => { while (!ready && !M.left) await wait(40); };
   game.lock(true);
 
   function paint() {
     [0, 1].forEach(i => {
       $(`[data-legs="${i}"]`).textContent = M.legs[i];
-      $(`[data-rem="${i}"]`).textContent = M.rem[i];
+      $(`[data-rem="${i}"]`).textContent = M.show[i] ?? M.rem[i];
       $(`[data-side="${i}"]`).classList.toggle('on', M.who === i && !M.over);
     });
     $('[data-visit]').innerHTML = M.visit.map(d => `<span${d.bounce ? ' class="out"' : ''}>${esc(d.label)}</span>`).join('');
@@ -82,13 +86,22 @@ export function playMatch(root, { s, opp, opp2 = null, partner = null, legs = 3,
     const who = names[i][k] || sideName(i);
     say(yours ? 'Your scoring, played out' : `${who} to throw`);
     M.visit = [];
+    paint();
     for (const d of v.darts) {
       if (M.left) return;
-      await wait(yours ? 420 : 650);
+      await wait(yours ? 250 : 400);
+      await settled();
+      if (M.left) return;
       game.theirs(d.x, d.y, !!d.bounce);
+      await wait(480);
       M.visit.push(d);
+      // The score at the top counts down dart by dart.
+      const so = M.rem[i] - M.visit.reduce((t, x) => t + x.v, 0);
+      M.show[i] = so >= 0 && so !== 1 ? so : M.rem[i];
       paint();
     }
+    await settled();
+    M.show[i] = null;
     M.next[i]++;
     if (yours) { M.darts += v.darts.length; M.bounces += v.darts.filter(d => d.bounce).length; if (!v.bust) M.points += v.scored; if (v.scored === 180) M.tons++; }
     if (!v.bust) M.rem[i] -= v.scored;
@@ -107,6 +120,7 @@ export function playMatch(root, { s, opp, opp2 = null, partner = null, legs = 3,
     if (M.who !== 0 || M.over) return;
     M.visit.push(hit);
     const left = M.rem[0] - M.visit.reduce((t, d) => t + d.v, 0);
+    M.show[0] = left >= 0 && left !== 1 ? left : M.rem[0];
     paint();
     const out = left === 0 && hit.dbl, bust = !out && left < 2;
     if (!out && !bust && M.visit.length < 3) {
@@ -115,6 +129,7 @@ export function playMatch(root, { s, opp, opp2 = null, partner = null, legs = 3,
       return;
     }
     game.lock(true);
+    M.show[0] = null;
     const scored = bust ? 0 : M.rem[0] - left;
     M.darts += M.visit.length;
     M.bounces += M.visit.filter(d => d.bounce).length;

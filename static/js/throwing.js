@@ -338,7 +338,9 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
     // The view eases off and eases to a stop, and only ever goes in once and
     // out once a dart. It leans towards the doubles rather than centring on
     // them, so it has less far to swing.
-    const to = close ? { x: aim[0] * LEAN, y: aim[1] * LEAN, z: fly ? BACK : ZOOM } : { x: aim[0] * REST, y: aim[1] * REST, z: 1 };
+    // Someone else's dart: follow it, not wherever you last aimed.
+    const at = fly?.red ? [fly.x, fly.y] : aim;
+    const to = close ? { x: at[0] * LEAN, y: at[1] * LEAN, z: fly ? BACK : ZOOM } : { x: aim[0] * REST, y: aim[1] * REST, z: 1 };
     const fade = Math.exp(-PACE * dt);
     for (const key of ['x', 'y', 'z']) {
       const off = view[key] - to[key], push = (drift[key] + PACE * off) * dt;
