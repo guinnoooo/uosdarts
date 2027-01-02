@@ -10,7 +10,7 @@
 
 import { throwingGame, oddsOf } from '../throwing.js';
 import { checkout } from '../darts.js';
-import { yourLevel, ovrFromAvg, ovrFromDbl, bounceOf, DRILLS, drillSpec } from './engine.js?v=8';
+import { yourLevel, ovrFromAvg, ovrFromDbl, bounceOf, DRILLS, drillSpec } from './engine.js?v=9';
 import { R } from '../dartbot.js';
 
 const wait = ms => new Promise(done => setTimeout(done, ms));
@@ -34,7 +34,7 @@ export function runDrill(root, { s, kind, feel, onDone }) {
   </div>`;
   const $ = q => root.querySelector(q);
   const say = (t, cls = '') => { $('[data-say]').textContent = t; $('[data-say]').className = `cr-say ${cls}`; };
-  const game = throwingGame($('canvas'), { ovr: kind === 'scoring' ? card.score : card.finish, feel, onThrow: landed, onState: st => $('canvas')?.classList.toggle('aiming', st === 'aim'), bounce: () => Math.random() < bounceOf(s) });
+  const game = throwingGame($('canvas'), { ovr: kind === 'scoring' ? card.score : card.finish, feel, onThrow: landed, onState: st => $('canvas')?.classList.toggle('aiming', st === 'aim'), bounce: () => Math.random() < bounceOf(s), board: s.kit.board || 'old', look: s.me?.look || {} });
 
   function paint() {
     $('[data-score]').textContent = kind === 'both' ? `${D.score} out` : D.score;
