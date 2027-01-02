@@ -8,12 +8,23 @@
 // the real players to play against, each at their own average and checkout
 // rate, as DartBot plays them. Each summer some of them graduate and new
 // freshers, made up here, take their place.
+//
+// Whatever changes a number writes a note of how (note()), so super admins
+// can see the workings while testing. The page collects them with
+// takeNotes().
 
 import { aimPoint, scoreAt, normal, target, makeBot, botLevel } from '../dartbot.js';
 import { checkout } from '../darts.js';
 
 const gauss = () => normal(Math.random);
-export const VERSION = 2;
+export const VERSION = 3;
+
+let notes = [];
+export const note = t => { notes.push(t); };
+export const takeNotes = () => { const n = notes; notes = []; return n; };
+const n1 = v => (Math.round(v * 10) / 10).toFixed(1);
+const sign = v => `${v >= 0 ? '+' : '−'}${n1(Math.abs(v))}`;
+const pc = v => `${Math.round(v * 100)}%`;
 
 // -------------------------------------------------------------- the calendar
 
@@ -31,9 +42,15 @@ export const monthOf = w => MONTHS[Math.min(9, Math.floor((w + 2) / 4.1))];
 // Franny on Thursdays and the majors on Saturdays, with a social after each.
 const PC_WEEKS = w => within(w, [2, 11]) || within(w, [16, 25]);
 const UDUK_WEEKS = w => within(w, [3, 11]) || within(w, [16, 24]);
-const FRANNY_WEEKS = w => within(w, [5, 11]) || within(w, [17, 24]);
+// The Franchise League plays everyone home and away: 22 Thursdays.
+export const FRANNY_WEEKS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 28];
+export const frannyRound = w => FRANNY_WEEKS.indexOf(w);
 export const PL_WEEKS = [16, 20];
 export const CUP = { 7: 'Round 1', 10: 'Quarter-final', 19: 'Semi-final', 23: 'Final' };
+// PCs: 32 players; best of 1 in the last 32 and last 16, best of 3 in the
+// quarters and semis, best of 5 in the final. Legs are "first to".
+export const PC_LEGS = { last_32: 1, last_16: 1, quarter: 2, semi: 2, final: 3 };
+export const PC_POINTS = { last_16: 200, quarter: 300, semi: 400, final: 700, winner: 1000 };
 export const MAJORS = {
   10: { key: 'ham', name: 'Ham Cup', legs: 3, size: 128, points: { last_32: 2000, last_16: 3000, quarter: 5000, semi: 10000, final: 20000, winner: 30000 } },
   18: { key: 'pairs', name: 'Pears Pairs', legs: 3, size: 64, pairs: true, points: {} },
@@ -41,12 +58,11 @@ export const MAJORS = {
   25: { key: 'plf', name: 'Premier League Finals Night', legs: 4, pl: true, points: {} },
   28: { key: 'pcf', name: 'Players Championship Finals', legs: 4, size: 16, finals: true, points: { quarter: 3000, semi: 6000, final: 10000, winner: 15000 } },
 };
-export const PC_POINTS = { last_16: 200, quarter: 300, semi: 400, final: 700, winner: 1000 };
 export const EXAM_WEEK = 29;
 const UNIS = ['Leeds', 'Durham', 'Newcastle', 'Manchester', 'Nottingham', 'Leicester', 'Lancaster', 'York', 'Liverpool', 'Birmingham', 'Hallam', 'Bradford'];
 
-// The teams and who runs them at the start of a career. Whoever takes over
-// when a captain graduates is worked out at the end of each year.
+// The uni teams and who runs them at the start of a career. Whoever takes
+// over when a captain graduates is worked out at the end of each year.
 export const UDUK_TEAMS = ['A', 'B', 'C'];
 export const FRANNY_TEAMS = ["Accy D's", 'Understudies', 'Slingers'];
 const CAPTAINS = {
@@ -54,18 +70,24 @@ const CAPTAINS = {
   franny: { "Accy D's": ['joe-hopkins'], Understudies: ['mikey-guinness', 'danny-hartland'], Slingers: ['barney-chaudhry'] },
 };
 const KNOWN = { 'joe-hopkins': 'Joe Hopkins', 'ben-ocallaghan': "Ben O'Callaghan", 'danny-hartland': 'Danny Hartland', 'sam-oddy': 'Sam Oddy', 'mikey-guinness': 'Mikey Guinness', 'barney-chaudhry': 'Barney Chaudhry' };
-// Franny fixtures go round the three pairings; the third team has a bye.
-const FRANNY_ROUND = [[0, 1], [0, 2], [1, 2]];
-export const frannyFixture = w => FRANNY_ROUND[w % 3].map(i => FRANNY_TEAMS[i]);
-
-// Venues in Sheffield that take on bar staff.
-export const JOBS = {
-  beehive: { name: 'The Beehive', pay: 32 },
-  crookes: { name: 'Crookes Social Club', pay: 30 },
-  cube: { name: 'Cube and Triangle', pay: 30 },
-  springvale: { name: 'Springvale Tavern', pay: 31 },
-  uniarms: { name: 'University Arms', pay: 34 },
+// The Sheffield Franchise League as it stands in 2026/27, best first. The
+// uni teams are in with everyone else; the rest get made-up players around
+// their level.
+export const LEAGUE = {
+  elite: { name: 'Elite Premier League', teams: ['Incredibles', 'Bulls', 'Lions', 'White Hawks', 'Understudies', 'Maltby Miners', "Accy D's", "26er's", 'Thorns', 'Boom', 'Vintage', 'Crusaders'], top: 57 },
+  div2: { name: 'Division 2', teams: ["LN Fanny's", 'Tradesmen', 'The Flight Club', 'Wilton Wallop', 'Reapers', 'Killers', 'Sovereigns', 'Yorkshire Terriers', "C'Siders", 'Allied Arrows', 'Slingers', '19th Hole'], top: 52 },
 };
+
+// Venues in Sheffield that take on bar staff: the better the pay, the
+// harder it is to get taken on.
+export const JOBS = {
+  uniarms: { name: 'Uni Arms', pay: 36, chance: 0.15 },
+  beehive: { name: 'Beehive', pay: 33, chance: 0.25 },
+  cosyjoes: { name: "Cosy Joe's", pay: 31, chance: 0.35 },
+  springy: { name: 'Springy', pay: 29, chance: 0.45 },
+  crookes: { name: 'Crookes Social Club', pay: 26, chance: 0.6 },
+};
+export const jobChance = (s, key) => Math.min(0.95, JOBS[key].chance + s.stats.social / 250);
 
 // What's on each day of a week: [{ day, i, on: [{ kind, name }], free }].
 // Kinds: pc, pl, uduk, cup, social, franny, major, exam.
@@ -82,7 +104,7 @@ export function weekPlan(s) {
     }
     if (i === 2 && w === EXAM_WEEK && student) on.push({ kind: 'exam', name: 'Exams' });
     if (i === 2 && !onBreak(w) && w < EXAM_WEEK) on.push({ kind: 'social', name: 'Wednesday social' });
-    if (i === 3 && s.franny && FRANNY_WEEKS(w) && frannyFixture(w).includes(s.franny)) on.push({ kind: 'franny', name: `Franny: ${s.franny}` });
+    if (i === 3 && s.franny && frannyRound(w) >= 0) { const o = frannyOpponentName(s); if (o) on.push({ kind: 'franny', name: `Franny: ${s.franny} v ${o}` }); }
     if (i === 5 && MAJORS[w]) {
       const m = MAJORS[w];
       if (!(m.finals && finalsPlace(s) == null) && !(m.pl && !plQualified(s))) on.push({ kind: 'major', name: m.name });
@@ -105,19 +127,25 @@ export const dblOf = finishing => 0.06 + finishing * 0.0032;
 const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 
 export const inRut = s => s.stats.mood < 25;
-function moodForm(s) {
+// Mood on the day, in average points: (mood − 50) ÷ 14, minus 4 more in a
+// rut (mood under 25), plus 1 when you're flying (75 and up).
+export function moodForm(s) {
   const m = s.stats.mood;
   return (m - 50) / 14 + (inRut(s) ? -4 : 0) + (m >= 75 ? 1 : 0);
 }
-// What the pints do for one game. Up to five steady the nerves. Past that
-// each one is a gamble, game by game: a bit more help, or a shakier hand.
+// What the pints do for one game, in average points. One to five steady the
+// nerves: +1, +2, +2.8, +3.4, +3.8 in all. From the sixth on each pint is a
+// coin flip, rolled again every game: heads +0.6 more, tails −2.2 and the
+// hand sways 30% more.
 const PINTS = [0, 1, 2, 2.8, 3.4, 3.8];
 export function pintsFor(beers) {
   let avg = PINTS[Math.min(5, beers)], sway = 1;
+  const rolls = [];
   for (let i = 5; i < beers; i++) {
-    if (Math.random() < 0.5) avg += 0.6;
-    else { avg -= 2.2; sway += 0.3; }
+    if (Math.random() < 0.5) { avg += 0.6; rolls.push(`pint ${i + 1} helped (+0.6)`); }
+    else { avg -= 2.2; sway += 0.3; rolls.push(`pint ${i + 1} went wrong (−2.2, sway +30%)`); }
   }
+  if (beers) note(`Pints: ${beers}, so ${sign(PINTS[Math.min(5, beers)])} avg for the first ${Math.min(5, beers)}${rolls.length ? `, then ${rolls.join(', ')}` : ''}. Total ${sign(avg)} avg, sway ×${sway.toFixed(1)}.`);
   return { avg, sway };
 }
 export const MAX_PINTS = 10;
@@ -132,6 +160,16 @@ export function yourLevel(s, extra = 0) {
     avg: avgOf(s.stats.scoring + DARTS_BONUS[s.kit.darts] + (fl ? 1 : 0)) + f,
     dbl: Math.max(0.04, dblOf(s.stats.finishing + (fl ? 3 : 0)) + f / 250),
   };
+}
+// The working behind yourLevel, for the numbers view.
+export function levelWorking(s) {
+  const st = s.stats, fl = s.kit.flights > 0, m = moodForm(s);
+  return [
+    `Average = 30 + (scoring ${n1(st.scoring)} + darts ${DARTS_BONUS[s.kit.darts]} + flights ${fl ? 1 : 0}) × 0.5 = ${n1(avgOf(st.scoring + DARTS_BONUS[s.kit.darts] + (fl ? 1 : 0)))}, then mood ${sign(m)} = ${n1(yourLevel(s).avg)}`,
+    `Mood form = (mood ${Math.round(st.mood)} − 50) ÷ 14 = ${sign((st.mood - 50) / 14)}${inRut(s) ? ', rut −4' : ''}${st.mood >= 75 ? ', flying +1' : ''}`,
+    `Checkout rate = 6% + (finishing ${n1(st.finishing)} + flights ${fl ? 3 : 0}) × 0.32% = ${pc(dblOf(st.finishing + (fl ? 3 : 0)))}, then mood ${sign(m / 2.5)}% = ${pc(yourLevel(s).dbl)}`,
+    `Bounce-outs: 1 in ${s.kit.points ? 900 : 250} darts${s.kit.points ? ' (new points)' : ''}`,
+  ];
 }
 // How often a dart bounces out. Rare, and rarer with decent points.
 export const bounceOf = s => (s.kit.points ? 1 / 900 : 1 / 250);
@@ -151,16 +189,16 @@ export const FOCUS = { practise: 'Practise', work: 'Work a shift', study: 'Study
 export const DRILLS = {
   scoring: { name: 'Scoring', text: 'Nine darts at the treble 20s.' },
   doubles: { name: 'Doubles', text: 'Twelve darts, each at a double picked for you.' },
-  checkouts: { name: 'Checkouts', text: 'Three finishes, six darts at each.' },
+  both: { name: 'Both', text: 'Three finishes from 41 to 100, six darts at each.' },
 };
 export const PINT = 4;
 export const SHOP = {
   darts: [
-    { name: 'Club darts', cost: 30, text: 'A proper set of your own. A little better for good.' },
-    { name: 'Pro darts', cost: 120, text: 'Tungsten, weighted how you like. Better again, for good.' },
+    { name: 'Club darts', cost: 30, text: 'A proper set of your own: scoring +2 for good (+1 average).' },
+    { name: 'Pro darts', cost: 120, text: 'Tungsten, weighted how you like: scoring +5 for good (+2.5 average).' },
   ],
-  flights: { name: 'Fresh flights', cost: 8, weeks: 4, text: 'Steadier, mostly on the doubles. Last four weeks.' },
-  points: { name: 'New points', cost: 15, text: 'Grippier points. Far fewer bounce-outs, for good.' },
+  flights: { name: 'Fresh flights', cost: 8, weeks: 4, text: 'For four weeks: finishing +3 (about +1% on the doubles) and scoring +1.' },
+  points: { name: 'New points', cost: 15, text: 'For good: bounce-outs go from 1 in 250 darts to 1 in 900.' },
 };
 
 // ----------------------------------------------------------- a new career
@@ -168,12 +206,13 @@ export const SHOP = {
 const FIRST = ['Alfie', 'Archie', 'Ben', 'Callum', 'Charlie', 'Dan', 'Ed', 'Ellis', 'Finn', 'George', 'Harry', 'Isaac', 'Jack', 'Jake', 'James', 'Joe', 'Josh', 'Kieran', 'Leo', 'Liam', 'Louis', 'Matt', 'Max', 'Nathan', 'Noah', 'Ollie', 'Owen', 'Reece', 'Rory', 'Ryan', 'Sam', 'Seb', 'Theo', 'Tom', 'Will', 'Zach', 'Amy', 'Ella', 'Grace', 'Hannah', 'Holly', 'Lucy', 'Megan', 'Sophie'];
 const LAST = ['Ashworth', 'Bell', 'Booth', 'Bradley', 'Briggs', 'Carter', 'Cooper', 'Dawson', 'Dixon', 'Fletcher', 'Gibson', 'Hall', 'Hargreaves', 'Holmes', 'Hughes', 'Kay', 'Lister', 'Marsh', 'Mellor', 'Moss', 'Naylor', 'Parkin', 'Priestley', 'Rhodes', 'Shaw', 'Stones', 'Sykes', 'Thorpe', 'Turner', 'Walsh', 'Wood', 'Wright'];
 const pick = a => a[Math.floor(Math.random() * a.length)];
+const madeName = taken => { let n; for (let i = 0; i < 20 && (!n || taken(n)); i++) n = `${pick(FIRST)} ${pick(LAST)}`; return n; };
+const dblFor = avg => round3(Math.max(0.06, (0.54 * avg - 10.7) / 100));
 function fresher(s) {
-  let name;
-  for (let i = 0; i < 20 && (!name || s.people.some(p => p.name === name)); i++) name = `${pick(FIRST)} ${pick(LAST)}`;
+  const name = madeName(n => s.people.some(p => p.name === n));
   s.made = (s.made || 0) + 1;
   const avg = round1(clamp(38 + gauss() * 7, 25, 62));
-  return { slug: `new-${s.made}`, name, avg, dbl: round3(Math.max(0.06, (0.54 * avg - 10.7) / 100)), years: Math.random() < 0.25 ? 4 : 3, grow: 2 + Math.random() * 3, made: true };
+  return { slug: `new-${s.made}`, name, avg, dbl: dblFor(avg), years: Math.random() < 0.25 ? 4 : 3, grow: 2 + Math.random() * 3, made: true };
 }
 // How many more years a real player has at uni, from the start.
 const yearsLeft = () => { const r = Math.random(); return r < 0.3 ? 1 : r < 0.6 ? 2 : r < 0.85 ? 3 : 4; };
@@ -189,10 +228,10 @@ export function newCareer(name, pool) {
     year: 1, week: 1, course: 3, alumni: false, over: false,
     stats: { scoring: 16, finishing: 20, social: 40, academics: 55, mood: 60, money: 60 },
     kit: { darts: 0, flights: 0, points: false }, job: null, asked: null,
-    rel: {}, caps: JSON.parse(JSON.stringify(CAPTAINS)),
-    uduk: null, franny: null, frannyOffer: null, fran: {},
+    rel: {}, caps: JSON.parse(JSON.stringify(CAPTAINS)), form: 0,
+    uduk: null, franny: null, frannyOffer: null, declined: [], fran: {},
     plan: {}, drill: {}, how: {}, practised: {}, social: true, satSocial: true, mate: '',
-    modes: {}, oom: {}, franTable: {}, cup: { A: 'in', B: 'in' }, pl: null,
+    modes: {}, oom: {}, cup: { A: 'in', B: 'in' }, pl: null, pcs: 0,
     season: fresh(), trophies: [], years: [], news: [],
     people,
   };
@@ -203,7 +242,7 @@ export function newCareer(name, pool) {
     else p.years = Math.max(2, p.years);
   }
   franSquads(s);
-  pickUduk(s);
+  newLeague(s);
   return s;
 }
 const fresh = () => ({ played: 0, won: 0, legsFor: 0, legsAgainst: 0, points: 0, darts: 0, oneEighties: 0, best: 0, bounces: 0 });
@@ -217,24 +256,61 @@ export const nameOf = (s, slug) => (slug === 'you' ? s.name : person(s, slug).na
 // ------------------------------------------------------------- captains
 
 export const relOf = (s, slug) => s.rel[slug] ?? 40;
-export function nudge(s, slug, by) { s.rel[slug] = clamp(relOf(s, slug) + by); }
+export function nudge(s, slug, by, why = '') {
+  const was = relOf(s, slug);
+  s.rel[slug] = clamp(was + by);
+  if (why) note(`${nameOf(s, slug)}: ${sign(by)} (${why}), now ${Math.round(s.rel[slug])}`);
+}
 export function allCaptains(s) {
   return [...new Set([...Object.values(s.caps.uduk), ...Object.values(s.caps.franny)].flat())];
 }
 const capRel = (s, slugs) => slugs.reduce((t, c) => t + relOf(s, c), 0) / slugs.length;
 
-// The UDUK teams are picked each week: six to a team, best first, but each
-// captain rates you partly on how well you get on with them.
+// How a captain rates you: your average, plus 0.18 for every point they
+// like you above 50 (or minus below it), plus 0.6 for every point of form.
+export const rating = (s, caps) => yourLevel(s).avg + (capRel(s, caps) - 50) * 0.18 + s.form * 0.6;
+const ratingText = (s, caps) => `average ${n1(yourLevel(s).avg)} + captain ${sign((capRel(s, caps) - 50) * 0.18)} + form ${sign(s.form * 0.6)} = ${n1(rating(s, caps))}`;
+
+// Form: how people have seen you play lately. UDUK games count ±2, Franny
+// ±1, a PC quarter-final or better +1 to +3. It fades by a fifth a week.
+export function addForm(s, by, why) {
+  s.form = clamp(s.form + by, -10, 10);
+  note(`Form ${sign(by)} (${why}), now ${n1(s.form)}`);
+}
+
+// UDUK teams. You don't go straight in by average: a captain has to notice
+// you. Each week, one step at a time:
+//   not in a team → Sheffield C, once C's captain rates you at least as
+//     highly as their sixth best player (the 18th best in the society);
+//   C → B, once B's captain rates you a point above their sixth best (the
+//     12th best) and your form is 2 or more; B → A the same against the 6th;
+//   dropped a team (or out of C) when your captain rates you two points
+//     below their sixth best and your form is −4 or worse.
 const alive = s => s.people;
-export function pickUduk(s) {
+const nth = (s, n) => [...alive(s)].map(p => p.avg).sort((a, b) => b - a)[n - 1] ?? 30;
+export function udukWeek(s) {
   if (!isStudent(s)) { s.uduk = null; return null; }
-  const before = s.uduk, avg = yourLevel(s).avg, rivals = alive(s).map(p => p.avg);
-  s.uduk = null;
-  for (const [i, t] of UDUK_TEAMS.entries()) {
-    const you = avg + (capRel(s, s.caps.uduk[t]) - 50) * 0.18;
-    if (rivals.filter(a => a > you).length < 6 * (i + 1)) { s.uduk = t; break; }
+  const bar = t => nth(s, 6 * (UDUK_TEAMS.indexOf(t) + 1));
+  const cap = t => s.caps.uduk[t];
+  const was = s.uduk;
+  if (!s.uduk) {
+    note(`UDUK C: ${nameOf(s, cap('C')[0])} rates you ${ratingText(s, cap('C'))}; needs ${n1(bar('C'))} (the 18th best player)`);
+    if (rating(s, cap('C')) >= bar('C')) s.uduk = 'C';
+  } else {
+    const t = s.uduk, up = UDUK_TEAMS[UDUK_TEAMS.indexOf(t) - 1];
+    if (up) {
+      note(`Sheffield ${up}: ${nameOf(s, cap(up)[0])} rates you ${ratingText(s, cap(up))}; needs ${n1(bar(up) + 1)} and form 2+ (form ${n1(s.form)})`);
+      if (rating(s, cap(up)) >= bar(up) + 1 && s.form >= 2) s.uduk = up;
+    }
+    if (s.uduk === t) {
+      note(`Staying in ${t}: ${nameOf(s, cap(t)[0])} rates you ${n1(rating(s, cap(t)))}; dropped below ${n1(bar(t) - 2)} with form −4 or worse`);
+      if (rating(s, cap(t)) < bar(t) - 2 && s.form <= -4) s.uduk = UDUK_TEAMS[UDUK_TEAMS.indexOf(t) + 1] || null;
+    }
   }
-  return s.uduk !== before ? s.uduk : undefined;
+  if (s.uduk === was) return null;
+  const up = !was || UDUK_TEAMS.indexOf(s.uduk) < UDUK_TEAMS.indexOf(was);
+  if (!s.uduk) return `${nameOf(s, cap(was)[0])} has left you out of Sheffield ${was}.`;
+  return up ? `${nameOf(s, cap(s.uduk)[0])} has called you up to Sheffield ${s.uduk}.` : `${nameOf(s, cap(s.uduk)[0])} has dropped you down to Sheffield ${s.uduk}.`;
 }
 // Who plays for each UDUK team, you aside: the best six, then the next six.
 function udukSquad(s, team) {
@@ -258,19 +334,134 @@ function franSquads(s) {
   s.fran = squads;
 }
 
-// A Franny team asks you once you'd get in their side, or their captain
-// likes you enough.
-export function frannyOffer(s) {
-  const avg = yourLevel(s).avg;
-  const keen = FRANNY_TEAMS.map(t => ({ t, rel: capRel(s, s.caps.franny[t]), worst: Math.min(...s.fran[t].map(x => person(s, x).avg)) }))
-    .filter(o => avg + (o.rel - 50) * 0.18 > o.worst || o.rel >= 65)
-    .sort((a, b) => b.rel - a.rel);
-  return keen[0]?.t || null;
+// Franny offers. Any week up to week 24 while you're not in a team, each uni
+// team you haven't turned down this year looks at you: they ask if their
+// captains rate you a point above their weakest player, or like you 65+.
+// The keenest captain asks. Joining takes the weakest player's place.
+export function frannyOfferWeek(s) {
+  if (s.franny || s.frannyOffer || s.week > 24) return null;
+  const keen = FRANNY_TEAMS.filter(t => !s.declined.includes(t)).map(t => {
+    const caps = s.caps.franny[t], worst = Math.min(...s.fran[t].map(x => person(s, x).avg));
+    note(`${t}: captains rate you ${ratingText(s, caps)}; their weakest is ${n1(worst)}, so you'd need ${n1(worst + 1)}, or a captain liking you 65+ (${Math.round(capRel(s, caps))})`);
+    return { t, rel: capRel(s, caps), ok: rating(s, caps) > worst + 1 || capRel(s, caps) >= 65 };
+  }).filter(o => o.ok).sort((a, b) => b.rel - a.rel);
+  s.frannyOffer = keen[0]?.t || null;
+  return s.frannyOffer;
 }
-// Whether the captain gives you a singles game this week, rather than a doubles.
+export function joinFranny(s, team) {
+  const squad = s.fran[team].filter(x => !s.caps.franny[team].includes(x)).sort((a, b) => person(s, a).avg - person(s, b).avg);
+  if (squad.length >= 9 - s.caps.franny[team].length && squad[0]) s.fran[team] = s.fran[team].filter(x => x !== squad[0]);
+  s.franny = team;
+  s.frannyOffer = null;
+}
+// Whether the captains give you a singles game this week: you need to be
+// rated among the top five in the squad. Otherwise it's a doubles.
 function frannySingles(s) {
-  const you = yourLevel(s).avg + (capRel(s, s.caps.franny[s.franny]) - 50) * 0.18;
-  return s.fran[s.franny].map(x => person(s, x).avg).filter(a => a > you).length < 5;
+  const caps = s.caps.franny[s.franny], you = rating(s, caps);
+  const ahead = s.fran[s.franny].map(x => person(s, x).avg).filter(a => a > you).length;
+  note(`Franny pick: captains rate you ${ratingText(s, caps)}; ${ahead} of the squad are rated higher, singles needs fewer than 5`);
+  return ahead < 5;
+}
+
+// ------------------------------------------------------- the franchise league
+
+// Each division plays home and away, 22 rounds. A night is 7 games (two
+// doubles and five singles, each best of three legs). A win is 2 points, and
+// losing 3–4 gets 1. Bottom two in the Elite swap with the top two in
+// Division 2 each summer.
+function roundRobin(teams) {
+  const t = [...teams], rounds = [];
+  for (let r = 0; r < t.length - 1; r++) {
+    const pairs = [];
+    for (let i = 0; i < t.length / 2; i++) pairs.push(r % 2 ? [t[t.length - 1 - i], t[i]] : [t[i], t[t.length - 1 - i]]);
+    rounds.push(pairs);
+    t.splice(1, 0, t.pop());
+  }
+  return [...rounds, ...rounds.map(r => r.map(([a, b]) => [b, a]))];
+}
+function newLeague(s) {
+  if (!s.lg) {
+    s.lg = { divs: {}, level: {}, roster: {}, table: {}, fixtures: {} };
+    for (const [d, L] of Object.entries(LEAGUE)) {
+      s.lg.divs[d] = [...L.teams];
+      L.teams.forEach((t, i) => { if (!FRANNY_TEAMS.includes(t)) s.lg.level[t] = round1(L.top - i * 0.6); });
+    }
+  }
+  for (const t of Object.keys(s.lg.level)) {
+    s.lg.roster[t] = Array.from({ length: 9 }, () => { const avg = round1(s.lg.level[t] + gauss() * 4); return { name: madeName(n => false), avg, dbl: dblFor(avg) }; });
+  }
+  for (const d of Object.keys(s.lg.divs)) {
+    s.lg.fixtures[d] = roundRobin(shuffle(s.lg.divs[d]));
+    s.lg.divs[d].forEach(t => { s.lg.table[t] = { P: 0, W: 0, L: 0, F: 0, A: 0, Pts: 0 }; });
+  }
+}
+export const divOf = (s, team) => Object.keys(s.lg.divs).find(d => s.lg.divs[d].includes(team));
+// A team's players, best first: the uni squads, or the made-up ones.
+export function rosterOf(s, team) {
+  const r = FRANNY_TEAMS.includes(team) ? s.fran[team].map(x => person(s, x)) : s.lg.roster[team];
+  return [...r].sort((a, b) => b.avg - a.avg);
+}
+const teamLevel = (s, team) => { const r = rosterOf(s, team).slice(0, 7); return r.reduce((t, p) => t + p.avg, 0) / Math.max(1, r.length); };
+export function frannyOpponentName(s) {
+  const r = frannyRound(s.week), d = divOf(s, s.franny);
+  const m = r >= 0 && s.lg.fixtures[d][r].find(p => p.includes(s.franny));
+  return m ? m.find(t => t !== s.franny) : null;
+}
+function leagueRecord(s, home, away, hw) {
+  const a = s.lg.table[home], b = s.lg.table[away], aw = 7 - hw;
+  a.P++; b.P++; a.F += hw; a.A += aw; b.F += aw; b.A += hw;
+  if (hw > aw) { a.W++; b.L++; a.Pts += 2; if (aw === 3) b.Pts++; } else { b.W++; a.L++; b.Pts += 2; if (hw === 3) a.Pts++; }
+}
+// Seven games between two teams: how many the first wins.
+function sevenGames(aSide, bSide) {
+  let won = 0;
+  for (let i = 0; i < 7; i++) {
+    const us = aSide[i % aSide.length] || { avg: 45 }, them = bSide[i % bSide.length] || { avg: 45 };
+    const L = quickMatch(onTheNight(us), onTheNight(them), 2);
+    if (L[0] > L[1]) won++;
+  }
+  return won;
+}
+// Everything else on a Franny night. `mine` is your team's games won if
+// you played.
+export function frannyNight(s, mine = null) {
+  const r = frannyRound(s.week);
+  for (const d of Object.keys(s.lg.divs)) {
+    for (const [h, a] of s.lg.fixtures[d][r]) {
+      if (mine != null && (h === s.franny || a === s.franny)) { leagueRecord(s, h, a, h === s.franny ? mine : 7 - mine); continue; }
+      leagueRecord(s, h, a, sevenGames(rosterOf(s, h).slice(0, 7), rosterOf(s, a).slice(0, 7)));
+    }
+  }
+}
+export function leagueTable(s, d) {
+  const t = s.lg.table;
+  return [...s.lg.divs[d]].sort((x, y) => t[y].Pts - t[x].Pts || (t[y].F - t[y].A) - (t[x].F - t[x].A) || t[y].F - t[x].F);
+}
+// Your game on a Franny night, and the rest of the team's.
+export function frannyOpponent(s) {
+  const them = frannyOpponentName(s);
+  const squad = rosterOf(s, them).slice(0, 7);
+  const singles = frannySingles(s);
+  const mates = rosterOf(s, s.franny);
+  const opp = squad[Math.floor(Math.random() * squad.length)] || { name: them, avg: 45, dbl: 0.15 };
+  const opp2 = singles ? null : squad.filter(p => p !== opp)[Math.floor(Math.random() * Math.max(1, squad.length - 1))] || opp;
+  return { kind: 'franny', ours: s.franny, theirs: them, level: teamLevel(s, them), opp, opp2, games: 7, singles, mates, them: squad, partner: singles ? null : mates[Math.min(mates.length - 1, 5 + Math.floor(Math.random() * 3))] };
+}
+function endLeague(s) {
+  const news = [];
+  const elite = leagueTable(s, 'elite'), div2 = leagueTable(s, 'div2');
+  for (const d of ['elite', 'div2']) {
+    const top = leagueTable(s, d)[0];
+    if (top === s.franny) s.trophies.push({ year: s.year, name: `${LEAGUE[d].name} with ${s.franny}` });
+    news.push(`${top} won the Franny ${LEAGUE[d].name}.`);
+  }
+  const down = elite.slice(-2), up = div2.slice(0, 2);
+  s.lg.divs.elite = [...elite.slice(0, -2), ...up];
+  s.lg.divs.div2 = [...down, ...div2.slice(2)];
+  news.push(`${up.join(' and ')} go up to the Elite Premier League; ${down.join(' and ')} go down.`);
+  for (const t of Object.keys(s.lg.level)) s.lg.level[t] = round1(clamp(s.lg.level[t] + gauss() * 1.5, 40, 65));
+  newLeague(s);
+  return news;
 }
 
 // ------------------------------------------------------- playing out darts
@@ -315,7 +506,7 @@ export function visit(bot, rem, bounce = 0) {
 export function playOut(a, b, { legs = 3, total = 0, start = 501, bounce = [0, THEIR_BOUNCE] } = {}) {
   const sides = [[a].flat(), [b].flat()];
   const L = [0, 0], me = { points: 0, darts: 0, tons: 0, best: 0, bounces: 0 };
-  let first = 0;
+  let first = Math.random() < 0.5 ? 0 : 1;
   const done = () => (total ? L[0] + L[1] >= total : L[0] >= legs || L[1] >= legs);
   while (!done()) {
     const rem = [start, start], next = [0, 0];
@@ -356,16 +547,21 @@ const onTheNight = p => ({ ...p, avg: p.avg + gauss() * 3 });
 const ROUND = { 2: 'final', 4: 'semi', 8: 'quarter', 16: 'last_16', 32: 'last_32', 64: 'last_64', 128: 'last_128' };
 export const roundOf = ko => ROUND[ko.round];
 export const ROUND_NAME = { final: 'Final', semi: 'Semi-final', quarter: 'Quarter-final', last_16: 'Last 16', last_32: 'Last 32', last_64: 'Last 64', last_128: 'Last 128', winner: 'Winner' };
+// First to how many legs in the round the knockout's at.
+export const legsNow = ko => (typeof ko.legs === 'number' ? ko.legs : ko.legs[ROUND[ko.round]] ?? 3);
 
 // Sets up a knockout. `field` is who's in, or it's whoever turns up that
 // night. For pairs, everyone's put in twos and `sides` says who each pair
-// is. Byes fill the draw up to a power of two.
+// is. Byes fill the draw up to a power of two. With `easy`, your first
+// opponent is the weakest player there.
 export function knockout(s, spec, field = null) {
   const ko = { kind: spec.kind, key: spec.key, name: spec.name, legs: spec.legs, points: spec.points || {}, out: {}, sides: null };
   if (!field) {
     // Not everyone comes every week; the better players come more often.
-    const come = alive(s).filter(p => Math.random() < clamp(0.35 + (p.avg - 35) / 60, 0.25, 0.9)).map(p => p.slug);
-    field = ['you', ...shuffle(come).slice(0, (spec.pairs ? 2 : 1) * (spec.size || 64) - 1)];
+    const want = (spec.pairs ? 2 : 1) * (spec.size || 64) - 1;
+    let come = alive(s).filter(p => Math.random() < clamp(0.35 + (p.avg - 35) / 60, 0.25, 0.9)).map(p => p.slug);
+    if (spec.exact && come.length < want) come = [...come, ...shuffle(alive(s).map(p => p.slug).filter(x => !come.includes(x)))];
+    field = ['you', ...shuffle(come).slice(0, want)];
   }
   if (spec.pairs) {
     const rest = shuffle(field.filter(x => x !== 'you'));
@@ -386,7 +582,20 @@ export function knockout(s, spec, field = null) {
   for (let j = byes; j < players.length; j += 2) pairs.push([players[j], players[j + 1]]);
   ko.pairs = shuffle(pairs);
   ko.round = n;
+  if (spec.easy) {
+    const mine = ko.pairs.find(p => p.includes('you')), weakest = players.filter(x => x !== 'you').sort((a, b) => person(s, a).avg - person(s, b).avg)[0];
+    const theirs = ko.pairs.find(p => p.includes(weakest));
+    if (mine && theirs && mine !== theirs) {
+      const oi = mine[0] === 'you' ? 1 : 0, wi = theirs.indexOf(weakest);
+      [mine[oi], theirs[wi]] = [theirs[wi], mine[oi]];
+      note(`First PC of your career: you've been drawn against the weakest player there, ${nameOf(s, weakest)} (${n1(person(s, weakest).avg)} avg)`);
+    }
+  }
   return ko;
+}
+// A knockout from pairs already drawn (finals night).
+export function knockoutFrom(spec, pairs) {
+  return { kind: spec.kind, key: spec.key, name: spec.name, legs: spec.legs, points: spec.points || {}, out: {}, sides: null, pairs, round: pairs.length * 2 };
 }
 // How good a side in a knockout is: a player, or a pair's average.
 export function sideOf(s, ko, id) {
@@ -404,9 +613,10 @@ export function playRound(s, ko, mine) {
   for (const [a, b] of ko.pairs) {
     let w;
     if (b == null) w = a;
+    else if (a == null) w = b;
     else if (a === 'you' || b === 'you') w = mine.won ? 'you' : (a === 'you' ? b : a);
     else {
-      const L = quickMatch(onTheNight(sideOf(s, ko, a)), onTheNight(sideOf(s, ko, b)), ko.legs);
+      const L = quickMatch(onTheNight(sideOf(s, ko, a)), onTheNight(sideOf(s, ko, b)), legsNow(ko));
       w = L[0] > L[1] ? a : b;
     }
     const l = w === a ? b : a;
@@ -420,7 +630,7 @@ export function playRound(s, ko, mine) {
   return ko;
 }
 // When the knockout's over: Order of Merit points (PCs and the singles
-// majors), and how far you got.
+// majors), form for a good run, and how far you got.
 export function finishKnockout(s, ko) {
   for (const [slug, reached] of Object.entries(ko.out)) {
     const pts = ko.points[reached] || 0;
@@ -429,9 +639,11 @@ export function finishKnockout(s, ko) {
     s.oom[slug].all += pts;
     if (ko.kind === 'pc') s.oom[slug].pc += pts;
   }
-  return ko.out.you || null;
+  const r = ko.out.you || null, k = ko.kind === 'pc' ? 1 : 1.5;
+  const by = { quarter: 1, semi: 1.5, final: 2, winner: 3 }[r];
+  if (by) addForm(s, by * k, `${ROUND_NAME[r].toLowerCase()} in ${ko.name}`);
+  return r;
 }
-// Who won it, by name.
 export function winnerOf(s, ko) {
   const w = Object.entries(ko.out).find(([, r]) => r === 'winner')?.[0];
   return w ? sideOf(s, ko, w).name : null;
@@ -449,22 +661,21 @@ export function finalsPlace(s) {
 
 // --------------------------------------------------------- premier league
 
-// After Christmas the top 24 on the Order of Merit (topped up by average if
-// there aren't 24 with points) go in four groups of six. Everyone plays the
-// rest of their group once over eight legs, so games can be drawn: two
-// points a win, one a draw. The top three in each group go to finals night,
-// with the fourth and fifth placed playing off for the last places.
+// After Christmas, 48 players are drawn at random into eight groups of six,
+// you in one of them. Everyone plays the rest of their group once over eight
+// legs, so games can be drawn: two points a win, one a draw. The top two in
+// each group go to finals night, and third plays fourth for the last place.
+// On finals night the group winners get a bye through the first round.
+export const PL_GROUPS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 export function setupPL(s) {
-  const seeds = oomTable(s).filter(r => r.points > 0).map(r => r.slug).slice(0, 24);
-  for (const p of [...alive(s)].sort((a, b) => b.avg - a.avg)) { if (seeds.length >= 24) break; if (!seeds.includes(p.slug)) seeds.push(p.slug); }
-  const groups = { A: [], B: [], C: [], D: [] }, keys = Object.keys(groups);
-  seeds.forEach((slug, i) => { const r = Math.floor(i / 4); groups[keys[r % 2 ? 3 - (i % 4) : i % 4]].push(slug); });
+  const players = ['you', ...shuffle(alive(s).map(p => p.slug)).slice(0, 47)];
+  const drawn = shuffle(players), groups = {};
+  PL_GROUPS.forEach((g, i) => { groups[g] = drawn.slice(i * 6, i * 6 + 6); });
   const table = {};
-  seeds.forEach(slug => { table[slug] = { P: 0, W: 0, D: 0, L: 0, LF: 0, LA: 0, Pts: 0 }; });
-  s.pl = { groups, table, you: seeds.includes('you'), played: 0, result: null };
-  return s.pl.you;
+  players.forEach(slug => { table[slug] = { P: 0, W: 0, D: 0, L: 0, LF: 0, LA: 0, Pts: 0 }; });
+  s.pl = { groups: Object.fromEntries(Object.entries(groups).filter(([, v]) => v.length === 6)), table, you: true, played: 0, result: null };
+  return true;
 }
-// Round r's games in a group of six (the circle method).
 export function plGames(group, r) {
   const rot = [group[0], ...group.slice(1).map((_, i) => group[1 + ((i + r) % 5)])];
   return [0, 1, 2].map(i => [rot[i], rot[5 - i]]);
@@ -478,7 +689,6 @@ function plRecord(s, a, b, L) {
   ta.P++; tb.P++; ta.LF += L[0]; ta.LA += L[1]; tb.LF += L[1]; tb.LA += L[0];
   if (L[0] > L[1]) { ta.W++; tb.L++; ta.Pts += 2; } else if (L[1] > L[0]) { tb.W++; ta.L++; tb.Pts += 2; } else { ta.D++; tb.D++; ta.Pts++; tb.Pts++; }
 }
-// Plays a round of the league, with your game's legs given if you had one.
 export function plPlayRound(s, r, mine) {
   for (const g of Object.keys(s.pl.groups)) {
     for (const [a, b] of plGames(s.pl.groups[g], r)) {
@@ -490,25 +700,32 @@ export function plPlayRound(s, r, mine) {
   s.pl.played = r + 1;
 }
 export const plPlace = s => { for (const g of Object.keys(s.pl?.groups || {})) { const i = plSorted(s, g).indexOf('you'); if (i >= 0) return i + 1; } return null; };
-export const plQualified = s => !!s.pl?.you && s.pl.played >= 5 && plPlace(s) <= 5;
+export const plQualified = s => !!s.pl?.you && s.pl.played >= 5 && plPlace(s) <= 4;
 export function plOpponent(s, r) {
   for (const g of Object.keys(s.pl.groups)) for (const [a, b] of plGames(s.pl.groups[g], r)) { if (a === 'you') return b; if (b === 'you') return a; }
   return null;
 }
-// Finals night's play-offs: each group's fourth against its fifth.
-export const plPlayoffs = s => Object.keys(s.pl.groups).map(g => { const o = plSorted(s, g); return [o[3], o[4]]; });
-export const plTopThree = s => Object.keys(s.pl.groups).flatMap(g => plSorted(s, g).slice(0, 3));
-export function plPlayoffWinners(s, mine) {
-  return plPlayoffs(s).map(([a, b]) => {
-    if (a === 'you' || b === 'you') return mine.won ? 'you' : (a === 'you' ? b : a);
-    const L = quickMatch(onTheNight(person(s, a)), onTheNight(person(s, b)), 3);
+// Finals night: the play-offs (third v fourth), then the first round for
+// the seconds and play-off winners, then the last 16 with the group winners.
+export const plPlayoffs = s => Object.keys(s.pl.groups).map(g => { const o = plSorted(s, g); return [o[2], o[3]]; });
+export const plWinners = s => Object.keys(s.pl.groups).map(g => plSorted(s, g)[0]);
+export const plSeconds = s => Object.keys(s.pl.groups).map(g => plSorted(s, g)[1]);
+export const PL_FINALS = { kind: 'major', key: 'plf', name: 'Premier League Finals Night', legs: { last_16: 4, quarter: 4, semi: 4, final: 5 }, points: {} };
+// A round of single matches, first to `legs`: the winners, with your result
+// used for your match.
+export function quickRound(s, pairs, legs, mine) {
+  return pairs.map(([a, b]) => {
+    if (a === 'you' || b === 'you') return mine?.won ? 'you' : (a === 'you' ? b : a);
+    const L = quickMatch(onTheNight(person(s, a)), onTheNight(person(s, b)), legs);
     return L[0] > L[1] ? a : b;
   });
 }
+export const pairUp = list => { const l = shuffle(list), out = []; for (let i = 0; i < l.length; i += 2) out.push([l[i], l[i + 1]]); return out; };
 // Finals night when you're not there.
 export function plFinalsWithoutYou(s) {
   if (!s.pl) return null;
-  const ko = knockout(s, { kind: 'major', key: 'plf', name: 'Premier League Finals Night', legs: 4 }, [...plTopThree(s), ...plPlayoffWinners(s, { won: false })]);
+  const po = quickRound(s, plPlayoffs(s), 3), r1 = quickRound(s, pairUp([...plSeconds(s), ...po]), 3);
+  const ko = knockoutFrom(PL_FINALS, plWinners(s).map((w, i) => [w, r1[i]]));
   while (ko.round > 1) playRound(s, ko, { won: false });
   return winnerOf(s, ko);
 }
@@ -522,22 +739,13 @@ export function udukOpponent(s, team, cup = false) {
   const level = { A: 56, B: 49, C: 43 }[team] + (cup ? Object.keys(CUP).indexOf(String(s.week)) * 1.5 : 0) + (Math.random() - 0.5) * 8;
   return { kind: cup ? 'cup' : 'uduk', ours: `Sheffield ${team}`, theirs: `${UNIS[(s.week * 7 + s.year * 3) % UNIS.length]} ${team}`, level, oppAvg: level + gauss() * 4, games: 6, mates: udukSquad(s, team) };
 }
-export function frannyOpponent(s) {
-  const them = frannyFixture(s.week).find(t => t !== s.franny);
-  const squad = s.fran[them].map(x => person(s, x)).sort((a, b) => b.avg - a.avg);
-  const top = squad.slice(0, 7), level = top.reduce((t, p) => t + p.avg, 0) / Math.max(1, top.length);
-  const singles = frannySingles(s);
-  const mates = s.fran[s.franny].map(x => person(s, x)).sort((a, b) => b.avg - a.avg);
-  const opp = top[Math.floor(Math.random() * top.length)] || { name: them, avg: level, dbl: 0.15 };
-  const opp2 = singles ? null : top.filter(p => p !== opp)[Math.floor(Math.random() * Math.max(1, top.length - 1))] || opp;
-  return { kind: 'franny', ours: s.franny, theirs: them, level, opp, opp2, games: 7, singles, mates, partner: singles ? null : mates[Math.min(mates.length - 1, 5 + Math.floor(Math.random() * 3))] };
-}
 // The rest of the night, with your game's result: { won, lost, result }.
 export function teamMatch(s, side, mineWon) {
   const games = [mineWon];
   for (let i = 0; i < side.games - 1; i++) {
     const us = side.mates[i % Math.max(1, side.mates.length)] || { avg: side.level };
-    const L = quickMatch(onTheNight(us), onTheNight({ avg: side.level }), 2);
+    const them = side.them?.[i % side.them.length] || { avg: side.level };
+    const L = quickMatch(onTheNight(us), onTheNight(them), 2);
     games.push(L[0] > L[1]);
   }
   const won = games.filter(Boolean).length, lost = side.games - won;
@@ -546,61 +754,58 @@ export function teamMatch(s, side, mineWon) {
   if (result === 'drew' && side.kind === 'cup') result = Math.random() < 0.5 ? 'won' : 'lost';
   return { won, lost, result, theirs: side.theirs };
 }
-// A team's cup tie when you're not playing in it.
 export function simCup(s, team) {
   const side = udukOpponent(s, team, true);
   return teamMatch(s, side, Math.random() < legChance(side.mates[0]?.avg ?? side.level, side.level)).result;
 }
-export function frannyTable(s, a, b, r) {
-  for (const t of [a, b]) s.franTable[t] = s.franTable[t] || { P: 0, W: 0, D: 0, L: 0, Pts: 0 };
-  const ta = s.franTable[a], tb = s.franTable[b];
-  ta.P++; tb.P++;
-  if (r === 'won') { ta.W++; tb.L++; ta.Pts += 2; } else if (r === 'lost') { tb.W++; ta.L++; tb.Pts += 2; } else { ta.D++; tb.D++; ta.Pts++; tb.Pts++; }
-}
-// A Franny night you're not in: the two teams playing are played out.
-export function frannyElsewhere(s) {
-  const [a, b] = frannyFixture(s.week);
-  const lvl = t => { const l = s.fran[t].map(x => person(s, x).avg).sort((x, y) => y - x).slice(0, 7); return l.reduce((n, v) => n + v, 0) / Math.max(1, l.length); };
-  const side = { kind: 'franny', games: 7, level: lvl(b), mates: s.fran[a].map(x => person(s, x)).sort((x, y) => y.avg - x.avg) };
-  frannyTable(s, a, b, teamMatch(s, side, Math.random() < legChance(lvl(a), lvl(b))).result);
-}
-export const frannyWeek = w => FRANNY_WEEKS(w);
-export const frannyStandings = s => FRANNY_TEAMS.map(t => ({ t, ...(s.franTable[t] || { P: 0, W: 0, D: 0, L: 0, Pts: 0 }) })).sort((a, b) => b.Pts - a.Pts || b.W - a.W);
 
 // -------------------------------------------------------- the week itself
 
-// How much one day's practice adds, before it gets harder the better you are.
+// How much one day's practice adds: 0.6 × how well it went × (1 − the
+// stat ÷ 100)^1.6, halved in a rut. So it's quick early and slow near the top.
 const PRACTICE = 0.6;
 function gain(s, k, n) {
-  const st = s.stats, g = n * (1 - st[k] / 100) ** 1.6 * (inRut(s) ? 0.5 : 1);
+  const st = s.stats, f = (1 - st[k] / 100) ** 1.6, rut = inRut(s) ? 0.5 : 1, g = n * f * rut;
+  note(`${k[0].toUpperCase()}${k.slice(1)}: ${(n / PRACTICE).toFixed(2)}× session × 0.6 × (1 − ${n1(st[k])} ÷ 100)^1.6 = ${(n * f).toFixed(2)}${rut < 1 ? ', halved in a rut' : ''} → +${g.toFixed(2)}`);
   st[k] = clamp(st[k] + g);
   s.practised[k] = true;
   return g;
 }
-// A day's practice. `how` is how well it went: about 1 for an ordinary
-// session, from the drill's score when you did it yourself.
+// A day's practice. `how` is how well it went: 0.8 to 1.2 when simmed, from
+// the drill's score when you do it yourself.
 export function doPractice(s, kind, how = 0.8 + Math.random() * 0.4) {
   const n = PRACTICE * how;
   if (kind === 'doubles') return `finishing +${gain(s, 'finishing', n).toFixed(1)}`;
-  if (kind === 'checkouts') return `scoring +${gain(s, 'scoring', n * 0.5).toFixed(1)}, finishing +${gain(s, 'finishing', n * 0.6).toFixed(1)}`;
+  if (kind === 'both') return `scoring +${gain(s, 'scoring', n * 0.55).toFixed(1)}, finishing +${gain(s, 'finishing', n * 0.55).toFixed(1)}`;
   return `scoring +${gain(s, 'scoring', n).toFixed(1)}`;
 }
 // What you'd expect to score in a drill at your level, and what a score is
-// worth as a multiple of an ordinary session (0.4 to 1.8).
+// worth as a multiple of an ordinary session: 0.4 + 0.8 × score ÷ expected,
+// between 0.4 and 1.8.
 export function drillExpect(s, kind) {
   const { avg, dbl } = yourLevel(s);
   if (kind === 'doubles') return 12 * dbl;
-  if (kind === 'checkouts') return Math.max(0.4, 3 * (1 - (1 - dbl) ** 3.5));
+  if (kind === 'both') return Math.max(0.4, 3 * (1 - (1 - dbl) ** 3.5));
   return 3 * avg;
 }
-export const drillWorth = (s, kind, score) => clamp(0.4 + 0.8 * score / drillExpect(s, kind), 0.4, 1.8);
+export function drillWorth(s, kind, score) {
+  const e = drillExpect(s, kind), w = clamp(0.4 + 0.8 * score / e, 0.4, 1.8);
+  note(`Drill: scored ${score}, expected ${n1(e)} at your level, so the session counts ${w.toFixed(2)}× (0.4 + 0.8 × ${score} ÷ ${n1(e)})`);
+  return w;
+}
 
 // Any other free day.
+//   Work: + the venue's pay, mood −2.
+//   Study: academics + 7 × (1 − academics ÷ 120), mood −1.
+//   Rest: mood + 6 × (1 − mood ÷ 110), so about +3 at 60 and +1 at 90. It's
+//     the only free-day choice that lifts mood, and mood sets your form on
+//     the oche, how quickly you practise (in a rut) and drifts back if left.
 export function doFree(s, focus) {
   const st = s.stats;
-  if (focus === 'work' && s.job) { const pay = JOBS[s.job].pay; st.money += pay; st.mood = clamp(st.mood - 2); return `Worked a shift at ${JOBS[s.job].name} (+£${pay})`; }
-  if (focus === 'study' && isStudent(s)) { const g = 7 * (1 - st.academics / 120); st.academics = clamp(st.academics + g); st.mood = clamp(st.mood - 1); return `Studied (+${g.toFixed(0)} academics)`; }
+  if (focus === 'work' && s.job) { const pay = JOBS[s.job].pay; st.money += pay; st.mood = clamp(st.mood - 2); note(`Work: +£${pay} (${JOBS[s.job].name}), mood −2`); return `Worked a shift at ${JOBS[s.job].name} (+£${pay})`; }
+  if (focus === 'study' && isStudent(s)) { const g = 7 * (1 - st.academics / 120); note(`Study: 7 × (1 − ${Math.round(st.academics)} ÷ 120) = +${n1(g)} academics, mood −1`); st.academics = clamp(st.academics + g); st.mood = clamp(st.mood - 1); return `Studied (+${g.toFixed(0)} academics)`; }
   const g = 6 * (1 - st.mood / 110);
+  note(`Rest: 6 × (1 − ${Math.round(st.mood)} ÷ 110) = +${n1(g)} mood`);
   st.mood = clamp(st.mood + g);
   return `Rested (+${Math.round(g)} mood)`;
 }
@@ -610,27 +815,37 @@ export function askForJob(s, key) {
   const stamp = `${s.year}-${s.week}`;
   if (s.asked === stamp) return { ok: false, text: 'You\'ve already asked round this week. Try again next week.' };
   s.asked = stamp;
-  if (Math.random() < 0.35 + s.stats.social / 250) { s.job = key; return { ok: true, text: `${JOBS[key].name} have taken you on. You can work shifts on free days.` }; }
+  const c = jobChance(s, key), roll = Math.random();
+  note(`Job: ${pc(JOBS[key].chance)} base + social ${Math.round(s.stats.social)} ÷ 250 = ${pc(c)} chance; rolled ${pc(roll)}`);
+  if (roll < c) { s.job = key; return { ok: true, text: `${JOBS[key].name} have taken you on. You can work shifts on free days.` }; }
   return { ok: false, text: `${JOBS[key].name} don't need anyone right now. Try again next week.` };
 }
 
 // A social, or not. `mate` is a captain you spend the night with.
+//   Going: social + (3, or 4.5 after playing) × (1 − social ÷ 115),
+//     mood + 4 × (1 − mood ÷ 110), academics −0.5, every captain +1 and
+//     the one you spend it with +4 more.
+//   Skipping: social −2, every captain −0.5.
 export function doSocial(s, going, mate, played) {
   const st = s.stats, caps = allCaptains(s);
   if (going) {
-    st.social = clamp(st.social + (3 + (played ? 1.5 : 0)) * (1 - st.social / 115));
-    st.mood = clamp(st.mood + 4 * (1 - st.mood / 110));
+    const sg = (3 + (played ? 1.5 : 0)) * (1 - st.social / 115), mg = 4 * (1 - st.mood / 110);
+    note(`Social: social +${n1(sg)}, mood +${n1(mg)}, academics −0.5, all captains +1${mate && caps.includes(mate) ? `, ${nameOf(s, mate)} +4 more` : ''}`);
+    st.social = clamp(st.social + sg);
+    st.mood = clamp(st.mood + mg);
     if (isStudent(s)) st.academics = clamp(st.academics - 0.5);
     caps.forEach(c => nudge(s, c, 1));
     if (mate && caps.includes(mate)) { nudge(s, mate, 4); return `Went to the social and spent most of it with ${nameOf(s, mate)}`; }
     return 'Went to the social';
   }
+  note('Skipped the social: social −2, all captains −0.5');
   st.social = clamp(st.social - 2);
   caps.forEach(c => nudge(s, c, -0.5));
   return 'Skipped the social';
 }
 
-// After each match: how it went moves your mood and the season's numbers.
+// After each match: mood +1.5 for a win, −2 for a defeat (half as much
+// again at a major), and the season's numbers.
 export function afterMatch(s, r, big = false) {
   const st = s.stats, se = s.season;
   se.played++; if (r.won) se.won++;
@@ -638,20 +853,30 @@ export function afterMatch(s, r, big = false) {
   se.points += r.points?.[0] || 0; se.darts += r.darts?.[0] || 0;
   se.oneEighties += r.oneEighties || 0; se.best = Math.max(se.best, r.best || 0);
   se.bounces += r.bounces || 0;
-  st.mood = clamp(st.mood + (r.won ? 1.5 : r.legs[0] === r.legs[1] ? 0 : -2) * (big ? 1.5 : 1));
+  const m = (r.won ? 1.5 : r.legs[0] === r.legs[1] ? 0 : -2) * (big ? 1.5 : 1);
+  note(`Mood ${sign(m)} for the ${r.won ? 'win' : r.legs[0] === r.legs[1] ? 'draw' : 'defeat'}${r.bounces ? `; ${r.bounces} bounce-out${r.bounces > 1 ? 's' : ''}` : ''}`);
+  st.mood = clamp(st.mood + m);
 }
 
 // The end of the week: things drift back if left alone.
+//   Scoring and finishing −0.15 each if not practised (not below 15).
+//   Academics −2.2 in term, −1 in the holidays. Social −1.
+//   Captains drift 3% of the way back to 40.
+//   Mood moves a quarter of the way towards 50 + (social − 50) × 0.25 +
+//   (academics − 50) × 0.2 (alumni +5 instead). Form shrinks by a fifth.
 export function endWeek(s) {
-  const st = s.stats;
-  if (!s.practised.scoring && st.scoring > 15) st.scoring -= 0.15;
-  if (!s.practised.finishing && st.finishing > 15) st.finishing -= 0.15;
-  if (isStudent(s)) st.academics = clamp(st.academics - (onBreak(s.week) ? 1 : 2.2));
+  const st = s.stats, w = [];
+  if (!s.practised.scoring && st.scoring > 15) { st.scoring -= 0.15; w.push('scoring −0.15 (not practised)'); }
+  if (!s.practised.finishing && st.finishing > 15) { st.finishing -= 0.15; w.push('finishing −0.15 (not practised)'); }
+  if (isStudent(s)) { const a = onBreak(s.week) ? 1 : 2.2; st.academics = clamp(st.academics - a); w.push(`academics −${a}`); }
   st.social = clamp(st.social - 1);
-  // How well you get on with the captains fades a little without effort.
   for (const c of allCaptains(s)) s.rel[c] = relOf(s, c) + (40 - relOf(s, c)) * 0.03;
   const aim = 50 + (st.social - 50) * 0.25 + (isStudent(s) ? (st.academics - 50) * 0.2 : 5);
-  st.mood = clamp(st.mood + (aim - st.mood) * 0.25);
+  const dm = (aim - st.mood) * 0.25;
+  st.mood = clamp(st.mood + dm);
+  s.form *= 0.8;
+  w.push('social −1', `mood ${sign(dm)} (towards ${n1(aim)})`, `form ×0.8 = ${n1(s.form)}`, 'captains 3% back towards 40');
+  note(`End of week: ${w.join(', ')}`);
   if (s.kit.flights > 0) s.kit.flights--;
   s.practised = {};
   s.week++;
@@ -659,7 +884,7 @@ export function endWeek(s) {
 
 // Exams, in week 29 of each year at uni. Below 40 is a fail: in the first or
 // second year that's the end of the course, and you're alumni from then on.
-// A good third year can go on to a masters.
+// 70+ in the third year gets a masters year.
 export function sitExams(s) {
   const a = s.stats.academics, pass = a >= 40;
   let text;
@@ -675,8 +900,7 @@ export function sitExams(s) {
 // uni comes one alumni year, and then the career's over.
 export function endYear(s) {
   const table = oomTable(s), place = table.findIndex(r => r.slug === 'you') + 1;
-  const fran = frannyStandings(s);
-  if (s.franny && fran[0].t === s.franny && fran[0].P) s.trophies.push({ year: s.year, name: `Franny league with ${s.franny}` });
+  const news = endLeague(s);
   if (place === 1 && (s.oom.you?.all || 0) > 0) s.trophies.push({ year: s.year, name: 'Order of Merit' });
   s.years.push({ year: s.year, name: yearName(s), place, oomWinner: table[0]?.name, season: s.season, uduk: s.uduk, franny: s.franny, pl: s.pl?.result || null });
   if (s.alumni) { s.over = true; return; }
@@ -684,13 +908,12 @@ export function endYear(s) {
   s.year++;
   s.week = 1;
   s.oom = {};
-  s.franTable = {};
   s.cup = { A: 'in', B: 'in' };
   s.pl = null;
   s.season = fresh();
   s.frannyOffer = null;
+  s.declined = [];
   if (s.alumni) s.uduk = null;
-  // Graduations, then everyone moves on a little, freshers most of all.
   const leaving = s.people.filter(p => --p.years <= 0);
   s.people = s.people.filter(p => p.years > 0);
   for (const p of s.people) {
@@ -700,8 +923,6 @@ export function endYear(s) {
   }
   const arrivals = Math.max(4, Math.round(leaving.length * (0.8 + Math.random() * 0.4)));
   for (let i = 0; i < arrivals; i++) s.people.push(fresher(s));
-  // New captains for any who've gone: the best of that team takes over.
-  const news = [];
   const gone = c => !s.people.some(p => p.slug === c);
   for (const t of UDUK_TEAMS) {
     if (!s.caps.uduk[t].some(gone)) continue;
@@ -721,9 +942,8 @@ export function endYear(s) {
   s.news = [`${leaving.length} players graduated and ${arrivals} freshers joined the society.`, ...news];
 }
 
-// How good a career was, for comparing with others later.
 export function legacy(s) {
-  const worth = n => (n === 'Order of Merit' ? 40 : /UDUK Cup|Franny/.test(n) ? 15 : /Pairs/.test(n) ? 12 : /Cup|Finals|Premier/.test(n) ? 25 : n.startsWith('PC') ? 6 : 10);
+  const worth = n => (n === 'Order of Merit' ? 40 : /UDUK Cup|Elite|Division/.test(n) ? 15 : /Pairs/.test(n) ? 12 : /Cup|Finals|Premier/.test(n) ? 25 : n.startsWith('PC') ? 6 : 10);
   const t = s.trophies.reduce((n, x) => n + worth(x.name), 0);
   const best = Math.min(...s.years.map(y => y.place || 99), 99);
   return t + (best < 99 ? Math.max(0, 30 - best * 2) : 0) + Math.round(avgOf(s.stats.scoring));

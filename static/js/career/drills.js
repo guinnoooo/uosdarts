@@ -2,7 +2,7 @@
 // the better it is for your level, the more the session is worth:
 //   scoring: nine darts at the treble 20s, points scored
 //   doubles: twelve darts, each at a double picked for you, doubles hit
-//   checkouts: three finishes from 41 to 100, six darts at each, finishes made
+//   both: three finishes from 41 to 100, six darts at each, finishes made
 //
 // runDrill(root, options) draws it into root and calls onDone(score).
 
@@ -17,7 +17,7 @@ export function runDrill(root, { s, kind, feel, onDone }) {
   const lvl = yourLevel(s), odds = oddsOf(feel);
   const card = { score: ovrFromAvg(lvl.avg), finish: ovrFromDbl(lvl.dbl, odds) };
   const D = { n: 0, score: 0, darts: [], want: null, rem: 0, from: 0, used: 0, fin: 0, done: false };
-  const total = { scoring: 9, doubles: 12, checkouts: 18 }[kind];
+  const total = { scoring: 9, doubles: 12, both: 18 }[kind];
 
   root.innerHTML = `<div class="cr-match cr-drill">
     <p class="cr-mtitle">Practice: ${DRILLS[kind].name}</p>
@@ -33,7 +33,7 @@ export function runDrill(root, { s, kind, feel, onDone }) {
 
   function paint() {
     $('[data-score]').textContent = kind === 'scoring' ? D.score : `${D.score} ${kind === 'doubles' ? 'hit' : 'out'}`;
-    $('[data-left]').textContent = kind === 'checkouts' ? `Finish ${Math.min(3, D.fin + 1)} of 3 · ${6 - D.used} darts left at it` : `${total - D.n} dart${total - D.n === 1 ? '' : 's'} left`;
+    $('[data-left]').textContent = kind === 'both' ? `Finish ${Math.min(3, D.fin + 1)} of 3 · ${6 - D.used} darts left at it` : `${total - D.n} dart${total - D.n === 1 ? '' : 's'} left`;
     $('[data-visit]').innerHTML = D.darts.map(d => `<span${d.bounce ? ' class="out"' : ''}>${d.label}</span>`).join('');
   }
 
@@ -41,7 +41,7 @@ export function runDrill(root, { s, kind, feel, onDone }) {
   function ask() {
     if (kind === 'scoring') say('Aim for the treble 20s');
     if (kind === 'doubles') { D.want = DOUBLES[Math.floor(Math.random() * DOUBLES.length)]; say(`Hit ${D.want === 'Bull' ? 'the bull' : D.want}`); }
-    if (kind === 'checkouts') { game.setCard(checkout(D.rem, 3) ? card.finish : card.score, feel); say(D.used ? `${D.rem} left` : `Check out ${D.rem}`); }
+    if (kind === 'both') { game.setCard(checkout(D.rem, 3) ? card.finish : card.score, feel); say(D.used ? `${D.rem} left` : `Check out ${D.rem}`); }
     paint();
   }
   const newFinish = () => { D.rem = D.from = 41 + Math.floor(Math.random() * 60); D.used = 0; };
@@ -76,7 +76,7 @@ export function runDrill(root, { s, kind, feel, onDone }) {
       if (D.darts.length === 3) await nextVisit(); else { await wait(500); ask(); }
       return;
     }
-    // Checkouts: a bust loses the rest of the visit and puts the score back.
+    // Both (finishes): a bust loses the rest of the visit and puts the score back.
     D.used++;
     const left = D.rem - hit.v;
     let visitOver = D.darts.length === 3, finishOver = false;
@@ -103,7 +103,7 @@ export function runDrill(root, { s, kind, feel, onDone }) {
     onDone(D.score);
   }
 
-  if (kind === 'checkouts') newFinish();
+  if (kind === 'both') newFinish();
   ask();
   return { leave() { D.done = true; game.destroy(); } };
 }

@@ -117,3 +117,9 @@
 .cr-drill-how { margin: 0 0 8px; color: var(--soft); }
 .cr-drill-score { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 10px; color: var(--soft); }
 .cr-drill-score b { font: 700 1.8rem/1 "Barlow Condensed", sans-serif; color: #f0c75e; }
+
+/* The numbers behind everything, for super admins while testing. */
+.cr-dbg { margin: 8px 0 12px; padding: 8px 10px; border: 1px dashed #4a4538; border-radius: 8px; }
+.cr-dbg p, .cr-dbgline { margin: 3px 0; color: #9d97b8; font: .8rem/1.4 ui-monospace, Menlo, Consolas, monospace; }
+.cr-log p.dbg { padding: 2px 0 2px 38px; border-bottom: 0; color: #9d97b8; font: .78rem/1.4 ui-monospace, Menlo, Consolas, monospace; }
+.cr-table tr.uni td { font-weight: 600; }
