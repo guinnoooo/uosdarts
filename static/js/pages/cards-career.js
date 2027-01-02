@@ -13,12 +13,12 @@ import { sb, esc, toast } from '../db.js';
 import { helpBtn, wireHelp } from '../help.js';
 // The career files carry a version, bumped with each change to them, so a
 // browser never mixes a new page with an old cached engine.
-import * as E from '../career/engine.js?v=13';
-import { playMatch } from '../career/match.js?v=13';
-import { runDrill } from '../career/drills.js?v=13';
-import * as L from '../career/life.js?v=13';
-import { LOOKS, drawDartPreview } from '../throwing.js?v=13';
-import { TRAITS, COURSES, WEIGHTS, BRANDS, MILESTONES, DARTSITY, ROLES, HOUSE } from '../career/story.js?v=13';
+import * as E from '../career/engine.js?v=14';
+import { playMatch } from '../career/match.js?v=14';
+import { runDrill } from '../career/drills.js?v=14';
+import * as L from '../career/life.js?v=14';
+import { LOOKS, drawDartPreview } from '../throwing.js?v=14';
+import { TRAITS, COURSES, WEIGHTS, BRANDS, MILESTONES, DARTSITY, ROLES, HOUSE } from '../career/story.js?v=14';
 
 let S = null;        // the save
 let feel = null;     // how the throwing game feels (card_settings 'throwing')
@@ -64,6 +64,11 @@ export async function drawCareer(root) {
   if (old) S = null;
   if (S) E.upgrade(S);
   if (!S) { intro(data.name, old); return; }
+  // Players added to the society since this career started join it now.
+  if ((S.pool || 0) < E.POOL) {
+    const { data: more } = await sb.rpc('career_load', { p_pool: true });
+    if (more?.pool) { E.joinFromPool(S, more.pool); await save(); }
+  }
   draw();
 }
 
@@ -306,7 +311,7 @@ async function runWeek(box) {
         else if (e.kind === 'uduk' || e.kind === 'cup' || e.kind === 'franny') { await teamDay(now, d, e, add); played = true; if (e.kind === 'franny') d.franny = true; }
         else if (e.kind === 'exam') { const x = E.sitExams(S); add(x.text, x.pass ? 'good' : 'bad'); }
         else if (e.kind === 'dartsity') { await teamDay(now, d, e, add); played = true; }
-        else if (e.kind === 'agm') L.agm(S).forEach(x => add(x.text, x.good ? 'good' : ''));
+        else if (e.kind === 'agm') [...L.agm(S), ...E.decideCaptaincy(S)].forEach(x => add(x.text, x.good ? 'good' : ''));
         else if (e.kind === 'awards') { const a = L.awardsNight(S); add(`Awards night: ${a.map(x => `${x.award}, ${x.who}`).join('; ')}`, a.some(x => x.you) ? 'good' : ''); a.filter(x => x.you).forEach(x => add(`You won ${x.award}!`, 'good')); if (a.some(x => x.you)) { const m = L.milestone(S, 'award'); if (m) add(`Milestone: ${m}`, 'good'); } }
       }
       elsewhere(d, add);
@@ -764,12 +769,12 @@ function capsCard() {
   const rows = [];
   if (next.uduk) rows.push(`<p>You'll captain <b>Sheffield ${next.uduk}'s</b> next season.</p>`);
   else if (student && !asked.uduk) rows.push(...E.UDUK_TEAMS.map(t => line('uduk', t, `Sheffield ${t}'s`)));
-  else if (asked.uduk) rows.push(`<p class="muted small">You applied for Sheffield ${asked.uduk}'s.</p>`);
+  else if (asked.uduk) rows.push(`<p class="muted small">You applied for Sheffield ${asked.uduk}'s. It's decided at the AGM.</p>`);
   if (next.franny) rows.push(`<p>You'll captain <b>${esc(next.franny)}</b> next season.</p>`);
   else if (S.franny && !asked.franny) rows.push(line('franny', S.franny, S.franny));
-  else if (asked.franny) rows.push(`<p class="muted small">You applied for ${esc(asked.franny)}.</p>`);
+  else if (asked.franny) rows.push(`<p class="muted small">You applied for ${esc(asked.franny)}. It's decided at the AGM.</p>`);
   if (!rows.length) return '';
-  return `<div class="cr-offer"><h3 class="cn-sub">Captains for next season</h3><p class="muted small">One application each for UDUK and Franny. A captain stays with their team all season and picks the squad.${dbg ? ' Chance = 15% + half of (social − 50)% + half of (their captain\'s bond − 50)% + 4% a point of average against the team + 15% if you play for it.' : ''}</p><div class="cr-jobs">${rows.join('')}</div></div>`;
+  return `<div class="cr-offer"><h3 class="cn-sub">Captains for next season</h3><p class="muted small">Open for two weeks, then the AGM decides. One application each for UDUK and Franny. A captain stays with their team all season and picks the squad.${dbg ? ' Chance = 15% + half of (social − 50)% + half of (their captain\'s bond − 50)% + 4% a point of average against the team + 15% if you play for it.' : ''}</p><div class="cr-jobs">${rows.join('')}</div></div>`;
 }
 
 // ------------------------------------------------------------ other tabs

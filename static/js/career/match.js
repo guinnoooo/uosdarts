@@ -14,9 +14,9 @@
 // end: { won, legs: [you, them], darts, points, oneEighties, best, bounces },
 // where the darts and points are yours alone.
 
-import { throwingGame, oddsOf, withPints, lookFor } from '../throwing.js?v=13';
+import { throwingGame, oddsOf, withPints, lookFor } from '../throwing.js?v=14';
 import { checkout } from '../darts.js';
-import { visit, botFor, ovrFromAvg, ovrFromDbl, bounceOf, THEIR_BOUNCE } from './engine.js?v=13';
+import { visit, botFor, ovrFromAvg, ovrFromDbl, bounceOf, THEIR_BOUNCE } from './engine.js?v=14';
 import { esc } from '../db.js';
 
 const wait = ms => new Promise(done => setTimeout(done, ms));

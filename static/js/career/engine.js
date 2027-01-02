@@ -15,8 +15,8 @@
 
 import { aimPoint, scoreAt, normal, target, makeBot, botLevel } from '../dartbot.js';
 import { checkout } from '../darts.js';
-import { TRAITS, COURSES, WEIGHTS, PEOPLE, PEOPLE_KEYS, NIGHTS, DARTSITY, ROLES, HOUSE } from './story.js?v=13';
-import { pintFeel } from '../throwing.js?v=13';
+import { TRAITS, COURSES, WEIGHTS, PEOPLE, PEOPLE_KEYS, NIGHTS, DARTSITY, ROLES, HOUSE } from './story.js?v=14';
+import { pintFeel } from '../throwing.js?v=14';
 // Your committee role's number for something.
 const roleOf = (s, k, d = 1) => ROLES[s.role]?.[k] ?? d;
 
@@ -76,7 +76,7 @@ const CAPTAINS = {
 // Legends only come out for the Ham Cup (every one of them) and sometimes the
 // Easter Egg Cup. Alumni who still come on a Monday: Mikey every week, the
 // others now and then (the chance is each one's).
-export const LEGENDS = ['conall-doughty', 'nathan-hennessy', 'adam-warner'];
+export const LEGENDS = ['conall-doughty', 'nathan-hennessy', 'adam-warner', 'tom-halliday', 'jack-lewis', 'jack-newton', 'liam-gray', 'james-beer', 'tom-graham', 'adam-butcher'];
 export const MONDAY = { 'mikey-guinness': 1, 'matt-watts': 0.3, 'lewis-forrest': 0.3, 'luke-davies': 0.3, 'joe-hopkins': 0.3 };
 // Ones not on record with enough darts for the pool.
 const EXTRA = { 'matt-watts': { name: 'Matt Watts', avg: 58, dbl: 0.2 }, 'adam-warner': { name: 'Adam Warner', avg: 60, dbl: 0.2 } };
@@ -92,6 +92,8 @@ function markAlumni(s) {
 function comes(p, kind, key) {
   if (p.alum === 'legend') return key === 'ham' ? 1 : key === 'easter' ? 0.5 : 0;
   if (p.alum === 'mon') return key === 'ham' ? 1 : MONDAY[p.slug];
+  // Last year's best two leavers stay around for a year (and play Dartsity).
+  if (p.alum === 'grad') return key === 'ham' ? 1 : 0.3;
   return key === 'ham' ? 0.95 : clamp(0.35 + (p.avg - 35) / 60, 0.25, 0.9);
 }
 const KNOWN = { 'joe-hopkins': 'Joe Hopkins', 'ben-ocallaghan': "Ben O'Callaghan", 'danny-hartland': 'Danny Hartland', 'sam-oddy': 'Sam Oddy', 'mikey-guinness': 'Mikey Guinness', 'barney-chaudhry': 'Barney Chaudhry' };
@@ -160,7 +162,7 @@ export function weekPlan(s) {
       else if (s.cup[s.uduk] === 'in') on.push({ kind: 'cup', name: `UDUK Cup ${CUP[w]}: Sheffield ${s.uduk}'s` });
     }
     if (i === 2 && w === EXAM_WEEK && student) on.push({ kind: 'exam', name: 'Exams' });
-    if (i === 2 && w === 28 && student) on.push({ kind: 'agm', name: 'AGM' });
+    if (i === 2 && w === AGM_WEEK && student) on.push({ kind: 'agm', name: 'AGM' });
     if (i === 2 && !onBreak(w) && w < EXAM_WEEK) on.push({ kind: 'social', name: NIGHTS[w]?.day === 2 ? NIGHTS[w].name : 'Wednesday social', themed: NIGHTS[w]?.day === 2 });
     if (i === 3 && s.franny && frannyRound(w) >= 0) { const o = frannyOpponentName(s); if (o) on.push({ kind: 'franny', name: `Franny: ${s.franny} v ${o}` }); }
     if ((i === 4 || i === 5) && w === DARTSITY.qualWeek && student) on.push({ kind: 'qual', n: i - 3, name: `Dartsity Qualifier ${i - 3}` });
@@ -326,6 +328,23 @@ function fresher(s) {
 // How many more years a real player has at uni, from the start.
 const yearsLeft = () => { const r = Math.random(); return r < 0.3 ? 1 : r < 0.6 ? 2 : r < 0.85 ? 3 : 4; };
 
+// Bumped whenever players are added to the pool, so older careers add them.
+export const POOL = 2;
+export function joinFromPool(s, pool) {
+  const have = new Set(s.people.map(p => p.slug)), added = [];
+  for (const p of pool) {
+    if (have.has(p.slug) || (s.gone || []).includes(p.slug)) continue;
+    const lvl = botLevel(p.career, p.prov, p.dd);
+    if (lvl.avg < 25) continue;
+    s.people.push({ slug: p.slug, name: p.name, avg: round1(lvl.avg), dbl: round3(lvl.dbl), years: yearsLeft(), grow: 0.3 });
+    added.push(p.name);
+  }
+  markAlumni(s);
+  s.pool = POOL;
+  if (added.length) note(`Joined the society: ${added.join(', ')}`);
+  return added;
+}
+
 // pool: career_load's players.
 export function newCareer(name, pool, me = null) {
   const people = pool.map(p => {
@@ -341,7 +360,7 @@ export function newCareer(name, pool, me = null) {
     uduk: null, franny: null, frannyOffer: null, declined: [], fran: {},
     plan: {}, drill: {}, how: {}, practised: {}, social: true, satSocial: true, mate: '',
     modes: {}, oom: {}, cup: { A: 'in', B: 'in' }, pl: null, pcs: 0,
-    season: fresh(), trophies: [], years: [], news: [], rosters: 1, me, caps2: 1,
+    season: fresh(), trophies: [], years: [], news: [], rosters: 1, me, caps2: 1, pool: POOL,
     feed: [], inbox: [], miles: {}, quests: [], h2h: {}, rival: null, bestie: null, flags: {},
     people,
   };
@@ -431,13 +450,22 @@ export function applyCaptain(s, kind, team) {
   if (s.capApplied[kind]) return { ok: false, text: 'You\'ve already applied this summer.' };
   if (kind === 'uduk' && !s.uduk) return { ok: false, text: 'You need to be in a UDUK team to apply.' };
   s.capApplied[kind] = team;
-  const c = capChance(s, kind, team), roll = Math.random();
-  note(`Captaincy: ${pc(c)} chance, rolled ${pc(roll)}`);
-  if (roll >= c) return { ok: false, text: `${kind === 'uduk' ? `Sheffield ${team}'s` : team} went with someone else.` };
-  s.capNext = { ...(s.capNext || {}), [kind]: team };
-  return { ok: true, text: `You'll captain ${kind === 'uduk' ? `Sheffield ${team}'s` : team} next season.` };
+  return { ok: true, text: `Applied for ${kind === 'uduk' ? `Sheffield ${team}'s` : team}. It's decided at the AGM.` };
 }
-export const capsOpen = s => s.week >= 28;
+// Applications are open for two weeks, in weeks 26 and 27; the AGM on the
+// Wednesday of week 28 decides them, with the committee.
+export const AGM_WEEK = 28;
+export const capsOpen = s => s.week >= AGM_WEEK - 2 && s.week < AGM_WEEK;
+export function decideCaptaincy(s) {
+  const out = [];
+  for (const [kind, team] of Object.entries(s.capApplied || {})) {
+    const c = capChance(s, kind, team), roll = Math.random(), name = kind === 'uduk' ? `Sheffield ${team}'s` : team;
+    note(`Captaincy, ${name}: ${pc(c)} chance, rolled ${pc(roll)}`);
+    if (roll < c) { s.capNext = { ...(s.capNext || {}), [kind]: team }; out.push({ good: true, text: `You'll captain ${name} next season.` }); }
+    else out.push({ text: `${name} went with someone else for captain.` });
+  }
+  return out;
+}
 
 // How a captain rates you: your average, plus 0.18 for every point they
 // like you above 50 (or minus below it), plus 0.6 for every point of form.
@@ -626,9 +654,11 @@ export function upgrade(s) {
   for (const [k, v] of Object.entries({ feed: [], inbox: [], miles: {}, quests: [], h2h: {}, flags: {} })) if (s[k] == null) s[k] = v;
   if (s.stats.energy == null) s.stats.energy = 80;
   if (!s.kit.board) s.kit.board = 'old';
-  if (!s.alumni2) {
+  // Marks the alumni and legends (again whenever the lists grow), and takes
+  // anyone who's left uni off the committee.
+  if (!s.alumni3) {
     markAlumni(s);
-    s.alumni2 = 1;
+    s.alumni2 = s.alumni3 = 1;
     // Nobody who's left uni sits on the committee.
     const on = new Set(Object.values(s.committee || {}));
     for (const [r, x] of Object.entries(s.committee || {})) {
@@ -1375,6 +1405,13 @@ export function endYear(s) {
   s.declined = [];
   if (s.alumni) s.uduk = null;
   const leaving = s.people.filter(p => --p.years <= 0);
+  // The two best students leaving stay on for a year as alumni: they come to
+  // the odd PC and play Dartsity.
+  for (const p of s.people.filter(x => x.alum === 'grad')) p.years = 0;
+  const grads = leaving.filter(p => !p.alum).sort((a, b) => b.avg - a.avg).slice(0, 2);
+  for (const p of grads) { p.years = 1; p.alum = 'grad'; }
+  s.lastGrads = grads.map(p => p.slug);
+  s.gone = [...new Set([...(s.gone || []), ...leaving.filter(p => p.years <= 0).map(p => p.slug)])];
   s.people = s.people.filter(p => p.years > 0);
   for (const p of s.people) {
     p.avg = round1(clamp(p.avg + gauss() * 1.5 + (p.grow || 0), 25, 80));
