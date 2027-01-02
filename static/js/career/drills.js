@@ -8,7 +8,7 @@
 //
 // runDrill(root, options) draws it into root and calls onDone(score).
 
-import { throwingGame, oddsOf } from '../throwing.js';
+import { throwingGame, oddsOf } from '../throwing.js?v=9';
 import { checkout } from '../darts.js';
 import { yourLevel, ovrFromAvg, ovrFromDbl, bounceOf, DRILLS, drillSpec } from './engine.js?v=9';
 import { R } from '../dartbot.js';

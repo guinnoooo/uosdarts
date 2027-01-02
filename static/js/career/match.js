@@ -14,7 +14,7 @@
 // end: { won, legs: [you, them], darts, points, oneEighties, best, bounces },
 // where the darts and points are yours alone.
 
-import { throwingGame, oddsOf } from '../throwing.js';
+import { throwingGame, oddsOf } from '../throwing.js?v=9';
 import { checkout } from '../darts.js';
 import { visit, botFor, ovrFromAvg, ovrFromDbl, bounceOf, THEIR_BOUNCE } from './engine.js?v=9';
 import { esc } from '../db.js';

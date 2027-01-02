@@ -17,7 +17,7 @@ import * as E from '../career/engine.js?v=9';
 import { playMatch } from '../career/match.js?v=9';
 import { runDrill } from '../career/drills.js?v=9';
 import * as L from '../career/life.js?v=9';
-import { LOOKS } from '../throwing.js';
+import { LOOKS } from '../throwing.js?v=9';
 import { TRAITS, COURSES, WEIGHTS, BRANDS, MILESTONES, DARTSITY, ROLES, HOUSE } from '../career/story.js?v=9';
 
 let S = null;        // the save
