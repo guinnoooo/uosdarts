@@ -291,8 +291,9 @@ function offWires(x, y) {
   return scoreAt(...to).label === scoreAt(x, y).label ? to : [x, y];
 }
 
-// Options: ovr, feel, onThrow(hit), onState('ready' | 'aim' | 'fly').
-export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}, onState = () => {} } = {}) {
+// Options: ovr, feel, onThrow(hit), onState('ready' | 'aim' | 'fly'), and
+// bounce(): true when a dart should bounce out (career mode only).
+export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}, onState = () => {}, bounce = null } = {}) {
   let g = canvas.getContext('2d'), ghost = null;
   let f = feelOf(ovr, feel), t0 = 0, raf = 0, size = 0, dead = false, locked = false;
   let target = 'Bull', aim = aimPoint(target);
@@ -440,9 +441,9 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
   }
   // Puts a dart in the air. Without a timing it's someone else's, which just
   // lands.
-  function send(x, y, timing = null) {
+  function send(x, y, timing = null, out = false) {
     const [lx, ly] = offWires(x, y);
-    fly = { to: seat(), x: lx, y: ly, at: now(), landed: false, roll: 0, timing, red: timing === null };
+    fly = { to: seat(), x: lx, y: ly, at: now(), landed: false, roll: 0, timing, red: timing === null, out: out || (timing !== null && !!bounce?.()) };
     // Where it and any it lands beside will end up. The others are knocked as
     // its nose reaches their flights, just before it's in.
     const seats = makeRoom([...darts, fly]), hit = now() + FLIGHT * 0.74;
@@ -455,10 +456,11 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
   }
   function land() {
     fly.landed = true;
-    darts.push({ x: fly.x, y: fly.y, to: fly.to, from: fly.to, knocked: 0, at: now(), red: fly.red });
+    // A bounce-out hits the board and drops to the floor: it doesn't stay.
+    if (!fly.out) darts.push({ x: fly.x, y: fly.y, to: fly.to, from: fly.to, knocked: 0, at: now(), red: fly.red });
     if (fly.timing === null) return;
-    navigator.vibrate?.(12);
-    onThrow({ ...scoreAt(fly.x, fly.y), x: fly.x, y: fly.y, target, timing: fly.timing });
+    navigator.vibrate?.(fly.out ? [12, 40, 12] : 12);
+    onThrow(fly.out ? { v: 0, label: 'Bounce out', dbl: false, bounce: true, x: fly.x, y: fly.y, target, timing: fly.timing } : { ...scoreAt(fly.x, fly.y), x: fly.x, y: fly.y, target, timing: fly.timing });
   }
   // Puts the dart down without throwing it. It doesn't count.
   function letDown() { if (phase === 'aim') { phase = 'ready'; letGo = false; aim = aimPoint(target); onState(phase); wake(); } }
@@ -528,7 +530,7 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
     setTarget,
     setCard(o, feelNow = feel) { f = feelOf(o, feelNow); },
     clear() { darts = []; wake(); },
-    theirs(x, y) { if (phase === 'ready') send(x, y); },
+    theirs(x, y, out = false) { if (phase === 'ready') send(x, y, null, out); },
     // Drops whatever's in hand or in the air, for when the card or the game
     // changes: that dart never counts.
     reset() { letGo = false; if (drag?.timer) clearTimeout(drag.timer); drag = null; fly = null; darts = []; if (phase !== 'ready') { phase = 'ready'; onState(phase); } wake(); },
