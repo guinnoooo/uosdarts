@@ -11,9 +11,11 @@
 
 import { sb, esc, toast } from '../db.js';
 import { helpBtn, wireHelp } from '../help.js';
-import * as E from '../career/engine.js';
-import { playMatch } from '../career/match.js';
-import { runDrill } from '../career/drills.js';
+// The career files carry a version, bumped with each change to them, so a
+// browser never mixes a new page with an old cached engine.
+import * as E from '../career/engine.js?v=5';
+import { playMatch } from '../career/match.js?v=5';
+import { runDrill } from '../career/drills.js?v=5';
 
 let S = null;        // the save
 let feel = null;     // how the throwing game feels (card_settings 'throwing')
@@ -33,7 +35,7 @@ const HELP = {
   oom: ['Order of Merit', ['Points from every PC and the singles majors this season.', 'The top 16 on PC points play the Players Championship Finals.', 'The top 24 after Christmas play the Premier League.']],
   match: ['Playing a match', ['Every dart: you throw the whole match.', 'Finishes only: your scoring is played out, and you throw when you\'re on a finish.', 'Sim: the whole match is played out for you.', 'Up to five pints help. After that each one might help more, or might leave you shaky.']],
   pl: ['Premier League', ['Eight groups of six, drawn at random. You play everyone in your group once over eight legs: two points a win, one a draw.', 'The top two in each group go to finals night, and third plays fourth for the last place. Group winners get a bye through the first round.']],
-  franny: ['Franny', ['The Sheffield Franchise League, on Thursdays: home and away, 22 nights. Two doubles and five singles, each best of three.', 'Two points for a win and one for losing 4–3. The bottom two in the Elite swap with the top two in Division 2 each summer.']],
+  franny: ['Franny', ['The Sheffield Franchise League, on Thursdays: home and away, 22 nights. Two doubles and five singles, each best of three.', 'Everyone in the team gets a game. The best two in the squad play a singles and a doubles, the next three a singles, and the rest a doubles.', 'Two points for a win and one for losing 4–3. The bottom two in the Elite swap with the top two in Division 2 each summer.']],
 };
 
 async function save() {
@@ -87,7 +89,7 @@ function draw() {
   panel.innerHTML = `<div class="cr">
     <div class="cr-top">
       <div><b>${esc(S.name)}</b><span class="muted small">${E.yearName(S)} · Week ${S.week} · ${E.monthOf(S.week)}</span></div>
-      <span class="cr-money">${money(S.stats.money)}</span>
+      <span class="cr-right"><span class="cr-ovr" title="Overall"><b>${E.overall(S)}</b><i>OVR</i></span><span class="cr-money">${money(S.stats.money)}</span></span>
     </div>
     <nav class="cr-tabs" role="tablist">${tabs.map(([k, t]) => `<button role="tab" class="${tab === k ? 'on' : ''}" aria-selected="${tab === k}" data-tab="${k}">${t}</button>`).join('')}</nav>
     <div data-body></div>
@@ -110,7 +112,7 @@ function statsBox() {
     ${bar('Social', st.social)}
     ${E.isStudent(S) ? bar('Academics', st.academics) : ''}
     ${bar('Mood', st.mood)}
-    ${dbg ? `<div class="cr-dbg">${E.levelWorking(S).map(l => `<p>${esc(l)}</p>`).join('')}<p>Form ${S.form.toFixed(1)} (±2 a UDUK game, ±1 Franny, +1 to +3 for a PC quarter-final or better; ×0.8 a week)</p></div>` : ''}
+    ${dbg ? `<div class="cr-dbg"><p>Overall ${E.overall(S)}: the card rating that plays at your average (${E.yourLevel(S).avg.toFixed(1)}), plus a point for each 1% your checkout rate is above a typical player's at that average</p>${E.levelWorking(S).map(l => `<p>${esc(l)}</p>`).join('')}<p>Form ${S.form.toFixed(1)} (±2 a UDUK game, ±1 Franny, +1 to +3 for a PC quarter-final or better; ×0.8 a week)</p></div>` : ''}
     ${E.inRut(S) ? '<p class="cr-note bad">You\'re in a rut. Rest, socials and a good result will help.</p>' : st.mood >= 75 ? '<p class="cr-note good">You\'re full of confidence.</p>' : ''}
   </div>`;
 }
@@ -456,27 +458,29 @@ const ordinal = n => `${n}${['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 
 
 // A UDUK night: you play the games the captain puts you in (trebles,
 // doubles and singles, all first to two), and the rest are played out.
-async function udukDay(now, d, e, add) {
-  const cup = e.kind === 'cup', night = E.udukNight(S, S.uduk, cup);
-  const mine = {}, team = night.mates.map(p => p.slug);
+async function teamDay(now, d, e, add) {
+  const fr = e.kind === 'franny', cup = e.kind === 'cup';
+  const night = fr ? E.frannyNightPlan(S) : E.udukNight(S, S.uduk, cup);
+  const mine = {}, team = night.mates.map(p => p.slug).filter(Boolean);
   let beers = null;
   const lines = [];
   for (const [i, g] of night.games.entries()) {
     if (!g.ours.includes('you')) continue;
     const partners = g.ours.filter(x => x !== 'you').map(x => E.person(S, x)), opps = g.theirs;
     const kind = g.type === 'single' ? 'singles' : g.type === 'double' ? 'doubles' : 'trebles';
-    const c = await choose(now, { head: `${d.day} · ${esc(e.name)} v ${esc(night.theirs)} · ${kind}${g.start === 701 ? ' (701)' : ''}`, kind: cup ? 'cup' : 'uduk', opp: { name: opps.map(p => p.name).join(' & '), avg: opps.reduce((t, p) => t + p.avg, 0) / opps.length }, partner: partners.length ? { name: partners.map(p => p.name).join(' & ') } : null, pints: beers == null });
+    const c = await choose(now, { head: `${d.day} · ${esc(e.name)}${fr ? '' : ` v ${esc(night.theirs)}`} · ${kind}${g.start === 701 ? ' (701)' : ''}`, kind: fr ? 'franny' : cup ? 'cup' : 'uduk', opp: { name: opps.map(p => p.name).join(' & '), avg: opps.reduce((t, p) => t + p.avg, 0) / opps.length }, partner: partners.length ? { name: partners.map(p => p.name).join(' & ') } : null, pints: beers == null });
     if (beers == null) beers = c.beers;
     const res = await match(now, { partners, opps, legs: 2, start: g.start, mode: c.mode, beers, title: `${e.name} · ${kind}`, team });
     E.afterMatch(S, res, cup);
     mine[i] = res.won;
     lines.push(`${kind} ${res.won ? 'won' : 'lost'} ${score(res)}${avgText(res)}`);
   }
-  const t = E.udukResult(S, night, mine);
+  const t = fr ? E.frannyResult(S, night, mine) : E.udukResult(S, night, mine);
   const played = Object.keys(mine).length, wins = Object.values(mine).filter(Boolean).length;
+  const caps = fr ? S.caps.franny[S.franny] : S.caps.uduk[S.uduk], us = fr ? S.franny : `Sheffield ${S.uduk}`;
   if (played) {
-    E.addForm(S, 2 * (wins / played * 2 - 1), `won ${wins} of ${played} for Sheffield ${S.uduk}`);
-    S.caps.uduk[S.uduk].filter(c => c !== 'you').forEach(cp => E.nudge(S, cp, wins * 2 >= played ? 2 : -1, wins * 2 >= played ? 'you played well for their team' : 'a poor night for their team'));
+    E.addForm(S, (fr ? 1 : 2) * (wins / played * 2 - 1), `won ${wins} of ${played} for ${us}`);
+    caps.filter(c => c !== 'you').forEach(cp => E.nudge(S, cp, wins * 2 >= played ? 2 : -1, wins * 2 >= played ? 'you played well for their team' : 'a poor night for their team'));
   }
   // Playing together brings a squad closer.
   team.forEach(x => E.nudge(S, x, 0.5));
@@ -485,27 +489,9 @@ async function udukDay(now, d, e, add) {
     S.cup[S.uduk] = t.result === 'won' ? (last ? 'won' : 'in') : 'out';
     if (t.result === 'won' && last) S.trophies.push({ year: S.year, name: `UDUK Cup with Sheffield ${S.uduk}` });
   }
-  add(`Sheffield ${S.uduk} ${t.result} ${t.won}–${t.lost} v ${t.theirs}. ${played ? `You: ${lines.join(', ')}` : 'You weren\'t picked for any games this week'}`, t.result === 'won' ? 'good' : 'bad');
+  add(`${us} ${t.result} ${t.won}–${t.lost} v ${t.theirs}. ${played ? `You: ${lines.join(', ')}` : 'You weren\'t picked for any games this week'}`, t.result === 'won' ? 'good' : 'bad');
   if (t.result === 'won') S.stats.mood = Math.min(100, S.stats.mood + (cup ? 4 : 2));
   if (cup && S.cup[S.uduk] === 'won') add(`Sheffield ${S.uduk} won the UDUK Cup!`, 'good');
-}
-
-// Franny: one game for you, the rest played out.
-async function teamDay(now, d, e, add) {
-  if (e.kind !== 'franny') { await udukDay(now, d, e, add); return; }
-  const side = E.frannyOpponent(S);
-  const opp = side.opp, partner = side.partner || null, opp2 = partner ? side.opp2 : null;
-  const what = side.singles ? 'singles' : 'doubles', team = side.mates.map(p => p.slug).filter(Boolean);
-  const c = await choose(now, { head: `${d.day} · ${esc(e.name)} · ${what}`, kind: 'franny', opp: opp2 ? { name: `${opp.name} & ${opp2.name}`, avg: (opp.avg + opp2.avg) / 2 } : opp, partner, pints: true });
-  const res = await match(now, { opp, opp2, partner, legs: 2, mode: c.mode, beers: c.beers, title: e.name, team });
-  E.afterMatch(S, res);
-  const t = E.teamMatch(S, side, res.won);
-  S.caps.franny[S.franny].filter(cp => cp !== 'you').forEach(cp => E.nudge(S, cp, res.won ? 2 : -1, res.won ? 'you won for their team' : 'you lost for their team'));
-  team.forEach(x => E.nudge(S, x, 0.5));
-  E.addForm(S, res.won ? 1 : -1, `Franny ${res.won ? 'win' : 'defeat'}`);
-  E.frannyNight(S, t.won);
-  add(`${S.franny} ${t.result} ${t.won}–${t.lost} v ${t.theirs}. You ${res.won ? 'won' : 'lost'} your ${what} ${score(res)}${avgText(res)}`, t.result === 'won' ? 'good' : 'bad');
-  if (t.result === 'won') S.stats.mood = Math.min(100, S.stats.mood + 2);
 }
 
 // As a captain, you pick the team. UDUK: the squad for the week, from anyone
@@ -524,8 +510,8 @@ function captainPicks() {
     const squad = E.rosterOf(S, f), pick = S.franPick || (S.franPick = { game: 'singles', partner: '', rest: squad.at(-1)?.slug || '' });
     const opts = (v, first) => `${first}${squad.map(p => `<option value="${esc(p.slug)}"${v === p.slug ? ' selected' : ''}>${esc(p.name)} (${p.avg.toFixed(1)})</option>`).join('')}`;
     out.push(`<div class="cr-picks" data-fpick><h3 class="cn-sub">Pick ${esc(f)}</h3>
-      <label class="cr-mate">Your game <select data-fgame><option value="singles"${pick.game === 'singles' ? ' selected' : ''}>Singles</option><option value="doubles"${pick.game === 'doubles' ? ' selected' : ''}>Doubles</option></select></label>
-      ${pick.game === 'doubles' ? `<label class="cr-mate">Partner <select data-fpartner>${opts(pick.partner, '<option value="">Whoever\'s free</option>')}</select></label>` : ''}
+      <label class="cr-mate">Your game <select data-fgame><option value="singles"${pick.game === 'singles' ? ' selected' : ''}>Singles</option><option value="doubles"${pick.game === 'doubles' ? ' selected' : ''}>Doubles</option><option value="both"${pick.game === 'both' ? ' selected' : ''}>Singles and doubles</option></select></label>
+      ${pick.game !== 'singles' ? `<label class="cr-mate">Partner <select data-fpartner>${opts(pick.partner, '<option value="">Whoever\'s free</option>')}</select></label>` : ''}
       <label class="cr-mate">Sits out <select data-frest>${opts(pick.rest, '<option value="">Nobody</option>')}</select></label></div>`);
   }
   return out.join('');
@@ -630,7 +616,7 @@ function career(body) {
   body.innerHTML = `<h3 class="cn-sub">Trophies</h3>
     ${S.trophies.length ? `<ul class="cr-trophies">${S.trophies.map(t => `<li><b>${esc(t.name)}</b><span class="muted">Year ${t.year}</span></li>`).join('')}</ul>` : '<p class="muted">None yet.</p>'}
     <h3 class="cn-sub">Past seasons</h3>
-    ${S.years.length ? `<table class="cr-table"><thead><tr><th>Year</th><th class="n">OOM</th><th class="n">Avg</th><th>Teams</th></tr></thead><tbody>${S.years.map(y => `<tr><td>${esc(y.name)}</td><td class="n">${y.place || '–'}</td><td class="n">${y.season.darts ? (y.season.points / y.season.darts * 3).toFixed(1) : '–'}</td><td>${[y.uduk && `Sheffield ${y.uduk}`, y.franny].filter(Boolean).map(esc).join(', ') || '–'}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Your first season is under way.</p>'}
+    ${S.years.length ? `<table class="cr-table"><thead><tr><th>Year</th><th class="n">OOM</th><th class="n">OVR</th><th class="n">Avg</th><th>Teams</th></tr></thead><tbody>${S.years.map(y => `<tr><td>${esc(y.name)}</td><td class="n">${y.place || '–'}</td><td class="n">${y.overall ?? '–'}</td><td class="n">${y.season.darts ? (y.season.points / y.season.darts * 3).toFixed(1) : '–'}</td><td>${[y.uduk && `Sheffield ${y.uduk}`, y.franny].filter(Boolean).map(esc).join(', ') || '–'}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Your first season is under way.</p>'}
     <p class="cr-restart"><button class="tc-linkbtn" data-restart>Start a new career</button></p>`;
   body.querySelector('[data-restart]').addEventListener('click', restart);
 }
