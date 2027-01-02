@@ -57,6 +57,7 @@ const REST = 0.2;          // and how far it sits that way before and between th
 const PACE = 9;            // how quickly the view moves (higher is quicker)
 const FLIGHT = 0.46;       // seconds from hand to board
 const STRIP = 0.13;        // how much of the bottom of the board is for cancelling
+const FAV_STEADY = 0.85;   // your favourite double: this much tighter
 const HOLD = 7;            // seconds before the dart goes by itself
 const COL = { black: '#171611', cream: '#e2d2a6', red: '#b4212b', green: '#14683b' };
 
@@ -333,7 +334,7 @@ function offWires(x, y) {
 
 // Options: ovr, feel, onThrow(hit), onState('ready' | 'aim' | 'fly'), and
 // bounce(): true when a dart should bounce out (career mode only).
-export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}, onState = () => {}, bounce = null, board = 'std', look = {} } = {}) {
+export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}, onState = () => {}, bounce = null, board = 'std', look = {}, fav = null } = {}) {
   let g = canvas.getContext('2d'), ghost = null;
   let f = feelOf(ovr, feel), t0 = 0, raf = 0, size = 0, dead = false, locked = false;
   let target = 'Bull', aim = aimPoint(target);
@@ -476,10 +477,13 @@ export function throwingGame(canvas, { ovr = 75, feel = FEEL, onThrow = () => {}
   function release() {
     if (phase !== 'aim') return;
     // Most of the ring's darts land inside it: its edge is two spreads out.
-    const s = now() - held, [hx, hy] = hand(s), sd = ring(s) / 2, [tx, ty] = aimPoint(target);
+    let s = now() - held, [hx, hy] = hand(s), sd = ring(s) / 2;
+    const [tx, ty] = aimPoint(target);
     // Dragged well away from what was tapped: they meant wherever it is now.
     if (Math.hypot(hx - tx, hy - ty) > 25) target = bedAt(hx, hy) || target;
     aim = aimPoint(target);
+    // Your favourite double (career mode): a steadier hand going at it.
+    if (fav && target === fav) { hx = aim[0] + (hx - aim[0]) * FAV_STEADY; hy = aim[1] + (hy - aim[1]) * FAV_STEADY; sd *= FAV_STEADY; }
     send(hx + normal(Math.random) * sd, hy + normal(Math.random) * sd, (ring(s) - f.tight) / Math.max(0.1, f.wide - f.tight));
   }
   // Puts a dart in the air. Without a timing it's someone else's, which just

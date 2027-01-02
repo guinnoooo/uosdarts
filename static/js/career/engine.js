@@ -113,6 +113,37 @@ export const JOBS = {
 };
 export const jobChance = (s, key) => Math.min(0.95, JOBS[key].chance + s.stats.social / 250);
 
+// What you can choose not to play. Missing one costs you in its own way
+// (skipFixture); the day is then yours to rest, practise or work.
+export const SKIPPABLE = ['pc', 'major', 'uduk', 'cup', 'franny', 'qual'];
+export function skipFixture(s, e) {
+  const st = s.stats, capsU = s.uduk ? s.caps.uduk[s.uduk].filter(c => c !== 'you') : [], capsF = s.franny ? s.caps.franny[s.franny].filter(c => c !== 'you') : [];
+  if (e.kind === 'pc') {
+    // Missing a PC barely matters once people know you.
+    const k = overall(s) >= 55 ? 0.3 : 1;
+    st.social = clamp(st.social - 1 * k);
+    note(`Missed the PC: social −${n1(k)}${k < 1 ? ' (you\'re established, so it barely matters)' : ''}`);
+    return 'Gave the PC a miss';
+  }
+  if (e.kind === 'major' || e.kind === 'qual') { st.social = clamp(st.social - 1.5); note('Missed it: social −1.5'); return `Gave ${e.name} a miss`; }
+  if (e.kind === 'uduk' || e.kind === 'cup') {
+    const by = e.kind === 'cup' ? 8 : 6;
+    capsU.forEach(c => nudge(s, c, -by, 'you missed UDUK'));
+    addForm(s, -1.5, 'missed UDUK');
+    s.missed = (s.missed || 0) + 2;
+    note(`Missed UDUK: captain −${by}, form −1.5, and the captains rate you 3 lower (it wears off over a few weeks)`);
+    return `Told the captain you can't make ${e.kind === 'cup' ? 'the cup' : 'UDUK'}`;
+  }
+  if (e.kind === 'franny') {
+    capsF.forEach(c => nudge(s, c, -5, 'you missed Franny'));
+    addForm(s, -1, 'missed Franny');
+    s.missed = (s.missed || 0) + 1;
+    note('Missed Franny: captain −5, form −1, and the captains rate you 1.5 lower for a few weeks');
+    return `Couldn't make Franny for ${s.franny}`;
+  }
+  return 'Gave it a miss';
+}
+
 // What's on each day of a week: [{ day, i, on: [{ kind, name }], free }].
 // Kinds: pc, pl, uduk, cup, social, franny, major, exam.
 export function weekPlan(s) {
@@ -138,7 +169,8 @@ export function weekPlan(s) {
       if (!(m.finals && finalsPlace(s) == null) && !(m.pl && !plQualified(s))) on.push({ kind: 'major', name: m.name });
       on.push({ kind: 'social', name: `${m.name} social`, sat: true });
     }
-    out.push({ day, i, on, free: !on.some(e => e.kind !== 'social') });
+    if (s.skip?.[i]) for (const e of on) if (SKIPPABLE.includes(e.kind)) e.skipped = true;
+    out.push({ day, i, on, free: !on.some(e => e.kind !== 'social' && !e.skipped) });
   });
   return out;
 }
@@ -264,6 +296,12 @@ export const SHOP = {
   ],
   flights: { name: 'Fresh flights', cost: 8, weeks: 4, text: 'For four weeks: finishing +3 (about +1% on the doubles) and scoring +1.' },
   points: { name: 'New points', cost: 15, text: 'For good: bounce-outs go from 1 in 250 darts to 1 in 900.' },
+  // Energy for cash.
+  energy: [
+    { name: 'Energy drink', cost: 2, energy: 10, mood: -1, text: '+10 energy, −1 mood.' },
+    { name: 'Meal deal', cost: 4, energy: 18, text: '+18 energy.' },
+    { name: 'Takeaway and a night in', cost: 12, energy: 40, mood: 3, text: '+40 energy, +3 mood.' },
+  ],
   // Your own board, for practice. Everyone starts on an old stapled one.
   boards: [
     { key: 'old', name: 'Old stapled board', cost: 0, worth: 0.9, text: 'Thick round wire and staples at every join. Practice counts 10% less.' },
@@ -404,7 +442,7 @@ export const capsOpen = s => s.week >= 28;
 
 // How a captain rates you: your average, plus 0.18 for every point they
 // like you above 50 (or minus below it), plus 0.6 for every point of form.
-export const rating = (s, caps) => yourLevel(s).avg + (capRel(s, caps) - 50) * 0.18 + s.form * 0.6;
+export const rating = (s, caps) => yourLevel(s).avg + (capRel(s, caps) - 50) * 0.18 + s.form * 0.6 - (s.missed || 0) * 1.5;
 const ratingText = (s, caps) => `average ${n1(yourLevel(s).avg)} + captain ${sign((capRel(s, caps) - 50) * 0.18)} + form ${sign(s.form * 0.6)} = ${n1(rating(s, caps))}`;
 
 // Form: how people have seen you play lately. UDUK games count ±2, Franny
@@ -482,12 +520,17 @@ export function udukSquad(s, team) {
 // against better sides the further they go.
 const GAMES = [['treble', 2, 3, 701], ['double', 3, 2, 501], ['single', 6, 1, 501]];
 function pickWeighted(w) { let r = Math.random(); for (const [k, p] of Object.entries(w)) { if ((r -= p) <= 0) return k; } return Object.keys(w).at(-1); }
-export function udukNight(s, team, cup = false) {
-  // UDUK divisions mix teams: an A team mostly meets other A and B teams,
-  // a B team A, B and C teams, a C team B and C teams.
-  const their = pickWeighted({ A: { A: 0.6, B: 0.4 }, B: { A: 0.25, B: 0.5, C: 0.25 }, C: { B: 0.4, C: 0.6 } }[team]);
+// A league day: one uni's C, B and A teams back to back. One fixture for
+// energy and pints.
+export function udukDay(s, team) {
+  return ['C', 'B', 'A'].map(vs => udukNight(s, team, false, vs));
+}
+export function udukNight(s, team, cup = false, vs = null) {
+  // The cup is A against A and B against B.
+  const their = cup ? team : vs || team;
   const level = { A: 56, B: 49, C: 43 }[their] + (cup ? Object.keys(CUP).indexOf(String(s.week)) * 1.5 : 0) + (Math.random() - 0.5) * 8;
   const uni = UNIS[(s.week * 7 + s.year * 3) % UNIS.length];
+  if (cup) return cupNight(s, team, uni, level);
   const them = Array.from({ length: 6 }, () => { const avg = round1(level + gauss() * 4); return { name: madeName(() => false), avg, dbl: dblFor(avg) }; });
   const mates = udukSquad(s, team);
   const squad = [...(s.uduk === team ? ['you'] : []), ...mates.map(p => p.slug)];
@@ -501,6 +544,26 @@ export function udukNight(s, team, cup = false) {
   note(`Sheffield ${team}: squad of ${squad.length} for 18 places (6 each in trebles, doubles and singles). You're in ${yours.length ? yours.map(g => g.type).join(', ') : 'none this week'}.`);
   return { kind: cup ? 'cup' : 'uduk', team, ours: `Sheffield ${team}`, theirs: `${uni} ${their}`, level, games, mates };
 }
+// A cup tie: nine singles (best of 5), four doubles (701, best of 3), then
+// five more singles (best of 5). Level at 9 all, a nonuples leg settles it:
+// all nine a side, taking turns. The squad is nine: the team and the best
+// from the team below.
+export function cupNight(s, team, uni, level) {
+  const mates = udukSquad(s, team), you = s.uduk === team;
+  const more = udukPool(s, team).filter(p => !mates.includes(p));
+  const nine = [...(you ? ['you'] : []), ...[...mates, ...more].map(p => p.slug)].slice(0, 9);
+  const them = Array.from({ length: 9 }, () => { const avg = round1(level + gauss() * 4); return { name: madeName(() => false), avg, dbl: dblFor(avg) }; });
+  const avgOf = x => (x === 'you' ? yourLevel(s).avg : person(s, x).avg);
+  const order = shuffle(nine), best5 = [...nine].sort((a, b) => avgOf(b) - avgOf(a)).slice(0, 5), th = shuffle(them), th5 = [...them].sort((a, b) => b.avg - a.avg).slice(0, 5);
+  const games = [
+    ...order.map((x, i) => ({ type: 'single', start: 501, legs: 3, ours: [x], theirs: [th[i]] })),
+    ...[0, 2, 4, 6].map(i => ({ type: 'double', start: 701, legs: 2, ours: [order[i], order[i + 1]], theirs: [th[i], th[i + 1]] })),
+    ...best5.map((x, i) => ({ type: 'single', start: 501, legs: 3, ours: [x], theirs: [th5[i]] })),
+  ];
+  note(`Cup tie: nine of ours (the team and the best below it), nine singles, four doubles, five more singles. You're in ${games.filter(g => g.ours.includes('you')).length} games.`);
+  return { kind: 'cup', team, ours: `Sheffield ${team}`, theirs: `${uni} ${team}`, level, games, mates: nine.filter(x => x !== 'you').map(x => person(s, x)), nine, them };
+}
+
 // The games you're not in, and the night's result. `mine` maps each of your
 // games (by index) to whether you won it.
 export function udukResult(s, night, mine) {
@@ -513,6 +576,14 @@ export function udukResult(s, night, mine) {
     if (L[0] > L[1]) won++;
   });
   const lost = night.games.length - won;
+  // Level in the cup: the nonuples leg.
+  if (night.kind === 'cup' && won === lost) {
+    const us = night.nine.reduce((t, x) => t + (x === 'you' ? yourLevel(s).avg : person(s, x).avg), 0) / night.nine.length;
+    const th = night.them.reduce((t, p) => t + p.avg, 0) / night.them.length;
+    const L = quickMatch(onTheNight({ avg: us }), onTheNight({ avg: th }), 1);
+    note(`Nonuples leg at ${won} all: our nine average ${n1(us)}, theirs ${n1(th)}`);
+    return { won, lost, result: L[0] > L[1] ? 'won' : 'lost', theirs: night.theirs, decider: L[0] > L[1] ? 'won' : 'lost' };
+  }
   return { won, lost, result: won > lost ? 'won' : 'lost', theirs: night.theirs };
 }
 export function simCup(s, team) {
@@ -728,13 +799,14 @@ export function botFor({ avg, dbl }) {
 // One visit from `rem`, with where each dart landed: { darts: [{x, y, v,
 // label, dbl, bounce}], scored, bust, out }. `bounce` is the chance a dart
 // bounces out and scores nothing.
-export function visit(bot, rem, bounce = 0) {
+export const FAV = 0.85;   // how much tighter you are throwing at your favourite double
+export function visit(bot, rem, bounce = 0, fav = null) {
   const darts = [];
   let left = rem;
   for (let i = 0; i < 3; i++) {
     const t = target(left, 3 - i);
     const onDouble = (t[0] === 'D' || t === 'Bull') && checkout(left, 1)?.[0] === t;
-    const sd = onDouble ? bot.sdDouble : bot.sdScore;
+    const sd = onDouble ? bot.sdDouble * (fav && t === fav ? FAV : 1) : bot.sdScore;
     const [ax, ay] = aimPoint(t);
     const x = ax + gauss() * sd, y = ay + gauss() * sd;
     if (Math.random() < bounce) { darts.push({ x, y, v: 0, label: 'Bounce out', dbl: false, bounce: true }); continue; }
@@ -752,7 +824,7 @@ export function visit(bot, rem, bounce = 0) {
 // pairs (who take turns on their side). First to `legs`, or exactly `total`
 // legs when set (so it can be drawn). a[0] is you: your darts and points are
 // counted, for averages.
-export function playOut(a, b, { legs = 3, total = 0, start = 501, bounce = [0, THEIR_BOUNCE] } = {}) {
+export function playOut(a, b, { legs = 3, total = 0, start = 501, bounce = [0, THEIR_BOUNCE], fav = null } = {}) {
   const sides = [[a].flat(), [b].flat()];
   const L = [0, 0], me = { points: 0, darts: 0, tons: 0, best: 0, bounces: 0 };
   let first = Math.random() < 0.5 ? 0 : 1;
@@ -763,7 +835,7 @@ export function playOut(a, b, { legs = 3, total = 0, start = 501, bounce = [0, T
     for (let n = 0; n < 300; n++) {
       const k = next[who], bot = sides[who][k % sides[who].length], mine = who === 0 && k % sides[0].length === 0;
       next[who]++;
-      const v = visit(bot, rem[who], mine ? bounce[0] : bounce[1]);
+      const v = visit(bot, rem[who], mine ? bounce[0] : bounce[1], mine ? fav : null);
       if (mine) {
         me.darts += v.darts.length;
         me.bounces += v.darts.filter(d => d.bounce).length;
@@ -816,7 +888,7 @@ export function knockout(s, spec, field = null) {
     // Anyone who always comes (Mikey on a Monday) always gets a place.
     const always = x => comes(person(s, x), spec.kind, spec.key) >= 1;
     if (spec.key !== 'ham') { const mixed = shuffle(come); come = [...mixed.filter(always), ...mixed.filter(x => !always(x))]; }
-    field = ['you', ...come.slice(0, want)];
+    field = [...(spec.without ? [] : ['you']), ...come.filter(x => x !== 'you').slice(0, spec.without ? want + 1 : want)];
     const big = field.filter(x => person(s, x).alum);
     if (big.length) note(`There tonight: ${big.map(x => nameOf(s, x)).join(', ')}`);
   }
@@ -1228,6 +1300,8 @@ export function endWeek(s) {
   s.wonLast = !!s.wonThis;
   s.wonThis = false;
   s.buff = 0;
+  s.skip = {};
+  if (s.missed) s.missed = Math.round(s.missed * 0.7 * 10) / 10;
   s.week++;
 }
 

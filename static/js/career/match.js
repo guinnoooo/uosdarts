@@ -14,7 +14,7 @@
 // end: { won, legs: [you, them], darts, points, oneEighties, best, bounces },
 // where the darts and points are yours alone.
 
-import { throwingGame, oddsOf } from '../throwing.js';
+import { throwingGame, oddsOf } from '../throwing.js?v=9';
 import { checkout } from '../darts.js';
 import { visit, botFor, ovrFromAvg, ovrFromDbl, bounceOf, THEIR_BOUNCE } from './engine.js?v=9';
 import { esc } from '../db.js';
@@ -56,7 +56,7 @@ export function playMatch(root, { s, opp, opp2 = null, partner = null, partners 
   const $ = q => root.querySelector(q);
   const say = (t, cls = '') => { $('[data-say]').textContent = t; $('[data-say]').className = `cr-say ${cls}`; };
   let ready = true;
-  const game = throwingGame($('canvas'), { ovr: card.score, feel: feelNow, onThrow: landed, onState: st => { ready = st === 'ready'; $('canvas')?.classList.toggle('aiming', st === 'aim'); }, bounce: () => Math.random() < bounceOf(s), look: s.me?.look || {} });
+  const game = throwingGame($('canvas'), { ovr: card.score, feel: feelNow, onThrow: landed, onState: st => { ready = st === 'ready'; $('canvas')?.classList.toggle('aiming', st === 'aim'); }, bounce: () => Math.random() < bounceOf(s), look: s.me?.look || {}, fav: s.me?.fav || null });
   game.lock(true);
   // Anything waiting checks it's still the same turn: a button that plays
   // things out moves the match on, and whatever was in progress stops.
@@ -98,7 +98,7 @@ export function playMatch(root, { s, opp, opp2 = null, partner = null, partners 
   function quick(until, oneLeg = false) {
     for (let guard = 0; guard < 5000 && !over() && until(); guard++) {
       const i = M.who, k = thrower();
-      const v = visit(sides[i][k], M.rem[i], i === 0 && k === 0 ? bounceOf(s) : THEIR_BOUNCE);
+      const v = visit(sides[i][k], M.rem[i], i === 0 && k === 0 ? bounceOf(s) : THEIR_BOUNCE, i === 0 && k === 0 ? s.me?.fav || null : null);
       count(i, k, v);
       if (M.rem[i] === 0) { M.legs[i]++; if (over()) return; newLeg(); if (oneLeg) return; } else M.who = 1 - i;
     }
