@@ -7,7 +7,7 @@
 
 import { sb, esc, toast } from '../db.js';
 import { KINDS, KIND_LABEL, REFRACTOR_TIERS, GEM_TIERS, cardHTML, cardFace, prestigeName } from '../cards.js';
-import { throwingGame, feelOf, oddsOf, FEEL } from '../throwing.js';
+import { throwingGame, feelOf, oddsOf, FEEL, withPints, pintFeel } from '../throwing.js?v=10';
 import { checkout } from '../darts.js';
 import { makeBot, throwVisit } from '../dartbot.js';
 import { holdPage } from '../hold-page.js';
@@ -21,6 +21,8 @@ let me = null;                  // { c, lvl }: the card throwing
 let recent = [];                // the last few used, to go between
 let saved = FEEL;               // the feel battles use
 let feel = structuredClone(FEEL);
+let pints = 0;                  // career mode pints, to try how they feel
+const felt = () => withPints(feel, pints);
 let tally = new Map();          // by card and level
 let M = null;                   // what's being played
 
@@ -68,7 +70,7 @@ export async function drawThrowLab(el, context) {
     <details class="th-tune"><summary>Change how it feels</summary><div data-tune></div></details>
   </div>`;
   wireHelp(panel, { throw: ['How to throw', ['Tap a target, then hold.', 'Drag to steady it. Let go on green.', 'Drag to the bottom to cancel.']] });
-  game = throwingGame($('canvas'), { ovr: ovr(), feel, onThrow: landed, onState: s => {
+  game = throwingGame($('canvas'), { ovr: ovr(), feel: felt(), onThrow: landed, onState: s => {
     $('canvas').classList.toggle('aiming', s === 'aim');
     // Practice goes round again: the fourth dart starts a new three.
     if (s === 'aim' && M.visit.length === 3) { M.visit = []; game.clear(); score(); }
@@ -87,7 +89,7 @@ function use(c, lvl = 0) {
   if (me.c === c && me.lvl === lvl) return;
   me = { c, lvl };
   remember();
-  game.setCard(ovr(), feel);
+  game.setCard(ovr(), felt());
   drawCard();
   begin(true);
 }
@@ -106,16 +108,25 @@ function drawCard() {
       ${c.ovr.length > 1 ? `<div class="th-lvls" role="group" aria-label="Prestige">${c.ovr.map((o, i) => `<button class="tc-btn small${i === me.lvl ? ' gold' : ''}" data-lvl="${i}" aria-pressed="${i === me.lvl}">${i ? `P${i}` : 'Normal'} · ${o}</button>`).join('')}</div>` : ''}</div></div>
     <div class="th-picks"><button class="tc-btn small gold" data-change>Change card</button>${Object.entries(QUICK).map(([k, [t]]) => `<button class="tc-btn small" data-quick="${k}">${t}</button>`).join('')}</div>
     ${others.length ? `<div class="th-picks th-recent"><span>Used before</span>${others.map((r, i) => `<button class="tc-btn small" data-recent="${i}"><b>${r.c.ovr[r.lvl]}</b> ${esc(r.c.name)}</button>`).join('')}</div>` : ''}
+    <div class="th-picks th-pints"><span>Pints (career)</span><button class="tc-btn small" data-pint="-1" aria-label="One fewer">−</button><b data-pintn>${pints}</b><button class="tc-btn small" data-pint="1" aria-label="One more">+</button><small data-pintfx></small></div>
     <small class="th-feel" data-feelnow></small>`;
   drawFeel();
+  panel.querySelectorAll('[data-pint]').forEach(b => b.addEventListener('click', () => {
+    pints = Math.max(0, Math.min(10, pints + Number(b.dataset.pint)));
+    $('[data-pintn]').textContent = pints;
+    game.setCard(ovr(), felt());
+    drawFeel();
+  }));
   panel.querySelectorAll('[data-lvl]').forEach(b => b.addEventListener('click', () => use(c, Number(b.dataset.lvl))));
   panel.querySelectorAll('[data-change]').forEach(b => b.addEventListener('click', choose));
   panel.querySelectorAll('[data-quick]').forEach(b => b.addEventListener('click', () => { const q = QUICK[b.dataset.quick][1](every()); use(q.c, q.lvl); }));
   panel.querySelectorAll('[data-recent]').forEach(b => b.addEventListener('click', () => { const r = others[b.dataset.recent]; use(r.c, r.lvl); }));
 }
 function drawFeel() {
-  const f = feelOf(ovr(), feel);
+  const f = feelOf(ovr(), felt());
   $('[data-feelnow]').textContent = `Ring ${f.tight.toFixed(1)} to ${f.wide.toFixed(0)} mm, sway ${f.sway.toFixed(1)} mm, beat ${f.beat.toFixed(2)} s`;
+  const p = pintFeel(pints), fx = $('[data-pintfx]');
+  if (fx) fx.textContent = pints ? `ring ×${p.tight.toFixed(2)}, sway ×${p.sway.toFixed(2)}` : '';
 }
 
 // Picking a card, with each prestige level as its own choice.
@@ -259,7 +270,7 @@ function drawTally() {
 }
 
 const unsaved = () => { $('[data-unsaved]').hidden = ['tight', 'wide', 'sway', 'beat', 'mid'].every(k => String(feel[k]) === String(saved[k])); };
-function moved() { game.setCard(ovr(), feel); drawFeel(); unsaved(); }
+function moved() { game.setCard(ovr(), felt()); drawFeel(); unsaved(); }
 function drawTune() {
   $('[data-tune]').innerHTML = `<p class="muted small">Set for a 50 and a 100 card. The rest are in between.</p>
     ${Object.entries(SLIDERS).map(([k, [label, min, max, step]]) => `<fieldset><legend>${label}</legend>${[50, 100].map((o, i) => `<label>${o} card <output>${feel[k][i]}</output><input type="range" data-feel="${k}" data-end="${i}" min="${min}" max="${max}" step="${step}" value="${feel[k][i]}"></label>`).join('')}</fieldset>`).join('')}
@@ -283,7 +294,7 @@ function drawTune() {
     toast('Saved. Battles now feel like this.');
   });
   unsaved();
-  $('[data-reset]').addEventListener('click', () => { feel = structuredClone(saved); game.setCard(ovr(), feel); drawTune(); drawFeel(); });
+  $('[data-reset]').addEventListener('click', () => { feel = structuredClone(saved); game.setCard(ovr(), felt()); drawTune(); drawFeel(); });
   $('[data-copy]').addEventListener('click', async e => {
     const b = e.currentTarget, text = JSON.stringify(feel);
     try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { prompt('Copy these settings', text); }

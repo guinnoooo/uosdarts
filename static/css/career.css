@@ -76,7 +76,8 @@
 .cr-say.bad { color: #ff9b8a; }
 .cr-visit { display: flex; justify-content: center; gap: 8px; min-height: 32px; }
 .cr-visit span { min-width: 44px; padding: 4px 8px; border-radius: 6px; background: #1b1914; text-align: center; font-weight: 600; }
-.cr-skip { margin: 10px 0 0; text-align: center; }
+.cr-sims { margin: 10px 0 0; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.cr-simall { margin: 8px 0 0; text-align: center; }
 
 .cr-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
 .cr-table th, .cr-table td { padding: 7px 6px; border-bottom: 1px solid var(--line); text-align: left; }

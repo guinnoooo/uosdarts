@@ -13,12 +13,12 @@ import { sb, esc, toast } from '../db.js';
 import { helpBtn, wireHelp } from '../help.js';
 // The career files carry a version, bumped with each change to them, so a
 // browser never mixes a new page with an old cached engine.
-import * as E from '../career/engine.js?v=9';
-import { playMatch } from '../career/match.js?v=9';
-import { runDrill } from '../career/drills.js?v=9';
-import * as L from '../career/life.js?v=9';
-import { LOOKS } from '../throwing.js?v=9';
-import { TRAITS, COURSES, WEIGHTS, BRANDS, MILESTONES, DARTSITY, ROLES, HOUSE } from '../career/story.js?v=9';
+import * as E from '../career/engine.js?v=10';
+import { playMatch } from '../career/match.js?v=10';
+import { runDrill } from '../career/drills.js?v=10';
+import * as L from '../career/life.js?v=10';
+import { LOOKS } from '../throwing.js?v=10';
+import { TRAITS, COURSES, WEIGHTS, BRANDS, MILESTONES, DARTSITY, ROLES, HOUSE } from '../career/story.js?v=10';
 
 let S = null;        // the save
 let feel = null;     // how the throwing game feels (card_settings 'throwing')
@@ -426,27 +426,34 @@ function endOfWeek(now) {
 
 // Asks how to play a match: every dart, finishes only or sim, and (first
 // match of the night) how many pints. Remembers the choice per competition.
-function choose(now, { head, kind, opp, partner, pints }) {
+// Before each of your matches: how to play it, and more pints if you want
+// them. `have` is how many you've had tonight already (they're bought, so
+// you can only add). `fixture` offers to sim the rest of a team fixture.
+function choose(now, { head, kind, opp, partner, have = 0, fixture = null }) {
   return new Promise(done => {
-    let beers = 0;
+    const had = have || 0;
+    let beers = had;
     const mode = (S.modes[kind] === 'key' ? 'fin' : S.modes[kind]) || 'sim';
     now.innerHTML = `<div class="cr-choose">
       <p class="cr-head">${head} ${helpBtn('match')}</p>
       <p class="cr-vs">${partner ? `With <b>${esc(partner.name)}</b>, v` : 'v'} <b>${esc(opp.name)}</b> <span class="muted">${opp.avg.toFixed(1)} avg. You're on ${E.yourLevel(S).avg.toFixed(1)}.</span></p>
-      ${dbg ? `<p class="cr-dbgline">Pints: 1 to 5 give +1, +2, +2.8, +3.4, +3.8 average in all. Each from the 6th is a coin flip every game: +0.6, or −2.2 and 30% more sway.</p>` : ''}
-      ${pints ? `<div class="cr-pints">Pints (${money(E.PINT)} each) <button class="tc-btn small" data-p="-1" aria-label="One fewer">−</button><b data-pn>0</b><button class="tc-btn small" data-p="1" aria-label="One more">+</button></div>` : ''}
+      ${dbg ? `<p class="cr-dbgline">Pints: 1 to 5 give +1, +2, +2.8, +3.4, +3.8 average when simmed; each after that −0.2. Throwing: every pint tightens the ring 3%; from the sixth the hand sways 12% more for each.</p>` : ''}
+      <div class="cr-pints">Pints tonight (${money(E.PINT)} each) <button class="tc-btn small" data-p="-1" aria-label="One fewer">−</button><b data-pn>${beers}</b><button class="tc-btn small" data-p="1" aria-label="One more">+</button>${had ? `<span class="muted small">${had} already</span>` : ''}</div>
       <div class="cr-modes">${[['all', 'Every dart'], ['fin', 'Finishes only'], ['sim', 'Sim it']].map(([k, t]) => `<button class="tc-btn${k === mode ? ' gold' : ''}" data-mode="${k}">${t}</button>`).join('')}</div>
+      ${fixture ? `<p class="cr-simall"><button class="tc-linkbtn" data-all>Sim the rest of ${esc(fixture)}</button></p>` : ''}
     </div>`;
     now.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', () => {
-      beers = Math.max(0, Math.min(E.MAX_PINTS, beers + Number(b.dataset.p)));
-      if (beers * E.PINT > S.stats.money) beers = Math.floor(S.stats.money / E.PINT);
+      beers = Math.max(had, Math.min(E.MAX_PINTS, beers + Number(b.dataset.p)));
+      if ((beers - had) * E.PINT > S.stats.money) beers = had + Math.floor(S.stats.money / E.PINT);
       now.querySelector('[data-pn]').textContent = beers;
     }));
-    now.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => {
-      S.modes[kind] = b.dataset.mode;
-      if (beers) S.stats.money -= beers * E.PINT;
-      done({ mode: b.dataset.mode, beers });
-    }));
+    const go = (m, all = false) => {
+      if (!all) S.modes[kind] = m;
+      if (beers > had) S.stats.money -= (beers - had) * E.PINT;
+      done({ mode: m, beers, all });
+    };
+    now.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => go(b.dataset.mode)));
+    now.querySelector('[data-all]')?.addEventListener('click', () => go('sim', true));
   });
 }
 
@@ -512,8 +519,8 @@ async function knockoutDay(now, d, e, add) {
         const round = E.ROUND_NAME[E.roundOf(ko)], them = E.sideOf(S, ko, other), legs = E.legsNow(ko);
         const opp = them.members ? E.person(S, them.members[0]) : them, opp2 = them.members ? E.person(S, them.members[1]) : null;
         const partner = ko.sides ? E.person(S, ko.partner) : null;
-        const c = await choose(now, { head: `${d.day} · ${esc(e.name)} · ${round} · first to ${legs}`, kind, opp: them.members ? them : opp, partner, pints: ko.beers == null });
-        if (ko.beers == null) ko.beers = c.beers;
+        const c = await choose(now, { head: `${d.day} · ${esc(e.name)} · ${round} · first to ${legs}`, kind, opp: them.members ? them : opp, partner, have: ko.beers || 0 });
+        ko.beers = c.beers;
         res = await match(now, { opp, opp2, partner, legs, mode: c.mode, beers: ko.beers, title: `${e.name} · ${round}`, big: kind === 'major' || qual });
         E.afterMatch(S, res, kind === 'major');
         add(`${e.name} ${round}: ${res.won ? 'beat' : 'lost to'} ${them.name} ${score(res)}${avgText(res)}`, res.won ? 'good' : 'bad');
@@ -581,8 +588,8 @@ async function finalsNight(now, d, e, add) {
   const place = E.plPlace(S);
   const play = async (round, other, legs) => {
     const opp = E.person(S, other);
-    const c = await choose(now, { head: `${d.day} · ${esc(e.name)} · ${round} · first to ${legs}`, kind: 'major', opp, pints: S.nightBeers == null });
-    if (S.nightBeers == null) S.nightBeers = c.beers;
+    const c = await choose(now, { head: `${d.day} · ${esc(e.name)} · ${round} · first to ${legs}`, kind: 'major', opp, have: S.nightBeers || 0 });
+    S.nightBeers = c.beers;
     const res = await match(now, { opp, legs, mode: c.mode, beers: S.nightBeers, title: `${e.name} · ${round}`, big: true });
     E.afterMatch(S, res, true);
     sayings(res, add);
@@ -616,7 +623,7 @@ async function plDay(now, d, add) {
   let legs = [4, 4];
   if (other) {
     const opp = E.person(S, other);
-    const c = await choose(now, { head: `${d.day} · Premier League · Round ${r + 1}`, kind: 'pl', opp, pints: true });
+    const c = await choose(now, { head: `${d.day} · Premier League · Round ${r + 1}`, kind: 'pl', opp });
     const res = await match(now, { opp, total: 8, mode: c.mode, beers: c.beers, title: `Premier League · Round ${r + 1}` });
     E.afterMatch(S, res);
     legs = res.legs;
@@ -642,12 +649,27 @@ async function teamDay(now, d, e, add) {
   let beers = null, played = 0, wins = 0, dayWins = 0;
   for (const [n, night] of nights.entries()) {
     const mine = {}, lines = [];
+    let simRest = false;
     for (const [i, g] of night.games.entries()) {
       if (!g.ours.includes('you')) continue;
+      if (simRest) {
+        const partners = g.ours.filter(x => x !== 'you').map(x => E.person(S, x)), opps = g.theirs;
+        const kind = g.type === 'single' ? 'singles' : g.type === 'double' ? 'doubles' : 'trebles';
+        const res = await match(now, { partners, opps, legs: g.legs || 2, start: g.start, mode: 'sim', beers: beers || 0, title: `${e.name} · ${kind}`, team, big: cup || dart });
+        E.afterMatch(S, res, cup || dart);
+        mine[i] = res.won; played++; if (res.won) wins++;
+        lines.push(`${kind} ${res.won ? 'won' : 'lost'} ${score(res)}${avgText(res)}`);
+        const sc = S.season;
+        if (fr) { sc.franG = (sc.franG || 0) + 1; if (res.won) { sc.franW = (sc.franW || 0) + 1; L.track(S, 'frannyWin').forEach(t => after.push(t)); } }
+        else if (!dart) { sc.udukG = (sc.udukG || 0) + 1; if (res.won) { sc.udukW = (sc.udukW || 0) + 1; L.track(S, 'udukWin').forEach(t => after.push(t)); } }
+        after.push(...(res.says || []), ...(res.miles || []).map(m => `Milestone: ${m}`), ...(res.targets || []));
+        continue;
+      }
       const partners = g.ours.filter(x => x !== 'you').map(x => E.person(S, x)), opps = g.theirs;
       const kind = g.type === 'single' ? 'singles' : g.type === 'double' ? 'doubles' : 'trebles';
-      const c = await choose(now, { head: `${d.day} · ${esc(e.name)}${fr ? '' : ` v ${esc(night.theirs)}`} · ${kind}${g.start === 701 ? ' (701)' : ''}${g.legs === 3 ? ' · best of 5' : ''}`, kind: fr ? 'franny' : cup ? 'cup' : 'uduk', opp: { name: opps.map(p => p.name).join(' & '), avg: opps.reduce((t, p) => t + p.avg, 0) / opps.length }, partner: partners.length ? { name: partners.map(p => p.name).join(' & ') } : null, pints: beers == null });
-      if (beers == null) beers = c.beers;
+      const c = await choose(now, { head: `${d.day} · ${esc(e.name)}${fr ? '' : ` v ${esc(night.theirs)}`} · ${kind}${g.start === 701 ? ' (701)' : ''}${g.legs === 3 ? ' · best of 5' : ''}`, kind: fr ? 'franny' : cup ? 'cup' : 'uduk', opp: { name: opps.map(p => p.name).join(' & '), avg: opps.reduce((t, p) => t + p.avg, 0) / opps.length }, partner: partners.length ? { name: partners.map(p => p.name).join(' & ') } : null, have: beers || 0, fixture: fr || dart ? null : `the ${night.theirs} fixture` });
+      beers = c.beers;
+      if (c.all) simRest = true;
       const res = await match(now, { partners, opps, legs: g.legs || 2, start: g.start, mode: c.mode, beers, title: `${e.name} · ${kind}`, team, big: cup || dart });
       E.afterMatch(S, res, cup || dart);
       mine[i] = res.won;

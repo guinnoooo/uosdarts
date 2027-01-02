@@ -14,9 +14,9 @@
 // end: { won, legs: [you, them], darts, points, oneEighties, best, bounces },
 // where the darts and points are yours alone.
 
-import { throwingGame, oddsOf } from '../throwing.js?v=9';
+import { throwingGame, oddsOf, withPints } from '../throwing.js?v=10';
 import { checkout } from '../darts.js';
-import { visit, botFor, ovrFromAvg, ovrFromDbl, bounceOf, THEIR_BOUNCE } from './engine.js?v=9';
+import { visit, botFor, ovrFromAvg, ovrFromDbl, bounceOf, THEIR_BOUNCE } from './engine.js?v=10';
 import { esc } from '../db.js';
 
 const wait = ms => new Promise(done => setTimeout(done, ms));
@@ -27,7 +27,7 @@ const wait = ms => new Promise(done => setTimeout(done, ms));
 export function playMatch(root, { s, opp, opp2 = null, partner = null, partners = null, opps = null, legs = 3, total = 0, start = 501, mode = 'all', level, sway = 1, beers = 0, feel, title = '', onDone }) {
   partners = partners || (partner ? [partner] : []);
   opps = opps || [opp, ...(opp2 ? [opp2] : [])];
-  const feelNow = sway === 1 ? feel : { ...feel, sway: feel.sway.map(v => v * sway) };
+  const feelNow = withPints(feel, beers);
   const odds = oddsOf(feelNow);
   const card = { score: ovrFromAvg(level.avg), finish: ovrFromDbl(level.dbl, odds) };
   const mine = botFor(level);
@@ -51,7 +51,7 @@ export function playMatch(root, { s, opp, opp2 = null, partner = null, partners 
     <canvas class="cr-board" tabindex="0" role="img" aria-label="Dartboard. Hold to aim and let go to throw."></canvas>
     <p class="cr-say" data-say aria-live="polite"></p>
     <div class="cr-visit" data-visit></div>
-    <p class="cr-skip">${mode === 'all' ? '<button class="tc-linkbtn" data-leg>Sim this leg</button> · ' : ''}<button class="tc-linkbtn" data-skip>Play out the rest</button></p>
+    <p class="cr-sims"><button class="tc-btn small" data-leg>Sim to the end of this leg</button><button class="tc-btn small" data-skip>Sim the rest of the match</button></p>
   </div>`;
   const $ = q => root.querySelector(q);
   const say = (t, cls = '') => { $('[data-say]').textContent = t; $('[data-say]').className = `cr-say ${cls}`; };
