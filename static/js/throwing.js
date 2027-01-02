@@ -21,6 +21,19 @@ const TAU = Math.PI * 2;
 //   mid: what an 85 card feels like, to help the good cards without touching the best
 export const FEEL = { tight: [30, 8.5], wide: [80, 48], sway: [16, 5], beat: [0.85, 2], mid: 85 };
 
+// Pints, as they feel in the hand. Every pint tightens the ring a little
+// (the nerves go), 3% each up to ten. From the sixth, the hand sways more
+// too: 12% more for each one past five. Returns multipliers for a feel.
+export function pintFeel(pints = 0) {
+  const k = Math.max(0, Math.min(10, pints));
+  return { tight: 0.97 ** k, sway: 1 + Math.max(0, k - 5) * 0.12 };
+}
+export function withPints(feel, pints = 0) {
+  if (!pints) return feel;
+  const p = pintFeel(pints), by = m => v => v * m;
+  return { ...feel, tight: feel.tight.map(by(p.tight)), wide: feel.wide.map(by(p.tight)), sway: feel.sway.map(by(p.sway)) };
+}
+
 export function feelOf(ovr, feel = FEEL) {
   const { mid = 85, ...ends } = feel, o = Math.max(50, Math.min(100, ovr));
   const k = ((o < 85 ? 50 + (o - 50) * (mid - 50) / 35 : mid + (o - 85) * (100 - mid) / 15) - 50) / 50;

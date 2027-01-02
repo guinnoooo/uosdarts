@@ -15,7 +15,8 @@
 
 import { aimPoint, scoreAt, normal, target, makeBot, botLevel } from '../dartbot.js';
 import { checkout } from '../darts.js';
-import { TRAITS, COURSES, WEIGHTS, PEOPLE, PEOPLE_KEYS, NIGHTS, DARTSITY, ROLES, HOUSE } from './story.js?v=9';
+import { TRAITS, COURSES, WEIGHTS, PEOPLE, PEOPLE_KEYS, NIGHTS, DARTSITY, ROLES, HOUSE } from './story.js?v=10';
+import { pintFeel } from '../throwing.js?v=10';
 // Your committee role's number for something.
 const roleOf = (s, k, d = 1) => ROLES[s.role]?.[k] ?? d;
 
@@ -224,20 +225,18 @@ function restore(s, what, n = ENERGY[what]) {
   s.stats.energy = clamp(before + n);
   note(`Energy +${n} (${what}): ${Math.round(before)} → ${Math.round(s.stats.energy)}`);
 }
-// What the pints do for one game, in average points. One to five steady the
-// nerves: +1, +2, +2.8, +3.4, +3.8 in all. From the sixth on each pint is a
-// coin flip, rolled again every game: heads +0.6 more, tails −2.2 and the
-// hand sways 30% more.
+// What the pints do for one game. One to five steady the nerves: +1, +2,
+// +2.8, +3.4, +3.8 average in all. Every pint after that still tightens you
+// up (+0.6) but the hand sways more (−0.8), so each one past five is −0.2
+// when your darts are simmed: no coin flips. When you throw, the same shows
+// in the hand (pintFeel in throwing.js): the ring keeps getting tighter, and
+// past five the sway grows, so it's yours to steady.
 const PINTS = [0, 1, 2, 2.8, 3.4, 3.8];
 export function pintsFor(beers, s = null) {
-  let avg = PINTS[Math.min(5, beers)] * (s ? trait(s, 'pints') : 1), sway = 1;
-  const rolls = [];
-  for (let i = 5; i < beers; i++) {
-    if (Math.random() < 0.5) { avg += 0.6; rolls.push(`pint ${i + 1} helped (+0.6)`); }
-    else { avg -= 2.2; sway += 0.3; rolls.push(`pint ${i + 1} went wrong (−2.2, sway +30%)`); }
-  }
-  if (beers) note(`Pints: ${beers}, so ${sign(PINTS[Math.min(5, beers)])} avg for the first ${Math.min(5, beers)}${rolls.length ? `, then ${rolls.join(', ')}` : ''}. Total ${sign(avg)} avg, sway ×${sway.toFixed(1)}.`);
-  return { avg, sway };
+  const over = Math.max(0, Math.min(MAX_PINTS, beers) - 5);
+  const avg = PINTS[Math.min(5, beers)] * (s ? trait(s, 'pints') : 1) - over * 0.2, p = pintFeel(beers);
+  if (beers) note(`Pints: ${beers}, so ${sign(PINTS[Math.min(5, beers)])} avg for the first ${Math.min(5, beers)}${over ? `, then −0.2 for each of the ${over} after` : ''}. Total ${sign(avg)} avg when simmed. Throwing: ring ×${p.tight.toFixed(2)}, sway ×${p.sway.toFixed(2)}.`);
+  return { avg, sway: p.sway, tight: p.tight, beers };
 }
 export const MAX_PINTS = 10;
 
