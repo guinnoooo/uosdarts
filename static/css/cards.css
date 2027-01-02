@@ -87,6 +87,11 @@
    repainting dozens of moving foils while you scroll. */
 .tc-still .tc-glint, .tc-still .tc-holo-slide, .tc-still .tc-holo-move, .tc-still .tc-twinkle, .tc-still .tc-sheen, .tc-still .tc-aura, .tc-still .tc-seal-spin, .tc-still .tc-foil-move, .tc-still .tc-thread { animation: none !important; }
 .tc-aura { animation: tc-pulse 3.5s ease-in-out infinite; }
+/* The Pro card's slow, faint sheen. */
+@keyframes tc-pro-sheen { 0%, 70% { transform: translateX(-160%) skewX(-18deg); } 100% { transform: translateX(380%) skewX(-18deg); } }
+.tc-pro-sheen { position: absolute; top: 0; bottom: 0; left: 0; width: 30%; background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.18), rgba(255,255,255,0)); pointer-events: none; animation: tc-pro-sheen 9s ease-in-out infinite; will-change: transform; }
+.tc-still .tc-pro-sheen { animation: none; will-change: auto; transform: translateX(-160%); }
+@media (prefers-reduced-motion: reduce) { .tc-pro-sheen { animation: none; transform: translateX(-160%); } }
 .tc-seal-spin { animation: tc-hue 6s linear infinite; }
 .tc-emboss { text-shadow: 0 1px 0 rgba(255, 255, 255, .18), 0 -1px 0 rgba(0, 0, 0, .6), 0 2px 4px rgba(0, 0, 0, .5); }
 .tc-chip { box-shadow: 0 2px 0 rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .14); border-radius: 8px; padding: 6px 0; text-align: center; }

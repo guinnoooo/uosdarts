@@ -16,6 +16,9 @@ function small(c, ctx, w) {
 }
 const what = c => `${esc(KIND_LABEL[c.kind] || c.kind)}${c.prestige ? ` · ${prestigeName(c.prestige)}` : ''}${c.serial && c.print_run > 1 ? ` · #${c.serial}` : ''}`;
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+// A reward with more choices than this (the Pro card, any player) is picked
+// from a list, and only a few of its cards are drawn, so the page stays light.
+const MANY = 12;
 
 // The same test as _card_sbc_fits in the database.
 function fits(slot, c) {
@@ -85,7 +88,8 @@ export async function drawSbc(panel, ctx, isSuper) {
       ${open ? `<p class="small"><span class="muted">Hand in:</span> ${t.requirements.map(r => esc(slotText(r))).join('; ')}</p>` : ''}
       <p class="small"><span class="muted">Reward:</span> ${rewardText(t)}</p>
       ${(t.reward_cards || []).length ? `<div class="sbc-rewards tc-still">${t.reward_cards.map(c => small(c, ctx, w)).join('')}</div>` : ''}
-      ${(t.choice_cards || []).length ? `<p class="small muted">Pick ${Math.min(t.reward.choose?.count || 1, t.choice_cards.length)} of these:</p><div class="sbc-rewards tc-still">${t.choice_cards.map(c => small(c, ctx, w)).join('')}</div>` : ''}
+      ${(t.choice_cards || []).length > MANY ? `<p class="small muted">Pick any of ${t.choice_cards.length} players. A few of them:</p><div class="sbc-rewards tc-still">${t.choice_cards.filter((c, i, a) => i % Math.ceil(a.length / 3) === 0).slice(0, 3).map(c => small(c, ctx, w)).join('')}</div>`
+        : (t.choice_cards || []).length ? `<p class="small muted">Pick ${Math.min(t.reward.choose?.count || 1, t.choice_cards.length)} of these:</p><div class="sbc-rewards tc-still">${t.choice_cards.map(c => small(c, ctx, w)).join('')}</div>` : ''}
     </li>`;
   };
 
@@ -151,7 +155,7 @@ async function drawBuild(panel, ctx) {
       if (need <= 0) return;
       const players = new Set(S.slots[i].map(p => byPull.get(p).player_slug));
       const pool = S.mine.filter(c => !taken.has(c.pull) && fits(r, c))
-        .sort((a, b) => (a.prestige || 0) - (b.prestige || 0) || copies[b.id] - copies[a.id] || (a.serial || 0) - (b.serial || 0));
+        .sort((a, b) => (a.prestige || 0) - (b.prestige || 0) || (b.print_run || 1e9) - (a.print_run || 1e9) || copies[b.id] - copies[a.id] || (a.serial || 0) - (b.serial || 0));
       for (const c of pool) {
         if (S.slots[i].length >= (r.count || 1)) break;
         if (r.different_players && players.has(c.player_slug)) continue;
@@ -202,7 +206,8 @@ async function drawBuild(panel, ctx) {
         </div>`;
       }).join('')}</div>` : '<p class="muted">You have no cards that fit this slot. Free copies and cards on the market can\'t be handed in.</p>'}
       ${need ? `<h4 class="sbc-sub">Pick your reward${need > 1 ? `: ${need} cards` : ''} <span class="muted small">${S.choice.length}/${need}</span></h4>
-      <div class="tc-tgrid tc-still">${options.map(c => {
+      ${options.length > MANY ? `<label class="sbc-choose">Player <select data-choose-list><option value="">Choose a player</option>${options.map(c => `<option value="${c.option}"${S.choice.includes(c.option) ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+      ${S.choice.length ? `<div class="sbc-rewards">${small(options.find(c => c.option === S.choice[0]), ctx, w * 1.6)}</div>` : ''}` : `<div class="tc-tgrid tc-still">${options.map(c => {
         const on = S.choice.includes(c.option);
         return `<div class="tc-slot">
           <button class="tc-reset tc-tpick${on ? ' on' : ''}" data-choose="${c.option}" aria-pressed="${on}" aria-label="${esc(c.name)}, ${what(c)}">
@@ -210,7 +215,7 @@ async function drawBuild(panel, ctx) {
           </button>
           <div class="tc-meta"><b>${esc(c.name)}</b><span>${what(c)}</span></div>
         </div>`;
-      }).join('')}</div>` : ''}
+      }).join('')}</div>`}` : ''}
       <div class="tc-tsend">
         <p class="small">Cards you hand in are gone for good.</p>
         <button class="tc-btn gold" data-go${full ? '' : ' disabled'}>Hand in ${plural(total, 'card')}</button>
@@ -241,6 +246,10 @@ async function drawBuild(panel, ctx) {
         if (next >= 0) { S.at = next; S.kind = ''; }
       }
     })));
+    panel.querySelector('[data-choose-list]')?.addEventListener('change', keep(() => {
+      const v = panel.querySelector('[data-choose-list]').value;
+      S.choice = v === '' ? [] : [Number(v)];
+    }));
     panel.querySelectorAll('[data-choose]').forEach(b => b.addEventListener('click', keep(() => {
       const o = Number(b.dataset.choose);
       if (S.choice.includes(o)) S.choice = S.choice.filter(x => x !== o);
