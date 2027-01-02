@@ -17,7 +17,7 @@ import { aimPoint, scoreAt, normal, target, makeBot, botLevel } from '../dartbot
 import { checkout } from '../darts.js';
 
 const gauss = () => normal(Math.random);
-export const VERSION = 3;
+export const VERSION = 4;
 
 let notes = [];
 export const note = t => { notes.push(t); };
@@ -228,7 +228,7 @@ export function newCareer(name, pool) {
     year: 1, week: 1, course: 3, alumni: false, over: false,
     stats: { scoring: 16, finishing: 20, social: 40, academics: 55, mood: 60, money: 60 },
     kit: { darts: 0, flights: 0, points: false }, job: null, asked: null,
-    rel: {}, caps: JSON.parse(JSON.stringify(CAPTAINS)), form: 0,
+    rel: {}, caps: JSON.parse(JSON.stringify(CAPTAINS)), form: 0, capt: {},
     uduk: null, franny: null, frannyOffer: null, declined: [], fran: {},
     plan: {}, drill: {}, how: {}, practised: {}, social: true, satSocial: true, mate: '',
     modes: {}, oom: {}, cup: { A: 'in', B: 'in' }, pl: null, pcs: 0,
@@ -262,9 +262,65 @@ export function nudge(s, slug, by, why = '') {
   if (why) note(`${nameOf(s, slug)}: ${sign(by)} (${why}), now ${Math.round(s.rel[slug])}`);
 }
 export function allCaptains(s) {
-  return [...new Set([...Object.values(s.caps.uduk), ...Object.values(s.caps.franny)].flat())];
+  return [...new Set([...Object.values(s.caps.uduk), ...Object.values(s.caps.franny)].flat())].filter(c => c !== 'you');
 }
-const capRel = (s, slugs) => slugs.reduce((t, c) => t + relOf(s, c), 0) / slugs.length;
+const capRel = (s, slugs) => { const l = slugs.filter(c => c !== 'you'); return l.length ? l.reduce((t, c) => t + relOf(s, c), 0) / l.length : 60; };
+
+// ------------------------------------------------------------- bonds
+
+// Everyone has a bond with you, from 0 to 100 (40 to start). Captains use it
+// when they pick teams, and it helps when you play together: a partner in a
+// doubles, trebles or pairs adds (bond − 50) × 0.03 each to your side's
+// average, and on a team night the squad's average bond adds (bond − 50) ×
+// 0.02.
+export function bondBuff(s, slugs, pair = true) {
+  const l = slugs.filter(x => x && x !== 'you');
+  if (!l.length) return 0;
+  return pair ? l.reduce((t, x) => t + (relOf(s, x) - 50) * 0.03, 0) : (l.reduce((t, x) => t + relOf(s, x), 0) / l.length - 50) * 0.02;
+}
+// Asking someone to practise or study with you. Hanging out on a social
+// always works; this doesn't: 10% + (bond − 20)%, between 5% and 90%.
+//   Yes: bond +6 and the session counts 25% more.
+//   No: bond −1 and mood −2.
+export const inviteChance = (s, slug) => clamp(0.1 + (relOf(s, slug) - 20) / 100, 0.05, 0.9);
+export const inviteWord = c => (c >= 0.6 ? 'likely to say yes' : c >= 0.35 ? 'might say yes' : 'unlikely to say yes');
+export function invite(s, slug, what) {
+  const c = inviteChance(s, slug), roll = Math.random(), yes = roll < c;
+  note(`Invite: ${pc(c)} chance (10% + bond ${Math.round(relOf(s, slug))} − 20), rolled ${pc(roll)}`);
+  if (yes) nudge(s, slug, 6, `${what} together`);
+  else { nudge(s, slug, -1, 'said no'); s.stats.mood = clamp(s.stats.mood - 2); note('Mood −2 (they said no)'); }
+  return yes;
+}
+// Everyone, closest first, for picking who to ask.
+export const byBond = s => [...s.people].sort((a, b) => relOf(s, b.slug) - relOf(s, a.slug) || b.avg - a.avg);
+
+// ----------------------------------------------------------- captaincy
+
+// Applying to captain a team for next season, in the summer (weeks 28 to
+// 30). The chance is 15% + half of (social − 50)% + half of (the captain's
+// bond − 50)% +
+// 4% for each point your average is above that team's last place (or less
+// below it), +15% if you already play for it, between 3% and 90%. A Franny
+// captaincy is for the team you play for, against its squad's average.
+// A captain is locked to their team for the year and picks the squad.
+export function capChance(s, kind, team) {
+  const st = s.stats, me = yourLevel(s).avg;
+  const base = kind === 'uduk'
+    ? 0.15 + (st.social - 50) / 200 + (capRel(s, s.caps.uduk[team]) - 50) / 200 + (me - nth(s, UDUK_CUT[team])) * 0.04 + (s.uduk === team ? 0.15 : 0)
+    : 0.15 + (st.social - 50) / 200 + (capRel(s, s.caps.franny[team]) - 50) / 200 + (me - teamLevel(s, team)) * 0.04 + 0.15;
+  return clamp(base, 0.03, 0.9);
+}
+export function applyCaptain(s, kind, team) {
+  s.capApplied = s.capApplied || {};
+  if (s.capApplied[kind]) return { ok: false, text: 'You\'ve already applied this summer.' };
+  s.capApplied[kind] = team;
+  const c = capChance(s, kind, team), roll = Math.random();
+  note(`Captaincy: ${pc(c)} chance, rolled ${pc(roll)}`);
+  if (roll >= c) return { ok: false, text: `${kind === 'uduk' ? `Sheffield ${team}` : team} went with someone else.` };
+  s.capNext = { ...(s.capNext || {}), [kind]: team };
+  return { ok: true, text: `You'll captain ${kind === 'uduk' ? `Sheffield ${team}` : team} next season.` };
+}
+export const capsOpen = s => s.week >= 28;
 
 // How a captain rates you: your average, plus 0.18 for every point they
 // like you above 50 (or minus below it), plus 0.6 for every point of form.
@@ -278,44 +334,101 @@ export function addForm(s, by, why) {
   note(`Form ${sign(by)} (${why}), now ${n1(s.form)}`);
 }
 
-// UDUK teams. You don't go straight in by average: a captain has to notice
-// you. Each week, one step at a time:
-//   not in a team → Sheffield C, once C's captain rates you at least as
-//     highly as their sixth best player (the 18th best in the society);
-//   C → B, once B's captain rates you a point above their sixth best (the
-//     12th best) and your form is 2 or more; B → A the same against the 6th;
+// UDUK teams. The A team is six players; the B team an eight-man squad and
+// the C team a ten-man squad, so the top 24 are in a team. You don't go
+// straight in by average: a captain has to notice you. Each week, one step
+// at a time:
+//   not in a team → Sheffield C, once C's captain rates you within 1.5 of
+//     the 24th best player in the society (the last place in the C squad);
+//   C → B, once B's captain rates you a point above the 14th best (the last
+//     B place) and your form is 2 or more; B → A the same against the 6th;
 //   dropped a team (or out of C) when your captain rates you two points
-//     below their sixth best and your form is −4 or worse.
+//     below that team's last place and your form is −4 or worse.
+// A captain is locked to their team for the year.
+export const UDUK_SIZE = { A: 6, B: 8, C: 10 };
+const UDUK_CUT = { A: 6, B: 14, C: 24 };
+const UDUK_FROM = { A: 0, B: 6, C: 14 };
 const alive = s => s.people;
 const nth = (s, n) => [...alive(s)].map(p => p.avg).sort((a, b) => b - a)[n - 1] ?? 30;
 export function udukWeek(s) {
   if (!isStudent(s)) { s.uduk = null; return null; }
-  const bar = t => nth(s, 6 * (UDUK_TEAMS.indexOf(t) + 1));
+  if (s.capt?.uduk) { s.uduk = s.capt.uduk; return null; }
+  const bar = t => nth(s, UDUK_CUT[t]) - (t === 'C' ? 1.5 : 0);
   const cap = t => s.caps.uduk[t];
   const was = s.uduk;
   if (!s.uduk) {
-    note(`UDUK C: ${nameOf(s, cap('C')[0])} rates you ${ratingText(s, cap('C'))}; needs ${n1(bar('C'))} (the 18th best player)`);
+    note(`UDUK C: ${capName(s, cap('C'))} rates you ${ratingText(s, cap('C'))}; needs ${n1(bar('C'))} (the 24th best player, less 1.5)`);
     if (rating(s, cap('C')) >= bar('C')) s.uduk = 'C';
   } else {
     const t = s.uduk, up = UDUK_TEAMS[UDUK_TEAMS.indexOf(t) - 1];
     if (up) {
-      note(`Sheffield ${up}: ${nameOf(s, cap(up)[0])} rates you ${ratingText(s, cap(up))}; needs ${n1(bar(up) + 1)} and form 2+ (form ${n1(s.form)})`);
+      note(`Sheffield ${up}: ${capName(s, cap(up))} rates you ${ratingText(s, cap(up))}; needs ${n1(bar(up) + 1)} (${up === 'A' ? '6th' : '14th'} best + 1) and form 2+ (form ${n1(s.form)})`);
       if (rating(s, cap(up)) >= bar(up) + 1 && s.form >= 2) s.uduk = up;
     }
     if (s.uduk === t) {
-      note(`Staying in ${t}: ${nameOf(s, cap(t)[0])} rates you ${n1(rating(s, cap(t)))}; dropped below ${n1(bar(t) - 2)} with form −4 or worse`);
+      note(`Staying in ${t}: ${capName(s, cap(t))} rates you ${n1(rating(s, cap(t)))}; dropped below ${n1(bar(t) - 2)} with form −4 or worse`);
       if (rating(s, cap(t)) < bar(t) - 2 && s.form <= -4) s.uduk = UDUK_TEAMS[UDUK_TEAMS.indexOf(t) + 1] || null;
     }
   }
   if (s.uduk === was) return null;
   const up = !was || UDUK_TEAMS.indexOf(s.uduk) < UDUK_TEAMS.indexOf(was);
-  if (!s.uduk) return `${nameOf(s, cap(was)[0])} has left you out of Sheffield ${was}.`;
-  return up ? `${nameOf(s, cap(s.uduk)[0])} has called you up to Sheffield ${s.uduk}.` : `${nameOf(s, cap(s.uduk)[0])} has dropped you down to Sheffield ${s.uduk}.`;
+  if (!s.uduk) return `${capName(s, cap(was))} has left you out of Sheffield ${was}.`;
+  return up ? `${capName(s, cap(s.uduk))} has called you up to Sheffield ${s.uduk}.` : `${capName(s, cap(s.uduk))} has dropped you down to Sheffield ${s.uduk}.`;
 }
-// Who plays for each UDUK team, you aside: the best six, then the next six.
-function udukSquad(s, team) {
-  const i = UDUK_TEAMS.indexOf(team);
-  return [...alive(s)].sort((a, b) => b.avg - a.avg).slice(i * 6, i * 6 + 6);
+const capName = (s, caps) => caps.map(c => nameOf(s, c)).join(' and ');
+// Who could play for a team when you pick it as captain: anyone not needed
+// by the teams above.
+export function udukPool(s, team) {
+  return [...alive(s)].sort((a, b) => b.avg - a.avg).slice(UDUK_FROM[team]);
+}
+// A team's squad for the night, you aside: as picked if you're its captain,
+// otherwise the best players for its places.
+export function udukSquad(s, team) {
+  if (s.capt?.uduk === team && s.udukPick?.length) return s.udukPick.map(x => person(s, x)).filter(p => s.people.includes(p));
+  const all = [...alive(s)].sort((a, b) => b.avg - a.avg).slice(UDUK_FROM[team], UDUK_FROM[team] + UDUK_SIZE[team]);
+  return s.uduk === team ? all.slice(0, UDUK_SIZE[team] - 1) : all;
+}
+
+// A UDUK night: two trebles (701), three doubles and six singles (501), all
+// best of three legs: eleven games, so six wins it. Each type of game uses
+// six of the squad, picked by the captain, so in the A team everyone plays
+// all three, and in a bigger squad you might play one or two. Cup ties are
+// against better sides the further they go.
+const GAMES = [['treble', 2, 3, 701], ['double', 3, 2, 501], ['single', 6, 1, 501]];
+export function udukNight(s, team, cup = false) {
+  const level = { A: 56, B: 49, C: 43 }[team] + (cup ? Object.keys(CUP).indexOf(String(s.week)) * 1.5 : 0) + (Math.random() - 0.5) * 8;
+  const uni = UNIS[(s.week * 7 + s.year * 3) % UNIS.length];
+  const them = Array.from({ length: 6 }, () => { const avg = round1(level + gauss() * 4); return { name: madeName(() => false), avg, dbl: dblFor(avg) }; });
+  const mates = udukSquad(s, team);
+  const squad = [...(s.uduk === team ? ['you'] : []), ...mates.map(p => p.slug)];
+  const games = [];
+  for (const [type, n, size, start] of GAMES) {
+    // Six of the squad for this kind of game (everyone, in a squad of six).
+    const six = shuffle(squad).slice(0, 6), theirs = shuffle(them);
+    for (let g = 0; g < n; g++) games.push({ type, start, ours: six.slice(g * size, g * size + size), theirs: theirs.slice(g * size, g * size + size) });
+  }
+  const yours = games.filter(g => g.ours.includes('you'));
+  note(`Sheffield ${team}: squad of ${squad.length} for 18 places (6 each in trebles, doubles and singles). You're in ${yours.length ? yours.map(g => g.type).join(', ') : 'none this week'}.`);
+  return { kind: cup ? 'cup' : 'uduk', team, ours: `Sheffield ${team}`, theirs: `${uni} ${team}`, level, games, mates };
+}
+// The games you're not in, and the night's result. `mine` maps each of your
+// games (by index) to whether you won it.
+export function udukResult(s, night, mine) {
+  let won = 0;
+  night.games.forEach((g, i) => {
+    if (i in mine) { if (mine[i]) won++; return; }
+    const us = g.ours.map(x => person(s, x)), avg = us.reduce((t, p) => t + p.avg, 0) / us.length;
+    const th = g.theirs.reduce((t, p) => t + p.avg, 0) / g.theirs.length;
+    const L = quickMatch(onTheNight({ avg }), onTheNight({ avg: th }), 2);
+    if (L[0] > L[1]) won++;
+  });
+  const lost = night.games.length - won;
+  return { won, lost, result: won > lost ? 'won' : 'lost', theirs: night.theirs };
+}
+export function simCup(s, team) {
+  const night = udukNight(s, team, true);
+  takeNotes();
+  return udukResult(s, night, {}).result;
 }
 
 // Franny squads: nine to a team from the best players, captains with their
@@ -357,6 +470,7 @@ export function joinFranny(s, team) {
 // Whether the captains give you a singles game this week: you need to be
 // rated among the top five in the squad. Otherwise it's a doubles.
 function frannySingles(s) {
+  if (s.capt?.franny === s.franny && s.franPick?.game) return s.franPick.game === 'singles';
   const caps = s.caps.franny[s.franny], you = rating(s, caps);
   const ahead = s.fran[s.franny].map(x => person(s, x).avg).filter(a => a > you).length;
   note(`Franny pick: captains rate you ${ratingText(s, caps)}; ${ahead} of the squad are rated higher, singles needs fewer than 5`);
@@ -442,10 +556,12 @@ export function frannyOpponent(s) {
   const them = frannyOpponentName(s);
   const squad = rosterOf(s, them).slice(0, 7);
   const singles = frannySingles(s);
-  const mates = rosterOf(s, s.franny);
+  const rest = s.capt?.franny === s.franny ? s.franPick?.rest : null;
+  const mates = rosterOf(s, s.franny).filter(p => p.slug !== rest);
+  const chosen = s.capt?.franny === s.franny && s.franPick?.partner ? mates.find(p => p.slug === s.franPick.partner) : null;
   const opp = squad[Math.floor(Math.random() * squad.length)] || { name: them, avg: 45, dbl: 0.15 };
   const opp2 = singles ? null : squad.filter(p => p !== opp)[Math.floor(Math.random() * Math.max(1, squad.length - 1))] || opp;
-  return { kind: 'franny', ours: s.franny, theirs: them, level: teamLevel(s, them), opp, opp2, games: 7, singles, mates, them: squad, partner: singles ? null : mates[Math.min(mates.length - 1, 5 + Math.floor(Math.random() * 3))] };
+  return { kind: 'franny', ours: s.franny, theirs: them, level: teamLevel(s, them), opp, opp2, games: 7, singles, mates, them: squad, partner: singles ? null : chosen || mates[Math.min(mates.length - 1, 5 + Math.floor(Math.random() * 3))] };
 }
 function endLeague(s) {
   const news = [];
@@ -732,13 +848,6 @@ export function plFinalsWithoutYou(s) {
 
 // ----------------------------------------------------------- team matches
 
-// A UDUK night: six singles, best of three legs, against a side about as
-// good as the team. You play one; the rest are played out here. Cup ties are
-// against better sides the further they go.
-export function udukOpponent(s, team, cup = false) {
-  const level = { A: 56, B: 49, C: 43 }[team] + (cup ? Object.keys(CUP).indexOf(String(s.week)) * 1.5 : 0) + (Math.random() - 0.5) * 8;
-  return { kind: cup ? 'cup' : 'uduk', ours: `Sheffield ${team}`, theirs: `${UNIS[(s.week * 7 + s.year * 3) % UNIS.length]} ${team}`, level, oppAvg: level + gauss() * 4, games: 6, mates: udukSquad(s, team) };
-}
 // The rest of the night, with your game's result: { won, lost, result }.
 export function teamMatch(s, side, mineWon) {
   const games = [mineWon];
@@ -754,11 +863,6 @@ export function teamMatch(s, side, mineWon) {
   if (result === 'drew' && side.kind === 'cup') result = Math.random() < 0.5 ? 'won' : 'lost';
   return { won, lost, result, theirs: side.theirs };
 }
-export function simCup(s, team) {
-  const side = udukOpponent(s, team, true);
-  return teamMatch(s, side, Math.random() < legChance(side.mates[0]?.avg ?? side.level, side.level)).result;
-}
-
 // -------------------------------------------------------- the week itself
 
 // How much one day's practice adds: 0.6 × how well it went × (1 − the
@@ -800,10 +904,10 @@ export function drillWorth(s, kind, score) {
 //   Rest: mood + 6 × (1 − mood ÷ 110), so about +3 at 60 and +1 at 90. It's
 //     the only free-day choice that lifts mood, and mood sets your form on
 //     the oche, how quickly you practise (in a rut) and drifts back if left.
-export function doFree(s, focus) {
+export function doFree(s, focus, boost = 1) {
   const st = s.stats;
   if (focus === 'work' && s.job) { const pay = JOBS[s.job].pay; st.money += pay; st.mood = clamp(st.mood - 2); note(`Work: +£${pay} (${JOBS[s.job].name}), mood −2`); return `Worked a shift at ${JOBS[s.job].name} (+£${pay})`; }
-  if (focus === 'study' && isStudent(s)) { const g = 7 * (1 - st.academics / 120); note(`Study: 7 × (1 − ${Math.round(st.academics)} ÷ 120) = +${n1(g)} academics, mood −1`); st.academics = clamp(st.academics + g); st.mood = clamp(st.mood - 1); return `Studied (+${g.toFixed(0)} academics)`; }
+  if (focus === 'study' && isStudent(s)) { const g = 7 * (1 - st.academics / 120) * boost; note(`Study: 7 × (1 − ${Math.round(st.academics)} ÷ 120)${boost !== 1 ? ` × ${boost}` : ''} = +${n1(g)} academics, mood −1`); st.academics = clamp(st.academics + g); st.mood = clamp(st.mood - 1); return `Studied (+${g.toFixed(0)} academics)`; }
   const g = 6 * (1 - st.mood / 110);
   note(`Rest: 6 × (1 − ${Math.round(st.mood)} ÷ 110) = +${n1(g)} mood`);
   st.mood = clamp(st.mood + g);
@@ -821,21 +925,22 @@ export function askForJob(s, key) {
   return { ok: false, text: `${JOBS[key].name} don't need anyone right now. Try again next week.` };
 }
 
-// A social, or not. `mate` is a captain you spend the night with.
+// A social, or not. `mate` is anyone you spend the night with: they always
+// come along.
 //   Going: social + (3, or 4.5 after playing) × (1 − social ÷ 115),
 //     mood + 4 × (1 − mood ÷ 110), academics −0.5, every captain +1 and
-//     the one you spend it with +4 more.
+//     whoever you spend it with +4.
 //   Skipping: social −2, every captain −0.5.
 export function doSocial(s, going, mate, played) {
-  const st = s.stats, caps = allCaptains(s);
+  const st = s.stats, caps = allCaptains(s), known = mate && s.people.some(p => p.slug === mate);
   if (going) {
     const sg = (3 + (played ? 1.5 : 0)) * (1 - st.social / 115), mg = 4 * (1 - st.mood / 110);
-    note(`Social: social +${n1(sg)}, mood +${n1(mg)}, academics −0.5, all captains +1${mate && caps.includes(mate) ? `, ${nameOf(s, mate)} +4 more` : ''}`);
+    note(`Social: social +${n1(sg)}, mood +${n1(mg)}, academics −0.5, all captains +1${known ? `, ${nameOf(s, mate)} +4` : ''}`);
     st.social = clamp(st.social + sg);
     st.mood = clamp(st.mood + mg);
     if (isStudent(s)) st.academics = clamp(st.academics - 0.5);
     caps.forEach(c => nudge(s, c, 1));
-    if (mate && caps.includes(mate)) { nudge(s, mate, 4); return `Went to the social and spent most of it with ${nameOf(s, mate)}`; }
+    if (known) { nudge(s, mate, 4, 'a night out together'); return `Went to the social and spent most of it with ${nameOf(s, mate)}`; }
     return 'Went to the social';
   }
   note('Skipped the social: social −2, all captains −0.5');
@@ -905,6 +1010,17 @@ export function endYear(s) {
   s.years.push({ year: s.year, name: yearName(s), place, oomWinner: table[0]?.name, season: s.season, uduk: s.uduk, franny: s.franny, pl: s.pl?.result || null });
   if (s.alumni) { s.over = true; return; }
   if (s.year >= s.course) s.alumni = true;
+  // Captaincy: this year's ends, next year's (if you got one) starts.
+  const next = s.capNext || {};
+  for (const t of UDUK_TEAMS) if (s.caps.uduk[t].includes('you')) s.caps.uduk[t] = [];
+  for (const t of FRANNY_TEAMS) if (s.caps.franny[t].includes('you')) s.caps.franny[t] = s.caps.franny[t].filter(c => c !== 'you');
+  s.capt = {};
+  if (next.uduk && !s.alumni) { s.caps.uduk[next.uduk] = ['you']; s.capt.uduk = next.uduk; s.uduk = next.uduk; news.push(`You're the Sheffield ${next.uduk} captain this season.`); }
+  if (next.franny && s.franny === next.franny) { s.caps.franny[next.franny] = ['you']; s.capt.franny = next.franny; news.push(`You're the ${next.franny} captain this season.`); }
+  s.capNext = null;
+  s.capApplied = null;
+  s.udukPick = null;
+  s.franPick = null;
   s.year++;
   s.week = 1;
   s.oom = {};
@@ -923,9 +1039,9 @@ export function endYear(s) {
   }
   const arrivals = Math.max(4, Math.round(leaving.length * (0.8 + Math.random() * 0.4)));
   for (let i = 0; i < arrivals; i++) s.people.push(fresher(s));
-  const gone = c => !s.people.some(p => p.slug === c);
+  const gone = c => c !== 'you' && !s.people.some(p => p.slug === c);
   for (const t of UDUK_TEAMS) {
-    if (!s.caps.uduk[t].some(gone)) continue;
+    if (s.caps.uduk[t].length && !s.caps.uduk[t].some(gone)) continue;
     const others = new Set(allCaptains(s));
     const next = udukSquad(s, t).find(p => !others.has(p.slug)) || udukSquad(s, t)[0];
     if (next) { s.caps.uduk[t] = [next.slug]; news.push(`${next.name} is the new Sheffield ${t} captain.`); }
@@ -933,7 +1049,7 @@ export function endYear(s) {
   s.fran = Object.fromEntries(Object.entries(s.fran).map(([t, l]) => [t, l.filter(x => !gone(x))]));
   for (const t of FRANNY_TEAMS) {
     const kept = s.caps.franny[t].filter(c => !gone(c));
-    if (kept.length === s.caps.franny[t].length) continue;
+    if (kept.length && kept.length === s.caps.franny[t].length) continue;
     const next = s.fran[t].map(x => person(s, x)).filter(p => !kept.includes(p.slug)).sort((a, b) => b.avg - a.avg)[0];
     s.caps.franny[t] = kept.length ? kept : next ? [next.slug] : kept;
     if (!kept.length && next) news.push(`${next.name} now captains ${t}.`);

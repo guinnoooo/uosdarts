@@ -29,7 +29,7 @@ const HELP = {
   week: ['Your week', ['Pick what each free day is for, then play the week.', 'Practice makes you better. Do it yourself for a bigger gain if it goes well, or let it play out.', 'Work needs a job at one of the venues: ask in the Shop.', 'Skills slip a little in weeks you don\'t practise them.']],
   stats: ['Your stats', ['Scoring sets your average and finishing your checkout rate.', 'Social standing lifts your mood.', 'Academics below 40 at the summer exams fails the year.', 'Low mood puts you off your game. Below 25 you\'re in a rut.']],
   captains: ['Captains', ['Captains pick the UDUK teams, make Franny offers and choose who gets a Franny singles game. They go on your average, how well they know you and your recent form.', 'Socials help with all of them. Spend the night with one to get on with them faster.', 'Winning for their team helps too.']],
-  uduk: ['UDUK teams', ['Nobody walks into a team. Play well and Sheffield C will call you up, then keep winning to move up to B and then A.', 'Lose a run of games and you can be dropped a team, or out of C altogether.']],
+  uduk: ['UDUK teams', ['The A team is six players, the B team a squad of eight and the C team a squad of ten.', 'A night is two trebles, three doubles and six singles. Six of the squad play each kind, so in a bigger squad you might only play one or two games.', 'Nobody walks into a team. Play well and Sheffield C will call you up, then keep winning to move up to B and then A. Lose a run of games and you can be dropped.', 'In the summer you can apply to captain a team for the next season. Captains pick their own squad.']],
   oom: ['Order of Merit', ['Points from every PC and the singles majors this season.', 'The top 16 on PC points play the Players Championship Finals.', 'The top 24 after Christmas play the Premier League.']],
   match: ['Playing a match', ['Every dart: you throw the whole match.', 'Finishes only: your scoring is played out, and you throw when you\'re on a finish.', 'Sim: the whole match is played out for you.', 'Up to five pints help. After that each one might help more, or might leave you shaky.']],
   pl: ['Premier League', ['Eight groups of six, drawn at random. You play everyone in your group once over eight legs: two points a win, one a draw.', 'The top two in each group go to finals night, and third plays fourth for the last place. Group winners get a bye through the first round.']],
@@ -114,7 +114,18 @@ function statsBox() {
     ${E.inRut(S) ? '<p class="cr-note bad">You\'re in a rut. Rest, socials and a good result will help.</p>' : st.mood >= 75 ? '<p class="cr-note good">You\'re full of confidence.</p>' : ''}
   </div>`;
 }
-const captainOpts = v => `<option value="">Anyone</option>${E.allCaptains(S).map(c => `<option value="${esc(c)}"${v === c ? ' selected' : ''}>${esc(E.nameOf(S, c))}</option>`).join('')}`;
+// Everyone you could spend time with: captains first, then closest first.
+// For invites, each says how likely they are to say yes.
+function peopleOpts(v, { none = 'Nobody in particular', invite = false } = {}) {
+  const caps = E.allCaptains(S);
+  const label = p => {
+    const c = E.inviteChance(S, p.slug), b = Math.round(E.relOf(S, p.slug));
+    return `${p.name}${caps.includes(p.slug) ? ' (captain)' : ''}${invite ? ` · ${E.inviteWord(c)}${dbg ? ` ${Math.round(c * 100)}%` : ''}` : dbg ? ` · bond ${b}` : ''}`;
+  };
+  const opt = p => `<option value="${esc(p.slug)}"${v === p.slug ? ' selected' : ''}>${esc(label(p))}</option>`;
+  const all = E.byBond(S);
+  return `<option value="">${none}</option><optgroup label="Captains">${all.filter(p => caps.includes(p.slug)).map(opt).join('')}</optgroup><optgroup label="Everyone else">${all.filter(p => !caps.includes(p.slug)).map(opt).join('')}</optgroup>`;
+}
 
 // ---------------------------------------------------------------- this week
 
@@ -146,16 +157,22 @@ function week(body) {
           ${d.free ? `<select data-free="${d.i}" aria-label="${d.day}">${focus(f)}</select>` : ''}
           ${d.free && f === 'practise' ? `<span class="cr-sub"><select data-drill="${d.i}" aria-label="What to practise">${drills(S.drill[d.i] || 'scoring')}</select>
             <select data-how="${d.i}" aria-label="How"><option value="sim"${S.how[d.i] !== 'me' ? ' selected' : ''}>Sim it</option><option value="me"${S.how[d.i] === 'me' ? ' selected' : ''}>Do it myself</option></select></span>` : ''}
+          ${d.free && (f === 'practise' || f === 'study') ? `<select class="cr-with" data-with="${d.i}" aria-label="Ask someone along">${peopleOpts(S.with?.[d.i] || '', { none: 'On my own', invite: true })}</select>` : ''}
           ${social ? `<label class="cr-check"><input type="checkbox" data-social="${social.sat ? 'sat' : 'wed'}"${(social.sat ? S.satSocial : S.social) ? ' checked' : ''}> ${esc(social.name)}</label>` : ''}</div>
       </li>`;
     }).join('')}</ol>
-    ${socials ? `<label class="cr-mate">At socials, spend time with <select data-mate>${captainOpts(S.mate)}</select></label>` : ''}
+    ${socials ? `<label class="cr-mate">At socials, spend time with <select data-mate>${peopleOpts(S.mate)}</select></label>
+      <p class="cr-tip">Whoever you spend the night with always comes along. Captains are worth getting to know: they pick the teams, and the captains change as people graduate, so it's worth knowing the players who might take over too.</p>` : ''}
+    ${captainPicks()}
+    ${capsCard()}
     <button class="tc-btn gold cr-go" data-go>Play the week</button>`;
   body.querySelectorAll('[data-free]').forEach(sel => sel.addEventListener('change', () => { S.plan[sel.dataset.free] = sel.value; draw(); }));
   body.querySelectorAll('[data-drill]').forEach(sel => sel.addEventListener('change', () => { S.drill[sel.dataset.drill] = sel.value; }));
   body.querySelectorAll('[data-how]').forEach(sel => sel.addEventListener('change', () => { S.how[sel.dataset.how] = sel.value; }));
   body.querySelectorAll('[data-social]').forEach(c => c.addEventListener('change', () => { if (c.dataset.social === 'sat') S.satSocial = c.checked; else S.social = c.checked; }));
   body.querySelector('[data-mate]')?.addEventListener('change', e => { S.mate = e.target.value; });
+  body.querySelectorAll('[data-with]').forEach(sel => sel.addEventListener('change', () => { S.with = S.with || {}; S.with[sel.dataset.with] = sel.value; }));
+  wirePicks(body);
   body.querySelectorAll('[data-offer]').forEach(b => b.addEventListener('click', async () => {
     if (b.dataset.offer === 'yes') E.joinFranny(S, S.frannyOffer);
     else { S.declined.push(S.frannyOffer); S.frannyOffer = null; }
@@ -227,17 +244,25 @@ function elsewhere(d, add) {
   }
 }
 
+// A free day. Practice or study can be with someone, if they say yes: the
+// session counts 25% more and you get on better.
 async function freeDay(now, d, add) {
-  const f = S.plan[d.i] || 'rest';
-  if (f !== 'practise') { add(E.doFree(S, f)); return; }
+  const f = S.plan[d.i] || 'rest', who = (f === 'practise' || f === 'study') && S.with?.[d.i];
+  let boost = 1;
+  if (who && S.people.some(p => p.slug === who)) {
+    const name = E.nameOf(S, who), yes = E.invite(S, who, f === 'study' ? 'studying' : 'practice');
+    add(yes ? `${name} said yes to ${f === 'study' ? 'studying' : 'practising'} together` : `${name} couldn't make it (mood −2)`, yes ? 'good' : 'bad');
+    if (yes) boost = 1.25;
+  }
+  if (f !== 'practise') { add(E.doFree(S, f, boost)); return; }
   const kind = S.drill[d.i] || 'scoring';
-  if (S.how[d.i] !== 'me') { add(`Practised ${E.DRILLS[kind].name.toLowerCase()} (${E.doPractice(S, kind)})`); return; }
+  if (S.how[d.i] !== 'me') { add(`Practised ${E.DRILLS[kind].name.toLowerCase()} (${E.doPractice(S, kind, (0.8 + Math.random() * 0.4) * boost)})`); return; }
   const score = await new Promise(done => { board = runDrill(now, { s: S, kind, feel, onDone: done }); });
   board = null;
   const worth = E.drillWorth(S, kind, score);
   const word = worth >= 1.4 ? 'A brilliant session' : worth >= 1.05 ? 'A good session' : worth >= 0.75 ? 'An ordinary session' : 'A poor session';
   const what = kind === 'scoring' ? `${score} in nine darts` : kind === 'doubles' ? `${score} of 12 doubles` : `${score} of 3 finishes`;
-  add(`${word} on ${E.DRILLS[kind].name.toLowerCase()}, ${what} (${E.doPractice(S, kind, worth)})`, worth >= 1.05 ? 'good' : worth < 0.75 ? 'bad' : '');
+  add(`${word} on ${E.DRILLS[kind].name.toLowerCase()}, ${what} (${E.doPractice(S, kind, worth * boost)})`, worth >= 1.05 ? 'good' : worth < 0.75 ? 'bad' : '');
 }
 
 function endOfWeek(now) {
@@ -300,15 +325,21 @@ function choose(now, { head, kind, opp, partner, pints }) {
 }
 
 // One match, played the way chosen. The pints are rolled for each game.
-function match(now, { opp, opp2, partner, legs = 3, total = 0, mode, beers = 0, title }) {
-  const p = E.pintsFor(beers), level = E.yourLevel(S, p.avg);
+// One match, played the way chosen. The pints are rolled for each game, and
+// partners you get on with help: see E.bondBuff.
+function match(now, { opp, opp2, partner, partners, opps, legs = 3, total = 0, start = 501, mode, beers = 0, title, team = [] }) {
+  partners = partners || (partner ? [partner] : []);
+  opps = opps || [opp, ...(opp2 ? [opp2] : [])];
+  const bond = E.bondBuff(S, partners.map(p => p.slug)) + E.bondBuff(S, team, false);
+  if (bond) E.note(`Bonds: ${bond >= 0 ? '+' : ''}${bond.toFixed(1)} average (partners ${partners.map(p => `${p.name} ${Math.round(E.relOf(S, p.slug))}`).join(', ') || 'none'}${team.length ? `, team average bond ${Math.round(team.reduce((t, x) => t + E.relOf(S, x), 0) / team.length)}` : ''})`);
+  const p = E.pintsFor(beers), level = E.yourLevel(S, p.avg + bond);
   if (mode === 'sim') {
     const them = x => x && E.botFor({ ...x, avg: x.avg + (Math.random() - 0.5) * 6 });
-    const r = E.playOut([E.botFor(level), ...(partner ? [E.botFor(partner)] : [])], [them(opp), ...(opp2 ? [them(opp2)] : [])], { legs, total, bounce: [E.bounceOf(S), E.THEIR_BOUNCE] });
+    const r = E.playOut([E.botFor(level), ...partners.map(E.botFor)], opps.map(them), { legs, total, start, bounce: [E.bounceOf(S), E.THEIR_BOUNCE] });
     return Promise.resolve({ ...r, won: r.legs[0] > r.legs[1] });
   }
   return new Promise(done => {
-    board = playMatch(now, { s: S, opp, opp2, partner, legs, total, mode, level, sway: p.sway, beers, feel, title, onDone: r => { board = null; done(r); } });
+    board = playMatch(now, { s: S, partners, opps, legs, total, start, mode, level, sway: p.sway, beers, feel, title, onDone: r => { board = null; done(r); } });
   });
 }
 const avgText = r => (r.darts?.[0] ? ` (${(r.points[0] / r.darts[0] * 3).toFixed(1)} avg)` : '');
@@ -423,35 +454,130 @@ async function plDay(now, d, add) {
 }
 const ordinal = n => `${n}${['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) || n % 10 > 3 ? 0 : n % 10]}`;
 
-// UDUK, the cup or Franny: you play one game, the rest is played out.
-async function teamDay(now, d, e, add) {
-  const kind = e.kind, cup = kind === 'cup';
-  const side = kind === 'franny' ? E.frannyOpponent(S) : E.udukOpponent(S, S.uduk, cup);
-  const opp = side.opp || { name: `${side.theirs}'s No. ${1 + Math.floor(Math.random() * 6)}`, avg: side.oppAvg, dbl: Math.max(0.06, (0.54 * side.oppAvg - 10.7) / 100) };
-  const partner = side.partner || null, opp2 = partner ? side.opp2 : null;
-  const what = kind === 'franny' ? (side.singles ? 'singles' : 'doubles') : 'singles';
-  const c = await choose(now, { head: `${d.day} · ${esc(e.name)}${kind === 'franny' ? ` · ${what}` : ` v ${esc(side.theirs)}`}`, kind, opp: opp2 ? { name: `${opp.name} & ${opp2.name}`, avg: (opp.avg + opp2.avg) / 2 } : opp, partner, pints: true });
-  const res = await match(now, { opp, opp2, partner, legs: 2, mode: c.mode, beers: c.beers, title: e.name });
-  E.afterMatch(S, res, cup);
-  const t = E.teamMatch(S, side, res.won);
-  const caps = kind === 'franny' ? S.caps.franny[S.franny] : S.caps.uduk[S.uduk];
-  caps.forEach(cp => E.nudge(S, cp, res.won ? 2 : -1, res.won ? 'you won for their team' : 'you lost for their team'));
-  E.addForm(S, (kind === 'franny' ? 1 : 2) * (res.won ? 1 : -1), `${kind === 'franny' ? 'Franny' : 'UDUK'} ${res.won ? 'win' : 'defeat'}`);
-  if (kind === 'franny') E.frannyNight(S, t.won);
+// A UDUK night: you play the games the captain puts you in (trebles,
+// doubles and singles, all first to two), and the rest are played out.
+async function udukDay(now, d, e, add) {
+  const cup = e.kind === 'cup', night = E.udukNight(S, S.uduk, cup);
+  const mine = {}, team = night.mates.map(p => p.slug);
+  let beers = null;
+  const lines = [];
+  for (const [i, g] of night.games.entries()) {
+    if (!g.ours.includes('you')) continue;
+    const partners = g.ours.filter(x => x !== 'you').map(x => E.person(S, x)), opps = g.theirs;
+    const kind = g.type === 'single' ? 'singles' : g.type === 'double' ? 'doubles' : 'trebles';
+    const c = await choose(now, { head: `${d.day} · ${esc(e.name)} v ${esc(night.theirs)} · ${kind}${g.start === 701 ? ' (701)' : ''}`, kind: cup ? 'cup' : 'uduk', opp: { name: opps.map(p => p.name).join(' & '), avg: opps.reduce((t, p) => t + p.avg, 0) / opps.length }, partner: partners.length ? { name: partners.map(p => p.name).join(' & ') } : null, pints: beers == null });
+    if (beers == null) beers = c.beers;
+    const res = await match(now, { partners, opps, legs: 2, start: g.start, mode: c.mode, beers, title: `${e.name} · ${kind}`, team });
+    E.afterMatch(S, res, cup);
+    mine[i] = res.won;
+    lines.push(`${kind} ${res.won ? 'won' : 'lost'} ${score(res)}${avgText(res)}`);
+  }
+  const t = E.udukResult(S, night, mine);
+  const played = Object.keys(mine).length, wins = Object.values(mine).filter(Boolean).length;
+  if (played) {
+    E.addForm(S, 2 * (wins / played * 2 - 1), `won ${wins} of ${played} for Sheffield ${S.uduk}`);
+    S.caps.uduk[S.uduk].filter(c => c !== 'you').forEach(cp => E.nudge(S, cp, wins * 2 >= played ? 2 : -1, wins * 2 >= played ? 'you played well for their team' : 'a poor night for their team'));
+  }
+  // Playing together brings a squad closer.
+  team.forEach(x => E.nudge(S, x, 0.5));
   if (cup) {
     const last = S.week === 23;
     S.cup[S.uduk] = t.result === 'won' ? (last ? 'won' : 'in') : 'out';
     if (t.result === 'won' && last) S.trophies.push({ year: S.year, name: `UDUK Cup with Sheffield ${S.uduk}` });
   }
-  const us = kind === 'franny' ? S.franny : side.ours;
-  add(`${us} ${t.result} ${t.won}–${t.lost} v ${t.theirs}${cup && t.won === t.lost ? ' on a deciding leg' : ''}. You ${res.won ? 'won' : 'lost'} your ${what} ${score(res)}${avgText(res)}`, t.result === 'won' ? 'good' : t.result === 'lost' ? 'bad' : '');
+  add(`Sheffield ${S.uduk} ${t.result} ${t.won}–${t.lost} v ${t.theirs}. ${played ? `You: ${lines.join(', ')}` : 'You weren\'t picked for any games this week'}`, t.result === 'won' ? 'good' : 'bad');
   if (t.result === 'won') S.stats.mood = Math.min(100, S.stats.mood + (cup ? 4 : 2));
   if (cup && S.cup[S.uduk] === 'won') add(`Sheffield ${S.uduk} won the UDUK Cup!`, 'good');
+}
+
+// Franny: one game for you, the rest played out.
+async function teamDay(now, d, e, add) {
+  if (e.kind !== 'franny') { await udukDay(now, d, e, add); return; }
+  const side = E.frannyOpponent(S);
+  const opp = side.opp, partner = side.partner || null, opp2 = partner ? side.opp2 : null;
+  const what = side.singles ? 'singles' : 'doubles', team = side.mates.map(p => p.slug).filter(Boolean);
+  const c = await choose(now, { head: `${d.day} · ${esc(e.name)} · ${what}`, kind: 'franny', opp: opp2 ? { name: `${opp.name} & ${opp2.name}`, avg: (opp.avg + opp2.avg) / 2 } : opp, partner, pints: true });
+  const res = await match(now, { opp, opp2, partner, legs: 2, mode: c.mode, beers: c.beers, title: e.name, team });
+  E.afterMatch(S, res);
+  const t = E.teamMatch(S, side, res.won);
+  S.caps.franny[S.franny].filter(cp => cp !== 'you').forEach(cp => E.nudge(S, cp, res.won ? 2 : -1, res.won ? 'you won for their team' : 'you lost for their team'));
+  team.forEach(x => E.nudge(S, x, 0.5));
+  E.addForm(S, res.won ? 1 : -1, `Franny ${res.won ? 'win' : 'defeat'}`);
+  E.frannyNight(S, t.won);
+  add(`${S.franny} ${t.result} ${t.won}–${t.lost} v ${t.theirs}. You ${res.won ? 'won' : 'lost'} your ${what} ${score(res)}${avgText(res)}`, t.result === 'won' ? 'good' : 'bad');
+  if (t.result === 'won') S.stats.mood = Math.min(100, S.stats.mood + 2);
+}
+
+// As a captain, you pick the team. UDUK: the squad for the week, from anyone
+// the teams above don't need. Franny: who sits out, and your own game.
+function captainPicks() {
+  const out = [];
+  const t = S.capt?.uduk;
+  if (t && E.isStudent(S) && E.weekPlan(S).some(d => d.on.some(e => e.kind === 'uduk' || e.kind === 'cup'))) {
+    const need = E.UDUK_SIZE[t] - 1, pool = E.udukPool(S, t).slice(0, 24);
+    if (!S.udukPick?.length) S.udukPick = pool.slice(0, need).map(p => p.slug);
+    out.push(`<div class="cr-picks" data-upick><h3 class="cn-sub">Pick Sheffield ${t}</h3><p class="muted small">You and ${need} more. <b data-ucount>${S.udukPick.length}</b> picked.</p>
+      ${pool.map(p => `<label class="cr-check"><input type="checkbox" value="${esc(p.slug)}"${S.udukPick.includes(p.slug) ? ' checked' : ''}> ${esc(p.name)} <span class="muted small">${p.avg.toFixed(1)} avg${dbg ? ` · bond ${Math.round(E.relOf(S, p.slug))}` : ''}</span></label>`).join('')}</div>`);
+  }
+  const f = S.capt?.franny;
+  if (f && S.franny === f && E.weekPlan(S).some(d => d.on.some(e => e.kind === 'franny'))) {
+    const squad = E.rosterOf(S, f), pick = S.franPick || (S.franPick = { game: 'singles', partner: '', rest: squad.at(-1)?.slug || '' });
+    const opts = (v, first) => `${first}${squad.map(p => `<option value="${esc(p.slug)}"${v === p.slug ? ' selected' : ''}>${esc(p.name)} (${p.avg.toFixed(1)})</option>`).join('')}`;
+    out.push(`<div class="cr-picks" data-fpick><h3 class="cn-sub">Pick ${esc(f)}</h3>
+      <label class="cr-mate">Your game <select data-fgame><option value="singles"${pick.game === 'singles' ? ' selected' : ''}>Singles</option><option value="doubles"${pick.game === 'doubles' ? ' selected' : ''}>Doubles</option></select></label>
+      ${pick.game === 'doubles' ? `<label class="cr-mate">Partner <select data-fpartner>${opts(pick.partner, '<option value="">Whoever\'s free</option>')}</select></label>` : ''}
+      <label class="cr-mate">Sits out <select data-frest>${opts(pick.rest, '<option value="">Nobody</option>')}</select></label></div>`);
+  }
+  return out.join('');
+}
+function wirePicks(body) {
+  const u = body.querySelector('[data-upick]');
+  u?.querySelectorAll('input').forEach(c => c.addEventListener('change', () => {
+    const need = E.UDUK_SIZE[S.capt.uduk] - 1;
+    const on = [...u.querySelectorAll('input:checked')].map(x => x.value);
+    if (on.length > need) { c.checked = false; toast(`Sheffield ${S.capt.uduk} is you and ${need} more`); return; }
+    S.udukPick = on;
+    u.querySelector('[data-ucount]').textContent = on.length;
+  }));
+  const f = body.querySelector('[data-fpick]');
+  f?.querySelector('[data-fgame]')?.addEventListener('change', e => { S.franPick.game = e.target.value; draw(); });
+  f?.querySelector('[data-fpartner]')?.addEventListener('change', e => { S.franPick.partner = e.target.value; });
+  f?.querySelector('[data-frest]')?.addEventListener('change', e => { S.franPick.rest = e.target.value; });
+  body.querySelectorAll('[data-apply]').forEach(b => b.addEventListener('click', async () => {
+    const [kind, team] = b.dataset.apply.split(':');
+    const r = E.applyCaptain(S, kind, team);
+    const why = E.takeNotes();
+    await save();
+    toast(r.text, !r.ok);
+    if (dbg && why.length) setTimeout(() => toast(why.join(' '), false), 1800);
+    draw();
+  }));
+}
+
+// In the summer, applications for next season's captains.
+function capsCard() {
+  if (!E.capsOpen(S)) return '';
+  const next = S.capNext || {}, asked = S.capApplied || {};
+  const student = !S.alumni && S.year + 1 <= S.course;
+  const line = (kind, team, name) => {
+    const c = E.capChance(S, kind, team), word = c >= 0.5 ? 'a good chance' : c >= 0.25 ? 'an outside chance' : 'a long shot';
+    return `<div><span><b>${esc(name)}</b><em>${word}${dbg ? ` · ${Math.round(c * 100)}%` : ''}</em></span><button class="tc-btn small" data-apply="${kind}:${esc(team)}"${asked[kind] ? ' disabled' : ''}>Apply</button></div>`;
+  };
+  const rows = [];
+  if (next.uduk) rows.push(`<p>You'll captain <b>Sheffield ${next.uduk}</b> next season.</p>`);
+  else if (student && !asked.uduk) rows.push(...E.UDUK_TEAMS.map(t => line('uduk', t, `Sheffield ${t}`)));
+  else if (asked.uduk) rows.push(`<p class="muted small">You applied for Sheffield ${asked.uduk}.</p>`);
+  if (next.franny) rows.push(`<p>You'll captain <b>${esc(next.franny)}</b> next season.</p>`);
+  else if (S.franny && !asked.franny) rows.push(line('franny', S.franny, S.franny));
+  else if (asked.franny) rows.push(`<p class="muted small">You applied for ${esc(asked.franny)}.</p>`);
+  if (!rows.length) return '';
+  return `<div class="cr-offer"><h3 class="cn-sub">Captains for next season</h3><p class="muted small">One application each for UDUK and Franny. A captain stays with their team all season and picks the squad.${dbg ? ' Chance = 15% + half of (social − 50)% + half of (their captain\'s bond − 50)% + 4% a point of average against the team + 15% if you play for it.' : ''}</p><div class="cr-jobs">${rows.join('')}</div></div>`;
 }
 
 // ------------------------------------------------------------ other tabs
 
 function relRow(slug, role) {
+  if (slug === 'you') return `<div class="cr-cap"><span><b>You</b><em>${esc(role)}</em></span><em class="muted small">Captain</em></div>`;
   const v = E.relOf(S, slug), word = v >= 75 ? 'Rates you' : v >= 55 ? 'Friendly' : v >= 35 ? 'Knows you' : 'Barely knows you';
   return `<div class="cr-cap"><span><b>${esc(E.nameOf(S, slug))}</b><em>${esc(role)}</em></span>${bar('', v, word)}</div>`;
 }
@@ -473,6 +599,9 @@ function teams(body) {
     ${E.UDUK_TEAMS.map(t => relRow(S.caps.uduk[t][0], `Sheffield ${t}`)).join('')}
     ${E.FRANNY_TEAMS.flatMap(t => S.caps.franny[t].map(c => relRow(c, t))).join('')}
     ${dbg ? '<p class="cr-dbgline">Captains start at 40. A social is +1 each (+4 more for the one you spend it with), skipping one −0.5, a win for their team +2, a defeat −1. They drift 3% back towards 40 each week. Each point over 50 adds 0.18 to how they rate you.</p>' : ''}
+    <h3 class="cn-sub">Closest to you</h3>
+    ${E.byBond(S).slice(0, 8).map(p => relRow(p.slug, `${p.avg.toFixed(1)} avg`)).join('')}
+    <p class="cr-tip">Partners and teammates you get on with play better alongside you.${dbg ? ' Each partner adds (bond − 50) × 0.03 average; a team night adds (the squad\'s average bond − 50) × 0.02.' : ''}</p>
     <h3 class="cn-sub">UDUK ${helpBtn('uduk')}</h3>
     <p>${E.isStudent(S) ? (S.uduk ? `You play for <b>Sheffield ${S.uduk}</b>.` : 'You\'re not in a team yet.') : 'Alumni can\'t play UDUK.'} UDUK Cup: Sheffield A ${cupWord('A')}, Sheffield B ${cupWord('B')}.</p>
     ${why()}
